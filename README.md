@@ -193,7 +193,7 @@ close button (`aria-label="Close"`) at the trailing side. The sheet is a modal
 | Export                           | Purpose                                                |
 | -------------------------------- | ------------------------------------------------------ |
 | `scrollEdge`                     | Fade a scroll container at edges meeting glass chrome. |
-| `dragSnap`                       | Detent-based drag gesture (used by `Sheet`). Pass `onDismiss` to let a long pull or flick below the smallest detent dismiss. `canStartAfterSlop` (with `dragSlop`) lets a press that `canStart` refused become a drag once it pulls down past the slop with its scroller at the top. `env` overrides the motion preferences. |
+| `dragSnap`                       | Detent-based drag gesture (used by `Sheet`). Pass `onDismiss` to let a long pull or flick below the smallest detent dismiss. |
 | `startSheetExit`                 | Slide a sheet down and out, then report completion.    |
 | `swipeActions`                   | Swipe a row aside to reveal actions.                   |
 | `refreshable`                    | Pull-to-refresh gesture.                               |
