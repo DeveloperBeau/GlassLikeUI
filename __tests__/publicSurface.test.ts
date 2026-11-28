@@ -1,0 +1,23 @@
+import { describe, it, expect } from 'vitest';
+import * as lib from '../src/lib';
+import { dragSnap, type DragSnapOptions } from '../src/lib';
+
+describe('public surface', () => {
+	it('keeps the body drag internals off the barrel', () => {
+		const surface: Record<string, unknown> = lib;
+		expect(surface.bodyDragIntent).toBeUndefined();
+		expect(surface.BODY_DRAG_SLOP).toBeUndefined();
+		expect(surface.dragSurface).toBeUndefined();
+		expect(typeof lib.dragSnap).toBe('function');
+	});
+
+	it('does not accept the body drag options on dragSnap', () => {
+		const options: DragSnapOptions = {
+			detents: [0.5],
+			// @ts-expect-error canStartAfterSlop is internal to the Sheet
+			canStartAfterSlop: () => true
+		};
+		expect(typeof dragSnap).toBe('function');
+		expect(options.detents).toEqual([0.5]);
+	});
+});

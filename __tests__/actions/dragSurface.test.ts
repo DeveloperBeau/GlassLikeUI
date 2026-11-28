@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { dragSnap, SHEET_TRANSITION, type DragSnapOptions } from '../../src/lib/actions/dragSnap';
+import { dragSurface, type DragSurfaceOptions } from '../../src/lib/actions/dragSurface';
+import { SHEET_TRANSITION } from '../../src/lib/actions/dragSnapMath';
 import { BODY_DRAG_SLOP } from '../../src/lib/actions/sheetBodyDrag';
 import { REDUCED_MOTION_QUERY, type MotionEnvironment } from '../../src/lib/actions/reducedMotion';
 
@@ -38,12 +39,12 @@ interface Fixture {
 	release: ReturnType<typeof vi.fn>;
 	onDismiss: ReturnType<typeof vi.fn>;
 	onSnap: ReturnType<typeof vi.fn>;
-	action: ReturnType<typeof dragSnap>;
+	action: ReturnType<typeof dragSurface>;
 }
 
 /** A sheet with a handle (immediate drags) and a body (deferred drags) containing a field. */
 /** Options to override; `undefined` removes a default, which exact optional types would refuse. */
-type Overrides = { [K in keyof DragSnapOptions]?: DragSnapOptions[K] | undefined };
+type Overrides = { [K in keyof DragSurfaceOptions]?: DragSurfaceOptions[K] | undefined };
 
 function mount(over: Overrides = {}): Fixture {
 	const sheet = document.createElement('div');
@@ -60,7 +61,7 @@ function mount(over: Overrides = {}): Fixture {
 	Object.assign(sheet, { setPointerCapture: capture, releasePointerCapture: release });
 	const onDismiss = vi.fn();
 	const onSnap = vi.fn();
-	const action = dragSnap(sheet, {
+	const action = dragSurface(sheet, {
 		detents: [0.5, 0.9],
 		initial: 0,
 		onDismiss,
@@ -71,7 +72,7 @@ function mount(over: Overrides = {}): Fixture {
 			return t.closest('.body') !== null && t.closest('input') === null;
 		},
 		...over
-	} as DragSnapOptions);
+	} as DragSurfaceOptions);
 	return { sheet, handle, body, field, capture, release, onDismiss, onSnap, action };
 }
 
@@ -95,7 +96,7 @@ function reducedEnv(on: boolean): MotionEnvironment {
 	return { matchMedia: (q) => ({ matches: on && q === REDUCED_MOTION_QUERY }), root: null };
 }
 
-describe('dragSnap body candidate', () => {
+describe('dragSurface body candidate', () => {
 	it('neither captures the pointer nor moves the sheet inside the slop', () => {
 		const f = mount();
 		fire(f.body, 'pointerdown', { y: 500 });
@@ -347,7 +348,7 @@ describe('dragSnap body candidate', () => {
 	});
 });
 
-describe('dragSnap reduced motion', () => {
+describe('dragSurface reduced motion', () => {
 	it('writes transition none for the snap back under the media query', () => {
 		const f = mount({ env: reducedEnv(true) });
 		fire(f.handle, 'pointerdown', { y: 500 });
@@ -412,7 +413,7 @@ describe('dragSnap reduced motion', () => {
 	});
 });
 
-describe('dragSnap body candidate horizontal travel', () => {
+describe('dragSurface body candidate horizontal travel', () => {
 	it('rejects a press that moves mostly sideways, and never captures or moves the sheet', () => {
 		const f = mount();
 		fire(f.body, 'pointerdown', { x: 200, y: 500 });
@@ -448,7 +449,7 @@ describe('dragSnap body candidate horizontal travel', () => {
 	});
 });
 
-describe('dragSnap body candidate hand-off', () => {
+describe('dragSurface body candidate hand-off', () => {
 	it('does not report the starting move as a drag, then measures from it', () => {
 		const onDrag = vi.fn();
 		const f = mount({ onDrag });
@@ -463,7 +464,7 @@ describe('dragSnap body candidate hand-off', () => {
 	});
 });
 
-describe('dragSnap body candidate and other pointers', () => {
+describe('dragSurface body candidate and other pointers', () => {
 	it('keeps an armed candidate when another pointer lifts', () => {
 		const f = mount();
 		fire(f.body, 'pointerdown', { y: 500, id: 1 });

@@ -1,18 +1,12 @@
 import { describe, it, expect } from 'vitest';
 import fc from 'fast-check';
 import { bodyDragIntent, BODY_DRAG_SLOP } from '../../src/lib/actions/sheetBodyDrag';
-import * as actions from '../../src/lib/actions';
 
 const FUZZ_SEED = 20261129;
 
 describe('BODY_DRAG_SLOP', () => {
 	it('is 8px: past a tap jitter, well short of a deliberate pull', () => {
 		expect(BODY_DRAG_SLOP).toBe(8);
-	});
-
-	it('is exported from the actions barrel with the decision', () => {
-		expect(actions.BODY_DRAG_SLOP).toBe(BODY_DRAG_SLOP);
-		expect(actions.bodyDragIntent).toBe(bodyDragIntent);
 	});
 });
 

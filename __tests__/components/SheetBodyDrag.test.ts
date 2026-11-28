@@ -8,7 +8,7 @@ import sheetSource from '../../src/lib/components/glass/Sheet.svelte?raw';
 import SheetWrapper from '../wrappers/SheetWrapper.svelte';
 import { SHEET_EXIT_FALLBACK_MS } from '../../src/lib/actions/sheetExit';
 import { BODY_DRAG_SLOP } from '../../src/lib/actions/sheetBodyDrag';
-import { SHEET_TRANSITION } from '../../src/lib/actions/dragSnap';
+import { SHEET_TRANSITION } from '../../src/lib/actions/dragSnapMath';
 
 /**
  * Dragging the Sheet down by its body. A press in the content arms a candidate
@@ -380,6 +380,55 @@ describe('drag to dismiss from the body', () => {
 			expect(css()).toMatch(
 				/@supports\s*\(touch-action:\s*pan-down\)\s*\{\s*\.sheet-content\[data-scroll-at-top=['"]true['"]\][^{]*\{[^}]*touch-action:\s*pan-x pan-down/
 			);
+		});
+	});
+
+	describe('horizontal travel and other pointers', () => {
+		const down = (c: HTMLElement, x: number, y: number, id = 1) =>
+			fireEvent.pointerDown(text(c), { pointerId: id, clientX: x, clientY: y, button: 0 });
+		const move = (c: HTMLElement, x: number, y: number, id = 1) =>
+			fireEvent.pointerMove(text(c), { pointerId: id, clientX: x, clientY: y });
+
+		it('measures sideways travel from the press, so a press far from the left edge still drags', async () => {
+			const { container } = open();
+			await settleEntry();
+			await down(container, 200, 500);
+			await move(container, 200, 530);
+			await move(container, 200, 630);
+			expect(sheetY(container)).toBe('60vh');
+		});
+
+		it('still drags a pull down with a few px of sideways drift', async () => {
+			const { container } = open();
+			await settleEntry();
+			await down(container, 200, 500);
+			await move(container, 205, 530);
+			await move(container, 205, 630);
+			expect(sheetY(container)).toBe('60vh');
+		});
+
+		it('gives a mostly sideways first move back to the page for the rest of the gesture', async () => {
+			const { container, onClose } = open();
+			await settleEntry();
+			await down(container, 200, 500);
+			await move(container, 260, 520);
+			await move(container, 260, 900);
+			await fireEvent.pointerUp(text(container), { pointerId: 1, clientX: 260, clientY: 900 });
+			expect(sheetY(container)).toBe('50vh');
+			expect(onClose).not.toHaveBeenCalled();
+		});
+
+		it.each([
+			['lifts', 'pointerUp'],
+			['is cancelled', 'pointerCancel']
+		] as const)('keeps the armed press when another pointer %s', async (_name, kind) => {
+			const { container } = open();
+			await settleEntry();
+			await down(container, 0, 500, 1);
+			await fireEvent[kind](text(container), { pointerId: 2, clientX: 0, clientY: 500 });
+			await move(container, 0, 530, 1);
+			await move(container, 0, 630, 1);
+			expect(sheetY(container)).toBe('60vh');
 		});
 	});
 
