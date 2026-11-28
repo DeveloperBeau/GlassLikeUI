@@ -48,6 +48,11 @@
 	--glass-sheet-bg: rgba(28, 28, 30, 0.80);
 	--glass-backdrop-blur: 4px;
 
+	/* Sheet close button focus ring. The inner ring hugs the button and the
+	   outer ring sits against the sheet. Override to rebrand. */
+	--sheet-focus-ring-inner: #ffffff;
+	--sheet-focus-ring-outer: #3b8eea;
+
 	/* ========================================
 	   Accent system
 	   ======================================== */
@@ -125,6 +130,9 @@
 
 	--glass-nav-bg: rgba(255, 255, 255, 0.85);
 	--glass-sheet-bg: rgba(255, 255, 255, 0.88);
+
+	--sheet-focus-ring-inner: #000000;
+	--sheet-focus-ring-outer: #0071e3;
 }
 
 /* ========================================

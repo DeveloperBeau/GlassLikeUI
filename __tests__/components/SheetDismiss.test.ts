@@ -126,7 +126,7 @@ describe('close button', () => {
 
 	it('has a visible focus ring and a round shape in its compiled CSS', () => {
 		const css = compile(sheetSource, { filename: 'Sheet.svelte', css: 'external' }).css?.code ?? '';
-		expect(css).toMatch(/\.sheet-close-btn[^{]*:focus-visible[^{]*\{[^}]*outline:\s*2px solid var\(--color-accent\)/);
+		expect(css).toMatch(/\.sheet-close-btn[^{]*:focus-visible[^{]*\{[^}]*outline:\s*2px solid var\(--sheet-focus-ring-outer/);
 		expect(css).toMatch(/\.sheet-close-btn[^{]*\{[^}]*border-radius:\s*50%/);
 	});
 

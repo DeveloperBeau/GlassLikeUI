@@ -35,6 +35,10 @@
   `FOCUSABLE_SELECTOR` and `TabDirection`.
 - `--glass-backdrop-blur`, the blur behind the `Sheet` backdrop. It defaults
   to `4px` and is `0px` under reduced transparency.
+- `--sheet-focus-ring-inner` and `--sheet-focus-ring-outer`, optional tokens
+  for the `Sheet` close button focus ring, with defaults for the dark and the
+  light theme. Override them to rebrand the ring, and keep at least 3:1
+  against your sheet.
 
 ### Changed
 
@@ -83,6 +87,14 @@
   the backdrop blur is `0px`, and `--glass-sheet-bg` is `rgba(28, 28, 30, 0.98)`
   in the dark theme and `rgba(255, 255, 255, 0.98)` in the light theme. `Menu`
   shares those two tokens and goes opaque with them.
+- The `Sheet` close button focus ring failed WCAG 1.4.11. The plain accent
+  ring (`#0071e3`) is 2.61:1 against the dark sheet over a white page. The ring
+  is now two tones, an outline in `--sheet-focus-ring-outer` and a ring against
+  the button in `--sheet-focus-ring-inner`, each at least 3:1 against the dark
+  and light sheet over white, black and dark pages. Dark theme: inner `#ffffff`
+  is 12.24:1 or better, outer `#3b8eea` is 3.64:1 or better, and the two are
+  3.36:1 against each other. Light theme: inner `#000000` is 15.97:1 or better,
+  outer `#0071e3` is 3.57:1 or better, and the two are 4.47:1.
 
 ## 1.6.1
 

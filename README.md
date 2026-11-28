@@ -277,6 +277,10 @@ Under reduced transparency, `Sheet` turns its blur off, including the backdrop
 blur (`--glass-backdrop-blur`), and its background becomes near opaque
 (`--glass-sheet-bg` at 0.98 alpha in both themes). `Menu` goes opaque with it.
 
+The `Sheet` close button focus ring is two tones, so it holds 3:1 on both the
+dark and the light sheet. Override `--sheet-focus-ring-inner` (the ring against
+the button) and `--sheet-focus-ring-outer` (the outline) to rebrand it.
+
 ## Theming
 
 All design tokens are CSS custom properties. Toggle dark / light with

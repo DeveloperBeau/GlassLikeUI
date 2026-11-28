@@ -355,8 +355,11 @@
 	}
 
 	.sheet-close-btn:focus-visible {
-		outline: 2px solid var(--color-accent);
+		/* Two tones, so the ring holds 3:1 on a dark or a light sheet. The inner
+		   ring is the shadow hugging the button, the outer one the outline. */
+		outline: 2px solid var(--sheet-focus-ring-outer, #3b8eea);
 		outline-offset: 2px;
+		box-shadow: 0 0 0 2px var(--sheet-focus-ring-inner, #ffffff);
 	}
 
 	.sheet-title {
