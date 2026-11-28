@@ -2,14 +2,14 @@
 	import type { Snippet } from 'svelte';
 	import { fromAction } from 'svelte/attachments';
 	import { getIconPath } from '../../icons';
+	import { dragSurface } from '../../actions/dragSurface';
 	import {
-		dragSnap,
 		detentFractions,
 		isDragStartAllowed,
 		sheetYForFraction,
 		detentAt,
 		type SheetDetentName
-	} from '../../actions/dragSnap';
+	} from '../../actions/dragSnapMath';
 	import { startSheetExit, type SheetExit } from '../../actions/sheetExit';
 	import { inertSiblings } from '../../actions/inertSiblings';
 	import { trapTab } from '../../actions/focusTrap';
@@ -230,7 +230,7 @@
 			aria-labelledby={title ? titleId : undefined}
 			aria-label={title ? undefined : 'Sheet'}
 			tabindex="-1"
-			{@attach fromAction(dragSnap, () => ({
+			{@attach fromAction(dragSurface, () => ({
 				detents: fractions,
 				initial: currentIndex,
 				disabled: !draggable || (fractions.length < 2 && interactiveDismissDisabled),

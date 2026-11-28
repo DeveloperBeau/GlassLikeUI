@@ -21,7 +21,7 @@
 
 // The velocity helpers are axis-agnostic -- `y` is simply "position along the
 // drag axis", so the x-axis gesture reuses them rather than cloning them.
-import { computeVelocity, pushSample, type PointerSample } from './dragSnap';
+import { computeVelocity, pushSample, type PointerSample } from './dragSnapMath';
 
 export type SwipeEdge = 'leading' | 'trailing';
 export type SwipeState = 'closed' | 'open' | 'fullSwipe';

@@ -10,7 +10,7 @@
  * transition). Under reduced motion there is no animation at all.
  */
 
-import { SHEET_TRANSITION } from './dragSnap';
+import { SHEET_TRANSITION } from './dragSnapMath';
 import {
 	browserMotionEnvironment,
 	prefersReducedMotion,

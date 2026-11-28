@@ -1,7 +1,6 @@
 export * from './viewTransition';
 export * from './dragSnap';
 export * from './sheetExit';
-export * from './sheetBodyDrag';
 export * from './scrollEdge';
 export * from './a11ySync';
 export * from './deviceMotion';
