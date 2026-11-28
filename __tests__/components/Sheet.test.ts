@@ -1,6 +1,7 @@
-import { describe, it, expect, vi, afterEach } from 'vitest';
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/svelte';
 import SheetWrapper from '../wrappers/SheetWrapper.svelte';
+import { SHEET_EXIT_FALLBACK_MS } from '../../src/lib/actions/sheetExit';
 
 describe('Sheet', () => {
 	describe('Rendering', () => {
@@ -99,7 +100,13 @@ describe('Sheet', () => {
 	});
 
 	describe('Dismissal', () => {
+		// Closing now animates out: the sheet stays mounted until its exit ends.
+		beforeEach(() => {
+			vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
+		});
+
 		afterEach(() => {
+			vi.useRealTimers();
 			document.body.style.overflow = '';
 		});
 
@@ -110,6 +117,9 @@ describe('Sheet', () => {
 			await fireEvent.keyDown(window, { key: 'Escape' });
 
 			expect(onClose).toHaveBeenCalledTimes(1);
+			// Still in the DOM while it slides out, then gone.
+			expect(container.querySelector('.sheet-container')).toHaveAttribute('data-sheet-state', 'closing');
+			await vi.advanceTimersByTimeAsync(SHEET_EXIT_FALLBACK_MS);
 			expect(container.querySelector('.sheet-container')).toBeNull();
 		});
 
@@ -166,6 +176,7 @@ describe('Sheet', () => {
 		it('does not require an onClose handler', async () => {
 			const { container } = render(SheetWrapper, { props: { isOpen: true } });
 			await fireEvent.keyDown(window, { key: 'Escape' });
+			await vi.advanceTimersByTimeAsync(SHEET_EXIT_FALLBACK_MS);
 			expect(container.querySelector('.sheet-container')).toBeNull();
 		});
 
@@ -178,7 +189,12 @@ describe('Sheet', () => {
 	});
 
 	describe('Body scroll lock', () => {
+		beforeEach(() => {
+			vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
+		});
+
 		afterEach(() => {
+			vi.useRealTimers();
 			document.body.style.overflow = '';
 		});
 
@@ -192,12 +208,15 @@ describe('Sheet', () => {
 			expect(document.body.style.overflow).toBe('');
 		});
 
-		it('restores body scrolling when dismissed', async () => {
+		// The page stays locked while the sheet is still on screen, sliding out.
+		it('restores body scrolling once the dismissal has finished', async () => {
 			render(SheetWrapper, { props: { isOpen: true } });
 			expect(document.body.style.overflow).toBe('hidden');
 
 			await fireEvent.keyDown(window, { key: 'Escape' });
+			expect(document.body.style.overflow).toBe('hidden');
 
+			await vi.advanceTimersByTimeAsync(SHEET_EXIT_FALLBACK_MS);
 			expect(document.body.style.overflow).toBe('');
 		});
 
@@ -208,6 +227,79 @@ describe('Sheet', () => {
 			unmount();
 
 			expect(document.body.style.overflow).toBe('');
+		});
+	});
+
+	describe('Roles and names', () => {
+		beforeEach(() => {
+			vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
+		});
+
+		afterEach(() => {
+			vi.useRealTimers();
+			document.body.style.overflow = '';
+		});
+
+		describe('the close button', () => {
+			it('is named exactly "Close" by its aria-label', () => {
+				render(SheetWrapper, { props: { isOpen: true, title: 'Options' } });
+				const button = screen.getByRole('button', { name: 'Close' });
+				expect(button.getAttribute('aria-label')).toBe('Close');
+				expect(button).toHaveAccessibleName('Close');
+			});
+
+			it('is a native button of type button', () => {
+				render(SheetWrapper, { props: { isOpen: true, title: 'Options' } });
+				const button = screen.getByRole('button', { name: 'Close' });
+				expect(button.tagName).toBe('BUTTON');
+				expect(button.getAttribute('type')).toBe('button');
+			});
+
+			it('shows no text that could conflict with its name, and hides its icon', () => {
+				render(SheetWrapper, { props: { isOpen: true, title: 'Options' } });
+				const button = screen.getByRole('button', { name: 'Close' });
+				const text = (button.textContent ?? '').trim();
+				expect(text === '' || text === 'Close').toBe(true);
+				const icon = button.querySelector('svg');
+				expect(icon).not.toBeNull();
+				expect(icon).toHaveAttribute('aria-hidden', 'true');
+			});
+
+			it('is the only control named Close', () => {
+				render(SheetWrapper, { props: { isOpen: true, title: 'Options' } });
+				expect(screen.getAllByRole('button', { name: 'Close' })).toHaveLength(1);
+				expect(document.querySelectorAll('[aria-label="Close"]')).toHaveLength(1);
+			});
+		});
+
+		describe('the dialog', () => {
+			it('is a modal dialog named by its title', () => {
+				render(SheetWrapper, { props: { isOpen: true, title: 'Options' } });
+				const dialog = screen.getByRole('dialog', { name: 'Options' });
+				expect(dialog).toHaveAttribute('aria-modal', 'true');
+				const labelId = dialog.getAttribute('aria-labelledby');
+				expect(labelId).toBeTruthy();
+				expect(document.getElementById(labelId!)?.textContent).toBe('Options');
+				expect(dialog).not.toHaveAttribute('aria-label');
+			});
+
+			it('is named "Sheet" when there is no title', () => {
+				render(SheetWrapper, { props: { isOpen: true } });
+				const dialog = screen.getByRole('dialog', { name: 'Sheet' });
+				expect(dialog).toHaveAttribute('aria-modal', 'true');
+				expect(dialog).not.toHaveAttribute('aria-labelledby');
+			});
+
+			it('loses its role and its name once closed and the exit has finished', async () => {
+				render(SheetWrapper, { props: { isOpen: true, title: 'Options' } });
+				expect(screen.queryByRole('dialog')).not.toBeNull();
+				await fireEvent.keyDown(window, { key: 'Escape' });
+				await vi.advanceTimersByTimeAsync(SHEET_EXIT_FALLBACK_MS);
+				expect(screen.queryByRole('dialog')).toBeNull();
+				expect(screen.queryByRole('dialog', { name: 'Options' })).toBeNull();
+				expect(screen.queryByText('Options')).toBeNull();
+				expect(screen.queryByRole('button', { name: 'Close' })).toBeNull();
+			});
 		});
 	});
 });

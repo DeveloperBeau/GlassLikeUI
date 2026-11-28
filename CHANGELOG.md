@@ -2,6 +2,44 @@
 
 ## Unreleased
 
+### Added
+
+- `Sheet` accepts `interactiveDismissDisabled` (default `false`), mirroring
+  SwiftUI. Dragging down to dismiss is on by default, and this turns it off.
+  The close button, Escape and the backdrop still close the sheet.
+- `dragSnap` accepts `onDismiss` and `canStart`. With `onDismiss`, dragging
+  below the smallest detent follows the finger one to one, and a release that
+  has pulled past `SHEET_DISMISS_FRACTION` of that detent, or flicks down
+  faster than the velocity threshold, sends the surface down and out and calls
+  it. Without `onDismiss` nothing changes. `canStart` decides whether a press
+  may begin a drag. New exports: `shouldDismiss`, `resolveDragFraction`,
+  `isDragStartAllowed`, `sheetYForFraction`, `SHEET_DISMISS_FRACTION`,
+  `SHEET_TRANSITION` and `DRAG_BLOCKER_SELECTOR`.
+- `startSheetExit` slides a sheet down and out and reports completion on the
+  `transitionend` for `transform`, with a bounded fallback timer, or at once
+  under reduced motion. With it come `prefersReducedMotion`,
+  `browserMotionEnvironment`, `MotionEnvironment`, `SHEET_CLOSED_Y`,
+  `SHEET_EXIT_FALLBACK_MS` and `REDUCED_MOTION_QUERY`.
+- `Sheet` exposes `data-sheet-state` (`open` or `closing`) on the container and
+  backdrop, and is a modal `dialog` with `aria-labelledby` pointing at the
+  title, or an `aria-label` when there is no title.
+- `swipeActions` accepts `stateElement`. It also writes `--swipe-reveal`, the
+  unsigned distance travelled, and sets `data-swipe-dragging` during a drag.
+  `revealedWidth` is exported alongside.
+- `GLASS_LONE_LABEL_ELEMENTS`, the list of elements that make a `rect` Glass
+  centre its single child.
+- `inertSiblings` makes the siblings of a modal surface, and of each of its
+  ancestors up to `body`, inert, and returns a function that removes exactly
+  the `inert` attributes it added. `trapTab` keeps Tab and Shift+Tab inside a
+  modal container. With it come `nextFocusTarget`, `isTabbable`,
+  `FOCUSABLE_SELECTOR` and `TabDirection`.
+- `--glass-backdrop-blur`, the blur behind the `Sheet` backdrop. It defaults
+  to `4px` and is `0px` under reduced transparency.
+- `--sheet-focus-ring-inner` and `--sheet-focus-ring-outer`, optional tokens
+  for the `Sheet` close button focus ring, with defaults for the dark and the
+  light theme. Override them to rebrand the ring, and keep at least 3:1
+  against your sheet.
+
 ### Changed
 
 - Relicensed from the GNU General Public License v3.0 or later
@@ -9,6 +47,59 @@
   `LICENSE`, `package.json`, `package-lock.json`, and `README.md` updated
   accordingly. Copies obtained under previous GPL releases remain
   GPL-licensed.
+- `Sheet`'s back control is now an icon-only X close button at the trailing
+  side of the header, with the title centred. It keeps the `sheet-close-btn`
+  class, `aria-label="Close"`, and its condition (a `title` is set).
+- Closing a `Sheet` always animates. The sheet and backdrop stay mounted while
+  they slide and fade out, then unmount. `isOpen` still turns false and
+  `onClose` still fires when the close starts, and the page scroll lock is
+  released when the exit completes. Reopening during the exit cancels it.
+- The `Sheet` header is a drag region as well as the handle. A sheet with a
+  single detent can now be dragged to dismiss.
+- A swiped `ListRow` never travels further than the row is wide. The previous
+  rubber band could carry it past the row edge.
+- `ListRow` writes `--swipe-x`, `--swipe-reveal` and `data-swipe-state` onto
+  its `.swipe-row` wrapper as well as the `.swipe-content` it always used.
+
+### Fixed
+
+- Labels in `Glass` are centred. `capsule` and `circle` centre their content on
+  both axes, and a `rect` does the same when it holds a single text-level
+  child. WebKit resolved `.glass-content`'s `height: 100%` against the
+  aspect-ratio box without removing the padding, so a circle label sat one
+  padding-width below centre, and rect and capsule content was never centred.
+  Panels and cards with block children keep their layout.
+- Dragging a swiped row far past its action width no longer opens a gap. The
+  strip grows to fill the space the row uncovers, and its edge-most action
+  keeps its label centred.
+- `dragSnap` and `Sheet` ignored reduced motion. The drag action wrote a
+  hardcoded `0.4s` transition inline, and the sheet and backdrop hardcoded
+  theirs. They now use `--transition-spring`, which is zero under
+  `prefers-reduced-motion` and `data-reduced-motion`.
+- A `Sheet` with `showHandle={false}` never appeared, because the action that
+  moves it into place hung off the handle.
+- A `Sheet` is a modal dialog, but the page behind it stayed reachable. While
+  the sheet is open or sliding out, the siblings of the sheet and of each of
+  its ancestors up to `body` are now `inert`. Ancestors are never made inert,
+  so a sheet mounted inside page content stays interactive. Elements the host
+  had already made inert are left alone, and only the attributes the sheet
+  added are removed when it closes or unmounts. Tab and Shift+Tab also wrap
+  inside the sheet, and focus still returns to the opener on close.
+- `Sheet` ignored `prefers-reduced-transparency`. It blurred with
+  `--glass-blur-nav`, which was never cleared, the backdrop hardcoded
+  `blur(4px)`, and `--glass-sheet-bg` stayed translucent. Under the media query
+  and under `data-reduced-transparency="true"`, `--glass-blur-nav` is `0px`,
+  the backdrop blur is `0px`, and `--glass-sheet-bg` is `rgba(28, 28, 30, 0.98)`
+  in the dark theme and `rgba(255, 255, 255, 0.98)` in the light theme. `Menu`
+  shares those two tokens and goes opaque with them.
+- The `Sheet` close button focus ring failed WCAG 1.4.11. The plain accent
+  ring (`#0071e3`) is 2.61:1 against the dark sheet over a white page. The ring
+  is now two tones, an outline in `--sheet-focus-ring-outer` and a ring against
+  the button in `--sheet-focus-ring-inner`, each at least 3:1 against the dark
+  and light sheet over white, black and dark pages. Dark theme: inner `#ffffff`
+  is 12.24:1 or better, outer `#3b8eea` is 3.64:1 or better, and the two are
+  3.36:1 against each other. Light theme: inner `#000000` is 15.97:1 or better,
+  outer `#0071e3` is 3.57:1 or better, and the two are 4.47:1.
 
 ## 1.6.1
 

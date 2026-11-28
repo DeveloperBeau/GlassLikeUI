@@ -131,9 +131,10 @@ describe('clampSwipeOffset', () => {
 			expect(clampSwipeOffset(-200, geo())).toBe(-200);
 		});
 
-		it('rubber-bands past the row width', () => {
-			// 320 + (400 - 320) * 0.35
-			expect(clampSwipeOffset(-400, geo())).toBeCloseTo(-348, 5);
+		// The content cannot leave the row: the damped overshoot (348) is capped.
+		it('stops at the row width, however far the pointer goes', () => {
+			expect(clampSwipeOffset(-400, geo())).toBe(-320);
+			expect(clampSwipeOffset(-5000, geo())).toBe(-320);
 		});
 
 		it('rubber-bands past the action width when full swipe is off', () => {
@@ -158,8 +159,8 @@ describe('clampSwipeOffset', () => {
 			expect(clampSwipeOffset(-40, lead)).toBe(0);
 		});
 
-		it('mirrors the trailing rubber band', () => {
-			expect(clampSwipeOffset(400, lead)).toBeCloseTo(348, 5);
+		it('mirrors the trailing cap at the row width', () => {
+			expect(clampSwipeOffset(400, lead)).toBe(320);
 		});
 	});
 

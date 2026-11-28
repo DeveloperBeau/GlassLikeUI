@@ -46,6 +46,12 @@
 
 	/* Sheet chrome */
 	--glass-sheet-bg: rgba(28, 28, 30, 0.80);
+	--glass-backdrop-blur: 4px;
+
+	/* Sheet close button focus ring. The inner ring hugs the button and the
+	   outer ring sits against the sheet. Override to rebrand. */
+	--sheet-focus-ring-inner: #ffffff;
+	--sheet-focus-ring-outer: #3b8eea;
 
 	/* ========================================
 	   Accent system
@@ -124,6 +130,9 @@
 
 	--glass-nav-bg: rgba(255, 255, 255, 0.85);
 	--glass-sheet-bg: rgba(255, 255, 255, 0.88);
+
+	--sheet-focus-ring-inner: #000000;
+	--sheet-focus-ring-outer: #0071e3;
 }
 
 /* ========================================
@@ -138,6 +147,13 @@
 		--glass-blur: 0px;
 		--glass-displacement-scale: 0;
 		--glass-saturation: 1;
+		--glass-blur-nav: 0px;
+		--glass-backdrop-blur: 0px;
+		--glass-sheet-bg: rgba(28, 28, 30, 0.98);
+	}
+	/* Same specificity as the light theme block above and later, so it wins. */
+	:root[data-theme='light'] {
+		--glass-sheet-bg: rgba(255, 255, 255, 0.98);
 	}
 }
 :root[data-reduced-transparency='true'] {
@@ -145,6 +161,13 @@
 	--glass-blur: 0px;
 	--glass-displacement-scale: 0;
 	--glass-saturation: 1;
+	--glass-blur-nav: 0px;
+	--glass-backdrop-blur: 0px;
+	--glass-sheet-bg: rgba(28, 28, 30, 0.98);
+}
+/* One more attribute than the light theme block, so it beats it whatever the order. */
+:root[data-reduced-transparency='true'][data-theme='light'] {
+	--glass-sheet-bg: rgba(255, 255, 255, 0.98);
 }
 
 @media (prefers-contrast: more) {
@@ -188,5 +211,13 @@
 @media (max-width: 768px) {
 	:root {
 		--glass-blur-nav: 16px;
+	}
+}
+
+/* The small viewport block above comes later and has the same specificity as the
+   reduced transparency media block, so repeat the nav blur reset after it. */
+@media (max-width: 768px) and (prefers-reduced-transparency: reduce) {
+	:root {
+		--glass-blur-nav: 0px;
 	}
 }

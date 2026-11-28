@@ -107,6 +107,12 @@ attributes on non-Safari browsers:
 - `capsule` -- fully rounded ends.
 - `circle` -- 50% radius, locked to a 1:1 box.
 
+`capsule` and `circle` always centre their content on both axes. A `rect`
+centres its content the same way only when it holds a single text-level
+child (`span`, `label`, `strong`, `b`, `em`, `small`, `svg` or `img`), so
+panels and cards built from stacks, paragraphs and grids keep their layout.
+Bare text directly inside a `rect` is not centred, wrap it in a `span`.
+
 Buttons get the same treatment through the `glass` and
 `glassProminent` variants, which read their blur and saturation from
 the shared intensity tokens rather than duplicating them.
@@ -135,16 +141,53 @@ settles -- including when it rejects:
 </ScrollView>
 ```
 
+Dragging past the width of the action strip is damped by a rubber band
+and never travels further than the row is wide. The strip grows to fill
+exactly the space the row has uncovered, so it stays attached to the row
+and the edge-most action (the last for trailing, the first for leading)
+keeps its label centred as it stretches. Both rules use `:where()`, so
+your own styles on the buttons still win.
+
 Both are also available as standalone actions for your own markup.
 They drive `--swipe-x` / `--refresh-pull` and `data-swipe-state` /
-`data-refresh-phase`; style off those.
+`data-refresh-phase`. Style off those. `swipeActions` also writes the
+unsigned distance travelled to `--swipe-reveal` and sets
+`data-swipe-dragging` while a drag is in progress. Pass `stateElement`
+to mirror all of these onto an ancestor that your strip can read.
+
+## Sheet
+
+```svelte
+<Sheet bind:isOpen title="Options" onClose={() => (selected = null)}>
+  {#snippet children()}...{/snippet}
+</Sheet>
+```
+
+A sheet with a `title` shows a header with the title centred and an icon-only
+close button (`aria-label="Close"`) at the trailing side. The sheet is a modal
+`dialog`, labelled by its title (or by an `aria-label` when there is none).
+
+- Dragging the handle or the header moves the sheet between its detents.
+  Presses on the close button or on interactive content never start a drag.
+- Dragging down below the smallest detent follows the finger. Releasing past
+  30% of that detent's height below it, or flicking down quickly, dismisses
+  the sheet. Anything shorter snaps back. Set `interactiveDismissDisabled`
+  to turn this off, mirroring SwiftUI. The close button, Escape and the
+  backdrop still close the sheet.
+- Every close path (button, Escape, backdrop, drag, or the parent setting
+  `isOpen` to `false`) slides the sheet down and fades the backdrop before
+  it unmounts. `isOpen` turns false and `onClose` fires when the close
+  starts, and reopening during the slide cancels it. With
+  `prefers-reduced-motion` or `data-reduced-motion="true"` the sheet
+  unmounts immediately.
 
 ## Actions
 
 | Export                           | Purpose                                                |
 | -------------------------------- | ------------------------------------------------------ |
 | `scrollEdge`                     | Fade a scroll container at edges meeting glass chrome. |
-| `dragSnap`                       | Detent-based drag gesture (used by `Sheet`).           |
+| `dragSnap`                       | Detent-based drag gesture (used by `Sheet`). Pass `onDismiss` to let a long pull or flick below the smallest detent dismiss. |
+| `startSheetExit`                 | Slide a sheet down and out, then report completion.    |
 | `swipeActions`                   | Swipe a row aside to reveal actions.                   |
 | `refreshable`                    | Pull-to-refresh gesture.                               |
 | `deviceMotion`                   | Ties the glass highlight angle to device tilt.         |
@@ -223,6 +266,20 @@ Cross-browser fallback attributes (flip at `:root`):
 - `data-reduced-motion="true"`
 
 Call `syncAccessibilityPreferences()` to manage these automatically.
+
+`Sheet` is a modal dialog. While it is open or sliding out, the siblings of the
+sheet and of each ancestor up to `body` get the `inert` attribute, and are
+restored exactly when it closes. Ancestors are never made inert, and anything
+you had already made inert stays inert. Tab and Shift+Tab wrap inside the
+sheet, and focus returns to the element that opened it.
+
+Under reduced transparency, `Sheet` turns its blur off, including the backdrop
+blur (`--glass-backdrop-blur`), and its background becomes near opaque
+(`--glass-sheet-bg` at 0.98 alpha in both themes). `Menu` goes opaque with it.
+
+The `Sheet` close button focus ring is two tones, so it holds 3:1 on both the
+dark and the light sheet. Override `--sheet-focus-ring-inner` (the ring against
+the button) and `--sheet-focus-ring-outer` (the outline) to rebrand it.
 
 ## Theming
 

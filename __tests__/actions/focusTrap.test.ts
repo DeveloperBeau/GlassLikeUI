@@ -1,0 +1,287 @@
+import { describe, it, expect, afterEach, vi } from 'vitest';
+import fc from 'fast-check';
+import {
+	FOCUSABLE_SELECTOR,
+	isTabbable,
+	nextFocusTarget,
+	trapTab
+} from '../../src/lib/actions/focusTrap';
+
+const FUZZ_SEED = 20260702;
+
+afterEach(() => {
+	document.body.innerHTML = '';
+});
+
+function build(html: string): HTMLElement {
+	document.body.innerHTML = html;
+	return document.body.firstElementChild as HTMLElement;
+}
+
+const q = <T extends HTMLElement = HTMLElement>(selector: string) =>
+	document.querySelector(selector) as T;
+
+function tabEvent(shiftKey = false, key = 'Tab') {
+	return new KeyboardEvent('keydown', { key, shiftKey, bubbles: true, cancelable: true });
+}
+
+describe('isTabbable', () => {
+	it.each([
+		['a button', '<button id="t">x</button>', true],
+		['a link with href', '<a id="t" href="#x">x</a>', true],
+		['a text input', '<input id="t">', true],
+		['a hidden input', '<input id="t" type="hidden">', false],
+		['a disabled button', '<button id="t" disabled>x</button>', false],
+		['a disabled input', '<input id="t" disabled>', false],
+		['a div with tabindex 0', '<div id="t" tabindex="0"></div>', true],
+		['a div with tabindex -1', '<div id="t" tabindex="-1"></div>', false],
+		['an element with the hidden attribute', '<button id="t" hidden>x</button>', false],
+		['a button inside a hidden parent', '<div hidden><button id="t">x</button></div>', false],
+		['an inert button', '<button id="t" inert>x</button>', false],
+		['a button inside an inert parent', '<div inert><button id="t">x</button></div>', false],
+		['a display none button', '<button id="t" style="display:none">x</button>', false],
+		['a button inside a display none parent', '<div style="display:none"><button id="t">x</button></div>', false],
+		['a visibility hidden button', '<button id="t" style="visibility:hidden">x</button>', false],
+		['a button in a disabled fieldset', '<fieldset disabled><button id="t">x</button></fieldset>', false]
+	])('%s', (_name, html, expected) => {
+		build(`<div>${html}</div>`);
+		expect(isTabbable(q('#t'))).toBe(expected);
+	});
+
+	it('treats an element with no window as tabbable', () => {
+		const detached = document.implementation.createHTMLDocument('x').createElement('button');
+		const view = { defaultView: null };
+		Object.defineProperty(detached, 'ownerDocument', { value: view });
+		expect(isTabbable(detached)).toBe(true);
+	});
+});
+
+describe('FOCUSABLE_SELECTOR', () => {
+	it('finds buttons, links, fields and tabindex elements, not plain text', () => {
+		const root = build(
+			'<div><button></button><a href="#"></a><input><select></select><textarea></textarea><div tabindex="0"></div><p></p><span></span><a>no href</a></div>'
+		);
+		expect(root.querySelectorAll(FOCUSABLE_SELECTOR)).toHaveLength(6);
+	});
+});
+
+describe('FOCUSABLE_SELECTOR, each kind', () => {
+	it.each([
+		['an area with href', '<map><area id="t" href="#x"></map>', true],
+		['an iframe', '<iframe id="t"></iframe>', true],
+		['a summary', '<details><summary id="t">s</summary></details>', true],
+		['audio with controls', '<audio id="t" controls></audio>', true],
+		['audio without controls', '<audio id="t"></audio>', false],
+		['video with controls', '<video id="t" controls></video>', true],
+		['video without controls', '<video id="t"></video>', false],
+		['a contenteditable element', '<div id="t" contenteditable="true"></div>', true],
+		['a contenteditable=false element', '<div id="t" contenteditable="false"></div>', false]
+	])('%s', (_name, html, expected) => {
+		build(`<div>${html}</div>`);
+		expect(q('#t').matches(FOCUSABLE_SELECTOR)).toBe(expected);
+	});
+});
+
+describe('nextFocusTarget', () => {
+	function list(count = 3) {
+		const html = Array.from({ length: count }, (_, i) => `<button id="b${i}">${i}</button>`).join('');
+		const root = build(`<div id="box" tabindex="-1">${html}</div>`);
+		return {
+			root,
+			items: Array.from(root.querySelectorAll<HTMLElement>('button'))
+		};
+	}
+
+	it('wraps Tab on the last element to the first', () => {
+		const { items } = list();
+		expect(nextFocusTarget(items, items[2]!, 'forward')).toBe(items[0]);
+	});
+
+	it('wraps Shift+Tab on the first element to the last', () => {
+		const { items } = list();
+		expect(nextFocusTarget(items, items[0]!, 'backward')).toBe(items[2]);
+	});
+
+	it('leaves a step in the middle to the browser', () => {
+		const { items } = list();
+		expect(nextFocusTarget(items, items[1]!, 'forward')).toBeNull();
+		expect(nextFocusTarget(items, items[1]!, 'backward')).toBeNull();
+		expect(nextFocusTarget(items, items[0]!, 'forward')).toBeNull();
+		expect(nextFocusTarget(items, items[2]!, 'backward')).toBeNull();
+	});
+
+	it('sends Tab from the container to the first and Shift+Tab to the last', () => {
+		const { root, items } = list();
+		expect(nextFocusTarget(items, root, 'forward')).toBe(items[0]);
+		expect(nextFocusTarget(items, root, 'backward')).toBe(items[2]);
+	});
+
+	it('pulls focus in from outside the list, and from nothing', () => {
+		const { items } = list();
+		expect(nextFocusTarget(items, document.body, 'forward')).toBe(items[0]);
+		expect(nextFocusTarget(items, document.body, 'backward')).toBe(items[2]);
+		expect(nextFocusTarget(items, null, 'forward')).toBe(items[0]);
+		expect(nextFocusTarget(items, null, 'backward')).toBe(items[2]);
+	});
+
+	it('sends focus from an untabbable element past the ends back to the edge', () => {
+		const root = build(
+			'<div><i id="pre" tabindex="-1"></i><button id="a"></button><i id="mid" tabindex="-1"></i><button id="b"></button><i id="post" tabindex="-1"></i></div>'
+		);
+		const items = Array.from(root.querySelectorAll<HTMLElement>('button'));
+		expect(nextFocusTarget(items, q('#pre'), 'backward')).toBe(items[1]);
+		expect(nextFocusTarget(items, q('#pre'), 'forward')).toBe(items[0]);
+		expect(nextFocusTarget(items, q('#post'), 'forward')).toBe(items[0]);
+		expect(nextFocusTarget(items, q('#post'), 'backward')).toBe(items[1]);
+		expect(nextFocusTarget(items, q('#mid'), 'forward')).toBeNull();
+		expect(nextFocusTarget(items, q('#mid'), 'backward')).toBeNull();
+	});
+
+	it('skips disabled, hidden and inert elements when finding the ends', () => {
+		const root = build(
+			'<div><button id="d" disabled></button><button id="h" hidden></button><button id="i" inert></button><button id="a"></button><button id="m"></button><button id="b"></button><button id="d2" disabled></button></div>'
+		);
+		const items = Array.from(root.querySelectorAll<HTMLElement>('button'));
+		expect(nextFocusTarget(items, q('#b'), 'forward')).toBe(q('#a'));
+		expect(nextFocusTarget(items, q('#a'), 'backward')).toBe(q('#b'));
+	});
+
+	it('returns null when nothing can take focus', () => {
+		const root = build('<div><button disabled></button></div>');
+		const items = Array.from(root.querySelectorAll<HTMLElement>('button'));
+		expect(nextFocusTarget(items, root, 'forward')).toBeNull();
+		expect(nextFocusTarget([], root, 'backward')).toBeNull();
+	});
+
+	it('wraps a single element onto itself', () => {
+		const { items } = list(1);
+		expect(nextFocusTarget(items, items[0]!, 'forward')).toBe(items[0]);
+		expect(nextFocusTarget(items, items[0]!, 'backward')).toBe(items[0]);
+	});
+});
+
+describe('trapTab', () => {
+	function dialog(count: number) {
+		const buttons = Array.from({ length: count }, (_, i) => `<button id="b${i}">${i}</button>`).join('');
+		build(`<button id="outside-before">o</button><div id="box" tabindex="-1">${buttons}</div><button id="outside-after">o</button>`);
+		return q('#box');
+	}
+
+	it('moves focus from the last to the first on Tab, and stops the browser', () => {
+		const box = dialog(3);
+		q('#b2').focus();
+		const event = tabEvent();
+		trapTab(event, box);
+		expect(event.defaultPrevented).toBe(true);
+		expect(document.activeElement).toBe(q('#b0'));
+	});
+
+	it('moves focus from the first to the last on Shift+Tab', () => {
+		const box = dialog(3);
+		q('#b0').focus();
+		const event = tabEvent(true);
+		trapTab(event, box);
+		expect(event.defaultPrevented).toBe(true);
+		expect(document.activeElement).toBe(q('#b2'));
+	});
+
+	it('moves focus from the container to the first on Tab and the last on Shift+Tab', () => {
+		const box = dialog(3);
+		box.focus();
+		trapTab(tabEvent(), box);
+		expect(document.activeElement).toBe(q('#b0'));
+		box.focus();
+		trapTab(tabEvent(true), box);
+		expect(document.activeElement).toBe(q('#b2'));
+	});
+
+	it('leaves a step in the middle alone', () => {
+		const box = dialog(3);
+		q('#b1').focus();
+		const event = tabEvent();
+		trapTab(event, box);
+		expect(event.defaultPrevented).toBe(false);
+		expect(document.activeElement).toBe(q('#b1'));
+	});
+
+	it('keeps focus on the container when nothing inside can take it', () => {
+		const box = dialog(0);
+		box.focus();
+		for (const shift of [false, true]) {
+			const event = tabEvent(shift);
+			trapTab(event, box);
+			expect(event.defaultPrevented).toBe(true);
+			expect(document.activeElement).toBe(box);
+		}
+	});
+
+	it('pulls focus in from the page behind', () => {
+		const box = dialog(2);
+		q('#outside-after').focus();
+		trapTab(tabEvent(), box);
+		expect(document.activeElement).toBe(q('#b0'));
+	});
+
+	it('moves focus without scrolling the page', () => {
+		const box = dialog(2);
+		const focus = vi.spyOn(HTMLElement.prototype, 'focus');
+		q('#b1').focus();
+		focus.mockClear();
+		trapTab(tabEvent(), box);
+		expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+		focus.mockClear();
+		const empty = dialog(0);
+		trapTab(tabEvent(), empty);
+		expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+		focus.mockRestore();
+	});
+
+	it('ignores other keys and events already handled', () => {
+		const box = dialog(2);
+		q('#b1').focus();
+		const other = tabEvent(false, 'Enter');
+		trapTab(other, box);
+		expect(other.defaultPrevented).toBe(false);
+		expect(document.activeElement).toBe(q('#b1'));
+
+		const handled = tabEvent();
+		handled.preventDefault();
+		trapTab(handled, box);
+		expect(document.activeElement).toBe(q('#b1'));
+	});
+
+	it(`never lets focus leave over a seeded random walk of Tab and Shift+Tab (seed ${FUZZ_SEED})`, () => {
+		const item = fc.constantFrom('ok', 'ok', 'ok', 'disabled', 'hidden', 'inert', 'negative');
+		fc.assert(
+			fc.property(
+				fc.array(item, { minLength: 0, maxLength: 8 }),
+				fc.array(fc.boolean(), { minLength: 1, maxLength: 40 }),
+				fc.boolean(),
+				(kinds, presses, startOnContainer) => {
+					const attr = { ok: '', disabled: 'disabled', hidden: 'hidden', inert: 'inert', negative: 'tabindex="-1"' };
+					const buttons = kinds.map((k, i) => `<button id="b${i}" ${attr[k]}>${i}</button>`).join('');
+					build(`<button id="pre">p</button><div id="box" tabindex="-1">${buttons}</div><button id="post">p</button>`);
+					const box = q('#box');
+					const ok = kinds.map((k, i) => (k === 'ok' ? i : -1)).filter((i) => i >= 0);
+					if (startOnContainer) box.focus();
+					else if (ok.length) q(`#b${ok[0]}`).focus();
+					else box.focus();
+					for (const shift of presses) {
+						const event = tabEvent(shift);
+						trapTab(event, box);
+						if (!event.defaultPrevented) {
+							// The browser's own step: the next enabled button in document order.
+							const order = [q('#pre'), ...ok.map((i) => q(`#b${i}`)), q('#post')];
+							const at = order.indexOf(document.activeElement as HTMLElement);
+							const next = order[at + (shift ? -1 : 1)];
+							next?.focus();
+						}
+						expect(box.contains(document.activeElement)).toBe(true);
+						if (!ok.length) expect(document.activeElement).toBe(box);
+					}
+				}
+			),
+			{ seed: FUZZ_SEED, numRuns: 200 }
+		);
+	});
+});

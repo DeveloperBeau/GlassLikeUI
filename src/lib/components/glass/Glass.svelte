@@ -151,17 +151,52 @@
 		mix-blend-mode: overlay;
 	}
 
-	/* A circular surface centres its content; a square box would not. */
-	.glass-surface[data-glass-shape='circle'] .glass-content {
+	.glass-content {
+		position: relative;
+		z-index: 2;
+		height: 100%;
+	}
+
+	/* Control shapes centre their content on both axes. The surface does the
+	   centring rather than a percentage height on .glass-content: WebKit
+	   resolves that percentage against the aspect-ratio box without removing
+	   the padding, so the content overflowed and a circle label sat one
+	   padding-width below centre. :where keeps callers able to override. */
+	:where(.glass-surface[data-glass-shape='capsule']),
+	:where(.glass-surface[data-glass-shape='circle']) {
 		display: flex;
 		align-items: center;
 		justify-content: center;
 	}
 
-	.glass-content {
-		position: relative;
-		z-index: 2;
-		height: 100%;
+	:where(.glass-surface[data-glass-shape='capsule']) > .glass-content,
+	:where(.glass-surface[data-glass-shape='circle']) > .glass-content {
+		height: auto;
+		min-width: 0;
+		max-width: 100%;
+		text-align: center;
+	}
+
+	:where(.glass-surface[data-glass-shape='circle']) > .glass-content {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+	}
+
+	/* A rect surface holding one text-level child (see GLASS_LONE_LABEL_ELEMENTS)
+	   centres it the same way. The :has() guard keeps panels, cards and stacks,
+	   whose child is a div or several children, laid out exactly as before. */
+	:where(.glass-surface:has(> .glass-content > :global(:where(span, label, strong, b, em, small, svg, img):only-child))) {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+	}
+
+	:where(.glass-surface:has(> .glass-content > :global(:where(span, label, strong, b, em, small, svg, img):only-child))) > .glass-content {
+		height: auto;
+		min-width: 0;
+		max-width: 100%;
+		text-align: center;
 	}
 
 	.glass-surface.has-shadow {

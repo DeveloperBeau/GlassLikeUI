@@ -52,12 +52,11 @@ describe('styles driven by runtime attributes', () => {
 
 	// Deletion guards: the rules above can only be "not dead" if they exist.
 	describe('the rules themselves', () => {
-		it('ListRow translates by --swipe-x and animates each settled state', () => {
+		it('ListRow translates by --swipe-x and animates settled states, not drags', () => {
 			const { css } = compileComponent('ListRow.svelte');
 			expect(css).toContain('--swipe-x');
-			for (const state of ['closed', 'open', 'fullSwipe']) {
-				expect(css).toContain(`[data-swipe-state='${state}']`);
-			}
+			expect(css).toContain('[data-swipe-state]');
+			expect(css).toContain(':not([data-swipe-dragging])');
 		});
 
 		it('ScrollView offsets content by --refresh-pull and spins while refreshing', () => {
@@ -91,10 +90,8 @@ describe('styles driven by runtime attributes', () => {
 	// survives inside the "(unused)" comment.
 	describe('the guard itself', () => {
 		it('fails when :global is dropped from a runtime attribute selector', () => {
-			const source = listRowSource.replace(
-				/:global\(\[data-swipe-state='(\w+)'\]\)/g,
-				"[data-swipe-state='$1']"
-			);
+			const source = listRowSource.replace(/:global\(\[(data-swipe-[a-z]+)\]\)/g, '[$1]');
+			expect(source).not.toBe(listRowSource);
 			const result = compile(source, { filename: 'ListRow.svelte', css: 'external' });
 
 			const unused = result.warnings.filter((w) => w.code === 'css_unused_selector');

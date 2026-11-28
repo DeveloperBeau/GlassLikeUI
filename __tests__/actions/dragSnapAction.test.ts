@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { dragSnap } from '../../src/lib/actions/dragSnap';
+import { dragSnap, SHEET_TRANSITION } from '../../src/lib/actions/dragSnap';
 
 function makeNode(): HTMLElement {
 	const el = document.createElement('div');
@@ -61,7 +61,7 @@ describe('dragSnap action behaviour', () => {
 		it('uses a spring transition for the entry animation', async () => {
 			dragSnap(node, { detents: DETENTS, target, initial: 0 });
 			await new Promise((r) => requestAnimationFrame(r));
-			expect(target.style.transition).toBe('transform 0.4s cubic-bezier(0.32, 0.72, 0, 1)');
+			expect(target.style.transition).toBe(SHEET_TRANSITION);
 		});
 
 		it('clamps an out-of-range initial index', async () => {
@@ -349,7 +349,7 @@ describe('dragSnap action behaviour', () => {
 			dragSnap(node, { detents: DETENTS, target, initial: 0 });
 			firePointer(node, 'pointerdown', { clientY: 500 });
 			firePointer(node, 'pointerup', { clientY: 250 });
-			expect(target.style.transition).toBe('transform 0.4s cubic-bezier(0.32, 0.72, 0, 1)');
+			expect(target.style.transition).toBe(SHEET_TRANSITION);
 			expect(sheetY(target)).toBeCloseTo(50, 5);
 		});
 
@@ -495,7 +495,7 @@ describe('dragSnap action behaviour', () => {
 			firePointer(node, 'pointerdown', { clientY: 500 });
 			firePointer(node, 'pointermove', { clientY: 300 });
 			firePointer(node, 'pointercancel', {});
-			expect(target.style.transition).toBe('transform 0.4s cubic-bezier(0.32, 0.72, 0, 1)');
+			expect(target.style.transition).toBe(SHEET_TRANSITION);
 		});
 
 		it('does not fire onSnap, because nothing was chosen', () => {
@@ -543,7 +543,7 @@ describe('dragSnap action behaviour', () => {
 			const handle = dragSnap(node, { detents: DETENTS, target, initial: 0 });
 			target.style.transition = 'none';
 			handle.update({ detents: DETENTS, target, initial: 2 });
-			expect(target.style.transition).toBe('transform 0.4s cubic-bezier(0.32, 0.72, 0, 1)');
+			expect(target.style.transition).toBe(SHEET_TRANSITION);
 		});
 
 		it('keeps the current index when the new options omit initial', () => {
