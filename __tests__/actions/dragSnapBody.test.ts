@@ -411,3 +411,78 @@ describe('dragSnap reduced motion', () => {
 		expect(f.sheet.style.transition).toBe('none');
 	});
 });
+
+describe('dragSnap body candidate horizontal travel', () => {
+	it('rejects a press that moves mostly sideways, and never captures or moves the sheet', () => {
+		const f = mount();
+		fire(f.body, 'pointerdown', { x: 200, y: 500 });
+		fire(f.body, 'pointermove', { x: 260, y: 520 });
+		// The gesture is given back for good, so a later downward move does not start it.
+		fire(f.body, 'pointermove', { x: 260, y: 600 });
+		expect(f.capture).not.toHaveBeenCalled();
+		expect(y(f.sheet)).toBe('50vh');
+	});
+
+	it('starts when the move is down 30 with only 5px of sideways drift', () => {
+		const f = mount();
+		fire(f.body, 'pointerdown', { x: 200, y: 500 });
+		fire(f.body, 'pointermove', { x: 205, y: 530 });
+		expect(f.capture).toHaveBeenCalledTimes(1);
+		fire(f.body, 'pointermove', { x: 205, y: 630 });
+		expect(y(f.sheet)).toBe('60vh');
+	});
+
+	it('starts at down 30 and sideways 29', () => {
+		const f = mount();
+		fire(f.body, 'pointerdown', { x: 200, y: 500 });
+		fire(f.body, 'pointermove', { x: 229, y: 530 });
+		expect(f.capture).toHaveBeenCalledTimes(1);
+	});
+
+	it('rejects at down 30 and sideways 31', () => {
+		const f = mount();
+		fire(f.body, 'pointerdown', { x: 200, y: 500 });
+		fire(f.body, 'pointermove', { x: 231, y: 530 });
+		expect(f.capture).not.toHaveBeenCalled();
+		expect(y(f.sheet)).toBe('50vh');
+	});
+});
+
+describe('dragSnap body candidate hand-off', () => {
+	it('does not report the starting move as a drag, then measures from it', () => {
+		const onDrag = vi.fn();
+		const f = mount({ onDrag });
+		fire(f.body, 'pointerdown', { y: 500 });
+		fire(f.body, 'pointermove', { y: 510 });
+		expect(f.capture).toHaveBeenCalledTimes(1);
+		expect(onDrag).not.toHaveBeenCalled();
+		fire(f.body, 'pointermove', { y: 610 });
+		expect(onDrag).toHaveBeenCalledTimes(1);
+		expect(onDrag.mock.calls[0]![0]).toBe(100);
+		expect(onDrag.mock.calls[0]![1]).toBeCloseTo(0.4, 10);
+	});
+});
+
+describe('dragSnap body candidate and other pointers', () => {
+	it('keeps an armed candidate when another pointer lifts', () => {
+		const f = mount();
+		fire(f.body, 'pointerdown', { y: 500, id: 1 });
+		fire(f.body, 'pointerup', { y: 500, id: 2 });
+		fire(f.body, 'pointermove', { y: 510, id: 1 });
+		expect(f.capture).toHaveBeenCalledTimes(1);
+		expect(f.capture).toHaveBeenCalledWith(1);
+		fire(f.body, 'pointermove', { y: 610, id: 1 });
+		expect(y(f.sheet)).toBe('60vh');
+	});
+
+	it('keeps an armed candidate when another pointer is cancelled', () => {
+		const f = mount();
+		fire(f.body, 'pointerdown', { y: 500, id: 1 });
+		fire(f.body, 'pointercancel', { y: 500, id: 2 });
+		fire(f.body, 'pointermove', { y: 510, id: 1 });
+		expect(f.capture).toHaveBeenCalledTimes(1);
+		expect(f.capture).toHaveBeenCalledWith(1);
+		fire(f.body, 'pointermove', { y: 610, id: 1 });
+		expect(y(f.sheet)).toBe('60vh');
+	});
+});
