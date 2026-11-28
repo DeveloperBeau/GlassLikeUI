@@ -33,6 +33,8 @@
   the `inert` attributes it added. `trapTab` keeps Tab and Shift+Tab inside a
   modal container. With it come `nextFocusTarget`, `isTabbable`,
   `FOCUSABLE_SELECTOR` and `TabDirection`.
+- `--glass-backdrop-blur`, the blur behind the `Sheet` backdrop. It defaults
+  to `4px` and is `0px` under reduced transparency.
 
 ### Changed
 
@@ -74,6 +76,13 @@
   had already made inert are left alone, and only the attributes the sheet
   added are removed when it closes or unmounts. Tab and Shift+Tab also wrap
   inside the sheet, and focus still returns to the opener on close.
+- `Sheet` ignored `prefers-reduced-transparency`. It blurred with
+  `--glass-blur-nav`, which was never cleared, the backdrop hardcoded
+  `blur(4px)`, and `--glass-sheet-bg` stayed translucent. Under the media query
+  and under `data-reduced-transparency="true"`, `--glass-blur-nav` is `0px`,
+  the backdrop blur is `0px`, and `--glass-sheet-bg` is `rgba(28, 28, 30, 0.98)`
+  in the dark theme and `rgba(255, 255, 255, 0.98)` in the light theme. `Menu`
+  shares those two tokens and goes opaque with them.
 
 ## 1.6.1
 

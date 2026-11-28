@@ -255,8 +255,8 @@
 		position: fixed;
 		inset: 0;
 		background: rgba(0, 0, 0, 0.4);
-		backdrop-filter: blur(4px);
-		-webkit-backdrop-filter: blur(4px);
+		backdrop-filter: blur(var(--glass-backdrop-blur, 4px));
+		-webkit-backdrop-filter: blur(var(--glass-backdrop-blur, 4px));
 		z-index: 1000;
 		opacity: 0;
 		visibility: hidden;

@@ -273,6 +273,10 @@ restored exactly when it closes. Ancestors are never made inert, and anything
 you had already made inert stays inert. Tab and Shift+Tab wrap inside the
 sheet, and focus returns to the element that opened it.
 
+Under reduced transparency, `Sheet` turns its blur off, including the backdrop
+blur (`--glass-backdrop-blur`), and its background becomes near opaque
+(`--glass-sheet-bg` at 0.98 alpha in both themes). `Menu` goes opaque with it.
+
 ## Theming
 
 All design tokens are CSS custom properties. Toggle dark / light with
