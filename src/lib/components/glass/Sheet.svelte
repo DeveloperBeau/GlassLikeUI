@@ -11,6 +11,8 @@
 		type SheetDetentName
 	} from '../../actions/dragSnap';
 	import { startSheetExit, type SheetExit } from '../../actions/sheetExit';
+	import { inertSiblings } from '../../actions/inertSiblings';
+	import { trapTab } from '../../actions/focusTrap';
 
 	/** The parts of the sheet a drag may start from: the handle and the header. */
 	const DRAG_REGIONS = '.sheet-handle-container, .sheet-header';
@@ -63,6 +65,7 @@
 	let mounted = $state(false);
 	let exit: SheetExit | null = null;
 	let opener: Element | null = null;
+	let releaseInert: (() => void) | null = null;
 
 	const present = $derived(isOpen || mounted);
 	const sheetState = $derived(isOpen ? 'open' : 'closing');
@@ -90,6 +93,9 @@
 	function finishExit() {
 		exit = null;
 		mounted = false;
+		// The opener sits behind the sheet, so it cannot take focus until the page
+		// is no longer inert.
+		releaseInert?.();
 		if (opener instanceof HTMLElement && opener.isConnected) opener.focus({ preventScroll: true });
 		opener = null;
 	}
@@ -109,6 +115,8 @@
 		if (!isOpen) return;
 		if (e.key === 'Escape') {
 			close();
+		} else if (e.key === 'Tab' && sheetEl) {
+			trapTab(e, sheetEl);
 		}
 	}
 
@@ -149,6 +157,18 @@
 		opener = document.activeElement;
 		// Leave focus alone if something inside (an autofocus field) already has it.
 		if (!sheetEl.contains(opener)) sheetEl.focus({ preventScroll: true });
+	});
+
+	// The page behind a modal dialog is inert for as long as the sheet is on screen.
+	// Declared after the focus effect so the opener is recorded before it goes inert.
+	$effect(() => {
+		if (!sheetEl) return;
+		const release = inertSiblings(sheetEl);
+		releaseInert = release;
+		return () => {
+			release();
+			if (releaseInert === release) releaseInert = null;
+		};
 	});
 
 	$effect(() => {

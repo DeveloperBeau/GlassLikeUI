@@ -6,3 +6,5 @@ export * from './a11ySync';
 export * from './deviceMotion';
 export * from './swipeActions';
 export * from './refreshable';
+export * from './inertSiblings';
+export * from './focusTrap';

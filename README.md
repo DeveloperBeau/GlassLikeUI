@@ -267,6 +267,12 @@ Cross-browser fallback attributes (flip at `:root`):
 
 Call `syncAccessibilityPreferences()` to manage these automatically.
 
+`Sheet` is a modal dialog. While it is open or sliding out, the siblings of the
+sheet and of each ancestor up to `body` get the `inert` attribute, and are
+restored exactly when it closes. Ancestors are never made inert, and anything
+you had already made inert stays inert. Tab and Shift+Tab wrap inside the
+sheet, and focus returns to the element that opened it.
+
 ## Theming
 
 All design tokens are CSS custom properties. Toggle dark / light with

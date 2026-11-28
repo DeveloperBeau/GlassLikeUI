@@ -28,6 +28,11 @@
   `revealedWidth` is exported alongside.
 - `GLASS_LONE_LABEL_ELEMENTS`, the list of elements that make a `rect` Glass
   centre its single child.
+- `inertSiblings` makes the siblings of a modal surface, and of each of its
+  ancestors up to `body`, inert, and returns a function that removes exactly
+  the `inert` attributes it added. `trapTab` keeps Tab and Shift+Tab inside a
+  modal container. With it come `nextFocusTarget`, `isTabbable`,
+  `FOCUSABLE_SELECTOR` and `TabDirection`.
 
 ### Changed
 
@@ -62,6 +67,13 @@
   `prefers-reduced-motion` and `data-reduced-motion`.
 - A `Sheet` with `showHandle={false}` never appeared, because the action that
   moves it into place hung off the handle.
+- A `Sheet` is a modal dialog, but the page behind it stayed reachable. While
+  the sheet is open or sliding out, the siblings of the sheet and of each of
+  its ancestors up to `body` are now `inert`. Ancestors are never made inert,
+  so a sheet mounted inside page content stays interactive. Elements the host
+  had already made inert are left alone, and only the attributes the sheet
+  added are removed when it closes or unmounts. Tab and Shift+Tab also wrap
+  inside the sheet, and focus still returns to the opener on close.
 
 ## 1.6.1
 
