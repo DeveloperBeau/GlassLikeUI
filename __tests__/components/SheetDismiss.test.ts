@@ -526,13 +526,17 @@ describe('drag to dismiss', () => {
 			expect(sheetY(container)).toBe('50vh');
 		});
 
-		it('never starts from the content, even on a button inside it', async () => {
+		it('starts from the content once pulled down past the slop, but never from a button in it', async () => {
 			const { container, onClose } = open();
 			await settleEntry();
-			await drag(container.querySelector('.sheet-content')!, 500, 900);
-			await drag(container.querySelector('.content')!, 500, 900);
+			const content = container.querySelector('.content')!;
+			const button = document.createElement('button');
+			content.appendChild(button);
+			await drag(button, 500, 900, { steps: 10 });
 			expect(onClose).not.toHaveBeenCalled();
 			expect(sheetY(container)).toBe('50vh');
+			await drag(content, 500, 900, { steps: 10 });
+			expect(onClose).toHaveBeenCalledTimes(1);
 		});
 
 		it('does nothing when the sheet is not draggable', async () => {
