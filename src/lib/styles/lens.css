@@ -55,6 +55,47 @@
 	height: 100%;
 }
 
+/* Control shapes centre their content on both axes. The surface does the
+ * centring rather than a percentage height on .glass-content: WebKit
+ * resolves that percentage against the aspect-ratio box without removing the
+ * padding, so a circle label sat one padding-width below centre. Kept in step
+ * with the scoped rules in Glass.svelte. */
+:where(.glass-surface[data-glass-shape='capsule']),
+:where(.glass-surface[data-glass-shape='circle']) {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+}
+
+:where(.glass-surface[data-glass-shape='capsule']) > .glass-content,
+:where(.glass-surface[data-glass-shape='circle']) > .glass-content {
+	height: auto;
+	min-width: 0;
+	max-width: 100%;
+	text-align: center;
+}
+
+:where(.glass-surface[data-glass-shape='circle']) > .glass-content {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+}
+
+/* A surface holding one text-level child (GLASS_LONE_LABEL_ELEMENTS) centres
+ * it too. Panels, cards and stacks are untouched. */
+:where(.glass-surface:has(> .glass-content > :where(span, label, strong, b, em, small, svg, img):only-child)) {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+}
+
+:where(.glass-surface:has(> .glass-content > :where(span, label, strong, b, em, small, svg, img):only-child)) > .glass-content {
+	height: auto;
+	min-width: 0;
+	max-width: 100%;
+	text-align: center;
+}
+
 .glass-content > :where(h1, h2, h3, h4, h5, h6, p, span, label, a, button) {
 	font-family: var(--font-system);
 }

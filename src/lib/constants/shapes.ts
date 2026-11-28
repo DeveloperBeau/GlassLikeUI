@@ -14,6 +14,23 @@ export type GlassShape = (typeof GLASS_SHAPES)[number];
 
 export const DEFAULT_GLASS_SHAPE: GlassShape = 'rect';
 
+/**
+ * Elements that count as a lone text-level label. A `rect` Glass whose only
+ * child is one of these is centred like a capsule or circle, while a panel
+ * holding a div, a stack or several children keeps its normal flow. The CSS in
+ * Glass.svelte and lens.css spells this list out, and a test keeps them equal.
+ */
+export const GLASS_LONE_LABEL_ELEMENTS = [
+	'span',
+	'label',
+	'strong',
+	'b',
+	'em',
+	'small',
+	'svg',
+	'img'
+] as const;
+
 export interface GlassShapeStyle {
 	/** CSS border-radius value. */
 	radius: string;
