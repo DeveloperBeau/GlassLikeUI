@@ -125,8 +125,7 @@ export function chooseNextIndex(
 export function nearestDetentIndex(fraction: number, detents: number[]): number {
 	let bestIndex = 0;
 	let bestDistance = Infinity;
-	for (let i = 0; i < detents.length; i++) {
-		const value = detents[i];
+	for (const [i, value] of detents.entries()) {
 		if (value === undefined) continue;
 		const d = Math.abs(value - fraction);
 		if (d < bestDistance) {
@@ -169,15 +168,13 @@ export function computeVelocity(samples: PointerSample[]): number {
 }
 
 export function findScrollableAncestor(el: Element | null, stopAt: Element): HTMLElement | null {
-	let node: Element | null = el;
-	while (node && node !== stopAt) {
+	for (let node: Element | null = el; node && node !== stopAt; node = node.parentElement) {
 		if (node instanceof HTMLElement) {
 			const overflowY = getComputedStyle(node).overflowY;
 			if ((overflowY === 'auto' || overflowY === 'scroll') && node.scrollHeight > node.clientHeight) {
 				return node;
 			}
 		}
-		node = node.parentElement;
 	}
 	return null;
 }
