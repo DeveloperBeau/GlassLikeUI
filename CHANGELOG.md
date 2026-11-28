@@ -42,6 +42,11 @@
 
 ### Changed
 
+- Relicensed from the GNU General Public License v3.0 or later
+  (`GPL-3.0-or-later`) to the Mozilla Public License 2.0 (`MPL-2.0`).
+  `LICENSE`, `package.json`, `package-lock.json`, and `README.md` updated
+  accordingly. Copies obtained under previous GPL releases remain
+  GPL-licensed.
 - `Sheet`'s back control is now an icon-only X close button at the trailing
   side of the header, with the title centred. It keeps the `sheet-close-btn`
   class, `aria-label="Close"`, and its condition (a `title` is set).

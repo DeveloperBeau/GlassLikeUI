@@ -2,7 +2,7 @@
 	"name": "glasslikeui",
 	"version": "1.6.1",
 	"description": "Svelte component library with frosted glass materials",
-	"license": "GPL-3.0-or-later",
+	"license": "MPL-2.0",
 	"type": "module",
 	"svelte": "./dist/index.js",
 	"types": "./dist/index.d.ts",
