@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- Relicensed from the GNU General Public License v3.0 or later
+  (`GPL-3.0-or-later`) to the Mozilla Public License 2.0 (`MPL-2.0`).
+  `LICENSE`, `package.json`, `package-lock.json`, and `README.md` updated
+  accordingly. Copies obtained under previous GPL releases remain
+  GPL-licensed.
+
 ## 1.6.1
 
 ### Fixed
