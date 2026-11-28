@@ -252,36 +252,45 @@ describe('trapTab', () => {
 
 	it(`never lets focus leave over a seeded random walk of Tab and Shift+Tab (seed ${FUZZ_SEED})`, () => {
 		const item = fc.constantFrom('ok', 'ok', 'ok', 'disabled', 'hidden', 'inert', 'negative');
+		// trapTab costs about a millisecond per press in jsdom: it queries every focusable
+		// and checks each one's styles on every press, so cost scales with the walk. 40 runs
+		// (about 235 presses) reach every class of press: empty trap, both wraps, pull in from
+		// the container and from either side, and pass-through. Mutation testing shows they
+		// kill every focusTrap mutant the 200 run walk did, and the planted focus bugs fail it.
 		fc.assert(
 			fc.property(
 				fc.array(item, { minLength: 0, maxLength: 8 }),
 				fc.array(fc.boolean(), { minLength: 1, maxLength: 40 }),
-				fc.boolean(),
-				(kinds, presses, startOnContainer) => {
+				fc.constantFrom('container', 'first', 'before', 'after'),
+				(kinds, presses, start) => {
 					const attr = { ok: '', disabled: 'disabled', hidden: 'hidden', inert: 'inert', negative: 'tabindex="-1"' };
 					const buttons = kinds.map((k, i) => `<button id="b${i}" ${attr[k]}>${i}</button>`).join('');
 					build(`<button id="pre">p</button><div id="box" tabindex="-1">${buttons}</div><button id="post">p</button>`);
 					const box = q('#box');
-					const ok = kinds.map((k, i) => (k === 'ok' ? i : -1)).filter((i) => i >= 0);
-					if (startOnContainer) box.focus();
-					else if (ok.length) q(`#b${ok[0]}`).focus();
-					else box.focus();
+					const inside = Array.from(box.children) as HTMLElement[];
+					const ok = inside.filter((_, i) => kinds[i] === 'ok');
+					const startOn = { container: box, first: ok[0] ?? box, before: q('#pre'), after: q('#post') }[start];
+					startOn.focus();
+					// Where focus should be, as an index into ok (-1: not on a tabbable button).
+					let at = startOn === ok[0] ? 0 : -1;
+					// The browser's own step is the next enabled button in document order.
+					const order = [q('#pre'), ...ok, q('#post')];
 					for (const shift of presses) {
 						const event = tabEvent(shift);
 						trapTab(event, box);
 						if (!event.defaultPrevented) {
-							// The browser's own step: the next enabled button in document order.
-							const order = [q('#pre'), ...ok.map((i) => q(`#b${i}`)), q('#post')];
-							const at = order.indexOf(document.activeElement as HTMLElement);
-							const next = order[at + (shift ? -1 : 1)];
-							next?.focus();
+							const now = order.indexOf(document.activeElement as HTMLElement);
+							order[now + (shift ? -1 : 1)]?.focus();
 						}
+						// Tab wraps from the last to the first, Shift+Tab from the first to the last,
+						// and either key from the container or outside lands on the matching end.
+						at = shift ? (at <= 0 ? ok.length - 1 : at - 1) : (at + 1) % ok.length;
 						expect(box.contains(document.activeElement)).toBe(true);
-						if (!ok.length) expect(document.activeElement).toBe(box);
+						expect(document.activeElement).toBe(ok.length ? ok[at] : box);
 					}
 				}
 			),
-			{ seed: FUZZ_SEED, numRuns: 200 }
+			{ seed: FUZZ_SEED, numRuns: 40 }
 		);
 	});
 });
