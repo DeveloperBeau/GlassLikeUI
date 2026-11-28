@@ -93,7 +93,9 @@ describe('prefersReducedMotion', () => {
 	describe('browserMotionEnvironment', () => {
 		afterEach(() => {
 			vi.unstubAllGlobals();
-			document.documentElement.removeAttribute('data-reduced-motion');
+			if (typeof document !== 'undefined') {
+				document.documentElement.removeAttribute('data-reduced-motion');
+			}
 		});
 
 		it('reads the real document root', () => {
@@ -115,6 +117,28 @@ describe('prefersReducedMotion', () => {
 
 		it('has no matchMedia when the browser lacks it', () => {
 			expect(browserMotionEnvironment().matchMedia).toBeUndefined();
+		});
+
+		it('has no matchMedia and no root when there is no window and no document', () => {
+			vi.stubGlobal('window', undefined);
+			vi.stubGlobal('document', undefined);
+			const e = browserMotionEnvironment();
+			expect(e.matchMedia).toBeUndefined();
+			expect(e.root).toBeUndefined();
+			expect(prefersReducedMotion(e)).toBe(false);
+		});
+
+		it('is safe with a window but no document', () => {
+			vi.stubGlobal('document', undefined);
+			expect(browserMotionEnvironment().root).toBeUndefined();
+		});
+
+		it('is safe with a document but no window', () => {
+			const root = document.documentElement;
+			vi.stubGlobal('window', undefined);
+			const e = browserMotionEnvironment();
+			expect(e.matchMedia).toBeUndefined();
+			expect(e.root).toBe(root);
 		});
 	});
 });
