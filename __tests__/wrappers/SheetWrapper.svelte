@@ -10,6 +10,7 @@
 		initialDetent?: SheetDetentName;
 		showHandle?: boolean;
 		draggable?: boolean;
+		interactiveDismissDisabled?: boolean;
 		onClose?: () => void;
 		onDetentChange?: (name: SheetDetentName) => void;
 		class?: string;
@@ -23,6 +24,7 @@
 		initialDetent = 'medium',
 		showHandle = true,
 		draggable = true,
+		interactiveDismissDisabled = false,
 		onClose,
 		onDetentChange,
 		class: className = ''
@@ -41,6 +43,7 @@
 	{initialDetent}
 	{showHandle}
 	{draggable}
+	{interactiveDismissDisabled}
 	{...rest}
 	class={className}
 >

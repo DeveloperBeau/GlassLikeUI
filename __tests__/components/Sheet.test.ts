@@ -1,6 +1,7 @@
-import { describe, it, expect, vi, afterEach } from 'vitest';
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/svelte';
 import SheetWrapper from '../wrappers/SheetWrapper.svelte';
+import { SHEET_EXIT_FALLBACK_MS } from '../../src/lib/actions/sheetExit';
 
 describe('Sheet', () => {
 	describe('Rendering', () => {
@@ -99,7 +100,13 @@ describe('Sheet', () => {
 	});
 
 	describe('Dismissal', () => {
+		// Closing now animates out: the sheet stays mounted until its exit ends.
+		beforeEach(() => {
+			vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
+		});
+
 		afterEach(() => {
+			vi.useRealTimers();
 			document.body.style.overflow = '';
 		});
 
@@ -110,6 +117,9 @@ describe('Sheet', () => {
 			await fireEvent.keyDown(window, { key: 'Escape' });
 
 			expect(onClose).toHaveBeenCalledTimes(1);
+			// Still in the DOM while it slides out, then gone.
+			expect(container.querySelector('.sheet-container')).toHaveAttribute('data-sheet-state', 'closing');
+			await vi.advanceTimersByTimeAsync(SHEET_EXIT_FALLBACK_MS);
 			expect(container.querySelector('.sheet-container')).toBeNull();
 		});
 
@@ -166,6 +176,7 @@ describe('Sheet', () => {
 		it('does not require an onClose handler', async () => {
 			const { container } = render(SheetWrapper, { props: { isOpen: true } });
 			await fireEvent.keyDown(window, { key: 'Escape' });
+			await vi.advanceTimersByTimeAsync(SHEET_EXIT_FALLBACK_MS);
 			expect(container.querySelector('.sheet-container')).toBeNull();
 		});
 
@@ -178,7 +189,12 @@ describe('Sheet', () => {
 	});
 
 	describe('Body scroll lock', () => {
+		beforeEach(() => {
+			vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
+		});
+
 		afterEach(() => {
+			vi.useRealTimers();
 			document.body.style.overflow = '';
 		});
 
@@ -192,12 +208,15 @@ describe('Sheet', () => {
 			expect(document.body.style.overflow).toBe('');
 		});
 
-		it('restores body scrolling when dismissed', async () => {
+		// The page stays locked while the sheet is still on screen, sliding out.
+		it('restores body scrolling once the dismissal has finished', async () => {
 			render(SheetWrapper, { props: { isOpen: true } });
 			expect(document.body.style.overflow).toBe('hidden');
 
 			await fireEvent.keyDown(window, { key: 'Escape' });
+			expect(document.body.style.overflow).toBe('hidden');
 
+			await vi.advanceTimersByTimeAsync(SHEET_EXIT_FALLBACK_MS);
 			expect(document.body.style.overflow).toBe('');
 		});
 

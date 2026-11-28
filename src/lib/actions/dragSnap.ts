@@ -3,7 +3,9 @@
  *
  * Attaches pointer handlers to a handle element and drags a target surface
  * between a set of named detent positions. Velocity-based snap on release,
- * rubber-band feel when dragged past bounds.
+ * rubber-band feel when dragged past bounds. When `onDismiss` is given, pulling
+ * the surface below its smallest detent tracks the finger one to one, and a long
+ * enough pull (or a downward flick) dismisses it instead of snapping back.
  *
  * Usage:
  *   <div use:dragSnap={{
@@ -33,6 +35,37 @@ export interface DragSnapOptions {
 	respectScroll?: boolean;
 	/** Disable the gesture. */
 	disabled?: boolean;
+	/**
+	 * Called when a release dismisses the surface (see `shouldDismiss`). The
+	 * surface has already been sent down and out by then. When absent, dragging
+	 * below the smallest detent rubber-bands and snaps back, exactly as before.
+	 */
+	onDismiss?: () => void;
+	/**
+	 * Decides whether a pointer press may start a drag. Receives the pointerdown
+	 * event. Omit to allow every press on the node.
+	 */
+	canStart?: (event: PointerEvent) => boolean;
+}
+
+/**
+ * The inline transition written for every animated move. It reads the
+ * reduced-motion aware token, so `prefers-reduced-motion` and
+ * `data-reduced-motion` (which set it to 0s) switch the animation off.
+ */
+export const SHEET_TRANSITION =
+	'transform var(--transition-spring, 0.4s cubic-bezier(0.32, 0.72, 0, 1))';
+
+/**
+ * Share of the smallest detent's height that the sheet must be pulled below it,
+ * on release, to count as a dismissal. 0.3 means a sheet at a 50% detent
+ * dismisses once dragged below 35% of the viewport.
+ */
+export const SHEET_DISMISS_FRACTION = 0.3;
+
+/** The `--sheet-y` value for a visible fraction of the viewport (1 = fully open). */
+export function sheetYForFraction(fraction: number): string {
+	return `${(1 - fraction) * 100}vh`;
 }
 
 export interface PointerSample {
@@ -55,16 +88,14 @@ export function dragSnap(node: HTMLElement, initialOptions: DragSnapOptions) {
 	function applyFraction(fraction: number, animate: boolean) {
 		// target() falls back to `node`, so there is always an element.
 		const el = target();
-		el.style.transition = animate
-			? 'transform 0.4s cubic-bezier(0.32, 0.72, 0, 1)'
-			: 'none';
-		const offset = (1 - fraction) * 100;
-		el.style.setProperty('--sheet-y', `${offset}vh`);
+		el.style.transition = animate ? SHEET_TRANSITION : 'none';
+		el.style.setProperty('--sheet-y', sheetYForFraction(fraction));
 	}
 
 	function onPointerDown(event: PointerEvent) {
 		if (options.disabled) return;
 		if (event.button !== undefined && event.button !== 0) return;
+		if (options.canStart && !options.canStart(event)) return;
 
 		if (options.respectScroll !== false) {
 			const scrollable = findScrollableAncestor(event.target as Element | null, node);
@@ -91,11 +122,12 @@ export function dragSnap(node: HTMLElement, initialOptions: DragSnapOptions) {
 		const deltaY = event.clientY - startY;
 		const fractionDelta = -deltaY / viewportH;
 
-		const newFraction = applyRubberBand(
+		const newFraction = resolveDragFraction(
 			startFraction + fractionDelta,
 			Math.min(...options.detents),
 			Math.max(...options.detents),
-			options.rubberBand ?? 0.3
+			options.rubberBand ?? 0.3,
+			options.onDismiss !== undefined
 		);
 
 		applyFraction(newFraction, false);
@@ -110,11 +142,28 @@ export function dragSnap(node: HTMLElement, initialOptions: DragSnapOptions) {
 
 		const viewportH = window.innerHeight || 1;
 		const finalFraction = startFraction + -(event.clientY - startY) / viewportH;
+		const velocity = computeVelocity(samples);
+		const velocityThreshold = options.velocityThreshold ?? 500;
+
+		if (
+			options.onDismiss &&
+			shouldDismiss(finalFraction, Math.min(...options.detents), velocity, velocityThreshold)
+		) {
+			// Down and out, then hand over: the caller's close path takes it from here.
+			applyFraction(0, true);
+			try {
+				node.releasePointerCapture(event.pointerId);
+			} catch {
+				/* noop */
+			}
+			options.onDismiss();
+			return;
+		}
 
 		currentIndex = chooseNextIndex(
 			currentIndex,
-			computeVelocity(samples),
-			options.velocityThreshold ?? 500,
+			velocity,
+			velocityThreshold,
 			finalFraction,
 			options.detents
 		);
@@ -190,6 +239,52 @@ export function applyRubberBand(
 	if (fraction < minDetent) return minDetent - (minDetent - fraction) * rubber;
 	return fraction;
 }
+
+/** The fraction to render for a dragged position: rubber-banded past the detents, except that a dismissable sheet follows the finger one to one down to closed. */
+export function resolveDragFraction(
+	fraction: number,
+	minDetent: number,
+	maxDetent: number,
+	rubber: number,
+	canDismiss: boolean
+): number {
+	if (canDismiss && fraction < minDetent) return Math.max(fraction, 0);
+	return applyRubberBand(fraction, minDetent, maxDetent, rubber);
+}
+
+/** Whether a release dismisses the sheet: pulled more than SHEET_DISMISS_FRACTION of the smallest detent below it, or flicked down faster than the velocity threshold at or below it (`velocity` is px/s along y, positive downward). */
+export function shouldDismiss(
+	finalFraction: number,
+	minDetent: number,
+	velocity: number,
+	velocityThreshold: number
+): boolean {
+	if (!Number.isFinite(finalFraction) || !Number.isFinite(minDetent) || minDetent <= 0) {
+		return false;
+	}
+	const pulledPast = minDetent - finalFraction > minDetent * SHEET_DISMISS_FRACTION;
+	const flickedDown =
+		Number.isFinite(velocity) && velocity > velocityThreshold && finalFraction <= minDetent;
+	return pulledPast || flickedDown;
+}
+
+/** Whether a press at `target` may start a sheet drag: it sits in an element matching `regionSelector` inside `boundary`, with no button, link or field in between. */
+export function isDragStartAllowed(
+	target: Element | null,
+	boundary: Element,
+	regionSelector: string
+): boolean {
+	if (!target || !boundary.contains(target)) return false;
+	for (let node: Element | null = target; node && node !== boundary; node = node.parentElement) {
+		if (node.matches(DRAG_BLOCKER_SELECTOR)) return false;
+		if (node.matches(regionSelector)) return true;
+	}
+	return false;
+}
+
+/** Elements a press on which is meant for the element, never for a drag. */
+export const DRAG_BLOCKER_SELECTOR =
+	'button, a[href], input, select, textarea, summary, [role="button"], [role="link"], [role="menuitem"], [contenteditable]:not([contenteditable="false"])';
 
 /**
  * Pick the detent to settle on: a flick faster than the threshold moves one

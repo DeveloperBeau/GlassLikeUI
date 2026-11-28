@@ -1,14 +1,19 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import { fromAction } from 'svelte/attachments';
-	import { HStack, Spacer } from '../layout';
+	import { getIconPath } from '../../icons';
 	import {
 		dragSnap,
 		detentFractions,
+		isDragStartAllowed,
+		sheetYForFraction,
+		detentAt,
 		type SheetDetentName
 	} from '../../actions/dragSnap';
+	import { startSheetExit, type SheetExit } from '../../actions/sheetExit';
 
-	const isBrowser = typeof window !== 'undefined';
+	/** The parts of the sheet a drag may start from: the handle and the header. */
+	const DRAG_REGIONS = '.sheet-handle-container, .sheet-header';
 
 	interface Props {
 		isOpen?: boolean;
@@ -20,6 +25,12 @@
 		initialDetent?: SheetDetentName;
 		showHandle?: boolean;
 		draggable?: boolean;
+		/**
+		 * Turns off drag to dismiss, mirroring SwiftUI's interactiveDismissDisabled.
+		 * Dragging below the smallest detent then rubber-bands and snaps back. The
+		 * close button, Escape and the backdrop still close the sheet.
+		 */
+		interactiveDismissDisabled?: boolean;
 		class?: string;
 	}
 
@@ -33,8 +44,12 @@
 		initialDetent = 'medium',
 		showHandle = true,
 		draggable = true,
+		interactiveDismissDisabled = false,
 		class: className = ''
 	}: Props = $props();
+
+	const uid = $props.id();
+	const titleId = `${uid}-title`;
 
 	const fractions = $derived(detentFractions(detents));
 	const initialIndex = $derived(Math.max(0, detents.indexOf(initialDetent)));
@@ -42,17 +57,55 @@
 	let currentIndex = $derived(initialIndex);
 	let sheetEl = $state<HTMLElement | undefined>();
 
+	// The sheet stays in the DOM after isOpen turns false, for as long as its exit
+	// animation runs. `mounted` is set once it has been shown and cleared when the
+	// exit completes.
+	let mounted = $state(false);
+	let exit: SheetExit | null = null;
+	let opener: Element | null = null;
+
+	const present = $derived(isOpen || mounted);
+	const sheetState = $derived(isOpen ? 'open' : 'closing');
+
+	/** Slide the sheet away, then unmount. Safe to call more than once. */
+	function beginExit() {
+		if (exit) return;
+		if (!sheetEl) {
+			finishExit();
+			return;
+		}
+		let done = false;
+		const handle = startSheetExit({
+			element: sheetEl,
+			restoreY: sheetYForFraction(detentAt(fractions, currentIndex)),
+			onDone: () => {
+				done = true;
+				finishExit();
+			}
+		});
+		// Under reduced motion onDone has already run, so there is nothing to track.
+		if (!done) exit = handle;
+	}
+
+	function finishExit() {
+		exit = null;
+		mounted = false;
+		if (opener instanceof HTMLElement && opener.isConnected) opener.focus({ preventScroll: true });
+		opener = null;
+	}
+
 	function close() {
+		// A closed or already closing sheet ignores repeat requests, so onClose
+		// fires exactly once per close.
+		if (!isOpen || exit) return;
+		beginExit();
 		isOpen = false;
 		onClose?.();
-		if (isBrowser) {
-			document.body.style.overflow = '';
-		}
 	}
 
 	function handleKeydown(e: KeyboardEvent) {
 		// The window listener is always attached, so a closed sheet would
-		// otherwise fire onClose - and clear body overflow - on every Escape.
+		// otherwise fire onClose on every Escape.
 		if (!isOpen) return;
 		if (e.key === 'Escape') {
 			close();
@@ -71,22 +124,52 @@
 		if (name) onDetentChange?.(name);
 	}
 
+	function canStartDrag(event: PointerEvent): boolean {
+		if (exit || !sheetEl) return false;
+		return isDragStartAllowed(event.target as Element | null, sheetEl, DRAG_REGIONS);
+	}
+
+	// Follows isOpen: shows the sheet, cancels a pending exit when it is reopened
+	// mid-animation, and starts the exit when the parent clears isOpen itself.
 	$effect(() => {
 		if (isOpen) {
+			if (exit) {
+				exit.cancel();
+				exit = null;
+			}
+			mounted = true;
+		} else if (sheetEl && mounted) {
+			beginExit();
+		}
+	});
+
+	// Move focus into the dialog when it appears and give it back on close.
+	$effect(() => {
+		if (!sheetEl) return;
+		opener = document.activeElement;
+		// Leave focus alone if something inside (an autofocus field) already has it.
+		if (!sheetEl.contains(opener)) sheetEl.focus({ preventScroll: true });
+	});
+
+	$effect(() => {
+		if (present) {
 			document.body.style.overflow = 'hidden';
 		}
 		return () => {
 			document.body.style.overflow = '';
 		};
 	});
+
+	$effect(() => () => exit?.cancel());
 </script>
 
 <svelte:window onkeydown={handleKeydown} />
 
-{#if isOpen}
+{#if present}
 	<div
 		class="sheet-backdrop"
 		class:open={isOpen}
+		data-sheet-state={sheetState}
 		onclick={handleBackdropClick}
 		onkeydown={(e) => e.key === 'Escape' && close()}
 		role="presentation"
@@ -95,46 +178,48 @@
 			bind:this={sheetEl}
 			class="sheet-container {className}"
 			class:open={isOpen}
+			data-sheet-state={sheetState}
+			role="dialog"
+			aria-modal="true"
+			aria-labelledby={title ? titleId : undefined}
+			aria-label={title ? undefined : 'Sheet'}
+			tabindex="-1"
+			{@attach fromAction(dragSnap, () => ({
+				detents: fractions,
+				initial: currentIndex,
+				disabled: !draggable || (fractions.length < 2 && interactiveDismissDisabled),
+				canStart: canStartDrag,
+				onSnap: handleSnap,
+				...(interactiveDismissDisabled ? {} : { onDismiss: close })
+			}))}
 		>
 			{#if showHandle}
-				<div
-					class="sheet-handle-container"
-					{@attach fromAction(dragSnap, () => ({
-						target: sheetEl,
-						detents: fractions,
-						initial: currentIndex,
-						disabled: !draggable || fractions.length < 2,
-						onSnap: handleSnap
-					}))}
-				>
+				<div class="sheet-handle-container">
 					<div class="sheet-handle"></div>
 				</div>
 			{/if}
 
 			{#if title}
 				<header class="sheet-header">
-					<HStack alignment="center">
-						<button type="button" class="sheet-close-btn" onclick={close} aria-label="Close">
-							<svg
-								xmlns="http://www.w3.org/2000/svg"
-								width="20"
-								height="20"
-								viewBox="0 0 24 24"
-								fill="none"
-								stroke="currentColor"
-								stroke-width="2"
-								stroke-linecap="round"
-								stroke-linejoin="round"
-							>
-								<polyline points="15 18 9 12 15 6"></polyline>
-							</svg>
-							<span>Back</span>
-						</button>
-						<Spacer />
-						<h2 class="sheet-title">{title}</h2>
-						<Spacer />
-						<div class="sheet-spacer"></div>
-					</HStack>
+					<div class="sheet-spacer"></div>
+					<h2 class="sheet-title" id={titleId}>{title}</h2>
+					<button type="button" class="sheet-close-btn" onclick={close} aria-label="Close">
+						<svg
+							xmlns="http://www.w3.org/2000/svg"
+							width="16"
+							height="16"
+							viewBox="0 0 24 24"
+							fill="none"
+							stroke="currentColor"
+							stroke-width="2.5"
+							stroke-linecap="round"
+							stroke-linejoin="round"
+							aria-hidden="true"
+							focusable="false"
+						>
+							{@html getIconPath('xmark')}
+						</svg>
+					</button>
 				</header>
 			{/if}
 
@@ -155,12 +240,22 @@
 		z-index: 1000;
 		opacity: 0;
 		visibility: hidden;
-		transition: all 0.3s ease;
+		/* The fade runs in step with the sheet's slide, and stops with it under
+		   reduced motion. */
+		transition:
+			opacity var(--transition-spring, 0.4s cubic-bezier(0.32, 0.72, 0, 1)),
+			visibility var(--transition-spring, 0.4s cubic-bezier(0.32, 0.72, 0, 1));
 	}
 
 	.sheet-backdrop.open {
 		opacity: 1;
 		visibility: visible;
+	}
+
+	/* An exiting sheet ignores the pointer: no second close, no new drag. */
+	.sheet-backdrop[data-sheet-state='closing'],
+	.sheet-container[data-sheet-state='closing'] {
+		pointer-events: none;
 	}
 
 	.sheet-container {
@@ -179,13 +274,14 @@
 		display: flex;
 		flex-direction: column;
 		transform: translateY(var(--sheet-y));
-		transition: transform 0.4s cubic-bezier(0.32, 0.72, 0, 1);
+		transition: transform var(--transition-spring, 0.4s cubic-bezier(0.32, 0.72, 0, 1));
 		z-index: 1001;
 		border-top: 1px solid var(--glass-border);
 		box-shadow:
 			0 -8px 32px -8px var(--glass-shadow),
 			inset 0 1px 0 0 var(--glass-highlight);
 		touch-action: none;
+		outline: none;
 	}
 
 	.sheet-handle-container {
@@ -205,35 +301,42 @@
 		border-radius: 3px;
 	}
 
+	/* Title centred between an empty cell and the trailing close button, so the
+	   title stays centred whatever its length. The header is also a drag region. */
 	.sheet-header {
 		padding: 0 var(--spacing-md);
 		height: 56px;
 		border-bottom: 1px solid var(--glass-divider);
-		display: flex;
+		display: grid;
+		grid-template-columns: 36px minmax(0, 1fr) 36px;
 		align-items: center;
+		gap: var(--spacing-sm);
 	}
 
 	.sheet-close-btn {
-		display: flex;
+		display: inline-flex;
 		align-items: center;
-		gap: 4px;
-		background: none;
+		justify-content: center;
+		width: 32px;
+		height: 32px;
+		padding: 0;
 		border: none;
-		color: var(--color-accent);
-		font-size: 17px;
-		font-weight: 400;
+		border-radius: 50%;
+		/* currentColor, so the glyph and its tint follow the text colour even when
+		   the page defines no --color-text token. */
+		background: color-mix(in srgb, currentColor 10%, transparent);
+		color: var(--color-text-secondary, currentColor);
 		cursor: pointer;
-		padding: 8px 0;
-		transition: opacity var(--transition-fast);
-		font-family: var(--font-system);
+		transition: background var(--transition-fast), opacity var(--transition-fast);
 	}
 
 	.sheet-close-btn:hover {
-		opacity: 0.7;
+		background: color-mix(in srgb, currentColor 16%, transparent);
 	}
 
-	.sheet-close-btn svg {
-		margin-left: -6px;
+	.sheet-close-btn:focus-visible {
+		outline: 2px solid var(--color-accent);
+		outline-offset: 2px;
 	}
 
 	.sheet-title {
@@ -242,10 +345,11 @@
 		color: var(--color-text);
 		text-align: center;
 		font-family: var(--font-system);
+		margin: 0;
 	}
 
 	.sheet-spacer {
-		width: 80px;
+		width: 36px;
 	}
 
 	.sheet-content {
