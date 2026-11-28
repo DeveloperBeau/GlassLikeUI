@@ -1,4 +1,4 @@
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, afterEach, vi } from 'vitest';
 import fc from 'fast-check';
 import {
 	FOCUSABLE_SELECTOR,
@@ -62,6 +62,23 @@ describe('FOCUSABLE_SELECTOR', () => {
 			'<div><button></button><a href="#"></a><input><select></select><textarea></textarea><div tabindex="0"></div><p></p><span></span><a>no href</a></div>'
 		);
 		expect(root.querySelectorAll(FOCUSABLE_SELECTOR)).toHaveLength(6);
+	});
+});
+
+describe('FOCUSABLE_SELECTOR, each kind', () => {
+	it.each([
+		['an area with href', '<map><area id="t" href="#x"></map>', true],
+		['an iframe', '<iframe id="t"></iframe>', true],
+		['a summary', '<details><summary id="t">s</summary></details>', true],
+		['audio with controls', '<audio id="t" controls></audio>', true],
+		['audio without controls', '<audio id="t"></audio>', false],
+		['video with controls', '<video id="t" controls></video>', true],
+		['video without controls', '<video id="t"></video>', false],
+		['a contenteditable element', '<div id="t" contenteditable="true"></div>', true],
+		['a contenteditable=false element', '<div id="t" contenteditable="false"></div>', false]
+	])('%s', (_name, html, expected) => {
+		build(`<div>${html}</div>`);
+		expect(q('#t').matches(FOCUSABLE_SELECTOR)).toBe(expected);
 	});
 });
 
@@ -203,6 +220,20 @@ describe('trapTab', () => {
 		q('#outside-after').focus();
 		trapTab(tabEvent(), box);
 		expect(document.activeElement).toBe(q('#b0'));
+	});
+
+	it('moves focus without scrolling the page', () => {
+		const box = dialog(2);
+		const focus = vi.spyOn(HTMLElement.prototype, 'focus');
+		q('#b1').focus();
+		focus.mockClear();
+		trapTab(tabEvent(), box);
+		expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+		focus.mockClear();
+		const empty = dialog(0);
+		trapTab(tabEvent(), empty);
+		expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+		focus.mockRestore();
 	});
 
 	it('ignores other keys and events already handled', () => {

@@ -43,6 +43,13 @@ describe('inertSiblings', () => {
 		expect(document.documentElement.hasAttribute('inert')).toBe(false);
 	});
 
+	it('sets a bare inert attribute and never touches the head', () => {
+		page('<div id="sheet"></div><p id="p"></p>');
+		inertSiblings(q('#sheet'));
+		expect(q('#p').getAttribute('inert')).toBe('');
+		expect(document.head.hasAttribute('inert')).toBe(false);
+	});
+
 	it('does not reach into the children of a sibling', () => {
 		page('<div id="sheet"></div><div id="other"><button id="deep"></button></div>');
 		inertSiblings(q('#sheet'));

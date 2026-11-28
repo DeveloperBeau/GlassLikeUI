@@ -9,11 +9,11 @@
 
 /** Sets `inert` on the siblings of the surface and returns a function that undoes exactly that. */
 export function inertSiblings(surface: Element): () => void {
-	const { body, documentElement } = surface.ownerDocument;
+	const { body } = surface.ownerDocument;
 	const added: Element[] = [];
 	let node: Element = surface;
 	// Walk up, inerting the siblings at each level. Stop once the node is the body.
-	while (node !== body && node !== documentElement && node.parentElement) {
+	while (node !== body && node.parentElement) {
 		const parent: Element = node.parentElement;
 		for (const sibling of parent.children) {
 			// A host-set inert is the host's: leave it, and leave it in place on restore.
