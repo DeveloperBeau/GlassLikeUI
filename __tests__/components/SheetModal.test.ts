@@ -262,19 +262,19 @@ describe('Tab stays inside the sheet', () => {
 		expect(document.activeElement).toBe(last);
 	});
 
-	it(`never lets focus leave over a seeded random walk of Tab and Shift+Tab (seed ${FUZZ_SEED})`, () => {
-		fc.assert(
-			fc.property(
-				fc.integer({ min: 0, max: 7 }),
-				fc.array(fc.boolean(), { minLength: 1, maxLength: 30 }),
-				(count, presses) => {
-					document.body.innerHTML = '';
-					document.body.insertAdjacentHTML(
-						'afterbegin',
-						'<button id="pre">p</button><div id="slot"></div><button id="post">p</button>'
-					);
-					const { unmount } = render(SheetButtonsWrapper, { target: byId('slot'), props: { count } });
-					const box = sheetEl();
+	// One test per focusable count, each with its own random walk of presses.
+	it.each([0, 1, 2, 3, 4, 5, 6, 7])(
+		`never lets focus leave over a seeded random walk of Tab and Shift+Tab with %i buttons in the content (seed ${FUZZ_SEED})`,
+		(count) => {
+			document.body.insertAdjacentHTML(
+				'afterbegin',
+				'<button id="pre">p</button><div id="slot"></div><button id="post">p</button>'
+			);
+			render(SheetButtonsWrapper, { target: byId('slot'), props: { count } });
+			const box = sheetEl();
+			fc.assert(
+				fc.property(fc.array(fc.boolean(), { minLength: 1, maxLength: 30 }), (presses) => {
+					box.focus();
 					for (const shift of presses) {
 						const event = tab(shift);
 						if (!event.defaultPrevented) {
@@ -285,10 +285,9 @@ describe('Tab stays inside the sheet', () => {
 						}
 						expect(box.contains(document.activeElement)).toBe(true);
 					}
-					unmount();
-				}
-			),
-			{ seed: FUZZ_SEED, numRuns: 60 }
-		);
-	});
+				}),
+				{ seed: FUZZ_SEED, numRuns: 25 }
+			);
+		}
+	);
 });
