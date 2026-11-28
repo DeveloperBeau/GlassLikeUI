@@ -45,6 +45,7 @@
 	const isInteractive = $derived(interactive || !!href || !!onclick);
 
 	let actionsElement = $state<HTMLElement | null>(null);
+	let swipeRowElement = $state<HTMLElement | null>(null);
 </script>
 
 {#snippet rowInner()}
@@ -106,7 +107,7 @@
 {/snippet}
 
 {#if swipeActions}
-	<div class="swipe-row">
+	<div class="swipe-row" bind:this={swipeRowElement}>
 		<!-- Behind the row until revealed, so it stays out of the reading order. -->
 		<div
 			class="swipe-actions"
@@ -121,6 +122,7 @@
 			{@attach fromAction(swipeGesture, () => ({
 				edge: swipeEdge,
 				actionsElement,
+				stateElement: swipeRowElement,
 				allowsFullSwipe,
 				onFullSwipe
 			}))}
@@ -201,7 +203,9 @@
 		color: var(--color-text-tertiary);
 	}
 
-	/* Swipe actions */
+	/* Swipe actions. The action writes --swipe-x, --swipe-reveal and
+	   data-swipe-state onto .swipe-row, so the content and the strip read the
+	   same numbers and cannot drift apart. */
 	.swipe-row {
 		position: relative;
 		overflow: hidden;
@@ -213,6 +217,9 @@
 		bottom: 0;
 		display: flex;
 		align-items: stretch;
+		/* Natural width, or the revealed distance when the row is dragged
+		   further: the strip always reaches the content's edge. */
+		min-width: var(--swipe-reveal, 0px);
 	}
 
 	.swipe-actions[data-swipe-edge='trailing'] {
@@ -223,6 +230,17 @@
 		left: 0;
 	}
 
+	/* The edge-most action absorbs the extra width and keeps its label centred.
+	   :where() has zero specificity, so a caller's own rules still win. */
+	:where(.swipe-actions[data-swipe-edge='trailing'] > :global(:last-child)),
+	:where(.swipe-actions[data-swipe-edge='leading'] > :global(:first-child)) {
+		flex: 1 0 auto;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		text-align: center;
+	}
+
 	.swipe-content {
 		position: relative;
 		background: var(--color-bg, transparent);
@@ -230,12 +248,15 @@
 		touch-action: pan-y;
 	}
 
-	/* Settled positions animate; the drag itself tracks the finger.
-	   data-swipe-state is written by the action, so the compiler cannot see it
-	   in the markup -- :global keeps these rules from being pruned away. */
-	.swipe-content:global([data-swipe-state='closed']),
-	.swipe-content:global([data-swipe-state='open']),
-	.swipe-content:global([data-swipe-state='fullSwipe']) {
-		transition: transform var(--transition-fast);
+	/* Settled positions animate in step: the content slides and the strip
+	   shrinks over the same duration. The drag itself tracks the finger, so
+	   both are left untransitioned while data-swipe-dragging is set. The
+	   attributes are written by the action, so the compiler cannot see them in
+	   the markup: :global keeps these rules from being pruned away. */
+	.swipe-row:global([data-swipe-state]):not(:global([data-swipe-dragging])) .swipe-content,
+	.swipe-row:global([data-swipe-state]):not(:global([data-swipe-dragging])) .swipe-actions {
+		transition:
+			transform var(--transition-fast),
+			min-width var(--transition-fast);
 	}
 </style>

@@ -3,7 +3,12 @@
  * `.swipeActions(edge:allowsFullSwipe:)`.
  *
  * The node is translated by the `--swipe-x` custom property and tagged with
- * `data-swipe-state`; the action strip itself is the caller's markup.
+ * `data-swipe-state`; the action strip itself is the caller's markup. When
+ * `stateElement` is given (an ancestor both the content and the strip can see),
+ * the same properties are mirrored onto it, together with `--swipe-reveal`, the
+ * unsigned distance the content has travelled. A strip with
+ * `min-width: var(--swipe-reveal)` then grows to fill exactly the revealed
+ * space, so no gap opens when the row is dragged past the action width.
  *
  * Usage:
  *   <div use:swipeActions={{
@@ -36,6 +41,11 @@ export interface SwipeActionsOptions {
 	actionsWidth?: number | undefined;
 	/** The action strip. Measured lazily, so it needs no layout on first paint. */
 	actionsElement?: HTMLElement | null | undefined;
+	/**
+	 * Optional ancestor that also receives `--swipe-x`, `--swipe-reveal`,
+	 * `data-swipe-state` and, while a drag is in progress, `data-swipe-dragging`.
+	 */
+	stateElement?: HTMLElement | null | undefined;
 	/** Overrides the measured row width; needed where layout is unavailable. */
 	rowWidth?: number | undefined;
 	allowsFullSwipe?: boolean | undefined;
@@ -59,10 +69,7 @@ export function edgeSign(edge: SwipeEdge): number {
 	return edge === 'leading' ? 1 : -1;
 }
 
-/**
- * Constrain a raw pointer delta to the row's travel: one-to-one up to the
- * limit, damped beyond it, and zero against the configured edge.
- */
+/** Constrain a raw pointer delta to the row's travel: one-to-one to the limit, damped beyond it, never past the row width, and zero against the configured edge. */
 export function clampSwipeOffset(rawDx: number, geo: SwipeGeometry): number {
 	if (!Number.isFinite(rawDx)) return 0;
 
@@ -82,7 +89,16 @@ export function clampSwipeOffset(rawDx: number, geo: SwipeGeometry): number {
 	const travel =
 		magnitude <= limit ? magnitude : limit + (magnitude - limit) * DEFAULT_SWIPE_RUBBER_BAND;
 
-	return travel * sign;
+	// The content cannot leave the row, however far the pointer goes. An
+	// unmeasured row (0) puts no cap on it.
+	const capped = geo.rowWidth > 0 ? Math.min(travel, geo.rowWidth) : travel;
+
+	return capped * sign;
+}
+
+/** The unsigned distance a given offset has slid the content, in px. */
+export function revealedWidth(offset: number): number {
+	return Number.isFinite(offset) ? Math.abs(offset) : 0;
 }
 
 /** Where the row settles once the pointer is released. */
@@ -124,8 +140,25 @@ export function offsetForState(state: SwipeState, geo: SwipeGeometry): number {
 	return 0;
 }
 
+/**
+ * The strip's own width. Its `min-width` (which tracks the revealed distance)
+ * is lifted for the read, otherwise a strip stretched by an earlier drag would
+ * report its stretched width and raise its own limit.
+ */
 function measureWidth(el: HTMLElement | null | undefined): number {
-	return el ? el.getBoundingClientRect().width : 0;
+	if (!el) return 0;
+	const previous = el.style.minWidth;
+	el.style.minWidth = '0px';
+	const width = el.getBoundingClientRect().width;
+	el.style.minWidth = previous;
+	return width;
+}
+
+function clearState(el: HTMLElement) {
+	el.style.removeProperty('--swipe-x');
+	el.style.removeProperty('--swipe-reveal');
+	el.removeAttribute('data-swipe-state');
+	el.removeAttribute('data-swipe-dragging');
 }
 
 export function swipeActions(node: HTMLElement, initialOptions: SwipeActionsOptions) {
@@ -138,23 +171,53 @@ export function swipeActions(node: HTMLElement, initialOptions: SwipeActionsOpti
 	let claimed = false;
 	let abandoned = false;
 	let samples: PointerSample[] = [];
+	// The strip's natural width, read once per gesture. Re-reading it on every
+	// move would let a strip that grows with the drag raise its own limit.
+	let naturalWidth: number | null = null;
+
+	function actionsWidth(): number {
+		if (options.actionsWidth !== undefined) return options.actionsWidth;
+		if (naturalWidth === null) {
+			const measured = measureWidth(options.actionsElement);
+			// 0 means "not laid out yet": do not remember it.
+			if (measured > 0) naturalWidth = measured;
+			return measured;
+		}
+		return naturalWidth;
+	}
 
 	function geometry(): SwipeGeometry {
 		return {
 			edge: options.edge ?? 'trailing',
-			actionsWidth: options.actionsWidth ?? measureWidth(options.actionsElement),
+			actionsWidth: actionsWidth(),
 			rowWidth: options.rowWidth ?? node.getBoundingClientRect().width,
 			allowsFullSwipe: options.allowsFullSwipe ?? false
 		};
 	}
 
+	/** Every element the gesture reports to: the node, plus the optional ancestor. */
+	function targets(): HTMLElement[] {
+		return options.stateElement ? [node, options.stateElement] : [node];
+	}
+
 	function applyOffset(offset: number) {
-		node.style.setProperty('--swipe-x', `${offset}px`);
+		for (const el of targets()) {
+			el.style.setProperty('--swipe-x', `${offset}px`);
+			el.style.setProperty('--swipe-reveal', `${revealedWidth(offset)}px`);
+		}
+	}
+
+	function setDragging(on: boolean) {
+		for (const el of targets()) {
+			if (on) el.setAttribute('data-swipe-dragging', 'true');
+			else el.removeAttribute('data-swipe-dragging');
+		}
 	}
 
 	function settle(next: SwipeState) {
 		state = next;
-		node.setAttribute('data-swipe-state', next);
+		setDragging(false);
+		for (const el of targets()) el.setAttribute('data-swipe-state', next);
 		applyOffset(offsetForState(next, geometry()));
 	}
 
@@ -167,6 +230,9 @@ export function swipeActions(node: HTMLElement, initialOptions: SwipeActionsOpti
 		startY = event.clientY;
 		claimed = false;
 		abandoned = false;
+		// Measure the strip once, now, before the drag can stretch it.
+		naturalWidth = null;
+		actionsWidth();
 		samples = [{ y: event.clientX, t: performance.now() }];
 	}
 
@@ -184,6 +250,7 @@ export function swipeActions(node: HTMLElement, initialOptions: SwipeActionsOpti
 			}
 			if (Math.abs(dx) < SWIPE_SLOP) return;
 			claimed = true;
+			setDragging(true);
 		}
 
 		const resting = offsetForState(state, geometry());
@@ -224,7 +291,11 @@ export function swipeActions(node: HTMLElement, initialOptions: SwipeActionsOpti
 
 	return {
 		update(newOptions: SwipeActionsOptions) {
+			const previous = options.stateElement;
 			options = { ...newOptions };
+			naturalWidth = null;
+			// A swapped-out ancestor must not keep stale state.
+			if (previous && previous !== options.stateElement) clearState(previous);
 			settle(state);
 		},
 		destroy() {
@@ -232,8 +303,7 @@ export function swipeActions(node: HTMLElement, initialOptions: SwipeActionsOpti
 			node.removeEventListener('pointermove', onPointerMove);
 			node.removeEventListener('pointerup', onPointerUp);
 			node.removeEventListener('pointercancel', onPointerCancel);
-			node.style.removeProperty('--swipe-x');
-			node.removeAttribute('data-swipe-state');
+			for (const el of targets()) clearState(el);
 		}
 	};
 }
