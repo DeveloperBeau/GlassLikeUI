@@ -15,6 +15,13 @@
   may begin a drag. New exports: `shouldDismiss`, `resolveDragFraction`,
   `isDragStartAllowed`, `sheetYForFraction`, `SHEET_DISMISS_FRACTION`,
   `SHEET_TRANSITION` and `DRAG_BLOCKER_SELECTOR`.
+- `dragSnap` accepts `canStartAfterSlop`, `dragSlop` and `env`. A press that
+  `canStart` refused, but `canStartAfterSlop` accepts, only arms a candidate.
+  It becomes a drag once it has moved `dragSlop` px mostly downward with every
+  scroller above it at the top, and is dropped for the rest of the gesture
+  otherwise. New exports: `bodyDragIntent`, `BodyDragIntent` and
+  `BODY_DRAG_SLOP`. The reduced-motion helpers now live in their own module and
+  are re-exported unchanged.
 - `startSheetExit` slides a sheet down and out and reports completion on the
   `transitionend` for `transform`, with a bounded fallback timer, or at once
   under reduced motion. With it come `prefersReducedMotion`,
@@ -54,6 +61,14 @@
   they slide and fade out, then unmount. `isOpen` still turns false and
   `onClose` still fires when the close starts, and the page scroll lock is
   released when the exit completes. Reopening during the exit cancels it.
+- A `Sheet` can be dragged down by its body as well as its handle and header.
+  The drag starts once a press in the content pulls down with the content
+  scrolled to the top, so taps, scrolling and controls there keep working.
+  `.sheet-content` gets `touch-action: pan-x pan-y`, and `pan-x pan-down` while
+  it is at the top where `pan-down` is supported. Engines without it (for
+  example Safari on iOS) keep touch drags on the handle and header.
+- `dragSnap` writes `transition: none` for every animated move under reduced
+  motion, instead of relying on the transition token alone.
 - The `Sheet` header is a drag region as well as the handle. A sheet with a
   single detent can now be dragged to dismiss.
 - A swiped `ListRow` never travels further than the row is wide. The previous

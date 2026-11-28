@@ -169,6 +169,13 @@ close button (`aria-label="Close"`) at the trailing side. The sheet is a modal
 
 - Dragging the handle or the header moves the sheet between its detents.
   Presses on the close button or on interactive content never start a drag.
+- The body drags too. A press in the content starts a drag once it pulls down
+  with the content scrolled to the top. Taps, scrolling and controls in the
+  content keep working, and a press on a button or field never drags. Under
+  reduced motion the snap back and the exit are instant. On engines without
+  directional `touch-action` (for example Safari on iOS), a touch pull on
+  content that scrolls is a scroll, so touch users dismiss from the handle or
+  the header there. Mouse and pen are not affected.
 - Dragging down below the smallest detent follows the finger. Releasing past
   30% of that detent's height below it, or flicking down quickly, dismisses
   the sheet. Anything shorter snaps back. Set `interactiveDismissDisabled`
@@ -186,7 +193,7 @@ close button (`aria-label="Close"`) at the trailing side. The sheet is a modal
 | Export                           | Purpose                                                |
 | -------------------------------- | ------------------------------------------------------ |
 | `scrollEdge`                     | Fade a scroll container at edges meeting glass chrome. |
-| `dragSnap`                       | Detent-based drag gesture (used by `Sheet`). Pass `onDismiss` to let a long pull or flick below the smallest detent dismiss. |
+| `dragSnap`                       | Detent-based drag gesture (used by `Sheet`). Pass `onDismiss` to let a long pull or flick below the smallest detent dismiss. `canStartAfterSlop` (with `dragSlop`) lets a press that `canStart` refused become a drag once it pulls down past the slop with its scroller at the top. `env` overrides the motion preferences. |
 | `startSheetExit`                 | Slide a sheet down and out, then report completion.    |
 | `swipeActions`                   | Swipe a row aside to reveal actions.                   |
 | `refreshable`                    | Pull-to-refresh gesture.                               |
