@@ -6,6 +6,9 @@
  * rubber-band feel when dragged past bounds. When `onDismiss` is given, pulling
  * the surface below its smallest detent tracks the finger one to one, and a long
  * enough pull (or a downward flick) dismisses it instead of snapping back.
+ * Presses that `canStartAfterSlop` accepts only arm a candidate, which becomes
+ * a drag once it moves down past the slop with its scroller at the top (see
+ * sheetBodyDrag), so taps and native scrolling there keep working.
  *
  * Usage:
  *   <div use:dragSnap={{
@@ -15,6 +18,13 @@
  *     onSnap: (i) => currentDetent = i
  *   }}>...</div>
  */
+
+import { BODY_DRAG_SLOP, bodyDragIntent } from './sheetBodyDrag';
+import {
+	browserMotionEnvironment,
+	prefersReducedMotion,
+	type MotionEnvironment
+} from './reducedMotion';
 
 export interface DragSnapOptions {
 	/** Element whose transform is manipulated. If omitted, uses the node itself. */
@@ -46,6 +56,17 @@ export interface DragSnapOptions {
 	 * event. Omit to allow every press on the node.
 	 */
 	canStart?: (event: PointerEvent) => boolean;
+	/**
+	 * Decides whether a press that `canStart` refused may still become a drag
+	 * once it has moved `dragSlop` px, mostly downward, with every scroller
+	 * between it and the node at the top. Until then the pointer is not captured
+	 * and the surface does not move. Omit to start drags only from `canStart`.
+	 */
+	canStartAfterSlop?: ((event: PointerEvent) => boolean) | undefined;
+	/** Travel in px before a `canStartAfterSlop` press is judged. Default BODY_DRAG_SLOP. */
+	dragSlop?: number | undefined;
+	/** Motion preferences: under reduced motion every move is written with no transition. Defaults to the running page. */
+	env?: MotionEnvironment | undefined;
 }
 
 /**
@@ -82,26 +103,50 @@ export function dragSnap(node: HTMLElement, initialOptions: DragSnapOptions) {
 	let startY = 0;
 	let startFraction = detentAt(options.detents, currentIndex);
 	let samples: PointerSample[] = [];
+	// A press armed by canStartAfterSlop that has not yet moved far enough.
+	let candidate: { pointerId: number; x: number; y: number; target: Element | null } | null =
+		null;
 
 	const target = () => options.target ?? node;
 
 	function applyFraction(fraction: number, animate: boolean) {
 		// target() falls back to `node`, so there is always an element.
 		const el = target();
-		el.style.transition = animate ? SHEET_TRANSITION : 'none';
+		// Decided per move rather than trusting the token alone: a page without the
+		// token stylesheet would otherwise still animate through the fallback.
+		const reduced = animate && prefersReducedMotion(options.env ?? browserMotionEnvironment());
+		el.style.transition = animate && !reduced ? SHEET_TRANSITION : 'none';
 		el.style.setProperty('--sheet-y', sheetYForFraction(fraction));
 	}
 
 	function onPointerDown(event: PointerEvent) {
 		if (options.disabled) return;
 		if (event.button !== undefined && event.button !== 0) return;
-		if (options.canStart && !options.canStart(event)) return;
+		if (options.canStart && !options.canStart(event)) {
+			armCandidate(event);
+			return;
+		}
 
 		if (options.respectScroll !== false) {
 			const scrollable = findScrollableAncestor(event.target as Element | null, node);
 			if (scrollable && scrollable.scrollTop > 0) return;
 		}
 
+		beginDrag(event);
+	}
+
+	function armCandidate(event: PointerEvent) {
+		if (dragging || !options.canStartAfterSlop?.(event)) return;
+		candidate = {
+			pointerId: event.pointerId,
+			x: event.clientX ?? 0,
+			y: event.clientY,
+			target: event.target as Element | null
+		};
+	}
+
+	function beginDrag(event: PointerEvent) {
+		candidate = null;
 		dragging = true;
 		pointerId = event.pointerId;
 		startY = event.clientY;
@@ -115,7 +160,28 @@ export function dragSnap(node: HTMLElement, initialOptions: DragSnapOptions) {
 		}
 	}
 
+	/** Settle a candidate on a move; true when it has just become a drag. */
+	function resolveCandidate(event: PointerEvent): boolean {
+		if (!candidate || event.pointerId !== candidate.pointerId) return false;
+		const intent = bodyDragIntent(
+			(event.clientX ?? 0) - candidate.x,
+			event.clientY - candidate.y,
+			highestScrollTop(candidate.target, node),
+			options.dragSlop ?? BODY_DRAG_SLOP
+		);
+		if (intent === 'pending') return false;
+		if (intent === 'reject') {
+			candidate = null;
+			return false;
+		}
+		// Measured from here, not from the press, so the surface does not jump by
+		// the slop it has already travelled.
+		beginDrag(event);
+		return true;
+	}
+
 	function onPointerMove(event: PointerEvent) {
+		if (resolveCandidate(event)) return;
 		if (!dragging || event.pointerId !== pointerId) return;
 
 		const viewportH = window.innerHeight || 1;
@@ -136,6 +202,7 @@ export function dragSnap(node: HTMLElement, initialOptions: DragSnapOptions) {
 	}
 
 	function onPointerUp(event: PointerEvent) {
+		if (candidate?.pointerId === event.pointerId) candidate = null;
 		if (!dragging || event.pointerId !== pointerId) return;
 		dragging = false;
 		pointerId = null;
@@ -179,6 +246,8 @@ export function dragSnap(node: HTMLElement, initialOptions: DragSnapOptions) {
 	}
 
 	function onPointerCancel(event: PointerEvent) {
+		// A cancelled candidate never moved the surface, so there is nothing to undo.
+		if (candidate?.pointerId === event.pointerId) candidate = null;
 		if (!dragging || event.pointerId !== pointerId) return;
 		dragging = false;
 		pointerId = null;
@@ -365,6 +434,19 @@ function findScrollableAncestor(el: Element | null, stopAt: Element): HTMLElemen
 		node = node.parentElement;
 	}
 	return null;
+}
+
+/** The largest scroll offset among the vertical scrollers from `el` up to `stopAt`, so a nested scroller at its top inside a scrolled one still counts as scrolled. */
+function highestScrollTop(el: Element | null, stopAt: Element): number {
+	let highest = 0;
+	for (
+		let scroller = findScrollableAncestor(el, stopAt);
+		scroller;
+		scroller = findScrollableAncestor(scroller.parentElement, stopAt)
+	) {
+		highest = Math.max(highest, scroller.scrollTop);
+	}
+	return highest;
 }
 
 export const DEFAULT_DETENT_FRACTIONS = {
