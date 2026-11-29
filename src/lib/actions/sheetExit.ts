@@ -10,7 +10,20 @@
  * transition). Under reduced motion there is no animation at all.
  */
 
-import { SHEET_TRANSITION } from './dragSnap';
+import { SHEET_TRANSITION } from './dragSnapMath';
+import {
+	browserMotionEnvironment,
+	prefersReducedMotion,
+	type MotionEnvironment
+} from './reducedMotion';
+
+// Re-exported so the reduced-motion helpers stay importable from here.
+export {
+	REDUCED_MOTION_QUERY,
+	browserMotionEnvironment,
+	prefersReducedMotion,
+	type MotionEnvironment
+} from './reducedMotion';
 
 /** The `--sheet-y` value of a sheet that is fully off the bottom of the screen. */
 export const SHEET_CLOSED_Y = '100vh';
@@ -20,38 +33,6 @@ export const SHEET_CLOSED_Y = '100vh';
  * longer than the 0.4s spring so a normal exit always finishes on the event.
  */
 export const SHEET_EXIT_FALLBACK_MS = 520;
-
-/** The media query that signals a reduced-motion preference. */
-export const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
-
-/**
- * The slice of the browser that the reduced-motion decision reads. Passed in so
- * tests can supply doubles instead of a real `matchMedia` and document.
- */
-export interface MotionEnvironment {
-	matchMedia?: ((query: string) => { matches: boolean }) | undefined;
-	root?: { getAttribute(name: string): string | null } | null | undefined;
-}
-
-/** The environment of the running page: `window.matchMedia` and the root element. */
-export function browserMotionEnvironment(): MotionEnvironment {
-	return {
-		matchMedia:
-			typeof window !== 'undefined' && typeof window.matchMedia === 'function'
-				? (query) => window.matchMedia(query)
-				: undefined,
-		root: typeof document !== 'undefined' ? document.documentElement : undefined
-	};
-}
-
-/**
- * Whether motion should be skipped: the OS asks for reduced motion, or the page
- * set `data-reduced-motion="true"` on the root (see a11ySync).
- */
-export function prefersReducedMotion(env: MotionEnvironment = browserMotionEnvironment()): boolean {
-	if (env.root?.getAttribute('data-reduced-motion') === 'true') return true;
-	return env.matchMedia?.(REDUCED_MOTION_QUERY).matches === true;
-}
 
 export interface SheetExitOptions {
 	/** The sheet container: the element carrying `--sheet-y` and the transform transition. */

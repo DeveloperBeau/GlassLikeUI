@@ -11,9 +11,12 @@
 export function inertSiblings(surface: Element): () => void {
 	const { body } = surface.ownerDocument;
 	const added: Element[] = [];
-	let node: Element = surface;
 	// Walk up, inerting the siblings at each level. Stop once the node is the body.
-	while (node !== body && node.parentElement) {
+	for (
+		let node: Element = surface;
+		node !== body && node.parentElement;
+		node = node.parentElement
+	) {
 		const parent: Element = node.parentElement;
 		for (const sibling of parent.children) {
 			// A host-set inert is the host's: leave it, and leave it in place on restore.
@@ -21,7 +24,6 @@ export function inertSiblings(surface: Element): () => void {
 			sibling.setAttribute('inert', '');
 			added.push(sibling);
 		}
-		node = parent;
 	}
 	let restored = false;
 	return () => {

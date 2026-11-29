@@ -13,6 +13,8 @@
 		interactiveDismissDisabled?: boolean;
 		onClose?: () => void;
 		onDetentChange?: (name: SheetDetentName) => void;
+		controls?: boolean;
+		onContentClick?: () => void;
 		class?: string;
 	}
 
@@ -27,6 +29,8 @@
 		interactiveDismissDisabled = false,
 		onClose,
 		onDetentChange,
+		controls = false,
+		onContentClick,
 		class: className = ''
 	}: Props = $props();
 
@@ -48,6 +52,10 @@
 	class={className}
 >
 	{#snippet children()}
-		<div class="content">{content}</div>
+		<div class="content" role="presentation" onclick={onContentClick}>{content}</div>
+		{#if controls}
+			<button type="button" class="content-button">Action</button>
+			<input class="content-input" aria-label="Field" />
+		{/if}
 	{/snippet}
 </Sheet>

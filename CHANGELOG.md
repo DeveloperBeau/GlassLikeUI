@@ -54,6 +54,15 @@
   they slide and fade out, then unmount. `isOpen` still turns false and
   `onClose` still fires when the close starts, and the page scroll lock is
   released when the exit completes. Reopening during the exit cancels it.
+- A `Sheet` can be dragged down by its body as well as its handle and header.
+  The drag starts once a press in the content pulls down with the content
+  scrolled to the top, so taps, scrolling and controls there keep working.
+  `.sheet-content` gets `touch-action: pan-x pan-y`, and `pan-x pan-down` while
+  it is at the top where `pan-down` is supported. Where `touch-action: pan-down`
+  is unsupported (Safari on iOS), a touch pull on content that scrolls is a
+  scroll, so touch users dismiss from the handle or header.
+- `dragSnap` writes `transition: none` for every animated move under reduced
+  motion, instead of relying on the transition token alone.
 - The `Sheet` header is a drag region as well as the handle. A sheet with a
   single detent can now be dragged to dismiss.
 - A swiped `ListRow` never travels further than the row is wide. The previous

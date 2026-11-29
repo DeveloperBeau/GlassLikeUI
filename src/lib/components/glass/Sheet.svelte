@@ -2,20 +2,26 @@
 	import type { Snippet } from 'svelte';
 	import { fromAction } from 'svelte/attachments';
 	import { getIconPath } from '../../icons';
+	import { dragSurface } from '../../actions/dragSurface';
 	import {
-		dragSnap,
 		detentFractions,
 		isDragStartAllowed,
 		sheetYForFraction,
 		detentAt,
 		type SheetDetentName
-	} from '../../actions/dragSnap';
+	} from '../../actions/dragSnapMath';
 	import { startSheetExit, type SheetExit } from '../../actions/sheetExit';
 	import { inertSiblings } from '../../actions/inertSiblings';
 	import { trapTab } from '../../actions/focusTrap';
 
-	/** The parts of the sheet a drag may start from: the handle and the header. */
+	/** The parts of the sheet a drag starts from on the press: the handle and the header. */
 	const DRAG_REGIONS = '.sheet-handle-container, .sheet-header';
+
+	/**
+	 * The body, where a press only arms a drag that starts once it pulls down
+	 * with the content at the top, so taps and scrolling there keep working.
+	 */
+	const BODY_DRAG_REGION = '.sheet-content';
 
 	interface Props {
 		isOpen?: boolean;
@@ -137,6 +143,26 @@
 		return isDragStartAllowed(event.target as Element | null, sheetEl, DRAG_REGIONS);
 	}
 
+	function canStartBodyDrag(event: PointerEvent): boolean {
+		if (exit || !sheetEl) return false;
+		return isDragStartAllowed(event.target as Element | null, sheetEl, BODY_DRAG_REGION);
+	}
+
+	/**
+	 * Whether the content is scrolled to the top, mirrored to data-scroll-at-top.
+	 * The browser reads touch-action when a touch begins, so this has to be right
+	 * before the next pointerdown, not worked out during it.
+	 */
+	let contentAtTop = $state(true);
+
+	function trackScrollTop(node: HTMLElement) {
+		// Content is mounted afresh on every open, so start from its real offset.
+		const sync = () => (contentAtTop = node.scrollTop <= 0);
+		sync();
+		node.addEventListener('scroll', sync, { passive: true });
+		return () => node.removeEventListener('scroll', sync);
+	}
+
 	// Follows isOpen: shows the sheet, cancels a pending exit when it is reopened
 	// mid-animation, and starts the exit when the parent clears isOpen itself.
 	$effect(() => {
@@ -204,11 +230,12 @@
 			aria-labelledby={title ? titleId : undefined}
 			aria-label={title ? undefined : 'Sheet'}
 			tabindex="-1"
-			{@attach fromAction(dragSnap, () => ({
+			{@attach fromAction(dragSurface, () => ({
 				detents: fractions,
 				initial: currentIndex,
 				disabled: !draggable || (fractions.length < 2 && interactiveDismissDisabled),
 				canStart: canStartDrag,
+				canStartAfterSlop: canStartBodyDrag,
 				onSnap: handleSnap,
 				...(interactiveDismissDisabled ? {} : { onDismiss: close })
 			}))}
@@ -243,7 +270,7 @@
 				</header>
 			{/if}
 
-			<div class="sheet-content">
+			<div class="sheet-content" data-scroll-at-top={contentAtTop} {@attach trackScrollTop}>
 				{@render children()}
 			</div>
 		</div>
@@ -381,6 +408,19 @@
 		overflow-x: hidden;
 		-webkit-overflow-scrolling: touch;
 		font-family: var(--font-system);
+		/* Scrolled down, the content keeps every native pan; a pull down scrolls it
+		   back up. */
+		touch-action: pan-x pan-y;
+	}
+
+	/* At the top, the browser keeps only the pan that scrolls the content down
+	   (a finger moving up), so a finger moving down reaches the drag handlers
+	   instead of becoming a pan and a pointercancel. Engines without directional
+	   pans keep pan-x pan-y: the body scrolls, and touch drags use the handle. */
+	@supports (touch-action: pan-down) {
+		.sheet-content[data-scroll-at-top='true'] {
+			touch-action: pan-x pan-down;
+		}
 	}
 
 	@media (min-width: 769px) {
