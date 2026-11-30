@@ -280,13 +280,54 @@ restored exactly when it closes. Ancestors are never made inert, and anything
 you had already made inert stays inert. Tab and Shift+Tab wrap inside the
 sheet, and focus returns to the element that opened it.
 
-Under reduced transparency, `Sheet` turns its blur off, including the backdrop
-blur (`--glass-backdrop-blur`), and its background becomes near opaque
-(`--glass-sheet-bg` at 0.98 alpha in both themes). `Menu` goes opaque with it.
+Under reduced transparency (the media query or
+`data-reduced-transparency="true"` on `:root`, in both themes):
+
+- `Glass`, and everything built on it, becomes solid: no blur, no lens filter
+  and no blended highlight. The surface is `--glass-surface-color` with
+  `--glass-surface-bg` (your `tint` included) painted over it, so recolour it
+  with those two tokens.
+- Glass `Button`s lose their blur and get a solid fill. `glassProminent`
+  becomes solid accent with a white label.
+- `Sheet` turns its blur off, including the backdrop blur
+  (`--glass-backdrop-blur`), and its background becomes near opaque
+  (`--glass-sheet-bg` at 0.98 alpha). `Menu` goes opaque with it.
+- `NavigationBar` becomes near opaque too (`--glass-nav-bg` at 0.98 alpha).
+
+No `!important` is needed. `Glass` still sets `--glass-blur` and the other
+effect values inline; the rules replace the properties that read them.
+
+Under reduced motion, `withGlassTransition` runs the update with no view
+transition and returns `{ supported: false }`, and `GlassMorph` elements do not
+animate even in a view transition you start yourself.
+
+A `Button` with `href` and `disabled` renders a link with no `href`, marked
+`aria-disabled="true"`. It cannot be focused or followed and does not call
+`onclick`.
+
+### Focus ring
+
+Every focusable part draws one shared ring for keyboard users. Restyle all of
+them, anywhere in the page, with these tokens:
+
+| Token                       | Default                                  |
+| --------------------------- | ---------------------------------------- |
+| `--glass-focus-ring-color`  | `#3b8eea` dark, `#0071e3` light          |
+| `--glass-focus-ring-width`  | `2px`                                    |
+| `--glass-focus-ring-offset` | `2px`                                    |
+
+The defaults hold 3:1 against the default dark and light surfaces; keep that if
+you change the colour. The three tokens are unset by default (the per theme
+colour lives in `--glass-focus-ring-color-default`), so a value you set wins in
+both themes. `ListRow` and `MenuItem` sit in clipping containers, so their ring
+is drawn inside, offset by minus the width. The ring rules have zero
+specificity: any focus rule of your own beats them.
 
 The `Sheet` close button focus ring is two tones, so it holds 3:1 on both the
-dark and the light sheet. Override `--sheet-focus-ring-inner` (the ring against
-the button) and `--sheet-focus-ring-outer` (the outline) to rebrand it.
+dark and the light sheet. The outline follows the shared width and offset, and
+follows `--glass-focus-ring-color` when that is set on `:root`. Override
+`--sheet-focus-ring-inner` (the ring against the button) and
+`--sheet-focus-ring-outer` (the outline) to rebrand it alone.
 
 ## Theming
 

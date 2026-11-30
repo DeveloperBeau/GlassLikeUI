@@ -1,5 +1,43 @@
 # Changelog
 
+## 1.8.0
+
+### Added
+
+- A shared keyboard focus ring on `Button`, `IconButton`, `TabView` items,
+  `ListRow`, `NavigationLink`, the `Menu` trigger, `MenuItem` and `Toggle`.
+  Restyle it with `--glass-focus-ring-color`, `--glass-focus-ring-width` and
+  `--glass-focus-ring-offset`. The default colour is
+  `--glass-focus-ring-color-default` (`#3b8eea` dark, `#0071e3` light). The
+  rules have zero specificity, so your own focus styles win.
+
+### Changed
+
+- The `Toggle` focus ring now uses the shared ring colour instead of
+  `--color-accent`.
+- The `Sheet` close button ring follows the shared width and offset, and
+  `--sheet-focus-ring-outer` now defaults to `--glass-focus-ring-color` when
+  that is set on `:root`.
+
+### Fixed
+
+- Reduced transparency now reaches `Glass` and glass `Button`s: solid surfaces,
+  no blur and no lens filter. The values they set inline used to beat the
+  `:root` tokens.
+- In the light theme, the `prefers-reduced-transparency` media query now makes
+  surfaces opaque. The light theme block used to outrank it.
+- `NavigationBar` is near opaque under reduced transparency instead of
+  translucent and unblurred.
+- `MenuItem` no longer has a transparent focus outline.
+- `ListRow` focus rings are no longer clipped by the list surface.
+- `withGlassTransition` and `GlassMorph` no longer animate under reduced motion.
+  The helper then returns `{ supported: false }`.
+- The `ScrollView` refresh spinner stops for `data-reduced-motion="true"`, not
+  only for the media query.
+- A `Button` with `href` and `disabled` is no longer a live link. It has no
+  `href`, cannot be focused, does not call `onclick` and is marked
+  `aria-disabled="true"`.
+
 ## 1.7.0
 
 ### Added
