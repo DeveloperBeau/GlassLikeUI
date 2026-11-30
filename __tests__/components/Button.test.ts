@@ -248,6 +248,53 @@ describe('Button Component', () => {
 		});
 	});
 
+	describe('Disabled links', () => {
+		const disabledLink = (extra: Record<string, unknown> = {}) =>
+			render(ButtonWrapper, {
+				props: { text: 'Link', href: '/test', disabled: true, ...extra }
+			}).container.querySelector('.button') as HTMLElement;
+
+		it('drops the href and cannot take focus', () => {
+			const link = disabledLink();
+			expect(link.tagName).toBe('A');
+			expect(link).not.toHaveAttribute('href');
+			expect(link).not.toHaveAttribute('tabindex');
+			link.focus();
+			expect(document.activeElement).not.toBe(link);
+		});
+
+		it('is still announced as a disabled link', () => {
+			disabledLink();
+			expect(screen.getByRole('link')).toHaveAttribute('aria-disabled', 'true');
+		});
+
+		it('carries no navigation attributes', () => {
+			const link = disabledLink({ target: '_blank', rel: 'noopener' });
+			expect(link).not.toHaveAttribute('target');
+			expect(link).not.toHaveAttribute('rel');
+		});
+
+		it('never calls onclick', async () => {
+			const onclick = vi.fn();
+			await fireEvent.click(disabledLink({ onclick }));
+			expect(onclick).not.toHaveBeenCalled();
+		});
+
+		it('leaves an enabled link without the disabled semantics', () => {
+			render(ButtonWrapper, { props: { text: 'Link', href: '/test' } });
+			const link = screen.getByRole('link');
+			expect(link).not.toHaveAttribute('aria-disabled');
+			expect(link).not.toHaveAttribute('role');
+		});
+
+		it('calls onclick on an enabled link', async () => {
+			const onclick = vi.fn();
+			render(ButtonWrapper, { props: { text: 'Link', href: '#x', onclick } });
+			await fireEvent.click(screen.getByRole('link'));
+			expect(onclick).toHaveBeenCalledTimes(1);
+		});
+	});
+
 	describe('Events', () => {
 		it('should call onclick handler when clicked', async () => {
 			const handleClick = vi.fn();

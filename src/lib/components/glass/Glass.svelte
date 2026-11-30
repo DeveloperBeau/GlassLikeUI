@@ -219,4 +219,42 @@
 	.glass-surface.is-interactive:active {
 		transform: scale(calc(1 - 0.005 * var(--glass-motion-enabled)));
 	}
+
+	/* Reduced transparency: a solid surface with no blur, no lens and no blended
+	   highlight. Glass writes its effect values inline, where no token can reach
+	   them, so the properties that read them are replaced. The surface background
+	   (a tint included) moves to ::before, over an opaque base. :where keeps each
+	   rule as specific as the one it replaces. */
+	@media (prefers-reduced-transparency: reduce) {
+		.glass-surface {
+			background: rgb(var(--glass-surface-color, 28, 28, 30));
+		}
+		.glass-surface::before {
+			background: var(--glass-surface-bg);
+			backdrop-filter: none;
+			-webkit-backdrop-filter: none;
+		}
+		.glass-surface.has-lensing::before {
+			filter: none;
+		}
+		.glass-surface::after {
+			background: none;
+			mix-blend-mode: normal;
+		}
+	}
+	:global(:where(:root[data-reduced-transparency='true'])) .glass-surface {
+		background: rgb(var(--glass-surface-color, 28, 28, 30));
+	}
+	:global(:where(:root[data-reduced-transparency='true'])) .glass-surface::before {
+		background: var(--glass-surface-bg);
+		backdrop-filter: none;
+		-webkit-backdrop-filter: none;
+	}
+	:global(:where(:root[data-reduced-transparency='true'])) .glass-surface.has-lensing::before {
+		filter: none;
+	}
+	:global(:where(:root[data-reduced-transparency='true'])) .glass-surface::after {
+		background: none;
+		mix-blend-mode: normal;
+	}
 </style>

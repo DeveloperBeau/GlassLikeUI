@@ -62,6 +62,13 @@
 		color: var(--color-text);
 	}
 
+	/* Shared focus ring. :where keeps it at zero specificity, so a page's own
+	   focus rules win. */
+	:where(.icon-button:focus-visible) {
+		outline: var(--glass-focus-ring-width, 2px) solid var(--glass-focus-ring-color, var(--glass-focus-ring-color-default, #3b8eea));
+		outline-offset: var(--glass-focus-ring-offset, 2px);
+	}
+
 	.icon-button:disabled {
 		opacity: 0.5;
 		pointer-events: none;

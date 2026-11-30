@@ -70,7 +70,12 @@ function ringColours(theme: keyof typeof themes) {
 	const page = { attributes: themes[theme].attributes, features: {} };
 	return {
 		inner: resolveToken(tokensCss, '--sheet-focus-ring-inner', page),
-		outer: resolveToken(tokensCss, '--sheet-focus-ring-outer', page)
+		// The outer tone follows the shared ring colour when a page sets one; the
+		// default checked here is what it falls back to.
+		outer: resolveToken(tokensCss, '--sheet-focus-ring-outer', page)?.replace(
+			/^var\(--glass-focus-ring-color, (#[0-9a-f]{6})\)$/i,
+			'$1'
+		)
 	};
 }
 
@@ -91,9 +96,9 @@ describe('the contrast helper', () => {
 describe('the focus ring rule', () => {
 	it('is a :focus-visible rule that reads both ring tokens and keeps its offset', () => {
 		expect(focusRule).toBeDefined();
-		expect(focusRule!.declarations['outline']).toMatch(/^2px solid var\(--sheet-focus-ring-outer, #[0-9a-f]{6}\)$/i);
-		expect(focusRule!.declarations['outline-offset']).toBe('2px');
-		expect(focusRule!.declarations['box-shadow']).toMatch(/^0 0 0 2px var\(--sheet-focus-ring-inner, #[0-9a-f]{6}\)$/i);
+		expect(focusRule!.declarations['outline']).toMatch(/^var\(--glass-focus-ring-width, 2px\) solid var\(--sheet-focus-ring-outer, #[0-9a-f]{6}\)$/i);
+		expect(focusRule!.declarations['outline-offset']).toBe('var(--glass-focus-ring-offset, 2px)');
+		expect(focusRule!.declarations['box-shadow']).toMatch(/^0 0 0 var\(--glass-focus-ring-offset, 2px\) var\(--sheet-focus-ring-inner, #[0-9a-f]{6}\)$/i);
 	});
 
 	it('does not use the plain accent colour', () => {

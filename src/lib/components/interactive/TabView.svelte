@@ -198,6 +198,13 @@
 		transition: color var(--transition-fast);
 	}
 
+	/* Shared focus ring. :where keeps it at zero specificity, so a page's own
+	   focus rules win. */
+	:where(.tab-item:focus-visible) {
+		outline: var(--glass-focus-ring-width, 2px) solid var(--glass-focus-ring-color, var(--glass-focus-ring-color-default, #3b8eea));
+		outline-offset: var(--glass-focus-ring-offset, 2px);
+	}
+
 	.tab-item:not(.active):hover {
 		color: var(--color-text);
 	}

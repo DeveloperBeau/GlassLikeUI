@@ -96,7 +96,13 @@
 
 	.menu-item:focus-visible {
 		background: var(--glass-hover-subtle);
-		outline: 2px solid transparent;
+	}
+
+	/* Shared focus ring, drawn inside because the container clips. :where keeps
+	   it at zero specificity, so a page's own focus rules win. */
+	:where(.menu-item:focus-visible) {
+		outline: var(--glass-focus-ring-width, 2px) solid var(--glass-focus-ring-color, var(--glass-focus-ring-color-default, #3b8eea));
+		outline-offset: calc(-1 * var(--glass-focus-ring-width, 2px));
 	}
 
 	.menu-item.destructive {

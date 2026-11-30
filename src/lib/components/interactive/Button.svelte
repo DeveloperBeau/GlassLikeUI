@@ -52,16 +52,20 @@
 </script>
 
 {#if href}
+	<!-- A disabled link keeps its element but loses its destination: with no href
+	     it cannot be focused or followed. The role keeps it announced as a link. -->
 	<a
-		{href}
-		{target}
-		rel={rel ?? (target === '_blank' ? 'noopener noreferrer' : undefined)}
+		href={disabled ? undefined : href}
+		target={disabled ? undefined : target}
+		rel={disabled ? undefined : (rel ?? (target === '_blank' ? 'noopener noreferrer' : undefined))}
+		role={disabled ? 'link' : undefined}
+		aria-disabled={disabled ? 'true' : undefined}
 		class="button variant-{variant} size-{size} {className}"
 		class:full-width={fullWidth}
 		class:disabled
 		class:is-glass={!!glass}
 		class:is-tinted={glass?.tinted}
-		onclick={onclick}
+		onclick={disabled ? undefined : onclick}
 		style="
 			--btn-padding: {styles.padding};
 			--btn-font-size: {styles.fontSize};
@@ -110,6 +114,13 @@
 
 	.button.full-width {
 		width: 100%;
+	}
+
+	/* Shared focus ring. :where keeps it at zero specificity, so a page's own
+	   focus rules win. */
+	:where(.button:focus-visible) {
+		outline: var(--glass-focus-ring-width, 2px) solid var(--glass-focus-ring-color, var(--glass-focus-ring-color-default, #3b8eea));
+		outline-offset: var(--glass-focus-ring-offset, 2px);
 	}
 
 	.button.disabled {
@@ -240,6 +251,81 @@
 			var(--color-accent) calc(var(--btn-glass-opacity) * 135%),
 			transparent
 		);
+	}
+
+	/* Reduced transparency: no blur, and a solid fill. Plain glass mixes its white
+	   fill into the surface colour. Prominent glass becomes solid accent, because
+	   an accent label on an accent wash is too faint. The blur values are inline,
+	   so the property that reads them is replaced. */
+	@media (prefers-reduced-transparency: reduce) {
+		.button.is-glass::before {
+			backdrop-filter: none;
+			-webkit-backdrop-filter: none;
+		}
+		.button.is-glass::before {
+			background: color-mix(
+				in srgb,
+				white calc(var(--btn-glass-opacity) * 100%),
+				rgb(var(--glass-surface-color, 28, 28, 30))
+			);
+		}
+		.button.is-glass:hover::before {
+			background: color-mix(
+				in srgb,
+				white calc(var(--btn-glass-opacity) * 135%),
+				rgb(var(--glass-surface-color, 28, 28, 30))
+			);
+		}
+		.button.is-glass:active::before {
+			background: color-mix(
+				in srgb,
+				white calc(var(--btn-glass-opacity) * 80%),
+				rgb(var(--glass-surface-color, 28, 28, 30))
+			);
+		}
+		.button.is-glass.is-tinted {
+			color: white;
+		}
+		.button.is-glass.is-tinted::before {
+			background: var(--color-accent);
+		}
+		.button.is-glass.is-tinted:hover::before {
+			background: var(--color-accent-active);
+		}
+	}
+	:global(:where(:root[data-reduced-transparency='true'])) .button.is-glass::before {
+		backdrop-filter: none;
+		-webkit-backdrop-filter: none;
+	}
+	:global(:where(:root[data-reduced-transparency='true'])) .button.is-glass::before {
+		background: color-mix(
+			in srgb,
+			white calc(var(--btn-glass-opacity) * 100%),
+			rgb(var(--glass-surface-color, 28, 28, 30))
+		);
+	}
+	:global(:where(:root[data-reduced-transparency='true'])) .button.is-glass:hover::before {
+		background: color-mix(
+			in srgb,
+			white calc(var(--btn-glass-opacity) * 135%),
+			rgb(var(--glass-surface-color, 28, 28, 30))
+		);
+	}
+	:global(:where(:root[data-reduced-transparency='true'])) .button.is-glass:active::before {
+		background: color-mix(
+			in srgb,
+			white calc(var(--btn-glass-opacity) * 80%),
+			rgb(var(--glass-surface-color, 28, 28, 30))
+		);
+	}
+	:global(:where(:root[data-reduced-transparency='true'])) .button.is-glass.is-tinted {
+		color: white;
+	}
+	:global(:where(:root[data-reduced-transparency='true'])) .button.is-glass.is-tinted::before {
+		background: var(--color-accent);
+	}
+	:global(:where(:root[data-reduced-transparency='true'])) .button.is-glass.is-tinted:hover::before {
+		background: var(--color-accent-active);
 	}
 
 	/* Destructive variant */
