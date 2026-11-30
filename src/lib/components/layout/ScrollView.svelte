@@ -144,6 +144,12 @@
 		}
 	}
 
+	:global([data-reduced-motion='true'])
+		.scroll-view:global([data-refresh-phase='refreshing'])
+		.refresh-spinner {
+		animation: none;
+	}
+
 	@keyframes refresh-spin {
 		to {
 			transform: rotate(360deg);
