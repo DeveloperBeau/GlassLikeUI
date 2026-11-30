@@ -3,6 +3,10 @@
 No exports, props, classes or tokens were removed or renamed. Check these if you
 relied on the old behaviour:
 
+- `Sheet` content now ends at the bottom of the screen. Delete any
+  `margin-bottom` or `padding-bottom` you added to `.sheet-content` to reach the
+  end of it, or the gap is doubled or wrong at other detents.
+- The plain `glass` `Button` hover fill is a little dimmer in the dark theme.
 - A `Button` with `href` and `disabled` renders an `<a>` without `href`. Select
   it with `a[aria-disabled='true']`, not `a[href]`.
 - `withGlassTransition` returns `{ supported: false }` under reduced motion, so
