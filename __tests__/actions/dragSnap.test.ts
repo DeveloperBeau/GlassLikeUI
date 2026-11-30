@@ -224,3 +224,4 @@ describe('dragSnap action', () => {
 		expect(onSnap).not.toHaveBeenCalled();
 	});
 });
+
