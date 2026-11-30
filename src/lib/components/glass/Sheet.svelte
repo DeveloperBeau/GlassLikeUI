@@ -223,6 +223,7 @@
 		<div
 			bind:this={sheetEl}
 			class="sheet-container {className}"
+			style:--sheet-hidden-height={sheetYForFraction(detentAt(fractions, currentIndex))}
 			class:open={isOpen}
 			data-sheet-state={sheetState}
 			role="dialog"
@@ -312,6 +313,7 @@
 		right: 0;
 		top: 0;
 		height: 100vh;
+		box-sizing: border-box;
 		margin: 0 auto;
 		background: var(--glass-sheet-bg);
 		backdrop-filter: blur(var(--glass-blur-nav)) saturate(var(--glass-saturation));
@@ -402,8 +404,13 @@
 		width: 36px;
 	}
 
+	/* The sheet is a viewport tall and pushed down to its detent, so that much of
+	   it is below the screen. The content gives it up, or its end could never be
+	   scrolled into view. It follows the settled detent, not the finger, so a drag
+	   does not lay the content out again on every move. */
 	.sheet-content {
 		flex: 1;
+		margin-bottom: var(--sheet-hidden-height, 0px);
 		overflow-y: auto;
 		overflow-x: hidden;
 		-webkit-overflow-scrolling: touch;
@@ -411,6 +418,14 @@
 		/* Scrolled down, the content keeps every native pan; a pull down scrolls it
 		   back up. */
 		touch-action: pan-x pan-y;
+	}
+
+	/* On a phone 100vh can reach behind the browser bars, which hides that much
+	   more of the sheet. */
+	@supports (height: 100dvh) {
+		.sheet-content {
+			margin-bottom: calc(var(--sheet-hidden-height, 0px) + 100vh - 100dvh);
+		}
 	}
 
 	/* At the top, the browser keeps only the pan that scrolls the content down
@@ -425,7 +440,7 @@
 
 	@media (min-width: 769px) {
 		.sheet-container {
-			max-width: 900px;
+			max-width: var(--glass-sheet-max-width, 900px);
 		}
 	}
 </style>
