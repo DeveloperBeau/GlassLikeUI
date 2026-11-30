@@ -14,6 +14,8 @@ import {
 	type GlassButtonVariant
 } from '../../src/lib/constants/variants';
 
+const FUZZ_SEED = 20261130;
+
 describe('variants', () => {
 	describe('INTENSITY_CONFIG shape', () => {
 		it('exposes exactly subtle, standard, prominent', () => {
@@ -235,7 +237,7 @@ describe('variants', () => {
 			}
 		});
 
-		describe('fuzz', () => {
+		describe(`fuzz (fast-check seed ${FUZZ_SEED})`, () => {
 			// FALSE POSITIVE validation: no arbitrary string may be mistaken for a
 			// glass variant, which would render a backdrop layer for a solid button.
 			it('accepts nothing outside the two known names', () => {
@@ -244,7 +246,7 @@ describe('variants', () => {
 						const known = s === 'glass' || s === 'glassProminent';
 						expect(isGlassButtonVariant(s)).toBe(known);
 					}),
-					{ numRuns: 1000 }
+					{ seed: FUZZ_SEED, numRuns: 1000 }
 				);
 			});
 
@@ -266,7 +268,7 @@ describe('variants', () => {
 							Object.prototype.hasOwnProperty.call(BUTTON_GLASS_STYLE, v)
 						);
 					}),
-					{ numRuns: 200 }
+					{ seed: FUZZ_SEED, numRuns: 200 }
 				);
 			});
 		});
@@ -327,7 +329,7 @@ describe('variants', () => {
 			expect(glassButtonVars('nope' as ButtonVariant)).toBeNull();
 		});
 
-		describe('fuzz', () => {
+		describe(`fuzz (fast-check seed ${FUZZ_SEED})`, () => {
 			const glassNames = fc.constantFrom<GlassButtonVariant>('glass', 'glassProminent');
 
 			// FALSE NEGATIVE validation: a glass variant must always produce a
@@ -345,7 +347,7 @@ describe('variants', () => {
 						expect(vars!.opacity).toBeLessThanOrEqual(1);
 						expect(typeof vars!.tinted).toBe('boolean');
 					}),
-					{ numRuns: 500 }
+					{ seed: FUZZ_SEED, numRuns: 500 }
 				);
 			});
 
@@ -358,7 +360,7 @@ describe('variants', () => {
 							expect(glassButtonVars(s as ButtonVariant)).toBeNull();
 						}
 					),
-					{ numRuns: 1000 }
+					{ seed: FUZZ_SEED, numRuns: 1000 }
 				);
 			});
 
@@ -369,7 +371,7 @@ describe('variants', () => {
 					fc.property(fc.string(), (s) => {
 						expect(glassButtonVars(s as ButtonVariant) !== null).toBe(isGlassButtonVariant(s));
 					}),
-					{ numRuns: 1000 }
+					{ seed: FUZZ_SEED, numRuns: 1000 }
 				);
 			});
 		});

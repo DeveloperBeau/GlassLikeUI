@@ -11,6 +11,8 @@ import {
 	type RefreshPhase
 } from '../../src/lib/actions/refreshable';
 
+const FUZZ_SEED = 20261130;
+
 function makeNode(scrollTop = 0): HTMLElement {
 	const el = document.createElement('div');
 	document.body.appendChild(el);
@@ -115,7 +117,7 @@ describe('resistPull', () => {
 		expect(resistPull(100, -2)).toBe(50);
 	});
 
-	describe('fuzz', () => {
+	describe(`fuzz (fast-check seed ${FUZZ_SEED})`, () => {
 		const dy = fc.double({ min: -10000, max: 10000, noNaN: true });
 
 		// FALSE POSITIVE validation: never report travel the user did not make,
@@ -125,7 +127,7 @@ describe('resistPull', () => {
 				fc.property(fc.double({ min: -10000, max: 0, noNaN: true }), (d) => {
 					expect(resistPull(d)).toBe(0);
 				}),
-				{ numRuns: 1000 }
+				{ seed: FUZZ_SEED, numRuns: 1000 }
 			);
 		});
 
@@ -135,7 +137,7 @@ describe('resistPull', () => {
 				fc.property(fc.double({ min: 1, max: 10000, noNaN: true }), (d) => {
 					expect(resistPull(d)).toBeGreaterThan(0);
 				}),
-				{ numRuns: 1000 }
+				{ seed: FUZZ_SEED, numRuns: 1000 }
 			);
 		});
 
@@ -147,7 +149,7 @@ describe('resistPull', () => {
 					expect(out).toBeLessThanOrEqual(MAX_PULL_DISTANCE);
 					expect(Number.isFinite(out)).toBe(true);
 				}),
-				{ numRuns: 1000 }
+				{ seed: FUZZ_SEED, numRuns: 1000 }
 			);
 		});
 
@@ -156,7 +158,7 @@ describe('resistPull', () => {
 				fc.property(dy, fc.double({ min: 0.01, max: 1, noNaN: true }), (d, r) => {
 					expect(resistPull(d, r)).toBeLessThanOrEqual(Math.max(0, d) + 1e-9);
 				}),
-				{ numRuns: 1000 }
+				{ seed: FUZZ_SEED, numRuns: 1000 }
 			);
 		});
 
@@ -170,7 +172,7 @@ describe('resistPull', () => {
 						expect(resistPull(lo)).toBeLessThanOrEqual(resistPull(hi) + 1e-9);
 					}
 				),
-				{ numRuns: 1000 }
+				{ seed: FUZZ_SEED, numRuns: 1000 }
 			);
 		});
 	});
@@ -208,7 +210,7 @@ describe('shouldTriggerRefresh', () => {
 		expect(shouldTriggerRefresh(100, Number.NaN)).toBe(false);
 	});
 
-	describe('fuzz', () => {
+	describe(`fuzz (fast-check seed ${FUZZ_SEED})`, () => {
 		// FALSE POSITIVE validation: refresh usually means a network call, so it
 		// must be impossible below the threshold.
 		it('never triggers below the threshold', () => {
@@ -220,7 +222,7 @@ describe('shouldTriggerRefresh', () => {
 						if (d < t) expect(shouldTriggerRefresh(d, t)).toBe(false);
 					}
 				),
-				{ numRuns: 2000 }
+				{ seed: FUZZ_SEED, numRuns: 2000 }
 			);
 		});
 
@@ -234,7 +236,7 @@ describe('shouldTriggerRefresh', () => {
 						expect(shouldTriggerRefresh(t + extra, t)).toBe(true);
 					}
 				),
-				{ numRuns: 2000 }
+				{ seed: FUZZ_SEED, numRuns: 2000 }
 			);
 		});
 
@@ -247,7 +249,7 @@ describe('shouldTriggerRefresh', () => {
 						expect(typeof shouldTriggerRefresh(d, t)).toBe('boolean');
 					}
 				),
-				{ numRuns: 1000 }
+				{ seed: FUZZ_SEED, numRuns: 1000 }
 			);
 		});
 	});
@@ -285,7 +287,7 @@ describe('refreshPhase', () => {
 		expect(refreshPhase(Number.NaN, 64, false)).toBe('idle');
 	});
 
-	describe('fuzz', () => {
+	describe(`fuzz (fast-check seed ${FUZZ_SEED})`, () => {
 		const dist = fc.double({ min: -500, max: 500, noNaN: true });
 		const thr = fc.double({ min: 1, max: 300, noNaN: true });
 
@@ -295,7 +297,7 @@ describe('refreshPhase', () => {
 				fc.property(dist, thr, fc.boolean(), (d, t, r) => {
 					expect(['idle', 'pulling', 'ready', 'refreshing']).toContain(refreshPhase(d, t, r));
 				}),
-				{ numRuns: 2000 }
+				{ seed: FUZZ_SEED, numRuns: 2000 }
 			);
 		});
 
@@ -308,7 +310,7 @@ describe('refreshPhase', () => {
 						expect(shouldTriggerRefresh(d, t)).toBe(true);
 					}
 				}),
-				{ numRuns: 2000 }
+				{ seed: FUZZ_SEED, numRuns: 2000 }
 			);
 		});
 
@@ -317,7 +319,7 @@ describe('refreshPhase', () => {
 				fc.property(dist, thr, (d, t) => {
 					expect(refreshPhase(d, t, false) === 'ready').toBe(shouldTriggerRefresh(d, t));
 				}),
-				{ numRuns: 2000 }
+				{ seed: FUZZ_SEED, numRuns: 2000 }
 			);
 		});
 
@@ -326,7 +328,7 @@ describe('refreshPhase', () => {
 				fc.property(dist, thr, (d, t) => {
 					expect(refreshPhase(d, t, true)).toBe('refreshing');
 				}),
-				{ numRuns: 1000 }
+				{ seed: FUZZ_SEED, numRuns: 1000 }
 			);
 		});
 	});
@@ -889,7 +891,7 @@ describe('refreshable action', () => {
 		});
 	});
 
-	describe('fuzz', () => {
+	describe(`fuzz (fast-check seed ${FUZZ_SEED})`, () => {
 		// FALSE POSITIVE validation: a refresh is a side effect, so no gesture
 		// short of the threshold may cause one.
 		it('never refreshes from a pull below the threshold', () => {
@@ -907,7 +909,7 @@ describe('refreshable action', () => {
 					handle.destroy();
 					el.remove();
 				}),
-				{ numRuns: 300 }
+				{ seed: FUZZ_SEED, numRuns: 300 }
 			);
 		});
 
@@ -927,7 +929,7 @@ describe('refreshable action', () => {
 					handle.destroy();
 					el.remove();
 				}),
-				{ numRuns: 300 }
+				{ seed: FUZZ_SEED, numRuns: 300 }
 			);
 		});
 
@@ -946,7 +948,7 @@ describe('refreshable action', () => {
 					handle.destroy();
 					el.remove();
 				}),
-				{ numRuns: 300 }
+				{ seed: FUZZ_SEED, numRuns: 300 }
 			);
 		});
 
@@ -966,7 +968,7 @@ describe('refreshable action', () => {
 					handle.destroy();
 					el.remove();
 				}),
-				{ numRuns: 300 }
+				{ seed: FUZZ_SEED, numRuns: 300 }
 			);
 		});
 	});

@@ -3,6 +3,8 @@ import { render, screen, fireEvent } from '@testing-library/svelte';
 import fc from 'fast-check';
 import ToggleWrapper from '../wrappers/ToggleWrapper.svelte';
 
+const FUZZ_SEED = 20261130;
+
 const sw = () => screen.getByRole('switch') as HTMLInputElement;
 const bound = () => screen.getByTestId('bound-value').textContent;
 
@@ -162,7 +164,7 @@ describe('Toggle Component', () => {
 		});
 	});
 
-	describe('fuzz', () => {
+	describe(`fuzz (fast-check seed ${FUZZ_SEED})`, () => {
 		// FALSE NEGATIVE validation: no click may be swallowed. After n clicks the
 		// state must be the parity of n, and every click must have reported.
 		it('tracks click parity exactly, for any number of clicks', async () => {
@@ -184,7 +186,7 @@ describe('Toggle Component', () => {
 						unmount();
 					}
 				),
-				{ numRuns: 40 }
+				{ seed: FUZZ_SEED, numRuns: 40 }
 			);
 		});
 
@@ -209,7 +211,7 @@ describe('Toggle Component', () => {
 						unmount();
 					}
 				),
-				{ numRuns: 30 }
+				{ seed: FUZZ_SEED, numRuns: 30 }
 			);
 		});
 
@@ -232,7 +234,7 @@ describe('Toggle Component', () => {
 					}
 					unmount();
 				}),
-				{ numRuns: 30 }
+				{ seed: FUZZ_SEED, numRuns: 30 }
 			);
 		});
 	});

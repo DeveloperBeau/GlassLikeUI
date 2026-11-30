@@ -8,6 +8,8 @@ import {
 } from '../../src/lib/constants/shapes';
 import { CORNER_RADIUS, type CornerRadius } from '../../src/lib/constants/sizes';
 
+const FUZZ_SEED = 20261130;
+
 const RADII: CornerRadius[] = ['none', 'sm', 'md', 'lg', 'xl', 'full'];
 
 describe('shapes', () => {
@@ -97,7 +99,7 @@ describe('shapes', () => {
 		});
 	});
 
-	describe('fuzz', () => {
+	describe(`fuzz (fast-check seed ${FUZZ_SEED})`, () => {
 		const shape = fc.constantFrom<GlassShape>(...GLASS_SHAPES);
 		const radius = fc.constantFrom<CornerRadius>(...RADII);
 
@@ -112,7 +114,7 @@ describe('shapes', () => {
 					expect(out.radius).not.toContain('undefined');
 					expect(out.radius).not.toContain('null');
 				}),
-				{ numRuns: 500 }
+				{ seed: FUZZ_SEED, numRuns: 500 }
 			);
 		});
 
@@ -130,7 +132,7 @@ describe('shapes', () => {
 					expect(allowed).toContain(out.radius);
 					expect([null, '1 / 1']).toContain(out.aspectRatio);
 				}),
-				{ numRuns: 1000 }
+				{ seed: FUZZ_SEED, numRuns: 1000 }
 			);
 		});
 
@@ -141,7 +143,7 @@ describe('shapes', () => {
 				fc.property(shape, radius, (s, r) => {
 					expect(glassShapeStyle(s, r).aspectRatio).toBe(s === 'circle' ? '1 / 1' : null);
 				}),
-				{ numRuns: 500 }
+				{ seed: FUZZ_SEED, numRuns: 500 }
 			);
 		});
 
@@ -152,7 +154,7 @@ describe('shapes', () => {
 				fc.property(fc.constantFrom<GlassShape>('capsule', 'circle'), radius, radius, (s, a, b) => {
 					expect(glassShapeStyle(s, a)).toEqual(glassShapeStyle(s, b));
 				}),
-				{ numRuns: 500 }
+				{ seed: FUZZ_SEED, numRuns: 500 }
 			);
 		});
 
@@ -161,7 +163,7 @@ describe('shapes', () => {
 				fc.property(shape, radius, (s, r) => {
 					expect(glassShapeStyle(s, r)).toEqual(glassShapeStyle(s, r));
 				}),
-				{ numRuns: 300 }
+				{ seed: FUZZ_SEED, numRuns: 300 }
 			);
 		});
 	});

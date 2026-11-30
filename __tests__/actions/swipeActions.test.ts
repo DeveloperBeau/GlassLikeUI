@@ -15,6 +15,8 @@ import {
 	type SwipeState
 } from '../../src/lib/actions/swipeActions';
 
+const FUZZ_SEED = 20261130;
+
 function geo(over: Partial<SwipeGeometry> = {}): SwipeGeometry {
 	return {
 		edge: 'trailing',
@@ -107,12 +109,12 @@ describe('edgeSign', () => {
 		expect(edgeSign('sideways' as SwipeEdge)).toBe(-1);
 	});
 
-	it('only ever returns a unit sign', () => {
+	it(`only ever returns a unit sign (seed ${FUZZ_SEED})`, () => {
 		fc.assert(
 			fc.property(fc.string(), (s) => {
 				expect([-1, 1]).toContain(edgeSign(s as SwipeEdge));
 			}),
-			{ numRuns: 500 }
+			{ seed: FUZZ_SEED, numRuns: 500 }
 		);
 	});
 });
@@ -194,7 +196,7 @@ describe('clampSwipeOffset', () => {
 		});
 	});
 
-	describe('fuzz', () => {
+	describe(`fuzz (fast-check seed ${FUZZ_SEED})`, () => {
 		const finite = fc.double({ min: -5000, max: 5000, noNaN: true });
 		const g = fc.record({
 			edge: fc.constantFrom<SwipeEdge>('leading', 'trailing'),
@@ -212,7 +214,7 @@ describe('clampSwipeOffset', () => {
 					const s = edgeSign(cfg.edge);
 					expect(out === 0 || Math.sign(out) === s).toBe(true);
 				}),
-				{ numRuns: 1000 }
+				{ seed: FUZZ_SEED, numRuns: 1000 }
 			);
 		});
 
@@ -228,7 +230,7 @@ describe('clampSwipeOffset', () => {
 						expect(Math.abs(out)).toBeGreaterThan(0);
 					}
 				),
-				{ numRuns: 1000 }
+				{ seed: FUZZ_SEED, numRuns: 1000 }
 			);
 		});
 
@@ -237,7 +239,7 @@ describe('clampSwipeOffset', () => {
 				fc.property(finite, g, (dx, cfg) => {
 					expect(Number.isFinite(clampSwipeOffset(dx, cfg))).toBe(true);
 				}),
-				{ numRuns: 1000 }
+				{ seed: FUZZ_SEED, numRuns: 1000 }
 			);
 		});
 
@@ -247,7 +249,7 @@ describe('clampSwipeOffset', () => {
 				fc.property(finite, g, (dx, cfg) => {
 					expect(Math.abs(clampSwipeOffset(dx, cfg))).toBeLessThanOrEqual(Math.abs(dx) + 1e-9);
 				}),
-				{ numRuns: 1000 }
+				{ seed: FUZZ_SEED, numRuns: 1000 }
 			);
 		});
 
@@ -266,7 +268,7 @@ describe('clampSwipeOffset', () => {
 						);
 					}
 				),
-				{ numRuns: 1000 }
+				{ seed: FUZZ_SEED, numRuns: 1000 }
 			);
 		});
 	});
@@ -380,7 +382,7 @@ describe('resolveSwipeState', () => {
 		});
 	});
 
-	describe('fuzz', () => {
+	describe(`fuzz (fast-check seed ${FUZZ_SEED})`, () => {
 		const g = fc.record({
 			edge: fc.constantFrom<SwipeEdge>('leading', 'trailing'),
 			actionsWidth: fc.double({ min: 0, max: 400, noNaN: true }),
@@ -397,7 +399,7 @@ describe('resolveSwipeState', () => {
 				fc.property(offset, velocity, g, (o, v, cfg) => {
 					expect(['closed', 'open', 'fullSwipe']).toContain(resolveSwipeState(o, v, cfg));
 				}),
-				{ numRuns: 2000 }
+				{ seed: FUZZ_SEED, numRuns: 2000 }
 			);
 		});
 
@@ -415,7 +417,7 @@ describe('resolveSwipeState', () => {
 						);
 					}
 				}),
-				{ numRuns: 2000 }
+				{ seed: FUZZ_SEED, numRuns: 2000 }
 			);
 		});
 
@@ -427,7 +429,7 @@ describe('resolveSwipeState', () => {
 						expect(resolveSwipeState(o, v, cfg)).not.toBe('open');
 					}
 				}),
-				{ numRuns: 2000 }
+				{ seed: FUZZ_SEED, numRuns: 2000 }
 			);
 		});
 
@@ -439,7 +441,7 @@ describe('resolveSwipeState', () => {
 					const wrongWay = -edgeSign(cfg.edge) * m;
 					expect(resolveSwipeState(wrongWay, 0, cfg)).toBe('closed');
 				}),
-				{ numRuns: 1000 }
+				{ seed: FUZZ_SEED, numRuns: 1000 }
 			);
 		});
 
@@ -448,7 +450,7 @@ describe('resolveSwipeState', () => {
 				fc.property(offset, velocity, g, (o, v, cfg) => {
 					expect(resolveSwipeState(o, v, cfg)).toBe(resolveSwipeState(o, v, cfg));
 				}),
-				{ numRuns: 500 }
+				{ seed: FUZZ_SEED, numRuns: 500 }
 			);
 		});
 	});
@@ -476,7 +478,7 @@ describe('offsetForState', () => {
 		expect(offsetForState('wobbling' as SwipeState, geo())).toBe(0);
 	});
 
-	describe('fuzz', () => {
+	describe(`fuzz (fast-check seed ${FUZZ_SEED})`, () => {
 		const g = fc.record({
 			edge: fc.constantFrom<SwipeEdge>('leading', 'trailing'),
 			actionsWidth: fc.double({ min: 0, max: 400, noNaN: true }),
@@ -503,7 +505,7 @@ describe('offsetForState', () => {
 						expect(settled).toBe(past ? 'fullSwipe' : 'open');
 					}
 				),
-				{ numRuns: 1000 }
+				{ seed: FUZZ_SEED, numRuns: 1000 }
 			);
 		});
 
@@ -517,7 +519,7 @@ describe('offsetForState', () => {
 						expect(out === 0 || Math.sign(out) === edgeSign(cfg.edge)).toBe(true);
 					}
 				),
-				{ numRuns: 1000 }
+				{ seed: FUZZ_SEED, numRuns: 1000 }
 			);
 		});
 	});
@@ -1102,7 +1104,7 @@ describe('swipeActions action', () => {
 		});
 	});
 
-	describe('fuzz', () => {
+	describe(`fuzz (fast-check seed ${FUZZ_SEED})`, () => {
 		// FALSE NEGATIVE validation: every completed gesture must leave the row in
 		// a declared resting position -- never mid-drag.
 		it('always settles on a resting offset', () => {
@@ -1132,7 +1134,7 @@ describe('swipeActions action', () => {
 						el.remove();
 					}
 				),
-				{ numRuns: 300 }
+				{ seed: FUZZ_SEED, numRuns: 300 }
 			);
 		});
 
@@ -1158,7 +1160,7 @@ describe('swipeActions action', () => {
 					handle.destroy();
 					el.remove();
 				}),
-				{ numRuns: 300 }
+				{ seed: FUZZ_SEED, numRuns: 300 }
 			);
 		});
 
@@ -1182,7 +1184,7 @@ describe('swipeActions action', () => {
 					handle.destroy();
 					el.remove();
 				}),
-				{ numRuns: 300 }
+				{ seed: FUZZ_SEED, numRuns: 300 }
 			);
 		});
 	});

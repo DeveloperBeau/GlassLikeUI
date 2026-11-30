@@ -7,6 +7,8 @@ import {
 	type LabelStyle
 } from '../../src/lib/constants/label';
 
+const FUZZ_SEED = 20261130;
+
 describe('label', () => {
 	describe('LABEL_STYLES', () => {
 		it('exposes the four SwiftUI label styles', () => {
@@ -63,7 +65,7 @@ describe('label', () => {
 			expect(() => labelVisibility(undefined as unknown as LabelStyle)).not.toThrow();
 		});
 
-		describe('fuzz', () => {
+		describe(`fuzz (fast-check seed ${FUZZ_SEED})`, () => {
 			const style = fc.constantFrom<LabelStyle>(...LABEL_STYLES);
 
 			// FALSE NEGATIVE validation -- the accessibility invariant this function
@@ -77,7 +79,7 @@ describe('label', () => {
 						expect(Object.keys(v).sort()).toEqual(['showIcon', 'titleHidden']);
 						expect(typeof v.titleHidden).toBe('boolean');
 					}),
-					{ numRuns: 500 }
+					{ seed: FUZZ_SEED, numRuns: 500 }
 				);
 			});
 
@@ -89,7 +91,7 @@ describe('label', () => {
 						const v = labelVisibility(s as LabelStyle);
 						expect(v.titleHidden && !v.showIcon).toBe(false);
 					}),
-					{ numRuns: 1000 }
+					{ seed: FUZZ_SEED, numRuns: 1000 }
 				);
 			});
 
@@ -98,7 +100,7 @@ describe('label', () => {
 					fc.property(fc.string(), (s) => {
 						expect(labelVisibility(s as LabelStyle).titleHidden).toBe(s === 'iconOnly');
 					}),
-					{ numRuns: 1000 }
+					{ seed: FUZZ_SEED, numRuns: 1000 }
 				);
 			});
 
@@ -107,7 +109,7 @@ describe('label', () => {
 					fc.property(fc.string(), (s) => {
 						expect(labelVisibility(s as LabelStyle).showIcon).toBe(s !== 'titleOnly');
 					}),
-					{ numRuns: 1000 }
+					{ seed: FUZZ_SEED, numRuns: 1000 }
 				);
 			});
 
@@ -118,7 +120,7 @@ describe('label', () => {
 						expect(typeof v.showIcon).toBe('boolean');
 						expect(typeof v.titleHidden).toBe('boolean');
 					}),
-					{ numRuns: 500 }
+					{ seed: FUZZ_SEED, numRuns: 500 }
 				);
 			});
 		});
