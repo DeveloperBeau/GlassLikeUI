@@ -4,35 +4,13 @@ import { compile } from 'svelte/compiler';
 import tokensCss from '../../src/lib/styles/glasslikeui.css?raw';
 import sheetSource from '../../src/lib/components/glass/Sheet.svelte?raw';
 import { parseRules, resolveToken } from '../helpers/cssCascade';
+import { contrast, hex, luminance, type Rgb as RGB } from '../helpers/contrast';
 
 /**
  * WCAG 1.4.11: the close button focus ring needs 3:1 against what it sits on.
  * The ring is two tones, taken from the compiled tokens, and each tone is
  * checked against every composited sheet background it can appear over.
  */
-
-type RGB = [number, number, number];
-
-/** WCAG 2.x relative luminance of an sRGB colour with channels 0 to 255. */
-function luminance([r, g, b]: RGB): number {
-	const lin = (c: number) => {
-		const s = c / 255;
-		return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
-	};
-	return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
-}
-
-/** WCAG 2.x contrast ratio, lighter over darker, each with 0.05 added. */
-function contrast(a: RGB, b: RGB): number {
-	const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x) as [number, number];
-	return (hi + 0.05) / (lo + 0.05);
-}
-
-function hex(color: string): RGB {
-	const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(color.trim());
-	if (!m) throw new Error(`not a 6 digit hex colour: ${color}`);
-	return [parseInt(m[1]!, 16), parseInt(m[2]!, 16), parseInt(m[3]!, 16)];
-}
 
 /**
  * The sheet as composited, worked out by hand. The 40% black backdrop leaves a
