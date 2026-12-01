@@ -3,6 +3,11 @@
 No exports, props, classes or tokens were removed or renamed. Check these if you
 relied on the old behaviour:
 
+- `glassProminent` looks different: a white label on a deeper, less see-through
+  accent fill, in place of an accent label on a pale wash. If you changed
+  `--color-accent` to a light colour, also set `--color-on-accent` to a dark
+  one, or the label will be white on a light fill. If you styled this button's
+  `color` or `::before` yourself, check that your rules still apply.
 - `Sheet` content now ends at the bottom of the screen. Delete any
   `margin-bottom` or `padding-bottom` you added to `.sheet-content` to reach the
   end of it, or the gap is doubled or wrong at other detents.

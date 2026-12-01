@@ -19,6 +19,12 @@
 
 ### Changed
 
+- **Visible change:** `glassProminent` now has a `--color-on-accent` label
+  (white by default) on a deeper accent fill. The fill is `--color-accent`
+  shaded with 20% black at 84% opacity, shaded a little further on hover and
+  when pressed. It replaces an accent label on a 30% accent wash, which was as
+  low as 1:1 over some backgrounds. The default label now holds at least 4.5:1
+  over any backdrop, in both themes.
 - The plain `glass` `Button` hover fill is 1.2 times the resting fill, down from
   1.35. At 1.35 the label was about 4.2:1 over dark panels; it is now at least
   4.5:1. The light theme looks the same.

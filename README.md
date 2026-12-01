@@ -292,7 +292,7 @@ Under reduced transparency (the media query or
   `--glass-surface-bg` (your `tint` included) painted over it, so recolour it
   with those two tokens.
 - Glass `Button`s lose their blur and get a solid fill. `glassProminent`
-  becomes solid accent with a white label.
+  becomes solid accent.
 - `Sheet` turns its blur off, including the backdrop blur
   (`--glass-backdrop-blur`), and its background becomes near opaque
   (`--glass-sheet-bg` at 0.98 alpha). `Menu` goes opaque with it.
@@ -358,7 +358,7 @@ These are unset by default, so you can set them on `:root` or on any ancestor.
 | Token                     | Used by                                           | Default               |
 | ------------------------- | ------------------------------------------------- | --------------------- |
 | `--glass-track-checked`   | The checked `Toggle` track.                       | `--color-accent`      |
-| `--color-on-accent`       | Labels on accent fills: filled `Button`, filled `IconButton`, and `glassProminent` under reduced transparency. | `white` |
+| `--color-on-accent`       | Labels on accent fills: filled `Button`, filled `IconButton` and `glassProminent`. | `white` |
 | `--color-on-danger`       | The `destructive` `Button` label.                 | `white`               |
 | `--glass-sheet-max-width` | `Sheet` width cap on viewports from 769px.        | `900px`               |
 
@@ -370,6 +370,13 @@ These are unset by default, so you can set them on `:root` or on any ancestor.
 
 If you change `--color-accent` or `--color-danger` to a light colour, set the
 matching label token and check for 4.5:1.
+
+`glassProminent` fills with `--color-accent`, shaded toward black and slightly
+see-through (84% opaque, a little darker on hover and again when pressed), with
+a `--color-on-accent` label. With the default colours the label holds at least
+4.5:1 over any backdrop. Your own pair needs more room than on a solid fill:
+the shade darkens the accent and the backdrop shows through, so check it over
+both black and white.
 
 ## Browser support
 
