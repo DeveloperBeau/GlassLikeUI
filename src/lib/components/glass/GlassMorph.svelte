@@ -35,8 +35,29 @@
 		/* View Transitions needs a rendered box, so no display: contents here.
 		   Keep this wrapper transparent to layout by inheriting flow. */
 		display: inline;
+		view-transition-class: glass-morph;
 	}
 	.glass-morph:where(div, section) {
 		display: block;
+	}
+
+	/* Under reduced motion a morph jumps to its new place, including in a view
+	   transition the page starts itself. The old snapshot is hidden so it cannot
+	   show over the new one while the rest of the page cross fades. */
+	@media (prefers-reduced-motion: reduce) {
+		:global(::view-transition-group(*.glass-morph)),
+		:global(::view-transition-new(*.glass-morph)) {
+			animation: none;
+		}
+		:global(::view-transition-old(*.glass-morph)) {
+			display: none;
+		}
+	}
+	:global(:root[data-reduced-motion='true']::view-transition-group(*.glass-morph)),
+	:global(:root[data-reduced-motion='true']::view-transition-new(*.glass-morph)) {
+		animation: none;
+	}
+	:global(:root[data-reduced-motion='true']::view-transition-old(*.glass-morph)) {
+		display: none;
 	}
 </style>

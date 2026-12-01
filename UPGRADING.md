@@ -1,3 +1,18 @@
+# Upgrading to v1.8
+
+No exports, props, classes or tokens were removed or renamed. Check these if you
+relied on the old behaviour:
+
+- A `Button` with `href` and `disabled` renders an `<a>` without `href`. Select
+  it with `a[aria-disabled='true']`, not `a[href]`.
+- `withGlassTransition` returns `{ supported: false }` under reduced motion, so
+  `transition` is absent. `isViewTransitionsSupported()` is unchanged.
+- Keyboard focus draws the library ring in place of the browser's default one.
+  Your own focus rules still win. See "Focus ring" in the README.
+- Under reduced transparency, a `background` you set directly on a `Glass`
+  surface is covered. Set `--glass-surface-bg` or `--glass-surface-color`
+  instead. Any `!important` workaround for solid surfaces can go.
+
 # Upgrading to v1.0
 
 v1 replaces the blur-only glass engine with a pseudo-element lensing

@@ -6,8 +6,11 @@
  * `view-transition-name` animate between their old and new positions.
  *
  * Falls through to invoking the callback directly when the API is
- * unavailable (SSR, older browsers, or Firefox behind a flag).
+ * unavailable (SSR, older browsers, or Firefox behind a flag), and under
+ * reduced motion.
  */
+
+import { prefersReducedMotion } from './reducedMotion';
 
 type ViewTransitionLike = {
 	finished: Promise<void>;
@@ -37,7 +40,7 @@ export function withGlassTransition(
 	}
 
 	const doc = document as DocumentWithTransition;
-	if (typeof doc.startViewTransition !== 'function') {
+	if (typeof doc.startViewTransition !== 'function' || prefersReducedMotion()) {
 		const result = callback();
 		if (result instanceof Promise) {
 			return result.then(() => ({ supported: false }));

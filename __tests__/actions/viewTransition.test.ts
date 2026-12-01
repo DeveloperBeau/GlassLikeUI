@@ -100,6 +100,68 @@ describe('withGlassTransition', () => {
 	});
 });
 
+describe('under reduced motion', () => {
+	const start = vi.fn();
+
+	beforeEach(() => {
+		start.mockReset();
+		(document as AnyDoc).startViewTransition = start;
+	});
+
+	afterEach(() => {
+		delete (document as AnyDoc).startViewTransition;
+		document.documentElement.removeAttribute('data-reduced-motion');
+		vi.unstubAllGlobals();
+	});
+
+	const paths: [string, () => void][] = [
+		[
+			'the OS preference',
+			() =>
+				vi.stubGlobal('matchMedia', (query: string) => ({
+					matches: query === '(prefers-reduced-motion: reduce)'
+				}))
+		],
+		[
+			'the data attribute',
+			() => document.documentElement.setAttribute('data-reduced-motion', 'true')
+		]
+	];
+
+	describe.each(paths)('from %s', (_name, enable) => {
+		beforeEach(() => enable());
+
+		it('updates the DOM at once, with no view transition', () => {
+			const cb = vi.fn();
+			const result = withGlassTransition(cb);
+			expect(cb).toHaveBeenCalledTimes(1);
+			expect(start).not.toHaveBeenCalled();
+			expect(result).toEqual({ supported: false });
+		});
+
+		it('still waits for an async callback', async () => {
+			let settled = false;
+			const result = await withGlassTransition(async () => {
+				await Promise.resolve();
+				settled = true;
+			});
+			expect(settled).toBe(true);
+			expect(start).not.toHaveBeenCalled();
+			expect(result).toEqual({ supported: false });
+		});
+
+		it('leaves the support probe reporting what the browser has', () => {
+			expect(isViewTransitionsSupported()).toBe(true);
+		});
+	});
+
+	it('animates when the preference query does not match', () => {
+		vi.stubGlobal('matchMedia', () => ({ matches: false }));
+		withGlassTransition(() => {});
+		expect(start).toHaveBeenCalledTimes(1);
+	});
+});
+
 describe('isViewTransitionsSupported', () => {
 	let originalStart: unknown;
 

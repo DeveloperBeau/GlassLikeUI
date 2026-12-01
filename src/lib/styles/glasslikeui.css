@@ -48,10 +48,17 @@
 	--glass-sheet-bg: rgba(28, 28, 30, 0.80);
 	--glass-backdrop-blur: 4px;
 
+	/* Keyboard focus ring, shared by every interactive part. Set
+	   --glass-focus-ring-color, --glass-focus-ring-width and
+	   --glass-focus-ring-offset on any element to restyle the rings inside it.
+	   They are left unset here so a value set anywhere wins in both themes;
+	   this is the colour used until then. */
+	--glass-focus-ring-color-default: #3b8eea;
+
 	/* Sheet close button focus ring. The inner ring hugs the button and the
 	   outer ring sits against the sheet. Override to rebrand. */
 	--sheet-focus-ring-inner: #ffffff;
-	--sheet-focus-ring-outer: #3b8eea;
+	--sheet-focus-ring-outer: var(--glass-focus-ring-color, #3b8eea);
 
 	/* ========================================
 	   Accent system
@@ -131,8 +138,10 @@
 	--glass-nav-bg: rgba(255, 255, 255, 0.85);
 	--glass-sheet-bg: rgba(255, 255, 255, 0.88);
 
+	--glass-focus-ring-color-default: #0071e3;
+
 	--sheet-focus-ring-inner: #000000;
-	--sheet-focus-ring-outer: #0071e3;
+	--sheet-focus-ring-outer: var(--glass-focus-ring-color, #0071e3);
 }
 
 /* ========================================
@@ -150,10 +159,13 @@
 		--glass-blur-nav: 0px;
 		--glass-backdrop-blur: 0px;
 		--glass-sheet-bg: rgba(28, 28, 30, 0.98);
+		--glass-nav-bg: rgba(0, 0, 0, 0.98);
 	}
 	/* Same specificity as the light theme block above and later, so it wins. */
 	:root[data-theme='light'] {
+		--glass-opacity: 0.95;
 		--glass-sheet-bg: rgba(255, 255, 255, 0.98);
+		--glass-nav-bg: rgba(255, 255, 255, 0.98);
 	}
 }
 :root[data-reduced-transparency='true'] {
@@ -164,10 +176,12 @@
 	--glass-blur-nav: 0px;
 	--glass-backdrop-blur: 0px;
 	--glass-sheet-bg: rgba(28, 28, 30, 0.98);
+	--glass-nav-bg: rgba(0, 0, 0, 0.98);
 }
 /* One more attribute than the light theme block, so it beats it whatever the order. */
 :root[data-reduced-transparency='true'][data-theme='light'] {
 	--glass-sheet-bg: rgba(255, 255, 255, 0.98);
+	--glass-nav-bg: rgba(255, 255, 255, 0.98);
 }
 
 @media (prefers-contrast: more) {

@@ -1,0 +1,175 @@
+/// <reference types="vite/client" />
+import { describe, it, expect } from 'vitest';
+import tokensCss from '../../src/lib/styles/glasslikeui.css?raw';
+import lensCss from '../../src/lib/styles/lens.css?raw';
+import glassSource from '../../src/lib/components/glass/Glass.svelte?raw';
+import buttonSource from '../../src/lib/components/interactive/Button.svelte?raw';
+import { parseRules, resolveToken, alphaOf, type CssRule, type PageState } from '../helpers/cssCascade';
+import { componentRules, specificity, unscoped } from '../helpers/componentCss';
+
+/**
+ * Glass and glass Button write their effect values inline, which beats any
+ * :root token. Reduced transparency therefore has to override the properties
+ * that read those values. jsdom evaluates neither media queries nor
+ * pseudo-elements, so these work out the cascade from the compiled rules.
+ */
+
+const MEDIA = '@media (prefers-reduced-transparency: reduce)';
+const ROOT = ":where(:root[data-reduced-transparency='true']) ";
+
+type Path = 'media' | 'attribute';
+
+/**
+ * The declaration that wins for an element matched by every selector in
+ * `matching`, with reduced transparency on through `path` (or off).
+ */
+function winning(
+	rules: CssRule[],
+	matching: string[],
+	property: string,
+	path: Path | null
+): string | undefined {
+	let best: { value: string; weight: number; order: number } | undefined;
+	rules.forEach((rule, order) => {
+		let selector = unscoped(rule.selector);
+		if (rule.at !== null && !(path === 'media' && rule.at === MEDIA)) return;
+		if (selector.startsWith(ROOT)) {
+			if (path !== 'attribute') return;
+			selector = selector.slice(ROOT.length);
+		}
+		const value = rule.declarations[property];
+		if (value === undefined || !matching.includes(selector)) return;
+		const weight = specificity(rule.selector);
+		if (!best || weight > best.weight || (weight === best.weight && order > best.order)) {
+			best = { value, weight, order };
+		}
+	});
+	return best?.value;
+}
+
+const SHEETS: [string, CssRule[]][] = [
+	['Glass.svelte', componentRules(glassSource)],
+	['lens.css', parseRules(lensCss)]
+];
+
+const BACKDROP = ['.glass-surface::before', '.glass-surface.has-lensing::before'];
+
+describe.each(SHEETS)('%s surfaces', (_name, rules) => {
+	it('keeps the blur and the lens when nothing asks otherwise', () => {
+		expect(winning(rules, BACKDROP, 'backdrop-filter', null)).toBe(
+			'blur(var(--glass-blur)) saturate(var(--glass-saturation))'
+		);
+		expect(winning(rules, BACKDROP, 'filter', null)).toBe('url(#glass-lens-refract)');
+		expect(winning(rules, ['.glass-surface'], 'background', null)).toBe('var(--glass-surface-bg)');
+		expect(winning(rules, ['.glass-surface::before'], 'background', null)).toBeUndefined();
+		expect(winning(rules, ['.glass-surface::after'], 'mix-blend-mode', null)).toBe('overlay');
+	});
+
+	describe.each<Path>(['media', 'attribute'])('under the %s path', (path) => {
+		it('drops the blur', () => {
+			expect(winning(rules, BACKDROP, 'backdrop-filter', path)).toBe('none');
+			expect(winning(rules, BACKDROP, '-webkit-backdrop-filter', path)).toBe('none');
+		});
+
+		it('drops the lens filter', () => {
+			expect(winning(rules, BACKDROP, 'filter', path)).toBe('none');
+		});
+
+		it('paints an opaque base with the surface background, tint included, over it', () => {
+			expect(winning(rules, ['.glass-surface'], 'background', path)).toBe(
+				'rgb(var(--glass-surface-color, 28, 28, 30))'
+			);
+			expect(winning(rules, ['.glass-surface::before'], 'background', path)).toBe(
+				'var(--glass-surface-bg)'
+			);
+		});
+
+		it('drops the blended highlight', () => {
+			expect(winning(rules, ['.glass-surface::after'], 'background', path)).toBe('none');
+			expect(winning(rules, ['.glass-surface::after'], 'mix-blend-mode', path)).toBe('normal');
+		});
+	});
+});
+
+const BUTTON = componentRules(buttonSource);
+const mix = (colour: string, strength: string) =>
+	`color-mix( in srgb, ${colour} calc(var(--btn-glass-opacity) * ${strength}), rgb(var(--glass-surface-color, 28, 28, 30)) )`;
+const tidy = (value: string | undefined) => value?.replace(/\s+/g, ' ');
+
+describe('glass Button', () => {
+	it('keeps its blur when nothing asks otherwise', () => {
+		expect(winning(BUTTON, ['.button.is-glass::before'], 'backdrop-filter', null)).toBe(
+			'blur(var(--btn-glass-blur)) saturate(var(--btn-glass-saturation))'
+		);
+	});
+
+	describe.each<Path>(['media', 'attribute'])('under the %s path', (path) => {
+		it('drops the blur', () => {
+			expect(winning(BUTTON, ['.button.is-glass::before'], 'backdrop-filter', path)).toBe('none');
+			expect(winning(BUTTON, ['.button.is-glass::before'], '-webkit-backdrop-filter', path)).toBe(
+				'none'
+			);
+		});
+
+		it.each([
+			['at rest', '', '100%'],
+			['on hover', ':hover', '135%'],
+			['when pressed', ':active', '80%']
+		])('fills plain glass solid %s', (_state, pseudo, strength) => {
+			const matching = ['.button.is-glass::before', `.button.is-glass${pseudo}::before`];
+			expect(tidy(winning(BUTTON, matching, 'background', path))).toBe(mix('white', strength));
+		});
+
+		it.each([
+			['at rest', '', 'var(--color-accent)'],
+			['on hover', ':hover', 'var(--color-accent-active)']
+		])('fills tinted glass with solid accent %s', (_state, pseudo, fill) => {
+			const matching = [
+				'.button.is-glass::before',
+				`.button.is-glass${pseudo}::before`,
+				'.button.is-glass.is-tinted::before',
+				`.button.is-glass.is-tinted${pseudo}::before`
+			];
+			expect(winning(BUTTON, matching, 'background', path)).toBe(fill);
+		});
+
+		it('puts a white label on the solid accent', () => {
+			const matching = ['.button.is-glass', '.button.is-glass.is-tinted'];
+			expect(winning(BUTTON, matching, 'color', path)).toBe('white');
+			expect(winning(BUTTON, matching, 'color', null)).toBe('var(--color-accent)');
+		});
+	});
+});
+
+describe('the root tokens', () => {
+	const page = (theme: 'dark' | 'light', path: Path): PageState => ({
+		attributes: {
+			...(theme === 'light' ? { 'data-theme': 'light' } : {}),
+			...(path === 'attribute' ? { 'data-reduced-transparency': 'true' } : {})
+		},
+		features: { reducedTransparency: path === 'media' }
+	});
+
+	describe.each(['dark', 'light'] as const)('in the %s theme', (theme) => {
+		it.each<Path>(['media', 'attribute'])('are near solid under the %s path', (path) => {
+			const state = page(theme, path);
+			// The light theme block outranks a bare :root media rule.
+			expect(resolveToken(tokensCss, '--glass-opacity', state)).toBe('0.95');
+			expect(
+				alphaOf(resolveToken(tokensCss, '--glass-nav-bg', state)!)
+			).toBeGreaterThanOrEqual(0.95);
+		});
+	});
+
+	it.each([
+		['dark', {}, 'rgba(0, 0, 0, 0.7)'],
+		['light', { 'data-theme': 'light' }, 'rgba(255, 255, 255, 0.85)']
+	])('leave the %s navigation bar alone by default', (_theme, attributes, expected) => {
+		expect(
+			resolveToken(tokensCss, '--glass-nav-bg', {
+				attributes: attributes as Record<string, string>,
+				features: {}
+			})
+		).toBe(expected);
+	});
+});

@@ -126,6 +126,13 @@
 		cursor: pointer;
 	}
 
+	/* Shared focus ring. :where keeps it at zero specificity, so a page's own
+	   focus rules win. */
+	:where(.glass-menu-trigger:focus-visible) {
+		outline: var(--glass-focus-ring-width, 2px) solid var(--glass-focus-ring-color, var(--glass-focus-ring-color-default, #3b8eea));
+		outline-offset: var(--glass-focus-ring-offset, 2px);
+	}
+
 	.glass-menu-panel {
 		position: absolute;
 		top: calc(100% + 8px);
