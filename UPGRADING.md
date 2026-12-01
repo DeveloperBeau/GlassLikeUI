@@ -11,16 +11,24 @@ relied on the old behaviour:
 - `Sheet` content now ends at the bottom of the screen. Delete any
   `margin-bottom` or `padding-bottom` you added to `.sheet-content` to reach the
   end of it, or the gap is doubled or wrong at other detents.
-- The plain `glass` `Button` hover fill is a little dimmer in the dark theme.
+- In the dark theme the plain `glass` `Button` is a little dimmer at rest, and
+  dims on hover and press where it used to brighten on hover. The light theme is
+  unchanged.
 - A `Button` with `href` and `disabled` renders an `<a>` without `href`. Select
   it with `a[aria-disabled='true']`, not `a[href]`.
 - `withGlassTransition` returns `{ supported: false }` under reduced motion, so
   `transition` is absent. `isViewTransitionsSupported()` is unchanged.
 - Keyboard focus draws the library ring in place of the browser's default one.
   Your own focus rules still win. See "Focus ring" in the README.
-- Under reduced transparency, a `background` you set directly on a `Glass`
-  surface is covered. Set `--glass-surface-bg` or `--glass-surface-color`
-  instead. Any `!important` workaround for solid surfaces can go.
+- The `Toggle` focus ring no longer follows `--color-accent`. Set
+  `--glass-focus-ring-color` to give it your colour.
+- Interactive parts may set `data-focus-ring="inset"` on themselves while
+  focused, when a container would clip the ring.
+- Under reduced transparency `--glass-opacity` is now 1. A background of your
+  own is left as you set it, so make a see-through one opaque there yourself.
+  `!important` workarounds that made the default surfaces solid can go. To
+  recolour one surface set `--glass-surface-bg` or `tint` on it;
+  `--glass-surface-color` recolours surfaces only when set on `:root`.
 
 # Upgrading to v1.0
 

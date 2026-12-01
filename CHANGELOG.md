@@ -25,10 +25,12 @@
   when pressed. It replaces an accent label on a 30% accent wash, which was as
   low as 1:1 over some backgrounds. The default label now holds at least 4.5:1
   over any backdrop, in both themes.
-- The plain `glass` `Button` hover fill is 1.2 times the resting fill, down from
-  1.35. At 1.35 the label was about 4.2:1 over dark panels; it is now at least
-  4.5:1. The light theme looks the same.
-
+- **Visible change, dark theme only:** the plain `glass` `Button` fill is a
+  little dimmer at rest (0.93 of `--btn-glass-opacity`, was 1), and now dims on
+  hover (0.76, was brighter at 1.35) and again when pressed (0.6, was 0.8). Over
+  the dark `Sheet` on a white page the label was 4.4:1 at rest and 3.3:1 on
+  hover; it is now at least 4.5:1 in every state over backdrops up to
+  `rgb(53, 53, 55)`. The light theme fills are unchanged.
 - The `Toggle` focus ring now uses the shared ring colour instead of
   `--color-accent`.
 - The `Sheet` close button ring follows the shared width and offset, and
@@ -39,11 +41,18 @@
 
 - `Sheet` content can be scrolled to its end at every detent. The part of the
   sheet below the screen is no longer part of the scroll area.
-- Reduced transparency now reaches `Glass` and glass `Button`s: solid surfaces,
-  no blur and no lens filter. The values they set inline used to beat the
-  `:root` tokens.
+- Reduced transparency now reaches `Glass` and glass `Button`s: no blur, no
+  lens filter and solid default and tinted surfaces. The values they set inline
+  used to beat the `:root` tokens. Backgrounds of your own are left as set.
+  `--glass-opacity` is now 1 under reduced transparency, was 0.95.
 - In the light theme, the `prefers-reduced-transparency` media query now makes
   surfaces opaque. The light theme block used to outrank it.
+- In the light theme, the `prefers-contrast: more` media query now raises the
+  surface opacity too. It was outranked the same way.
+- The focus ring of a part flush against the edge of a clipping container is
+  drawn inside it instead of being cut off.
+- `trapTab` reads each element's style once per key press instead of walking
+  the same ancestors again for every element, and checking twice.
 - `NavigationBar` is near opaque under reduced transparency instead of
   translucent and unblurred.
 - `MenuItem` no longer has a transparent focus outline.

@@ -287,19 +287,26 @@ sheet, and focus returns to the element that opened it.
 Under reduced transparency (the media query or
 `data-reduced-transparency="true"` on `:root`, in both themes):
 
-- `Glass`, and everything built on it, becomes solid: no blur, no lens filter
-  and no blended highlight. The surface is `--glass-surface-color` with
-  `--glass-surface-bg` (your `tint` included) painted over it, so recolour it
-  with those two tokens.
+- `Glass`, and everything built on it, loses its blur, lens filter and blended
+  highlight. `--glass-opacity` becomes 1, so the default background is solid
+  `--glass-surface-color`, and a `tint` is painted over a solid base of that
+  colour. A background of your own that works normally works here too, and so
+  does your own `--glass-surface-bg`: both are left as you set them, see-through
+  ones included, so keep them opaque enough for their text.
+- To recolour surfaces, set `--glass-surface-color` on `:root`. To recolour one
+  surface, set `--glass-surface-bg` or `tint` on it. `--glass-surface-color` set
+  on a single surface does not change its default background, with or without
+  reduced transparency, because `--glass-surface-bg` is resolved on `:root`.
 - Glass `Button`s lose their blur and get a solid fill. `glassProminent`
-  becomes solid accent.
+  becomes solid accent with its `--color-on-accent` label.
 - `Sheet` turns its blur off, including the backdrop blur
   (`--glass-backdrop-blur`), and its background becomes near opaque
   (`--glass-sheet-bg` at 0.98 alpha). `Menu` goes opaque with it.
 - `NavigationBar` becomes near opaque too (`--glass-nav-bg` at 0.98 alpha).
 
 No `!important` is needed. `Glass` still sets `--glass-blur` and the other
-effect values inline; the rules replace the properties that read them.
+effect values inline; the rules replace the properties that read them. Asking
+for more contrast at the same time leaves surfaces solid.
 
 Under reduced motion, `withGlassTransition` runs the update with no view
 transition and returns `{ supported: false }`, and `GlassMorph` elements do not
@@ -311,8 +318,9 @@ A `Button` with `href` and `disabled` renders a link with no `href`, marked
 
 ### Focus ring
 
-Every focusable part draws one shared ring for keyboard users. Restyle all of
-them, anywhere in the page, with these tokens:
+The library's buttons, links, rows, tabs, menu items and switch draw one shared
+ring for keyboard users. Restyle the rings with these tokens, set on `:root` or
+on any ancestor (the `Sheet` close button colour is the exception, below):
 
 | Token                       | Default                                  |
 | --------------------------- | ---------------------------------------- |
@@ -324,14 +332,25 @@ The defaults hold 3:1 against the default dark and light surfaces; keep that if
 you change the colour. The three tokens are unset by default (the per theme
 colour lives in `--glass-focus-ring-color-default`), so a value you set wins in
 both themes. `ListRow` and `MenuItem` sit in clipping containers, so their ring
-is drawn inside, offset by minus the width. The ring rules have zero
+is always drawn inside, offset by minus the width. The ring rules have zero
 specificity: any focus rule of your own beats them.
 
+A container that clips can also cut off the ring of a part flush against its
+edge: a full width `Button` in `<Glass padding="none">`, in a `ScrollView` or at
+the top of `Sheet` content. When `Button`, `IconButton`, a `TabView` item,
+`NavigationLink`, the `Menu` trigger or `Toggle` takes focus with no room for
+its ring, it sets `data-focus-ring="inset"` and draws the ring inside, in its
+label colour unless `--glass-focus-ring-color` is set. A colour you set should
+then stand out on the part's own fill as well as on the page. This is measured
+when the part takes focus.
+
 The `Sheet` close button focus ring is two tones, so it holds 3:1 on both the
-dark and the light sheet. The outline follows the shared width and offset, and
-follows `--glass-focus-ring-color` when that is set on `:root`. Override
-`--sheet-focus-ring-inner` (the ring against the button) and
-`--sheet-focus-ring-outer` (the outline) to rebrand it alone.
+dark and the light sheet. The outline follows the shared width and offset set
+anywhere above it. It follows `--glass-focus-ring-color` only when that is set
+on `:root`: set on `.sheet-container` or another ancestor, it does not reach the
+close button. There, or to rebrand this button alone, set
+`--sheet-focus-ring-outer` (the outline) and `--sheet-focus-ring-inner` (the
+ring against the button).
 
 ## Theming
 
@@ -377,6 +396,12 @@ a `--color-on-accent` label. With the default colours the label holds at least
 4.5:1 over any backdrop. Your own pair needs more room than on a solid fill:
 the shade darkens the accent and the backdrop shows through, so check it over
 both black and white.
+
+The plain `glass` `Button` is see-through, so its label contrast depends on
+what is behind it. In the dark theme a light label holds 4.5:1 over backdrops no
+lighter than `rgb(53, 53, 55)`, which includes the dark `Sheet` over a white
+page. Over lighter or bright backdrops it does not; use `filled` or
+`glassProminent` there. In the light theme a dark label needs a light backdrop.
 
 ## Browser support
 
