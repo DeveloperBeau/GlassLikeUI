@@ -156,6 +156,11 @@
 	   it at zero specificity, so a page's own focus rules win. */
 	:where(.list-row:focus-visible) {
 		outline: var(--glass-focus-ring-width, 2px) solid var(--glass-focus-ring-color, var(--glass-focus-ring-color-default, #3b8eea));
+	}
+
+	/* A page's own :focus-visible rule must not push the ring back out, where
+	   the container cuts it off. Only the offset outranks it. */
+	.list-row:where(:focus-visible) {
 		outline-offset: calc(-1 * var(--glass-focus-ring-width, 2px));
 	}
 

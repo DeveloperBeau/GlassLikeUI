@@ -49,6 +49,11 @@
 	   it (see focusRingFit). The label colour stands out on the part's own fill. */
 	:where(.navigation-link:global([data-focus-ring='inset']):focus-visible) {
 		outline-color: var(--glass-focus-ring-color, currentColor);
+	}
+
+	/* A page's own :focus-visible rule must not push the ring back out, where
+	   the container cuts it off. Only the offset outranks it. */
+	.navigation-link:global([data-focus-ring='inset']):where(:focus-visible) {
 		outline-offset: calc(-2 * var(--glass-focus-ring-width, 2px));
 	}
 

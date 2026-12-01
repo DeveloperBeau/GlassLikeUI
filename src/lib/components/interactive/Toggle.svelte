@@ -117,6 +117,11 @@
 	   it (see focusRingFit). The label colour stands out on the part's own fill. */
 	:where(.toggle-input:focus-visible ~ .toggle-track:global([data-focus-ring='inset'])) {
 		outline-color: var(--glass-focus-ring-color, currentColor);
+	}
+
+	/* A page's own :focus-visible rule must not push the ring back out, where
+	   the container cuts it off. Only the offset outranks it. */
+	.toggle-input:where(:focus-visible) ~ .toggle-track:global([data-focus-ring='inset']) {
 		outline-offset: calc(-2 * var(--glass-focus-ring-width, 2px));
 	}
 </style>
