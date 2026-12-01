@@ -24,11 +24,23 @@ relied on the old behaviour:
   `--glass-focus-ring-color` to give it your colour.
 - Interactive parts may set `data-focus-ring="inset"` on themselves while
   focused, when a container would clip the ring.
+- Inward ring offsets (`ListRow`, `MenuItem` and parts marked inset) outrank a
+  one-class focus rule such as `:focus-visible`. Use a heavier selector to
+  change them.
 - Under reduced transparency `--glass-opacity` is now 1. A background of your
   own is left as you set it, so make a see-through one opaque there yourself.
   `!important` workarounds that made the default surfaces solid can go. To
   recolour one surface set `--glass-surface-bg` or `tint` on it;
   `--glass-surface-color` recolours surfaces only when set on `:root`.
+- Under reduced transparency, glass `Button`s and untinted `Glass` have no
+  `::before` layer, and the button's solid fill is on the button itself. Rules
+  of yours that styled `::before` for that state can go.
+- With the media query, your own `:root` values for `--glass-sheet-bg`,
+  `--glass-nav-bg`, `--glass-opacity` and the blur tokens no longer win. If you
+  set solid colours of your own there, use `:root:root:root` inside the media
+  query.
+- Replace a `::before` override of the plain `glass` `Button` fill with
+  `--glass-button-fill`.
 
 # Upgrading to v1.0
 

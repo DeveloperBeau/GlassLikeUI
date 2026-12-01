@@ -284,8 +284,9 @@ restored exactly when it closes. Ancestors are never made inert, and anything
 you had already made inert stays inert. Tab and Shift+Tab wrap inside the
 sheet, and focus returns to the element that opened it.
 
-Under reduced transparency (the media query or
-`data-reduced-transparency="true"` on `:root`, in both themes):
+Under reduced transparency (the media query, or
+`data-reduced-transparency="true"` on `:root` or on any element around the
+parts, in both themes):
 
 - `Glass`, and everything built on it, loses its blur, lens filter and blended
   highlight. `--glass-opacity` becomes 1, so the default background is solid
@@ -304,6 +305,30 @@ Under reduced transparency (the media query or
   (`--glass-sheet-bg` at 0.98 alpha). `Menu` goes opaque with it.
 - `NavigationBar` becomes near opaque too (`--glass-nav-bg` at 0.98 alpha).
 
+The empty `::before` layer is removed from `Glass` and glass `Button`s, so a
+`::before` rule of your own for the fill cannot cover the solid one, and
+contrast checkers can read the background. A tinted `Glass` keeps the layer to
+paint its tint, so a checker may report its text as incomplete.
+
+On an element inside the page, the attribute also makes `--glass-surface-bg`
+solid `--glass-surface-color` there, in place of a value you set on `:root`, and
+the light theme is still read from `:root`. To switch the preference for the
+whole page, put the attribute on `:root`.
+
+With the media query, the library's values (`--glass-opacity`, the blurs,
+`--glass-sheet-bg` and `--glass-nav-bg`) are declared on `:root:root`, so your
+own `:root` values for them do not keep sheets and bars see-through before any
+script has run. To use your own solid colours there, outrank it:
+
+```css
+@media (prefers-reduced-transparency: reduce) {
+  :root:root:root {
+    --glass-sheet-bg: #101820;
+    --glass-nav-bg: #101820;
+  }
+}
+```
+
 No `!important` is needed. `Glass` still sets `--glass-blur` and the other
 effect values inline; the rules replace the properties that read them. Asking
 for more contrast at the same time leaves surfaces solid.
@@ -320,7 +345,7 @@ A `Button` with `href` and `disabled` renders a link with no `href`, marked
 
 The library's buttons, links, rows, tabs, menu items and switch draw one shared
 ring for keyboard users. Restyle the rings with these tokens, set on `:root` or
-on any ancestor (the `Sheet` close button colour is the exception, below):
+on any ancestor:
 
 | Token                       | Default                                  |
 | --------------------------- | ---------------------------------------- |
@@ -332,8 +357,11 @@ The defaults hold 3:1 against the default dark and light surfaces; keep that if
 you change the colour. The three tokens are unset by default (the per theme
 colour lives in `--glass-focus-ring-color-default`), so a value you set wins in
 both themes. `ListRow` and `MenuItem` sit in clipping containers, so their ring
-is always drawn inside, offset by minus the width. The ring rules have zero
-specificity: any focus rule of your own beats them.
+is always drawn inside, offset by minus the width. The colour, width and style
+rules have zero specificity, so any focus rule of your own beats them. The
+inward offsets are the exception: they have the weight of two classes, so an
+ordinary `:focus-visible { outline-offset: 2px }` of yours cannot push a ring
+out where it is cut off. To change one on purpose, use a heavier selector.
 
 A container that clips can also cut off the ring of a part flush against its
 edge: a full width `Button` in `<Glass padding="none">`, in a `ScrollView` or at
@@ -345,12 +373,12 @@ then stand out on the part's own fill as well as on the page. This is measured
 when the part takes focus.
 
 The `Sheet` close button focus ring is two tones, so it holds 3:1 on both the
-dark and the light sheet. The outline follows the shared width and offset set
-anywhere above it. It follows `--glass-focus-ring-color` only when that is set
-on `:root`: set on `.sheet-container` or another ancestor, it does not reach the
-close button. There, or to rebrand this button alone, set
-`--sheet-focus-ring-outer` (the outline) and `--sheet-focus-ring-inner` (the
-ring against the button).
+dark and the light sheet. It follows the shared width and offset, and
+`--glass-focus-ring-color`, when set on any ancestor, replaces its outer tone.
+Without that, `--sheet-focus-ring-outer` colours the outline, and
+`--sheet-focus-ring-inner` the ring against the button. To give this button its
+own colour while a shared one is set, set `--glass-focus-ring-color` on
+`.sheet-close-btn`.
 
 ## Theming
 
@@ -380,6 +408,9 @@ These are unset by default, so you can set them on `:root` or on any ancestor.
 | `--color-on-accent`       | Labels on accent fills: filled `Button`, filled `IconButton` and `glassProminent`. | `white` |
 | `--color-on-danger`       | The `destructive` `Button` label.                 | `white`               |
 | `--glass-sheet-max-width` | `Sheet` width cap on viewports from 769px.        | `900px`               |
+| `--glass-button-fill`     | The resting fill of the plain `glass` `Button`.   | see below             |
+| `--glass-button-fill-hover` | Its hover fill.                                 | `--glass-button-fill`, else the library hover fill |
+| `--glass-button-fill-active` | Its pressed fill.                              | `--glass-button-fill`, else the library pressed fill |
 
 ```css
 .my-sheet {
@@ -402,6 +433,12 @@ what is behind it. In the dark theme a light label holds 4.5:1 over backdrops no
 lighter than `rgb(53, 53, 55)`, which includes the dark `Sheet` over a white
 page. Over lighter or bright backdrops it does not; use `filled` or
 `glassProminent` there. In the light theme a dark label needs a light backdrop.
+
+Change the fill with `--glass-button-fill` (a colour; by default white at about
+0.28 alpha in the dark theme and 0.3 in the light one) and, if you want hover
+and press feedback with it, the `-hover` and `-active` tokens. Reduced
+transparency ignores all three. Use them instead of styling the button's
+`::before`.
 
 ## Browser support
 

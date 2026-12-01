@@ -16,6 +16,11 @@
   fills. Both default to white.
 - `--glass-sheet-max-width`, the `Sheet` width cap from 769px. Defaults to
   `900px`.
+- `--glass-button-fill`, `--glass-button-fill-hover` and
+  `--glass-button-fill-active`, the plain `glass` `Button` fills. Reduced
+  transparency does not read them.
+- `data-reduced-transparency="true"` works on any element around the parts, not
+  only on `:root`.
 
 ### Changed
 
@@ -34,8 +39,8 @@
 - The `Toggle` focus ring now uses the shared ring colour instead of
   `--color-accent`.
 - The `Sheet` close button ring follows the shared width and offset, and
-  `--sheet-focus-ring-outer` now defaults to `--glass-focus-ring-color` when
-  that is set on `:root`.
+  `--glass-focus-ring-color`, set on any ancestor, replaces its outer tone.
+  `--sheet-focus-ring-outer` and its defaults are unchanged.
 
 ### Fixed
 
@@ -51,6 +56,14 @@
   surface opacity too. It was outranked the same way.
 - The focus ring of a part flush against the edge of a clipping container is
   drawn inside it instead of being cut off.
+- A page's own global `:focus-visible` rule no longer pushes the `ListRow` and
+  `MenuItem` rings out where their containers cut them off.
+- With only the `prefers-reduced-transparency` media query, `:root` values of
+  `--glass-sheet-bg` or `--glass-nav-bg` set after the library stylesheet no
+  longer keep sheets and bars see-through.
+- Under reduced transparency, glass `Button`s paint their solid fill on the
+  button, and glass `Button`s and untinted `Glass` drop their `::before` layer,
+  so contrast checkers can read their backgrounds.
 - `trapTab` reads each element's style once per key press instead of walking
   the same ancestors again for every element, and checking twice.
 - `NavigationBar` is near opaque under reduced transparency instead of
