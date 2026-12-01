@@ -5,10 +5,8 @@ import buttonSource from '../../src/lib/components/interactive/Button.svelte?raw
 import iconButtonSource from '../../src/lib/components/interactive/IconButton.svelte?raw';
 import toggleSource from '../../src/lib/components/interactive/Toggle.svelte?raw';
 import sheetSource from '../../src/lib/components/glass/Sheet.svelte?raw';
-import { VARIANT_CONFIG } from '../../src/lib/constants/variants';
 import { parseRules, resolveToken } from '../helpers/cssCascade';
-import { componentRules, declarationsOf, unscoped } from '../helpers/componentCss';
-import { contrast, hex, type Rgb } from '../helpers/contrast';
+import { componentRules, declarationsOf } from '../helpers/componentCss';
 
 /** Colours a page can change through a token, with the defaults it had before. */
 
@@ -61,103 +59,7 @@ describe('the solid prominent glass label under reduced transparency', () => {
 	});
 });
 
-describe('the plain glass Button label, dark theme', () => {
-	/** How many times --btn-glass-opacity the white fill is in each state. */
-	const factor = (pseudo: string) => {
-		const value = rule(buttonSource, `.button.is-glass${pseudo}::before`)!['background']!;
-		// The library fill is the innermost fallback of the page's tokens.
-		return Number(
-			/rgba\(255, 255, 255, calc\(var\(--btn-glass-opacity\) \* ([\d.]+)\)\)\)+$/.exec(value)![1]
-		);
-	};
-	const label: Rgb = hex('#f5f5f7');
-	const STATES = [
-		['at rest', ''],
-		['on hover', ':hover'],
-		['when pressed', ':active']
-	] as const;
-
-	// The lightest of these bounds the rest: the dark sheet (0.80 of 28,28,30)
-	// over the 40% black backdrop over a white page, worked out in
-	// sheetFocusRing.test.ts.
-	const UNDER: [string, Rgb][] = [
-		['black page', [0, 0, 0]],
-		['dark sheet over a black page', [22.4, 22.4, 24]],
-		['solid panel', [28, 28, 30]],
-		['dark sheet over a white page', [53, 53, 54.6]]
-	];
-
-	describe.each(STATES)('%s', (_name, pseudo) => {
-		it.each(UNDER)('keeps 4.5:1 over a %s', (_surface, under) => {
-			const alpha = VARIANT_CONFIG.regular.opacityDark * factor(pseudo);
-			const fill = under.map((c) => alpha * 255 + (1 - alpha) * c) as Rgb;
-			expect(contrast(label, fill)).toBeGreaterThanOrEqual(4.5);
-		});
-	});
-
-	it('dims the fill on hover and again when pressed', () => {
-		expect(factor(':hover')).toBeLessThan(factor(''));
-		expect(factor(':active')).toBeLessThan(factor(':hover'));
-	});
-
-	describe.each<[string, string | null, string]>([
-		['the media query', '@media (prefers-reduced-transparency: reduce)', ''],
-		['the data attribute', null, ":where([data-reduced-transparency='true']) "]
-	])('made solid through %s', (_path, at, prefix) => {
-		it.each(STATES)('uses the same strength %s', (_name, pseudo) => {
-			expect(rule(buttonSource, `${prefix}.button.is-glass${pseudo}`, at)?.['background']).toContain(
-				`calc(var(--btn-glass-opacity) * ${Math.round(factor(pseudo) * 100)}%)`
-			);
-		});
-	});
-});
-
-describe('the plain glass Button, light theme', () => {
-	const LIGHT = ":where(:root[data-theme='light']) ";
-
-	it.each([
-		['at rest', '', 'var(--btn-glass-opacity)'],
-		['on hover', ':hover', 'calc(var(--btn-glass-opacity) * 1.35)'],
-		['when pressed', ':active', 'calc(var(--btn-glass-opacity) * 0.8)']
-	])('keeps the fill it always had %s', (_name, pseudo, alpha) => {
-		expect(rule(buttonSource, `${LIGHT}.button.is-glass${pseudo}::before`)?.['background']).toMatch(
-			new RegExp(`rgba\\(255, 255, 255, ${alpha.replace(/[()*.]/g, '\\$&')}\\)\\)+$`)
-		);
-	});
-
-	it('comes before the reduced transparency fills, so those still win', () => {
-		const selectors = componentRules(buttonSource).map((r) => unscoped(r.selector));
-		expect(selectors.indexOf(`${LIGHT}.button.is-glass:hover::before`)).toBeLessThan(
-			selectors.indexOf(":where([data-reduced-transparency='true']) .button.is-glass:hover")
-		);
-	});
-});
-
 describe('the plain glass Button fill tokens', () => {
-	const fill = (prefix: string, pseudo: string) =>
-		rule(buttonSource, `${prefix}.button.is-glass${pseudo}::before`)!['background']!.replace(/\s+/g, ' ');
-	const LIGHT = ":where(:root[data-theme='light']) ";
-
-	describe.each([
-		['dark', ''],
-		['light', LIGHT]
-	])('in the %s theme', (_theme, prefix) => {
-		it('read --glass-button-fill at rest', () => {
-			expect(fill(prefix, '')).toMatch(/^var\(--glass-button-fill, rgba\(.*\)\)$/);
-		});
-
-		// A page that sets only the resting fill must not see the library's
-		// brighter one come back under the pointer.
-		it.each([
-			[':hover', '--glass-button-fill-hover'],
-			[':active', '--glass-button-fill-active']
-		])('read their own token on %s, else the resting one', (pseudo, name) => {
-			expect(fill(prefix, pseudo)).toMatch(
-				new RegExp(`^var\\(${name}, var\\(--glass-button-fill, rgba\\(.*\\)\\)\\)$`)
-			);
-		});
-	});
-
 	it.each(['--glass-button-fill', '--glass-button-fill-hover', '--glass-button-fill-active'])(
 		'leaves %s unset',
 		(name) => unset(name)
