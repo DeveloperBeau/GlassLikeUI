@@ -50,7 +50,7 @@
 
 	/* Keyboard focus ring, shared by every interactive part. Set
 	   --glass-focus-ring-color, --glass-focus-ring-width and
-	   --glass-focus-ring-offset on any element to restyle the rings inside it
+	   --glass-focus-ring-offset on any element to restyle the rings inside it.
 	   They are left unset here so a value set anywhere wins in both themes;
 	   this is the colour used until then. */
 	--glass-focus-ring-color-default: #3b8eea;
@@ -169,9 +169,11 @@
 }
 
 @media (prefers-reduced-transparency: reduce) {
-	/* :root:root outranks a page's own :root values, so see-through sheets and
-	   bars set after this file cannot outlive the preference before a script has
-	   set the attribute. */
+	/* :root:root outranks a page's plain :root values, so see-through sheets and
+	   bars set that way after this file do not outlive the preference before a
+	   script has set the attribute. It does not outrank everything: a selector of
+	   the same weight that comes later, such as :root[data-theme='dark'], or a
+	   heavier one, still wins. */
 	:root:root {
 		--glass-opacity: 1;
 		--glass-blur: 0px;

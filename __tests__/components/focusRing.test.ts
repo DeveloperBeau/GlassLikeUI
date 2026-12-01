@@ -76,6 +76,11 @@ describe.each([
 	it("outranks a page's global focus rule", () => {
 		expect(specificity(guard!.selector)).toBeGreaterThan(GLOBAL_RULE);
 	});
+
+	// The README states this weight.
+	it('weighs two classes', () => {
+		expect(specificity(guard!.selector)).toBe(200);
+	});
 });
 
 /** The parts whose ring moves inside when a container would clip it. */
@@ -123,6 +128,11 @@ describe.each([
 				_name === 'Menu trigger' ? INSET : 'calc(-2 * var(--glass-focus-ring-width, 2px))'
 		});
 		expect(specificity(offset!.selector)).toBeGreaterThan(GLOBAL_RULE);
+	});
+
+	// The README states this weight. The Toggle track is reached through its input.
+	it('weighs three classes, four for the Toggle track', () => {
+		expect(specificity(offset!.selector)).toBe(_name === 'Toggle' ? 400 : 300);
 	});
 });
 

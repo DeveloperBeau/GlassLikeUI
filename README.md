@@ -317,8 +317,11 @@ whole page, put the attribute on `:root`.
 
 With the media query, the library's values (`--glass-opacity`, the blurs,
 `--glass-sheet-bg` and `--glass-nav-bg`) are declared on `:root:root`, so your
-own `:root` values for them do not keep sheets and bars see-through before any
-script has run. To use your own solid colours there, outrank it:
+plain `:root` values for them do not keep sheets and bars see-through before any
+script has run. A selector of the same weight loaded later, such as
+`:root[data-theme='dark']`, or a heavier one, still wins, so give such rules
+solid values under the media query. To use your own solid colours there,
+outrank the library:
 
 ```css
 @media (prefers-reduced-transparency: reduce) {
@@ -359,9 +362,11 @@ colour lives in `--glass-focus-ring-color-default`), so a value you set wins in
 both themes. `ListRow` and `MenuItem` sit in clipping containers, so their ring
 is always drawn inside, offset by minus the width. The colour, width and style
 rules have zero specificity, so any focus rule of your own beats them. The
-inward offsets are the exception: they have the weight of two classes, so an
-ordinary `:focus-visible { outline-offset: 2px }` of yours cannot push a ring
-out where it is cut off. To change one on purpose, use a heavier selector.
+inward offsets are the exception, so that an ordinary
+`:focus-visible { outline-offset: 2px }` of yours cannot push a ring out where
+it is cut off. Their selectors weigh two classes on `ListRow` and `MenuItem`,
+three on a part marked `data-focus-ring="inset"` and four on a `Toggle` track
+marked that way. To change one on purpose, use a heavier selector.
 
 A container that clips can also cut off the ring of a part flush against its
 edge: a full width `Button` in `<Glass padding="none">`, in a `ScrollView` or at

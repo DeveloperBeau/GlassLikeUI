@@ -58,7 +58,7 @@
   drawn inside it instead of being cut off.
 - A page's own global `:focus-visible` rule no longer pushes the `ListRow` and
   `MenuItem` rings out where their containers cut them off.
-- With only the `prefers-reduced-transparency` media query, `:root` values of
+- With only the `prefers-reduced-transparency` media query, plain `:root` values of
   `--glass-sheet-bg` or `--glass-nav-bg` set after the library stylesheet no
   longer keep sheets and bars see-through.
 - Under reduced transparency, glass `Button`s paint their solid fill on the
