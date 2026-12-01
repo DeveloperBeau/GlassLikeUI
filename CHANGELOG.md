@@ -10,8 +10,18 @@
   `--glass-focus-ring-offset`. The default colour is
   `--glass-focus-ring-color-default` (`#3b8eea` dark, `#0071e3` light). The
   rules have zero specificity, so your own focus styles win.
+- `--glass-track-checked`, the checked `Toggle` track. Defaults to
+  `--color-accent`.
+- `--color-on-accent` and `--color-on-danger`, the labels on accent and danger
+  fills. Both default to white.
+- `--glass-sheet-max-width`, the `Sheet` width cap from 769px. Defaults to
+  `900px`.
 
 ### Changed
+
+- The plain `glass` `Button` hover fill is 1.2 times the resting fill, down from
+  1.35. At 1.35 the label was about 4.2:1 over dark panels; it is now at least
+  4.5:1. The light theme looks the same.
 
 - The `Toggle` focus ring now uses the shared ring colour instead of
   `--color-accent`.
@@ -21,6 +31,8 @@
 
 ### Fixed
 
+- `Sheet` content can be scrolled to its end at every detent. The part of the
+  sheet below the screen is no longer part of the scroll area.
 - Reduced transparency now reaches `Glass` and glass `Button`s: solid surfaces,
   no blur and no lens filter. The values they set inline used to beat the
   `:root` tokens.

@@ -113,7 +113,7 @@ describe('glass Button', () => {
 
 		it.each([
 			['at rest', '', '100%'],
-			['on hover', ':hover', '135%'],
+			['on hover', ':hover', '120%'],
 			['when pressed', ':active', '80%']
 		])('fills plain glass solid %s', (_state, pseudo, strength) => {
 			const matching = ['.button.is-glass::before', `.button.is-glass${pseudo}::before`];
@@ -133,9 +133,9 @@ describe('glass Button', () => {
 			expect(winning(BUTTON, matching, 'background', path)).toBe(fill);
 		});
 
-		it('puts a white label on the solid accent', () => {
+		it('puts the on-accent label, white by default, on the solid accent', () => {
 			const matching = ['.button.is-glass', '.button.is-glass.is-tinted'];
-			expect(winning(BUTTON, matching, 'color', path)).toBe('white');
+			expect(winning(BUTTON, matching, 'color', path)).toBe('var(--color-on-accent, white)');
 			expect(winning(BUTTON, matching, 'color', null)).toBe('var(--color-accent)');
 		});
 	});

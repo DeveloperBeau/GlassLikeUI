@@ -181,6 +181,10 @@ close button (`aria-label="Close"`) at the trailing side. The sheet is a modal
   the sheet. Anything shorter snaps back. Set `interactiveDismissDisabled`
   to turn this off, mirroring SwiftUI. The close button, Escape and the
   backdrop still close the sheet.
+- The sheet is a viewport tall and slides down to its detent. The content area
+  ends at the bottom of the screen at every detent, so the end of long content
+  can be scrolled into view. It resizes when a drag snaps. Remove any
+  `margin-bottom` you added to `.sheet-content` to work around this.
 - Every close path (button, Escape, backdrop, drag, or the parent setting
   `isOpen` to `false`) slides the sheet down and fades the backdrop before
   it unmounts. `isOpen` turns false and `onClose` fires when the close
@@ -346,6 +350,26 @@ Override any token via your own stylesheet, e.g.:
   --glass-radius-lg: 28px;
 }
 ```
+
+### Component tokens
+
+These are unset by default, so you can set them on `:root` or on any ancestor.
+
+| Token                     | Used by                                           | Default               |
+| ------------------------- | ------------------------------------------------- | --------------------- |
+| `--glass-track-checked`   | The checked `Toggle` track.                       | `--color-accent`      |
+| `--color-on-accent`       | Labels on accent fills: filled `Button`, filled `IconButton`, and `glassProminent` under reduced transparency. | `white` |
+| `--color-on-danger`       | The `destructive` `Button` label.                 | `white`               |
+| `--glass-sheet-max-width` | `Sheet` width cap on viewports from 769px.        | `900px`               |
+
+```css
+.my-sheet {
+  --glass-sheet-max-width: 1100px;
+}
+```
+
+If you change `--color-accent` or `--color-danger` to a light colour, set the
+matching label token and check for 4.5:1.
 
 ## Browser support
 

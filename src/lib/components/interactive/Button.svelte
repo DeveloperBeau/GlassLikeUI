@@ -131,7 +131,7 @@
 	/* Filled variant */
 	.button.variant-filled {
 		background: var(--color-accent);
-		color: white;
+		color: var(--color-on-accent, white);
 		box-shadow: 0 4px 16px -4px var(--color-accent-50);
 	}
 
@@ -225,8 +225,9 @@
 		z-index: 2;
 	}
 
+	/* No brighter than this: at 1.35 the label fell below 4.5:1 on dark panels. */
 	.button.is-glass:hover::before {
-		background: rgba(255, 255, 255, calc(var(--btn-glass-opacity) * 1.35));
+		background: rgba(255, 255, 255, calc(var(--btn-glass-opacity) * 1.2));
 	}
 
 	.button.is-glass:active::before {
@@ -272,7 +273,7 @@
 		.button.is-glass:hover::before {
 			background: color-mix(
 				in srgb,
-				white calc(var(--btn-glass-opacity) * 135%),
+				white calc(var(--btn-glass-opacity) * 120%),
 				rgb(var(--glass-surface-color, 28, 28, 30))
 			);
 		}
@@ -284,7 +285,7 @@
 			);
 		}
 		.button.is-glass.is-tinted {
-			color: white;
+			color: var(--color-on-accent, white);
 		}
 		.button.is-glass.is-tinted::before {
 			background: var(--color-accent);
@@ -307,7 +308,7 @@
 	:global(:where(:root[data-reduced-transparency='true'])) .button.is-glass:hover::before {
 		background: color-mix(
 			in srgb,
-			white calc(var(--btn-glass-opacity) * 135%),
+			white calc(var(--btn-glass-opacity) * 120%),
 			rgb(var(--glass-surface-color, 28, 28, 30))
 		);
 	}
@@ -319,7 +320,7 @@
 		);
 	}
 	:global(:where(:root[data-reduced-transparency='true'])) .button.is-glass.is-tinted {
-		color: white;
+		color: var(--color-on-accent, white);
 	}
 	:global(:where(:root[data-reduced-transparency='true'])) .button.is-glass.is-tinted::before {
 		background: var(--color-accent);
@@ -331,7 +332,7 @@
 	/* Destructive variant */
 	.button.variant-destructive {
 		background: var(--color-danger);
-		color: white;
+		color: var(--color-on-danger, white);
 		box-shadow: 0 4px 16px -4px color-mix(in srgb, var(--color-danger) 50%, transparent);
 	}
 

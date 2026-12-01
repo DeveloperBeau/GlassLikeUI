@@ -96,7 +96,7 @@
 	}
 
 	.toggle-input:checked ~ .toggle-track {
-		background: var(--color-accent);
+		background: var(--glass-track-checked, var(--color-accent));
 	}
 
 	.toggle-input:checked ~ .toggle-track .toggle-thumb {

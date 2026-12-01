@@ -84,7 +84,7 @@
 
 	.icon-button.variant-filled {
 		background: var(--color-accent);
-		color: white;
+		color: var(--color-on-accent, white);
 	}
 
 	.icon-button.variant-filled:hover {
