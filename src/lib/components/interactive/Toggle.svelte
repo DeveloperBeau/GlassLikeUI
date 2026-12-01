@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { fitFocusRing } from '../../actions/focusRingFit';
+
 	interface Props {
 		/** Two-way bound on/off state. */
 		checked?: boolean;
@@ -39,6 +41,7 @@
 		aria-checked={checked}
 		{disabled}
 		onchange={handleChange}
+		{@attach (input: HTMLInputElement) => fitFocusRing(input, (node) => node.nextElementSibling)}
 	/>
 	<span class="toggle-track" aria-hidden="true">
 		<span class="toggle-thumb"></span>
@@ -108,5 +111,12 @@
 	:where(.toggle-input:focus-visible ~ .toggle-track) {
 		outline: var(--glass-focus-ring-width, 2px) solid var(--glass-focus-ring-color, var(--glass-focus-ring-color-default, #3b8eea));
 		outline-offset: var(--glass-focus-ring-offset, 2px);
+	}
+
+	/* The same ring moved inside, for a part flush in a container that would clip
+	   it (see focusRingFit). The label colour stands out on the part's own fill. */
+	:where(.toggle-input:focus-visible ~ .toggle-track:global([data-focus-ring='inset'])) {
+		outline-color: var(--glass-focus-ring-color, currentColor);
+		outline-offset: calc(-2 * var(--glass-focus-ring-width, 2px));
 	}
 </style>

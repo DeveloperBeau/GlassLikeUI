@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
+	import { fitFocusRing } from '../../actions/focusRingFit';
 	import { glassButtonVars, type ButtonVariant } from '../../constants/variants';
 
 	interface Props {
@@ -66,6 +67,7 @@
 		class:is-glass={!!glass}
 		class:is-tinted={glass?.tinted}
 		onclick={disabled ? undefined : onclick}
+		{@attach fitFocusRing}
 		style="
 			--btn-padding: {styles.padding};
 			--btn-font-size: {styles.fontSize};
@@ -83,6 +85,7 @@
 		{disabled}
 		{onclick}
 		{type}
+		{@attach fitFocusRing}
 		style="
 			--btn-padding: {styles.padding};
 			--btn-font-size: {styles.fontSize};
@@ -121,6 +124,13 @@
 	:where(.button:focus-visible) {
 		outline: var(--glass-focus-ring-width, 2px) solid var(--glass-focus-ring-color, var(--glass-focus-ring-color-default, #3b8eea));
 		outline-offset: var(--glass-focus-ring-offset, 2px);
+	}
+
+	/* The same ring moved inside, for a part flush in a container that would clip
+	   it (see focusRingFit). The label colour stands out on the part's own fill. */
+	:where(.button:global([data-focus-ring='inset']):focus-visible) {
+		outline-color: var(--glass-focus-ring-color, currentColor);
+		outline-offset: calc(-2 * var(--glass-focus-ring-width, 2px));
 	}
 
 	.button.disabled {

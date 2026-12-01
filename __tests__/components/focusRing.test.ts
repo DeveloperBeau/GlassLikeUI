@@ -56,6 +56,44 @@ describe.each(PARTS)('%s focus ring', (_name, source, selector, offset) => {
 	});
 });
 
+/** The parts whose ring moves inside when a container would clip it. */
+const FITTED: [string, string, string][] = [
+	['Button', buttonSource, '.button'],
+	['IconButton', iconButtonSource, '.icon-button'],
+	['TabView item', tabViewSource, '.tab-item'],
+	['Menu trigger', menuSource, '.glass-menu-trigger'],
+	['NavigationLink', navLinkSource, '.navigation-link']
+];
+
+describe.each([
+	...FITTED.map(
+		([name, source, part]) =>
+			[name, source, `:where(${part}[data-focus-ring='inset']:focus-visible)`] as const
+	),
+	[
+		'Toggle',
+		toggleSource,
+		":where(.toggle-input:focus-visible ~ .toggle-track[data-focus-ring='inset'])"
+	] as const
+])('%s ring in a container that would clip it', (_name, source, selector) => {
+	const rules = componentRules(source);
+	const inset = rules.findIndex((r) => unscoped(r.selector) === selector);
+
+	it('moves inside, in the label colour unless a ring colour is set', () => {
+		expect(rules[inset]?.declarations).toEqual({
+			'outline-color': 'var(--glass-focus-ring-color, currentColor)',
+			// The Menu trigger has no padding, so a deeper ring would cross its label.
+			'outline-offset':
+				_name === 'Menu trigger' ? INSET : 'calc(-2 * var(--glass-focus-ring-width, 2px))'
+		});
+	});
+
+	it('has no specificity, and follows the outside ring so it wins', () => {
+		expect(specificity(rules[inset]!.selector)).toBe(0);
+		expect(inset).toBeGreaterThan(rules.findIndex((r) => 'outline' in r.declarations));
+	});
+});
+
 describe('the default ring colour', () => {
 	const page = (attributes: Record<string, string>) => ({ attributes, features: {} });
 	const colour = (attributes: Record<string, string>) =>

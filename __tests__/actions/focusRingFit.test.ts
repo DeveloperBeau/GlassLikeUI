@@ -1,0 +1,290 @@
+import { describe, it, expect, vi, afterEach } from 'vitest';
+import fc from 'fast-check';
+import { fitFocusRing, isRingClipped, type Edges } from '../../src/lib/actions/focusRingFit';
+
+/**
+ * An outset ring is cut off when a clipping ancestor leaves it no room. jsdom
+ * has no layout, so the boxes are stubbed.
+ */
+
+const FUZZ_SEED = 20261201;
+const edges = (top: number, right: number, bottom: number, left: number): Edges => ({
+	top,
+	right,
+	bottom,
+	left
+});
+const WIDE = edges(-1000, 1000, 1000, -1000);
+
+describe('isRingClipped', () => {
+	const box = edges(100, 200, 140, 100);
+
+	it('is false with no clipping box', () => {
+		expect(isRingClipped(box, [], 4)).toBe(false);
+	});
+
+	it('is false when every side has just enough room', () => {
+		expect(isRingClipped(box, [edges(96, 204, 144, 96)], 4)).toBe(false);
+	});
+
+	it.each([
+		['top', edges(97, 204, 144, 96)],
+		['right', edges(96, 203, 144, 96)],
+		['bottom', edges(96, 204, 143, 96)],
+		['left', edges(96, 204, 144, 97)]
+	])('is true when the %s side is a pixel short', (_side, clip) => {
+		expect(isRingClipped(box, [clip], 4)).toBe(true);
+	});
+
+	it('forgives less than half a pixel of rounding', () => {
+		expect(isRingClipped(box, [edges(96.4, 203.6, 143.6, 96.4)], 4)).toBe(false);
+		expect(isRingClipped(box, [edges(96.6, 204, 144, 96)], 4)).toBe(true);
+		expect(isRingClipped(box, [edges(96, 203.4, 144, 96)], 4)).toBe(true);
+		expect(isRingClipped(box, [edges(96, 204, 143.4, 96)], 4)).toBe(true);
+		expect(isRingClipped(box, [edges(96, 204, 144, 96.6)], 4)).toBe(true);
+	});
+
+	it('looks at every clipping box, not only the nearest', () => {
+		expect(isRingClipped(box, [WIDE, edges(100, 204, 144, 96)], 4)).toBe(true);
+	});
+
+	it(`is true exactly when some side has less room than the ring reaches (seed ${FUZZ_SEED})`, () => {
+		const room = fc.integer({ min: 0, max: 12 });
+		fc.assert(
+			fc.property(
+				fc.tuple(room, room, room, room),
+				fc.integer({ min: 1, max: 8 }),
+				([top, right, bottom, left], reach) => {
+					const clip = edges(box.top - top, box.right + right, box.bottom + bottom, box.left - left);
+					expect(isRingClipped(box, [clip], reach)).toBe(Math.min(top, right, bottom, left) < reach);
+				}
+			),
+			{ seed: FUZZ_SEED, numRuns: 100 }
+		);
+	});
+});
+
+describe('fitFocusRing', () => {
+	let frames: FrameRequestCallback[] = [];
+	const cancelled: number[] = [];
+
+	afterEach(() => {
+		frames = [];
+		cancelled.length = 0;
+		vi.restoreAllMocks();
+		vi.unstubAllGlobals();
+		document.body.innerHTML = '';
+		});
+
+	function rect(element: Element, box: Edges) {
+		vi.spyOn(element, 'getBoundingClientRect').mockReturnValue({ ...box } as DOMRect);
+	}
+
+	/** A button at 100..200 x 100..140 inside a container with the given inner box. */
+	function setup(options: {
+		overflow?: string;
+		outline?: string;
+		offset?: string;
+		inner?: { left: number; top: number; width: number; height: number; border?: number };
+	} = {}) {
+		let issued = 0;
+		vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
+			frames.push(callback);
+			return ++issued;
+		});
+		vi.stubGlobal('cancelAnimationFrame', (id: number) => cancelled.push(id));
+		const {
+			overflow = 'overflow: hidden',
+			outline = '2px solid',
+			offset = '2px',
+			inner = { left: 100, top: 100, width: 100, height: 40 }
+		} = options;
+		document.body.innerHTML = '<div id="clip"><div id="mid"><button id="b">b</button></div></div>';
+		const clip = document.getElementById('clip')!;
+		const button = document.getElementById('b') as HTMLButtonElement;
+		// jsdom computes neither outline longhands nor the overflow shorthand.
+		const [width, style] = outline.split(' ') as [string, string];
+		const axis = (name: string) =>
+			overflow.startsWith('overflow:') || overflow.startsWith(`overflow-${name}:`)
+				? overflow.split(': ')[1]!
+				: 'visible';
+		vi.spyOn(window, 'getComputedStyle').mockImplementation(
+			(element) =>
+				(element === button
+					? { outlineStyle: style, outlineWidth: width, outlineOffset: offset }
+					: element === clip
+						? { overflowX: axis('x'), overflowY: axis('y') }
+						: element === document.body
+							? { overflowX: 'hidden', overflowY: 'hidden' }
+							: { overflowX: '', overflowY: '' }) as unknown as CSSStyleDeclaration
+		);
+		const border = inner.border ?? 0;
+		rect(button, edges(100, 200, 140, 100));
+		rect(clip, edges(inner.top - border, 0, 0, inner.left - border));
+		for (const [name, value] of Object.entries({
+			clientLeft: border,
+			clientTop: border,
+			clientWidth: inner.width,
+			clientHeight: inner.height
+		})) {
+			Object.defineProperty(clip, name, { value, configurable: true });
+		}
+		return { clip, button };
+	}
+
+	const flush = () => frames.splice(0).forEach((callback) => callback(0));
+	const marked = (element: Element) => element.getAttribute('data-focus-ring');
+
+	it('marks a flush part inset once it has focus', () => {
+		const { button } = setup();
+		fitFocusRing(button);
+		button.focus();
+		expect(marked(button)).toBeNull();
+		flush();
+		expect(marked(button)).toBe('inset');
+	});
+
+	it('leaves a part with room around it', () => {
+		const { button } = setup({ inner: { left: 90, top: 90, width: 120, height: 60 } });
+		fitFocusRing(button);
+		button.focus();
+		flush();
+		expect(marked(button)).toBeNull();
+	});
+
+	it('measures the clipping box inside its borders', () => {
+		// The border box has room; the 6px border takes it away.
+		const { button } = setup({ inner: { left: 98, top: 98, width: 104, height: 44, border: 6 } });
+		fitFocusRing(button);
+		button.focus();
+		flush();
+		expect(marked(button)).toBe('inset');
+	});
+
+	it.each([
+		['a visible ancestor', 'overflow: visible'],
+		['no overflow set', '']
+	])('ignores %s', (_name, overflow) => {
+		const { button } = setup({ overflow });
+		fitFocusRing(button);
+		button.focus();
+		flush();
+		expect(marked(button)).toBeNull();
+	});
+
+	it.each([
+		['across', 'overflow-x: clip', { left: 100, top: 0, width: 100, height: 900 }],
+		['down', 'overflow-y: auto', { left: 0, top: 100, width: 900, height: 40 }]
+	])('counts a box that clips only %s on that axis', (_name, overflow, inner) => {
+		const { button } = setup({ overflow, inner });
+		fitFocusRing(button);
+		button.focus();
+		flush();
+		expect(marked(button)).toBe('inset');
+	});
+
+	it.each([
+		['across', 'overflow-x: clip', { left: 90, top: 100, width: 120, height: 40 }],
+		['down', 'overflow-y: clip', { left: 100, top: 90, width: 100, height: 60 }]
+	])('ignores the other axis of a box that clips only %s', (_name, overflow, inner) => {
+		const { button } = setup({ overflow, inner });
+		fitFocusRing(button);
+		button.focus();
+		flush();
+		expect(marked(button)).toBeNull();
+	});
+
+	it('ignores a clipping ancestor with no box of its own', () => {
+		const { button } = setup({ inner: { left: 0, top: 0, width: 0, height: 0 } });
+		fitFocusRing(button);
+		button.focus();
+		flush();
+		expect(marked(button)).toBeNull();
+	});
+
+	it('leaves the page itself out', () => {
+		const { button } = setup({ overflow: '' });
+		Object.defineProperty(document.body, 'clientWidth', { value: 1, configurable: true });
+		fitFocusRing(button);
+		button.focus();
+		flush();
+		expect(marked(button)).toBeNull();
+		delete (document.body as unknown as Record<string, unknown>)['clientWidth'];
+	});
+
+	it.each([
+		['no outline is drawn', { outline: '2px none' }],
+		['the ring is already inside', { offset: '-2px' }],
+		['the ring is further inside', { offset: '-6px' }]
+	])('does nothing when %s', (_name, options) => {
+		const { button } = setup(options);
+		fitFocusRing(button);
+		button.focus();
+		flush();
+		expect(marked(button)).toBeNull();
+	});
+
+	it('counts the width of a ring with a negative offset that still sticks out', () => {
+		const { button } = setup({ outline: '4px solid', offset: '-1px' });
+		fitFocusRing(button);
+		button.focus();
+		flush();
+		expect(marked(button)).toBe('inset');
+	});
+
+	it('drops the mark and any pending frame on blur', () => {
+		const { button } = setup();
+		fitFocusRing(button);
+		button.focus();
+		flush();
+		button.blur();
+		expect(marked(button)).toBeNull();
+		button.focus();
+		button.blur();
+		expect(cancelled).toContain(2);
+	});
+
+	it('marks another element when the ring is drawn on one', () => {
+		const { button } = setup();
+		const input = document.createElement('input');
+		button.before(input);
+		fitFocusRing(input, () => button);
+		input.focus();
+		flush();
+		expect(marked(button)).toBe('inset');
+		expect(marked(input)).toBeNull();
+		input.blur();
+		expect(marked(button)).toBeNull();
+	});
+
+	it('does nothing when there is no element to draw on', () => {
+		const { button } = setup();
+		fitFocusRing(button, () => null);
+		button.focus();
+		expect(() => flush()).not.toThrow();
+		expect(() => button.blur()).not.toThrow();
+		expect(marked(button)).toBeNull();
+	});
+
+	it('measures at once where there are no animation frames', () => {
+		const { button } = setup();
+		vi.stubGlobal('requestAnimationFrame', undefined);
+		vi.stubGlobal('cancelAnimationFrame', undefined);
+		fitFocusRing(button);
+		button.focus();
+		expect(marked(button)).toBe('inset');
+		expect(() => button.blur()).not.toThrow();
+	});
+
+	it('stops listening and cleans up when destroyed', () => {
+		const { button } = setup();
+		const destroy = fitFocusRing(button);
+		button.focus();
+		flush();
+		destroy();
+		expect(marked(button)).toBeNull();
+		button.blur();
+		button.focus();
+		expect(frames).toEqual([]);
+	});
+});

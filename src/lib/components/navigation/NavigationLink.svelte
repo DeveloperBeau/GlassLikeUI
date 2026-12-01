@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
+	import { fitFocusRing } from '../../actions/focusRingFit';
 
 	interface Props {
 		children: Snippet;
@@ -16,7 +17,9 @@
 	}: Props = $props();
 </script>
 
-<a {href} class="navigation-link {className}" class:active aria-current={active ? 'page' : undefined}>
+<a {href} class="navigation-link {className}" class:active aria-current={active ? 'page' : undefined}
+	{@attach fitFocusRing}
+>
 	{@render children()}
 </a>
 
@@ -40,6 +43,13 @@
 	:where(.navigation-link:focus-visible) {
 		outline: var(--glass-focus-ring-width, 2px) solid var(--glass-focus-ring-color, var(--glass-focus-ring-color-default, #3b8eea));
 		outline-offset: var(--glass-focus-ring-offset, 2px);
+	}
+
+	/* The same ring moved inside, for a part flush in a container that would clip
+	   it (see focusRingFit). The label colour stands out on the part's own fill. */
+	:where(.navigation-link:global([data-focus-ring='inset']):focus-visible) {
+		outline-color: var(--glass-focus-ring-color, currentColor);
+		outline-offset: calc(-2 * var(--glass-focus-ring-width, 2px));
 	}
 
 	.navigation-link:hover {

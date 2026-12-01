@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import { tick } from 'svelte';
+	import { fitFocusRing } from '../../actions/focusRingFit';
 
 	interface Props {
 		label: Snippet;
@@ -81,6 +82,7 @@
 <div class="glass-menu">
 	<button
 		bind:this={triggerEl}
+		{@attach fitFocusRing}
 		type="button"
 		class="glass-menu-trigger {className}"
 		aria-haspopup="menu"
@@ -131,6 +133,14 @@
 	:where(.glass-menu-trigger:focus-visible) {
 		outline: var(--glass-focus-ring-width, 2px) solid var(--glass-focus-ring-color, var(--glass-focus-ring-color-default, #3b8eea));
 		outline-offset: var(--glass-focus-ring-offset, 2px);
+	}
+
+	/* The same ring moved inside, for a part flush in a container that would clip
+	   it (see focusRingFit). The trigger has no padding, so it goes no
+	   deeper than its edge. */
+	:where(.glass-menu-trigger:global([data-focus-ring='inset']):focus-visible) {
+		outline-color: var(--glass-focus-ring-color, currentColor);
+		outline-offset: calc(-1 * var(--glass-focus-ring-width, 2px));
 	}
 
 	.glass-menu-panel {
