@@ -95,6 +95,8 @@ describe('fitFocusRing', () => {
 		outline?: string;
 		offset?: string;
 		inner?: { left: number; top: number; width: number; height: number; border?: number };
+		/** Computed styles to add, by element id. */
+		styles?: Partial<Record<'b' | 'mid' | 'clip', Partial<CSSStyleDeclaration>>>;
 	} = {}) {
 		let issued = 0;
 		vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
@@ -106,7 +108,8 @@ describe('fitFocusRing', () => {
 			overflow = 'overflow: hidden',
 			outline = '2px solid',
 			offset = '2px',
-			inner = { left: 100, top: 100, width: 100, height: 40 }
+			inner = { left: 100, top: 100, width: 100, height: 40 },
+			styles
 		} = options;
 		document.body.innerHTML = '<div id="clip"><div id="mid"><button id="b">b</button></div></div>';
 		const clip = document.getElementById('clip')!;
@@ -117,15 +120,26 @@ describe('fitFocusRing', () => {
 			overflow.startsWith('overflow:') || overflow.startsWith(`overflow-${name}:`)
 				? overflow.split(': ')[1]!
 				: 'visible';
+		const drawn = { outlineStyle: style };
 		vi.spyOn(window, 'getComputedStyle').mockImplementation(
 			(element) =>
-				(element === button
-					? { outlineStyle: style, outlineWidth: width, outlineOffset: offset }
-					: element === clip
-						? { overflowX: axis('x'), overflowY: axis('y') }
-						: element === document.body
-							? { overflowX: 'hidden', overflowY: 'hidden' }
-							: { overflowX: '', overflowY: '' }) as unknown as CSSStyleDeclaration
+				({
+					...(element === button
+						? { outlineStyle: drawn.outlineStyle, outlineWidth: width, outlineOffset: offset }
+						: element === clip
+							? { overflowX: axis('x'), overflowY: axis('y') }
+							: element === document.body
+								? { overflowX: 'hidden', overflowY: 'hidden' }
+								: { overflowX: '', overflowY: '' }),
+					position: 'static',
+					transform: 'none',
+					perspective: 'none',
+					filter: 'none',
+					backdropFilter: 'none',
+					contain: 'none',
+					willChange: 'auto',
+					...styles?.[element.id as 'b']
+				}) as unknown as CSSStyleDeclaration
 		);
 		const border = inner.border ?? 0;
 		rect(button, edges(100, 200, 140, 100));
@@ -138,7 +152,7 @@ describe('fitFocusRing', () => {
 		})) {
 			Object.defineProperty(clip, name, { value, configurable: true });
 		}
-		return { clip, button };
+		return { clip, button, drawn };
 	}
 
 	const flush = () => frames.splice(0).forEach((callback) => callback(0));
@@ -327,6 +341,101 @@ describe('fitFocusRing', () => {
 		button.focus();
 		expect(marked(button)).toBe('inset');
 		expect(() => button.blur()).not.toThrow();
+	});
+
+	const press = (element: Element) =>
+		element.dispatchEvent(new KeyboardEvent('keydown', { key: 'Shift', bubbles: true }));
+
+	// A click focuses without showing a ring. The key press after it shows one,
+	// and sends no second focus event.
+	it('measures again on a key press that brings the ring out', () => {
+		const { button, drawn } = setup({ outline: '2px none' });
+		fitFocusRing(button);
+		button.focus();
+		flush();
+		expect(marked(button)).toBeNull();
+		drawn.outlineStyle = 'solid';
+		press(button);
+		flush();
+		expect(marked(button)).toBe('inset');
+	});
+
+	it('leaves a mark alone on later key presses', () => {
+		const { button } = setup();
+		fitFocusRing(button);
+		button.focus();
+		flush();
+		press(button);
+		expect(frames).toEqual([]);
+		expect(marked(button)).toBe('inset');
+	});
+
+	it('keeps one measurement pending however many keys arrive', () => {
+		const { button } = setup();
+		fitFocusRing(button);
+		button.focus();
+		press(button);
+		press(button);
+		expect(cancelled).toEqual([1, 2]);
+	});
+
+	it('ignores key presses once destroyed', () => {
+		const { button } = setup();
+		fitFocusRing(button)();
+		press(button);
+		expect(frames).toEqual([]);
+	});
+
+	describe('a fixed part', () => {
+		const fit = (styles: NonNullable<Parameters<typeof setup>[0]>['styles']) => {
+			const { button } = setup(styles ? { styles } : {});
+			fitFocusRing(button);
+			button.focus();
+			flush();
+			return marked(button);
+		};
+
+		it('is not clipped by the overflow of an ordinary ancestor', () => {
+			expect(fit({ b: { position: 'fixed' } })).toBeNull();
+		});
+
+		it('takes the same way out when an ancestor is the fixed one', () => {
+			expect(fit({ mid: { position: 'fixed' } })).toBeNull();
+		});
+
+		it.each<[string, Partial<CSSStyleDeclaration>]>([
+			['a transform', { transform: 'matrix(1, 0, 0, 1, 0, 0)' }],
+			['a perspective', { perspective: '100px' }],
+			['a filter', { filter: 'blur(1px)' }],
+			['a backdrop filter', { backdropFilter: 'blur(1px)' }],
+			['paint containment', { contain: 'paint' }],
+			['layout containment', { contain: 'layout' }],
+			['strict containment', { contain: 'strict' }],
+			['content containment', { contain: 'content' }],
+			['a promised transform', { willChange: 'transform' }],
+			['a promised perspective', { willChange: 'perspective' }],
+			['a promised filter', { willChange: 'filter' }]
+		])('is still clipped by an ancestor that holds it with %s', (_name, held) => {
+			expect(fit({ b: { position: 'fixed' }, clip: held })).toBe('inset');
+		});
+
+		it('is clipped above the ancestor that holds it, even one that clips nothing', () => {
+			expect(fit({ b: { position: 'fixed' }, mid: { transform: 'scale(1)' } })).toBe('inset');
+		});
+
+		it('escapes again from a holder that is itself fixed', () => {
+			expect(
+				fit({ b: { position: 'fixed' }, mid: { transform: 'scale(1)', position: 'fixed' } })
+			).toBeNull();
+		});
+
+		it.each<[string, Partial<CSSStyleDeclaration>]>([
+			['empty values', { transform: '', filter: '', contain: '', willChange: '' }],
+			['size containment', { contain: 'size' }],
+			['a promised opacity', { willChange: 'opacity' }]
+		])('is not held by %s', (_name, values) => {
+			expect(fit({ b: { position: 'fixed' }, clip: values })).toBeNull();
+		});
 	});
 
 	it('stops listening and cleans up when destroyed', () => {

@@ -2,7 +2,9 @@
  * Moves a keyboard focus ring inside its part when a container would cut it
  * off, such as a flush full width button in a surface with no padding. CSS
  * cannot ask whether an outline is clipped, so it is measured when the part
- * takes focus, and the part is marked `data-focus-ring="inset"`. Internal.
+ * takes focus, and again on a key press while it is unmarked, which can bring
+ * the ring out after a click. A clipped part is marked
+ * `data-focus-ring="inset"`. Internal.
  */
 
 /** The four edges of a box, in viewport pixels. */
@@ -37,10 +39,14 @@ export function isRingClipped(box: Edges, clips: readonly Edges[], reach: number
 function clippingBoxes(element: Element): Edges[] {
 	const boxes: Edges[] = [];
 	const { body } = element.ownerDocument;
+	// A fixed box slips past the overflow of its ancestors, up to one that holds it.
+	let fixed = getComputedStyle(element).position === 'fixed';
 	for (let node = element.parentElement; node && node !== body; node = node.parentElement) {
+		const style = getComputedStyle(node);
+		if (fixed && !holdsFixed(style)) continue;
+		fixed = style.position === 'fixed';
 		// An element with no box of its own, such as an inline one, clips nothing.
 		if (node.clientWidth === 0 && node.clientHeight === 0) continue;
-		const style = getComputedStyle(node);
 		const across = clips(style.overflowX);
 		const down = clips(style.overflowY);
 		const rect = node.getBoundingClientRect();
@@ -54,6 +60,17 @@ function clippingBoxes(element: Element): Edges[] {
 		});
 	}
 	return boxes;
+}
+
+/** Whether an element with this style is the containing block of fixed descendants. */
+function holdsFixed(style: CSSStyleDeclaration): boolean {
+	return (
+		[style.transform, style.perspective, style.filter, style.backdropFilter].some(
+			(value) => !!value && value !== 'none'
+		) ||
+		/paint|layout|strict|content/.test(style.contain) ||
+		/transform|perspective|filter/.test(style.willChange)
+	);
 }
 
 function clips(overflow: string | undefined): boolean {
@@ -92,19 +109,26 @@ export function fitFocusRing(
 		ringOf(node)?.removeAttribute(ATTRIBUTE);
 	}
 
-	function onFocus() {
+	function schedule() {
 		reset();
 		// A frame later, once the browser has scrolled the part into view.
 		if (typeof requestAnimationFrame === 'function') frame = requestAnimationFrame(measure);
 		else measure();
 	}
 
-	node.addEventListener('focus', onFocus);
+	// :focus-visible can start matching on a key press, with no new focus event.
+	function onKeyDown() {
+		if (!ringOf(node)?.hasAttribute(ATTRIBUTE)) schedule();
+	}
+
+	node.addEventListener('focus', schedule);
+	node.addEventListener('keydown', onKeyDown);
 	node.addEventListener('blur', reset);
 
 	return () => {
 		reset();
-		node.removeEventListener('focus', onFocus);
+		node.removeEventListener('focus', schedule);
+		node.removeEventListener('keydown', onKeyDown);
 		node.removeEventListener('blur', reset);
 	};
 }
