@@ -48,9 +48,9 @@
 		primary: 'var(--color-text)',
 		secondary: 'var(--color-text-secondary)',
 		tertiary: 'var(--color-text-tertiary)',
-		accent: 'var(--color-accent)',
+		accent: 'var(--color-accent-text, color-mix(in srgb, var(--color-accent) var(--glass-accent-text-strength, 33%), var(--glass-text-toward, white)))',
 		white: '#ffffff',
-		danger: 'var(--color-danger, #ef4444)'
+		danger: 'var(--color-danger-text, color-mix(in srgb, var(--color-danger, #d23c3c) var(--glass-danger-text-strength, 30%), var(--glass-text-toward, white)))'
 	};
 
 	const alignmentMap = {

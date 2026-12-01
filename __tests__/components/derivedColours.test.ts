@@ -19,7 +19,7 @@ const shades = (colour: string, entries: [string, string][]) =>
 	);
 
 const ACCENT = shades('accent', [
-	['hover', '85%, white'],
+	['hover', '92%, black'],
 	['active', '85%, black'],
 	['10', '10%, transparent'],
 	['15', '15%, transparent'],
@@ -27,7 +27,7 @@ const ACCENT = shades('accent', [
 	['50', '50%, transparent']
 ]);
 const DANGER = shades('danger', [
-	['hover', '85%, white'],
+	['hover', '92%, black'],
 	['active', '85%, black']
 ]);
 

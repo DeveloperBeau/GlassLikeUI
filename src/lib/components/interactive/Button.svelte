@@ -113,6 +113,9 @@
 		transition: all var(--transition-fast);
 		position: relative;
 		overflow: hidden;
+		/* The accent as text, from this button's own accent colour. */
+		--_accent-text: var(--color-accent-text, color-mix(in srgb, var(--color-accent) var(--glass-accent-text-strength, 33%), var(--glass-text-toward, white)));
+		--_accent-text-hover: var(--color-accent-text-hover, var(--color-accent-text, color-mix(in srgb, var(--color-accent) var(--glass-accent-text-strength-hover, 26%), var(--glass-text-toward, white))));
 	}
 
 	.button.full-width {
@@ -163,14 +166,14 @@
 	/* Outlined variant */
 	.button.variant-outlined {
 		background: transparent;
-		color: var(--color-accent);
+		color: var(--_accent-text);
 		border: 1.5px solid var(--color-accent);
 	}
 
 	.button.variant-outlined:hover {
 		background: var(--color-accent-10);
 		border-color: var(--color-accent-hover);
-		color: var(--color-accent-hover);
+		color: var(--_accent-text-hover);
 	}
 
 	.button.variant-outlined:active {
@@ -180,23 +183,23 @@
 	/* Plain variant */
 	.button.variant-plain {
 		background: transparent;
-		color: var(--color-accent);
+		color: var(--_accent-text);
 	}
 
 	.button.variant-plain:hover {
-		color: var(--color-accent-hover);
+		color: var(--_accent-text-hover);
 		text-decoration: underline;
 	}
 
 	/* Tinted variant */
 	.button.variant-tinted {
 		background: var(--color-accent-15);
-		color: var(--color-accent);
+		color: var(--_accent-text);
 	}
 
 	.button.variant-tinted:hover {
 		background: var(--color-accent-25);
-		color: var(--color-accent-hover);
+		color: var(--_accent-text-hover);
 	}
 
 	.button.variant-tinted:active {

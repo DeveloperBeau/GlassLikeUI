@@ -84,6 +84,7 @@
 		text-decoration: none;
 		color: var(--color-text);
 		cursor: pointer;
+		--_danger-text: var(--color-danger-text, color-mix(in srgb, var(--color-danger) var(--glass-danger-text-strength, 30%), var(--glass-text-toward, white)));
 	}
 
 	.menu-item:hover {
@@ -112,7 +113,7 @@
 	}
 
 	.menu-item.destructive {
-		color: var(--color-danger);
+		color: var(--_danger-text);
 	}
 
 	.menu-item-icon {

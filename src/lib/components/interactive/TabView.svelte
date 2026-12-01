@@ -198,6 +198,7 @@
 		font-weight: 500;
 		cursor: pointer;
 		transition: color var(--transition-fast);
+		--_accent-text: var(--color-accent-text, color-mix(in srgb, var(--color-accent) var(--glass-accent-text-strength, 33%), var(--glass-text-toward, white)));
 	}
 
 	/* Shared focus ring. :where keeps it at zero specificity, so a page's own
@@ -225,7 +226,7 @@
 	}
 
 	.tab-item.active {
-		color: var(--color-accent);
+		color: var(--_accent-text);
 	}
 
 	.tab-icon,

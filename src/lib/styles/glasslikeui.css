@@ -69,17 +69,29 @@
 	   Accent system
 	   ======================================== */
 	--color-accent: #0071e3;
-	--color-accent-hover: color-mix(in srgb, var(--color-accent) 85%, white);
+	--color-accent-hover: color-mix(in srgb, var(--color-accent) 92%, black);
 	--color-accent-active: color-mix(in srgb, var(--color-accent) 85%, black);
 	--color-accent-10: color-mix(in srgb, var(--color-accent) 10%, transparent);
 	--color-accent-15: color-mix(in srgb, var(--color-accent) 15%, transparent);
 	--color-accent-25: color-mix(in srgb, var(--color-accent) 25%, transparent);
 	--color-accent-50: color-mix(in srgb, var(--color-accent) 50%, transparent);
 
-	/* Semantic danger — adapts to light/dark via color-mix */
-	--color-danger: #ef4444;
-	--color-danger-hover: color-mix(in srgb, var(--color-danger) 85%, white);
+	/* Semantic danger — adapts to light/dark via color-mix. The default is the
+	   lightest red a white label holds 4.5:1 on. */
+	--color-danger: #d23c3c;
+	--color-danger-hover: color-mix(in srgb, var(--color-danger) 92%, black);
 	--color-danger-active: color-mix(in srgb, var(--color-danger) 85%, black);
+
+	/* Text in the accent or danger colour, as in an outlined Button or a
+	   destructive MenuItem, is the colour mixed toward white in the dark theme and
+	   toward black in the light one, so that it holds 4.5:1 on the theme's own
+	   surfaces. Each part works it out from its own --color-accent or
+	   --color-danger. Set --color-accent-text, --color-accent-text-hover or
+	   --color-danger-text to use a colour of your own instead. */
+	--glass-accent-text-strength: 33%;
+	--glass-accent-text-strength-hover: 26%;
+	--glass-danger-text-strength: 30%;
+	--glass-text-toward: white;
 
 	/* ========================================
 	   Radius system
@@ -126,17 +138,17 @@
    find it unmarked. :where adds no specificity, so a shade you set wins.
    ======================================== */
 :where(.glass-accent-scope) {
-	--color-accent-hover: color-mix(in srgb, var(--color-accent) 85%, white);
+	--color-accent-hover: color-mix(in srgb, var(--color-accent) 92%, black);
 	--color-accent-active: color-mix(in srgb, var(--color-accent) 85%, black);
 	--color-accent-10: color-mix(in srgb, var(--color-accent) 10%, transparent);
 	--color-accent-15: color-mix(in srgb, var(--color-accent) 15%, transparent);
 	--color-accent-25: color-mix(in srgb, var(--color-accent) 25%, transparent);
 	--color-accent-50: color-mix(in srgb, var(--color-accent) 50%, transparent);
-	--color-danger-hover: color-mix(in srgb, var(--color-danger) 85%, white);
+	--color-danger-hover: color-mix(in srgb, var(--color-danger) 92%, black);
 	--color-danger-active: color-mix(in srgb, var(--color-danger) 85%, black);
 }
 :where([style*='--color-accent:']) {
-	--color-accent-hover: color-mix(in srgb, var(--color-accent) 85%, white);
+	--color-accent-hover: color-mix(in srgb, var(--color-accent) 92%, black);
 	--color-accent-active: color-mix(in srgb, var(--color-accent) 85%, black);
 	--color-accent-10: color-mix(in srgb, var(--color-accent) 10%, transparent);
 	--color-accent-15: color-mix(in srgb, var(--color-accent) 15%, transparent);
@@ -144,7 +156,7 @@
 	--color-accent-50: color-mix(in srgb, var(--color-accent) 50%, transparent);
 }
 :where([style*='--color-danger:']) {
-	--color-danger-hover: color-mix(in srgb, var(--color-danger) 85%, white);
+	--color-danger-hover: color-mix(in srgb, var(--color-danger) 92%, black);
 	--color-danger-active: color-mix(in srgb, var(--color-danger) 85%, black);
 }
 
@@ -173,6 +185,11 @@
 
 	--glass-nav-bg: rgba(255, 255, 255, 0.85);
 	--glass-sheet-bg: rgba(255, 255, 255, 0.88);
+
+	--glass-accent-text-strength: 72%;
+	--glass-accent-text-strength-hover: 62%;
+	--glass-danger-text-strength: 78%;
+	--glass-text-toward: black;
 
 	--glass-focus-ring-color-default: #00408a;
 	--glass-focus-ring-halo-color-default: #ffffff;
