@@ -4,7 +4,7 @@ import tokensCss from '../../src/lib/styles/glasslikeui.css?raw';
 import lensCss from '../../src/lib/styles/lens.css?raw';
 import glassSource from '../../src/lib/components/glass/Glass.svelte?raw';
 import buttonSource from '../../src/lib/components/interactive/Button.svelte?raw';
-import { parseRules, resolveToken, type CssRule, type PageState } from '../helpers/cssCascade';
+import { parseRules, resolveToken, alphaOf, type CssRule, type PageState } from '../helpers/cssCascade';
 import { componentRules, specificity, unscoped } from '../helpers/componentCss';
 import { render } from '@testing-library/svelte';
 import GlassWrapper from '../wrappers/GlassWrapper.svelte';
@@ -17,7 +17,8 @@ import GlassWrapper from '../wrappers/GlassWrapper.svelte';
  */
 
 const MEDIA = '@media (prefers-reduced-transparency: reduce)';
-const ROOT = ":where(:root[data-reduced-transparency='true']) ";
+// Any ancestor carrying the attribute, the root included.
+const ROOT = ":where([data-reduced-transparency='true']) ";
 
 type Path = 'media' | 'attribute';
 
@@ -82,6 +83,17 @@ describe.each(SHEETS)('%s surfaces', (_name, rules) => {
 			expect(winning(rules, ['.glass-surface::before'], 'background', path)).toBeUndefined();
 		});
 
+		it('removes the backdrop layer, unless it carries a tint', () => {
+			expect(winning(rules, ['.glass-surface::before'], 'content', path)).toBe(
+				_name === 'lens.css' ? 'none' : "''"
+			);
+			if (_name !== 'lens.css') {
+				expect(
+					winning(rules, ['.glass-surface:where(:not(.has-tint))::before'], 'content', path)
+				).toBe('none');
+			}
+		});
+
 		it('drops the blended highlight', () => {
 			expect(winning(rules, ['.glass-surface::after'], 'background', path)).toBe('none');
 			expect(winning(rules, ['.glass-surface::after'], 'mix-blend-mode', path)).toBe('normal');
@@ -95,26 +107,26 @@ const mix = (colour: string, strength: string) =>
 const tidy = (value: string | undefined) => value?.replace(/\s+/g, ' ');
 
 describe('glass Button', () => {
-	it('keeps its blur when nothing asks otherwise', () => {
+	it('paints on its backdrop layer when nothing asks otherwise', () => {
 		expect(winning(BUTTON, ['.button.is-glass::before'], 'backdrop-filter', null)).toBe(
 			'blur(var(--btn-glass-blur)) saturate(var(--btn-glass-saturation))'
 		);
+		expect(winning(BUTTON, ['.button.is-glass::before'], 'content', null)).toBe("''");
+		expect(winning(BUTTON, ['.button.is-glass'], 'background', null)).toBe('transparent');
 	});
 
 	describe.each<Path>(['media', 'attribute'])('under the %s path', (path) => {
-		it('drops the blur', () => {
-			expect(winning(BUTTON, ['.button.is-glass::before'], 'backdrop-filter', path)).toBe('none');
-			expect(winning(BUTTON, ['.button.is-glass::before'], '-webkit-backdrop-filter', path)).toBe(
-				'none'
-			);
+		// With no layer, a fill or a rule a page gave ::before cannot cover the solid one.
+		it('removes the backdrop layer', () => {
+			expect(winning(BUTTON, ['.button.is-glass::before'], 'content', path)).toBe('none');
 		});
 
 		it.each([
 			['at rest', '', '93%'],
 			['on hover', ':hover', '76%'],
 			['when pressed', ':active', '60%']
-		])('fills plain glass solid %s', (_state, pseudo, strength) => {
-			const matching = ['.button.is-glass::before', `.button.is-glass${pseudo}::before`];
+		])('fills plain glass solid on the button itself %s', (_state, pseudo, strength) => {
+			const matching = ['.button.is-glass', `.button.is-glass${pseudo}`];
 			expect(tidy(winning(BUTTON, matching, 'background', path))).toBe(mix('white', strength));
 		});
 
@@ -124,10 +136,10 @@ describe('glass Button', () => {
 			['when pressed', ':active', 'var(--color-accent-active)']
 		])('fills tinted glass with solid accent %s', (_state, pseudo, fill) => {
 			const matching = [
-				'.button.is-glass::before',
-				`.button.is-glass${pseudo}::before`,
-				'.button.is-glass.is-tinted::before',
-				`.button.is-glass.is-tinted${pseudo}::before`
+				'.button.is-glass',
+				`.button.is-glass${pseudo}`,
+				'.button.is-glass.is-tinted',
+				`.button.is-glass.is-tinted${pseudo}`
 			];
 			expect(winning(BUTTON, matching, 'background', path)).toBe(fill);
 		});
@@ -135,7 +147,6 @@ describe('glass Button', () => {
 		it('puts the on-accent label, white by default, on the solid accent', () => {
 			const matching = ['.button.is-glass', '.button.is-glass.is-tinted'];
 			expect(winning(BUTTON, matching, 'color', path)).toBe('var(--color-on-accent, white)');
-			expect(winning(BUTTON, matching, 'color', null)).toBe('var(--color-on-accent, white)');
 		});
 	});
 });
@@ -191,6 +202,62 @@ describe('a tinted Glass', () => {
 		expect(
 			surface({ tint: 'red', style: '--card-background: blue; background-clip: text' })
 		).toHaveClass('has-tint');
+	});
+});
+
+describe('the attribute on an element inside the page', () => {
+	const subtree = (selector: string) =>
+		parseRules(tokensCss)
+			.filter((r) => r.at === null && r.selector === selector)
+			.reduce<Record<string, string>>((all, r) => Object.assign(all, r.declarations), {});
+	const SUBTREE = "[data-reduced-transparency='true']:where(:not(:root))";
+
+	it('makes the surfaces inside it solid', () => {
+		expect(subtree(SUBTREE)).toEqual({
+			'--glass-opacity': '1',
+			'--glass-surface-bg': 'rgb(var(--glass-surface-color))',
+			'--glass-blur': '0px',
+			'--glass-displacement-scale': '0',
+			'--glass-saturation': '1',
+			'--glass-blur-nav': '0px',
+			'--glass-backdrop-blur': '0px',
+			'--glass-sheet-bg': 'rgba(28, 28, 30, 0.98)',
+			'--glass-nav-bg': 'rgba(0, 0, 0, 0.98)'
+		});
+	});
+
+	it('keeps the light theme colours in the light theme', () => {
+		expect(subtree(`:root[data-theme='light'] ${SUBTREE}`)).toEqual({
+			'--glass-sheet-bg': 'rgba(255, 255, 255, 0.98)',
+			'--glass-nav-bg': 'rgba(255, 255, 255, 0.98)'
+		});
+	});
+});
+
+describe('a page that sets see-through bars and sheets on :root, after the library', () => {
+	const withPage = `${tokensCss}
+:root { --glass-sheet-bg: rgba(1, 2, 3, 0.5); --glass-nav-bg: rgba(1, 2, 3, 0.4); }
+:root[data-theme='light'] { --glass-sheet-bg: rgba(4, 5, 6, 0.5); --glass-nav-bg: rgba(4, 5, 6, 0.4); }`;
+
+	describe.each(['dark', 'light'] as const)('in the %s theme', (theme) => {
+		const attributes: Record<string, string> =
+			theme === 'light' ? { 'data-theme': 'light' } : {};
+
+		it('keeps its values when nothing asks otherwise', () => {
+			expect(
+				resolveToken(withPage, '--glass-nav-bg', { attributes, features: {} })
+			).toContain('0.4)');
+		});
+
+		// No script has run, so only the media query can answer.
+		it.each(['--glass-sheet-bg', '--glass-nav-bg'])('gets a solid %s from the media query', (name) => {
+			const value = resolveToken(withPage, name, {
+				attributes,
+				features: { reducedTransparency: true }
+			})!;
+			expect(value).toBe(resolveToken(tokensCss, name, { attributes, features: { reducedTransparency: true } }));
+			expect(alphaOf(value)).toBe(0.98);
+		});
 	});
 });
 

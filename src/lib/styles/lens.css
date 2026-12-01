@@ -123,9 +123,13 @@
 
 /* Reduced transparency: no blur, no lens and no blended highlight. Glass writes
    its effect values inline, where no token can reach them, so the properties
-   that read them are replaced. The tokens make the background solid.
+   that read them are replaced. The tokens make the background solid, and the
+   empty ::before layer goes, so contrast checkers can read it.
    :where keeps each rule as specific as the one it replaces. */
 @media (prefers-reduced-transparency: reduce) {
+	.glass-surface::before {
+		content: none;
+	}
 	.glass-surface::before {
 		backdrop-filter: none;
 		-webkit-backdrop-filter: none;
@@ -138,14 +142,17 @@
 		mix-blend-mode: normal;
 	}
 }
-:where(:root[data-reduced-transparency='true']) .glass-surface::before {
+:where([data-reduced-transparency='true']) .glass-surface::before {
+	content: none;
+}
+:where([data-reduced-transparency='true']) .glass-surface::before {
 	backdrop-filter: none;
 	-webkit-backdrop-filter: none;
 }
-:where(:root[data-reduced-transparency='true']) .glass-surface.has-lensing::before {
+:where([data-reduced-transparency='true']) .glass-surface.has-lensing::before {
 	filter: none;
 }
-:where(:root[data-reduced-transparency='true']) .glass-surface::after {
+:where([data-reduced-transparency='true']) .glass-surface::after {
 	background: none;
 	mix-blend-mode: normal;
 }

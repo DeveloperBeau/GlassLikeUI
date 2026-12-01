@@ -51,17 +51,15 @@
 	/* Keyboard focus ring, shared by every interactive part. Set
 	   --glass-focus-ring-color, --glass-focus-ring-width and
 	   --glass-focus-ring-offset on any element to restyle the rings inside it
-	   (the Sheet close button takes the colour only from :root, see below).
 	   They are left unset here so a value set anywhere wins in both themes;
 	   this is the colour used until then. */
 	--glass-focus-ring-color-default: #3b8eea;
 
 	/* Sheet close button focus ring. The inner ring hugs the button and the
-	   outer ring sits against the sheet. Override to rebrand. The outer tone is
-	   resolved here, so it follows --glass-focus-ring-color only when that is
-	   set on :root; elsewhere, set --sheet-focus-ring-outer. */
+	   outer ring sits against the sheet. Override to rebrand.
+	   --glass-focus-ring-color, when set, replaces the outer tone. */
 	--sheet-focus-ring-inner: #ffffff;
-	--sheet-focus-ring-outer: var(--glass-focus-ring-color, #3b8eea);
+	--sheet-focus-ring-outer: #3b8eea;
 
 	/* ========================================
 	   Accent system
@@ -144,7 +142,7 @@
 	--glass-focus-ring-color-default: #0071e3;
 
 	--sheet-focus-ring-inner: #000000;
-	--sheet-focus-ring-outer: var(--glass-focus-ring-color, #0071e3);
+	--sheet-focus-ring-outer: #0071e3;
 }
 
 /* ========================================
@@ -171,7 +169,10 @@
 }
 
 @media (prefers-reduced-transparency: reduce) {
-	:root {
+	/* :root:root outranks a page's own :root values, so see-through sheets and
+	   bars set after this file cannot outlive the preference before a script has
+	   set the attribute. */
+	:root:root {
 		--glass-opacity: 1;
 		--glass-blur: 0px;
 		--glass-displacement-scale: 0;
@@ -181,8 +182,8 @@
 		--glass-sheet-bg: rgba(28, 28, 30, 0.98);
 		--glass-nav-bg: rgba(0, 0, 0, 0.98);
 	}
-	/* Same specificity as the light theme block above and later, so it wins. */
-	:root[data-theme='light'] {
+	/* One :root more than the dark values above, so the light ones win. */
+	:root:root[data-theme='light'] {
 		--glass-opacity: 1;
 		--glass-sheet-bg: rgba(255, 255, 255, 0.98);
 		--glass-nav-bg: rgba(255, 255, 255, 0.98);
@@ -200,6 +201,24 @@
 }
 /* One more attribute than the light theme block, so it beats it whatever the order. */
 :root[data-reduced-transparency='true'][data-theme='light'] {
+	--glass-sheet-bg: rgba(255, 255, 255, 0.98);
+	--glass-nav-bg: rgba(255, 255, 255, 0.98);
+}
+
+/* The attribute on an element inside the page, such as a preview. The surface
+   background is repeated because it is otherwise resolved on :root. */
+[data-reduced-transparency='true']:where(:not(:root)) {
+	--glass-opacity: 1;
+	--glass-surface-bg: rgb(var(--glass-surface-color));
+	--glass-blur: 0px;
+	--glass-displacement-scale: 0;
+	--glass-saturation: 1;
+	--glass-blur-nav: 0px;
+	--glass-backdrop-blur: 0px;
+	--glass-sheet-bg: rgba(28, 28, 30, 0.98);
+	--glass-nav-bg: rgba(0, 0, 0, 0.98);
+}
+:root[data-theme='light'] [data-reduced-transparency='true']:where(:not(:root)) {
 	--glass-sheet-bg: rgba(255, 255, 255, 0.98);
 	--glass-nav-bg: rgba(255, 255, 255, 0.98);
 }
@@ -240,7 +259,7 @@
 /* The small viewport block above comes later and has the same specificity as the
    reduced transparency media block, so repeat the nav blur reset after it. */
 @media (max-width: 768px) and (prefers-reduced-transparency: reduce) {
-	:root {
+	:root:root {
 		--glass-blur-nav: 0px;
 	}
 }

@@ -130,6 +130,11 @@
 	   it (see focusRingFit). The label colour stands out on the part's own fill. */
 	:where(.button:global([data-focus-ring='inset']):focus-visible) {
 		outline-color: var(--glass-focus-ring-color, currentColor);
+	}
+
+	/* A page's own :focus-visible rule must not push the ring back out, where
+	   the container cuts it off. Only the offset outranks it. */
+	.button:global([data-focus-ring='inset']):where(:focus-visible) {
 		outline-offset: calc(-2 * var(--glass-focus-ring-width, 2px));
 	}
 
@@ -205,6 +210,11 @@
 		isolation: isolate;
 	}
 
+	/* A page can restyle the fill with --glass-button-fill, and its hover and
+	   pressed fills with --glass-button-fill-hover and -active. Unset, those two
+	   follow --glass-button-fill if that is set. Reduced transparency reads none
+	   of them. */
+
 	/* Both layers sit at negative z-index inside the isolated button: behind the
 	   label, which is unpositioned and would otherwise be painted over. */
 	.button.is-glass::before {
@@ -215,7 +225,7 @@
 		border-radius: inherit;
 		/* No brighter than this, or a light label falls below 4.5:1 over the dark
 		   sheet on a white page. */
-		background: rgba(255, 255, 255, calc(var(--btn-glass-opacity) * 0.93));
+		background: var(--glass-button-fill, rgba(255, 255, 255, calc(var(--btn-glass-opacity) * 0.93)));
 		backdrop-filter: blur(var(--btn-glass-blur)) saturate(var(--btn-glass-saturation));
 		-webkit-backdrop-filter: blur(var(--btn-glass-blur)) saturate(var(--btn-glass-saturation));
 		pointer-events: none;
@@ -239,26 +249,26 @@
 
 	/* Dims on hover and press: brightening would cost the label its contrast. */
 	.button.is-glass:hover::before {
-		background: rgba(255, 255, 255, calc(var(--btn-glass-opacity) * 0.76));
+		background: var(--glass-button-fill-hover, var(--glass-button-fill, rgba(255, 255, 255, calc(var(--btn-glass-opacity) * 0.76))));
 	}
 
 	.button.is-glass:active::before {
-		background: rgba(255, 255, 255, calc(var(--btn-glass-opacity) * 0.6));
+		background: var(--glass-button-fill-active, var(--glass-button-fill, rgba(255, 255, 255, calc(var(--btn-glass-opacity) * 0.6))));
 	}
 
 	/* The light theme has a dark label, which a brighter fill only helps, so it
 	   keeps the stronger fills. :where adds no specificity, so the prominent and
 	   reduced transparency rules below still win. */
 	:global(:where(:root[data-theme='light'])) .button.is-glass::before {
-		background: rgba(255, 255, 255, var(--btn-glass-opacity));
+		background: var(--glass-button-fill, rgba(255, 255, 255, var(--btn-glass-opacity)));
 	}
 
 	:global(:where(:root[data-theme='light'])) .button.is-glass:hover::before {
-		background: rgba(255, 255, 255, calc(var(--btn-glass-opacity) * 1.35));
+		background: var(--glass-button-fill-hover, var(--glass-button-fill, rgba(255, 255, 255, calc(var(--btn-glass-opacity) * 1.35))));
 	}
 
 	:global(:where(:root[data-theme='light'])) .button.is-glass:active::before {
-		background: rgba(255, 255, 255, calc(var(--btn-glass-opacity) * 0.8));
+		background: var(--glass-button-fill-active, var(--glass-button-fill, rgba(255, 255, 255, calc(var(--btn-glass-opacity) * 0.8))));
 	}
 
 	/* Prominent glass: a see-through accent fill, shaded so the label holds 4.5:1
@@ -291,29 +301,30 @@
 		);
 	}
 
-	/* Reduced transparency: no blur, and a solid fill. Plain glass mixes its white
-	   fill into the surface colour. Prominent glass becomes solid accent. The blur
-	   values are inline, so the property that reads them is replaced. */
+	/* Reduced transparency: no see-through layer, and a solid fill on the button
+	   itself, where contrast checkers can read it and no fill or rule given to
+	   ::before can cover it. Plain glass mixes its white fill into the surface
+	   colour. Prominent glass becomes solid accent. The attribute works on the
+	   root or on any ancestor. */
 	@media (prefers-reduced-transparency: reduce) {
 		.button.is-glass::before {
-			backdrop-filter: none;
-			-webkit-backdrop-filter: none;
+			content: none;
 		}
-		.button.is-glass::before {
+		.button.is-glass {
 			background: color-mix(
 				in srgb,
 				white calc(var(--btn-glass-opacity) * 93%),
 				rgb(var(--glass-surface-color, 28, 28, 30))
 			);
 		}
-		.button.is-glass:hover::before {
+		.button.is-glass:hover {
 			background: color-mix(
 				in srgb,
 				white calc(var(--btn-glass-opacity) * 76%),
 				rgb(var(--glass-surface-color, 28, 28, 30))
 			);
 		}
-		.button.is-glass:active::before {
+		.button.is-glass:active {
 			background: color-mix(
 				in srgb,
 				white calc(var(--btn-glass-opacity) * 60%),
@@ -322,52 +333,47 @@
 		}
 		.button.is-glass.is-tinted {
 			color: var(--color-on-accent, white);
-		}
-		.button.is-glass.is-tinted::before {
 			background: var(--color-accent);
 		}
-		.button.is-glass.is-tinted:hover::before {
+		.button.is-glass.is-tinted:hover {
 			background: var(--color-accent-active);
 		}
-		.button.is-glass.is-tinted:active::before {
+		.button.is-glass.is-tinted:active {
 			background: var(--color-accent-active);
 		}
 	}
-	:global(:where(:root[data-reduced-transparency='true'])) .button.is-glass::before {
-		backdrop-filter: none;
-		-webkit-backdrop-filter: none;
+	:global(:where([data-reduced-transparency='true'])) .button.is-glass::before {
+		content: none;
 	}
-	:global(:where(:root[data-reduced-transparency='true'])) .button.is-glass::before {
+	:global(:where([data-reduced-transparency='true'])) .button.is-glass {
 		background: color-mix(
 			in srgb,
 			white calc(var(--btn-glass-opacity) * 93%),
 			rgb(var(--glass-surface-color, 28, 28, 30))
 		);
 	}
-	:global(:where(:root[data-reduced-transparency='true'])) .button.is-glass:hover::before {
+	:global(:where([data-reduced-transparency='true'])) .button.is-glass:hover {
 		background: color-mix(
 			in srgb,
 			white calc(var(--btn-glass-opacity) * 76%),
 			rgb(var(--glass-surface-color, 28, 28, 30))
 		);
 	}
-	:global(:where(:root[data-reduced-transparency='true'])) .button.is-glass:active::before {
+	:global(:where([data-reduced-transparency='true'])) .button.is-glass:active {
 		background: color-mix(
 			in srgb,
 			white calc(var(--btn-glass-opacity) * 60%),
 			rgb(var(--glass-surface-color, 28, 28, 30))
 		);
 	}
-	:global(:where(:root[data-reduced-transparency='true'])) .button.is-glass.is-tinted {
+	:global(:where([data-reduced-transparency='true'])) .button.is-glass.is-tinted {
 		color: var(--color-on-accent, white);
-	}
-	:global(:where(:root[data-reduced-transparency='true'])) .button.is-glass.is-tinted::before {
 		background: var(--color-accent);
 	}
-	:global(:where(:root[data-reduced-transparency='true'])) .button.is-glass.is-tinted:hover::before {
+	:global(:where([data-reduced-transparency='true'])) .button.is-glass.is-tinted:hover {
 		background: var(--color-accent-active);
 	}
-	:global(:where(:root[data-reduced-transparency='true'])) .button.is-glass.is-tinted:active::before {
+	:global(:where([data-reduced-transparency='true'])) .button.is-glass.is-tinted:active {
 		background: var(--color-accent-active);
 	}
 

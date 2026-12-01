@@ -70,7 +70,7 @@ function mediaApplies(at: string | null, features: PageState['features']): boole
 /** The attribute selectors of a `:root` selector, or null when it is not about the root. */
 function rootAttributes(selector: string): [string, string][] | null {
 	if (!selector.startsWith(':root')) return null;
-	const rest = selector.slice(':root'.length);
+	const rest = selector.replace(/^(:root)+/, '');
 	const found = [...rest.matchAll(/\[([\w-]+)='([^']*)'\]/g)].map((m) => [m[1]!, m[2]!] as [string, string]);
 	const leftover = rest.replace(/\[([\w-]+)='([^']*)'\]/g, '');
 	return leftover === '' ? found : null;
@@ -84,8 +84,8 @@ export function resolveToken(css: string, property: string, page: PageState): st
 		if (value === undefined || !mediaApplies(rule.at, page.features)) return;
 		const wanted = rootAttributes(rule.selector);
 		if (!wanted || wanted.some(([name, expected]) => page.attributes[name] !== expected)) return;
-		// :root counts as one class-level part, and so does each attribute.
-		const specificity = 1 + wanted.length;
+		// Each :root counts as one class-level part, and so does each attribute.
+		const specificity = /^(:root)+/.exec(rule.selector)![0].length / ':root'.length + wanted.length;
 		if (!winner || specificity > winner.specificity || (specificity === winner.specificity && order > winner.order)) {
 			winner = { value, specificity, order };
 		}

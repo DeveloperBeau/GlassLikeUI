@@ -228,11 +228,15 @@
 
 	/* Reduced transparency: no blur, no lens and no blended highlight. Glass writes
 	   its effect values inline, where no token can reach them, so the properties
-	   that read them are replaced. The tokens make the background solid.
+	   that read them are replaced. The tokens make the background solid, and the
+	   empty ::before layer goes, so contrast checkers can read it.
 	   A tint is see-through, so a tinted surface paints it over an opaque base;
 	   otherwise the background is left alone, so one of the page's own still wins.
 	   :where keeps each rule as specific as the one it replaces. */
 	@media (prefers-reduced-transparency: reduce) {
+		.glass-surface:where(:not(.has-tint))::before {
+			content: none;
+		}
 		.glass-surface::before {
 			backdrop-filter: none;
 			-webkit-backdrop-filter: none;
@@ -251,21 +255,24 @@
 			background: var(--glass-surface-bg);
 		}
 	}
-	:global(:where(:root[data-reduced-transparency='true'])) .glass-surface::before {
+	:global(:where([data-reduced-transparency='true'])) .glass-surface:where(:not(.has-tint))::before {
+		content: none;
+	}
+	:global(:where([data-reduced-transparency='true'])) .glass-surface::before {
 		backdrop-filter: none;
 		-webkit-backdrop-filter: none;
 	}
-	:global(:where(:root[data-reduced-transparency='true'])) .glass-surface.has-lensing::before {
+	:global(:where([data-reduced-transparency='true'])) .glass-surface.has-lensing::before {
 		filter: none;
 	}
-	:global(:where(:root[data-reduced-transparency='true'])) .glass-surface::after {
+	:global(:where([data-reduced-transparency='true'])) .glass-surface::after {
 		background: none;
 		mix-blend-mode: normal;
 	}
-	:global(:where(:root[data-reduced-transparency='true'])) .glass-surface:where(.has-tint) {
+	:global(:where([data-reduced-transparency='true'])) .glass-surface:where(.has-tint) {
 		background: rgb(var(--glass-surface-color, 28, 28, 30));
 	}
-	:global(:where(:root[data-reduced-transparency='true'])) .glass-surface:where(.has-tint)::before {
+	:global(:where([data-reduced-transparency='true'])) .glass-surface:where(.has-tint)::before {
 		background: var(--glass-surface-bg);
 	}
 </style>
