@@ -11,6 +11,19 @@ relied on the old behaviour:
 - `Sheet` content now ends at the bottom of the screen. Delete any
   `margin-bottom` or `padding-bottom` you added to `.sheet-content` to reach the
   end of it, or the gap is doubled or wrong at other detents.
+- Text in the accent or danger colour changed: outlined, plain and tinted
+  `Button` labels, accent `Badge`, the active `TabView` label, `Text` with
+  `color="accent"` or `"danger"`, and a destructive `MenuItem` are now a lighter
+  tint of the colour in the dark theme and a deeper shade in the light one,
+  worked out from `--color-accent` or `--color-danger` where the part is. To
+  keep the exact colour, set `--color-accent-text` and `--color-danger-text` (and
+  `--color-accent-text-hover`) to it, and check its contrast: you own it. If you
+  read `--color-accent-hover` for text of your own, note that it is now darker.
+- The hover and press fills of filled and destructive buttons follow
+  `--color-accent-hover` and `--color-danger-hover`, which are now darker than
+  the resting colour instead of lighter. Your own values on `:root` still apply.
+- The default `--color-danger` is darker: `#d23c3c`, was `#ef4444`. Set it back
+  to restore the old red, but a white label is then 3.76:1.
 - The plain `glass` `Button` looks different in both themes, so that its label
   meets 4.5:1 over any backdrop. Dark: a smoked grey glass instead of a white
   wash, deepening on hover and press. Light: a more opaque white. If you want

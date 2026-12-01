@@ -12,6 +12,12 @@
   `#9ecbff` dark, `#00408a` light) and a halo inside it
   (`--glass-focus-ring-halo-color`, black dark, white light). The outline rules
   have zero specificity, so your own focus styles win.
+- `--color-accent-text`, `--color-accent-text-hover` and `--color-danger-text`,
+  optional colours for text in the accent or danger colour, and the knobs
+  behind their defaults: `--glass-accent-text-strength`,
+  `--glass-accent-text-strength-hover`, `--glass-danger-text-strength` and
+  `--glass-text-toward`. Unset by default: each part works them out from its own
+  `--color-accent` or `--color-danger`.
 - `.glass-accent-scope`, a class for a wrapper that sets `--color-accent` or
   `--color-danger` from a stylesheet, so their hover, press and wash shades
   follow it.
@@ -35,6 +41,21 @@
   when pressed. It replaces an accent label on a 30% accent wash, which was as
   low as 1:1 over some backgrounds. The default label now holds at least 4.5:1
   over any backdrop, in both themes.
+- **Visible change, both themes:** text in the accent or danger colour now holds
+  4.5:1 (WCAG 2.2 AA) on the surfaces of its theme: outlined, plain and tinted
+  `Button` labels, accent `Badge`, the active `TabView` label, `Text` with
+  `color="accent"` or `"danger"`, and a destructive `MenuItem`. In the dark theme
+  the colour is the accent mixed 33% with white (26% on hover), in the light
+  theme 72% with black (62% on hover); the danger text is 30% with white, 78%
+  with black. The default blue `#0071e3` was 2.2:1 on a dark grey and 3.6:1 on
+  white.
+- **Visible change:** hover is now darker, not lighter, for a filled `Button`,
+  a filled `IconButton` and a destructive `Button`, because a white label on a
+  lighter shade fell to 3.7:1. `--color-accent-hover` and `--color-danger-hover`
+  are the colour mixed 92% with black, where they were 85% with white. Your own
+  `:root` values still apply.
+- **Visible change:** the default `--color-danger` is `#d23c3c`, was `#ef4444`,
+  the lightest red a white label holds 4.5:1 on (it was 3.76:1).
 - **Visible change, both themes:** the plain `glass` `Button` fill changed so
   its label holds 4.5:1 (WCAG 2.2 AA) over any backdrop. In the dark theme it is
   now smoked glass, `rgba(62, 62, 64, 0.75)`, deepening on hover

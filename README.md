@@ -453,11 +453,65 @@ contrast: check the label against it over your lightest and darkest backdrops.
 Reduced transparency ignores all three. Use them instead of styling the
 button's `::before`.
 
+### Text and fill colours (WCAG 2.2 AA)
+
+With the default colours, the labels of these hold 4.5:1 (WCAG 2.2 AA 1.4.3) at
+rest, on hover and when pressed, measured from painted pixels in Chromium and
+WebKit.
+
+Solid fills, over any backdrop: `filled` `Button` and `IconButton` (4.70 rest,
+5.38 hover and press at the lowest), `destructive` `Button` (4.72, 5.43, 6.11),
+`glassProminent` and the plain `glass` `Button` (see above).
+
+See-through variants, over the surfaces of their theme: `outlined`, `plain` and
+`tinted` `Button`s, accent `Badge`, the active `TabView` item, `Text` with
+`color="accent"` or `"danger"`, and a destructive `MenuItem`. The lowest measured
+over the dark theme's black, `rgb(28, 28, 30)`, `rgb(53, 53, 55)` and
+`rgb(64, 64, 66)`, and the light theme's white, `rgb(242, 242, 247)` and
+`rgb(224, 224, 224)`, is 4.87:1. They do not hold over every backdrop, and no
+colour can: text that contrasts with both black and white fails against a grey
+or saturated colour in between. Over white in the dark theme, black in the light
+theme or a saturated colour they measure from 1.0 to 1.3:1. Use `filled`,
+`glassProminent` or `glass` over busy backdrops.
+
+Text in the accent or danger colour is the colour mixed toward white in the dark
+theme and toward black in the light one, worked out from `--color-accent` or
+`--color-danger` where the part is, so it follows a wrapper's own colour with
+nothing to mark:
+
+| Token                                | Default                                  |
+| ------------------------------------ | ---------------------------------------- |
+| `--color-accent-text`                | the accent, 33% (dark) or 72% (light) toward white or black |
+| `--color-accent-text-hover`          | the same at 26% (dark) or 62% (light)    |
+| `--color-danger-text`                | the danger colour, 30% (dark) or 78% (light) |
+
+They are unset by default. The strengths and direction are
+`--glass-accent-text-strength`, `--glass-accent-text-strength-hover`,
+`--glass-danger-text-strength` and `--glass-text-toward`. If you set an accent
+that suits the other theme, such as a pale accent in the light theme, set
+`--color-accent-text` yourself.
+
+**What an override owns.** The numbers above are for the library's default
+colours. A `--color-accent`, `--color-danger`, `--color-on-accent`,
+`--color-on-danger`, `--color-accent-text`, `--color-danger-text` or glass fill
+token of your own makes its contrast yours to check. Your values on `:root` for
+`--color-accent-hover`, `--color-danger-hover` and the other shades still apply.
+`--color-accent-hover` and `--color-danger-hover` default to the colour mixed 92%
+with black, because a white label on a lighter shade falls below 4.5:1. The
+default `--color-danger` is `#d23c3c`, the lightest red a white label holds 4.5:1
+on.
+
+Not met: the active `NavigationLink` is white with no fill of its own, so it
+needs a fill behind it, which you provide (1.00:1 on a light page). `SymbolImage`
+icons in the accent colour are non-text and need 3:1: the default blue is 2.2:1
+on `rgb(64, 64, 66)`.
+
 ### A wrapper with its own accent
 
 `--color-accent-hover`, `-active`, `-10`, `-15`, `-25`, `-50` and
 `--color-danger-hover` and `-active` are worked out on `:root`, where you can
-still override them. A wrapper that sets `--color-accent` or `--color-danger`
+still override them. Text in the accent or danger colour is worked out in the
+part itself, so a wrapper's colour reaches it without a mark. A wrapper that sets `--color-accent` or `--color-danger`
 inline works them out again from its own colour. A wrapper that sets either
 from a stylesheet cannot be detected, so mark it:
 
@@ -472,7 +526,10 @@ from a stylesheet cannot be detected, so mark it:
 }
 ```
 
-Inside such a scope the shades follow the wrapper, in place of overrides on
+Without the mark, the fills for hover and press of a filled or destructive
+button keep the root's colour: with a pale accent and a dark label they measure
+3.1 to 3.6:1, against 5.2 and above with the mark or an inline colour. Inside
+such a scope the shades follow the wrapper, in place of overrides on
 `:root`. A shade you set on the wrapper itself wins. Without the mark, hover,
 press and wash colours keep the root's colour, which can put your label below
 4.5:1. `glassProminent` follows the wrapper without a mark.
