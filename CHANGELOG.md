@@ -41,6 +41,11 @@
   when pressed. It replaces an accent label on a 30% accent wash, which was as
   low as 1:1 over some backgrounds. The default label now holds at least 4.5:1
   over any backdrop, in both themes.
+- **Visible change, both themes:** the active `NavigationLink` has an accent
+  fill (`--color-accent`, then `--color-accent-hover` on hover and
+  `--color-accent-active` when pressed) with a `--color-on-accent` label. It was
+  white text with no fill, 1.00:1 on a light page. It now holds 4.5:1 (WCAG 2.2
+  AA) on any page.
 - **Visible change, both themes:** text in the accent or danger colour now holds
   4.5:1 (WCAG 2.2 AA) on the surfaces of its theme: outlined, plain and tinted
   `Button` labels, accent `Badge`, the active `TabView` label, `Text` with

@@ -501,9 +501,12 @@ with black, because a white label on a lighter shade falls below 4.5:1. The
 default `--color-danger` is `#d23c3c`, the lightest red a white label holds 4.5:1
 on.
 
-Not met: the active `NavigationLink` is white with no fill of its own, so it
-needs a fill behind it, which you provide (1.00:1 on a light page). `SymbolImage`
-icons in the accent colour are non-text and need 3:1: the default blue is 2.2:1
+The active `NavigationLink` has an accent fill of its own and a `--color-on-accent`
+label, like a filled `Button`, so it holds over any page or bar: 4.70 at rest,
+5.38 on hover and 6.10 when pressed, in both themes and in the reduced-transparency
+and increased-contrast modes. It was white with no fill, 1.00:1 on a light page.
+
+Not met: `SymbolImage` icons in the accent colour are non-text and need 3:1: the default blue is 2.2:1
 on `rgb(64, 64, 66)`.
 
 ### A wrapper with its own accent

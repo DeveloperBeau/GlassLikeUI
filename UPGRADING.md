@@ -11,6 +11,10 @@ relied on the old behaviour:
 - `Sheet` content now ends at the bottom of the screen. Delete any
   `margin-bottom` or `padding-bottom` you added to `.sheet-content` to reach the
   end of it, or the gap is doubled or wrong at other detents.
+- The active `NavigationLink` now draws its own accent fill. If you put a fill
+  behind it to make the white label readable, remove it; it follows
+  `--color-accent`, `--color-accent-hover`, `--color-accent-active` and
+  `--color-on-accent`.
 - Text in the accent or danger colour changed: outlined, plain and tinted
   `Button` labels, accent `Badge`, the active `TabView` label, `Text` with
   `color="accent"` or `"danger"`, and a destructive `MenuItem` are now a lighter
