@@ -6,6 +6,8 @@ import buttonSource from '../../src/lib/components/interactive/Button.svelte?raw
 import listRowSource from '../../src/lib/components/list/ListRow.svelte?raw';
 import hStackSource from '../../src/lib/components/layout/HStack.svelte?raw';
 
+const FUZZ_SEED = 20261130;
+
 /**
  * Two cascade bugs jsdom cannot see, because it neither paints nor resolves
  * specificity across components. Both are asserted on the compiled CSS instead:
@@ -71,14 +73,14 @@ describe('specificity helper', () => {
 
 	// FALSE NEGATIVE / FALSE POSITIVE validation: adding a class always raises
 	// the score, and never lowers it.
-	it('scores one more class strictly higher', () => {
+	it(`scores one more class strictly higher (seed ${FUZZ_SEED})`, () => {
 		fc.assert(
 			fc.property(fc.array(fc.stringMatching(/^[a-z][a-z0-9-]{0,8}$/), { minLength: 1, maxLength: 5 }), (names) => {
 				const base = names.map((n) => `.${n}`).join('');
 				expect(beats(specificity(`${base}.extra`), specificity(base))).toBe(true);
 				expect(beats(specificity(base), specificity(`${base}.extra`))).toBe(false);
 			}),
-			{ numRuns: 200 }
+			{ seed: FUZZ_SEED, numRuns: 200 }
 		);
 	});
 });

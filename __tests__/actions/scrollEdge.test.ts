@@ -2,6 +2,8 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import fc from 'fast-check';
 import { scrollEdge } from '../../src/lib/actions/scrollEdge';
 
+const FUZZ_SEED = 20261130;
+
 function makeNode(): HTMLElement {
 	const el = document.createElement('div');
 	document.body.appendChild(el);
@@ -184,7 +186,7 @@ describe('scrollEdge action', () => {
 		});
 	});
 
-	describe('fuzz', () => {
+	describe(`fuzz (fast-check seed ${FUZZ_SEED})`, () => {
 		const edges = fc.constantFrom('top', 'bottom', 'both', 'none' as const);
 		const effect = fc.constantFrom('soft', 'hard' as const);
 		const size = fc.constantFrom('1px', '32px', '2rem', '5%', '0px');
@@ -205,7 +207,7 @@ describe('scrollEdge action', () => {
 						expect(el.style.maskImage.startsWith('linear-gradient(')).toBe(true);
 					}
 				),
-				{ numRuns: 300 }
+				{ seed: FUZZ_SEED, numRuns: 300 }
 			);
 		});
 
@@ -219,7 +221,7 @@ describe('scrollEdge action', () => {
 					expect(el.style.maskImage).toBe('');
 					expect(el.style.webkitMaskImage).toBe('');
 				}),
-				{ numRuns: 200 }
+				{ seed: FUZZ_SEED, numRuns: 200 }
 			);
 		});
 
@@ -233,7 +235,7 @@ describe('scrollEdge action', () => {
 					expect(el.style.maskImage).toBe('');
 					expect(el.style.webkitMaskImage).toBe('');
 				}),
-				{ numRuns: 300 }
+				{ seed: FUZZ_SEED, numRuns: 300 }
 			);
 		});
 
@@ -246,7 +248,7 @@ describe('scrollEdge action', () => {
 					handle.update({ edges: e, effect: eff });
 					expect(el.style.maskImage).toBe(first);
 				}),
-				{ numRuns: 200 }
+				{ seed: FUZZ_SEED, numRuns: 200 }
 			);
 		});
 	});

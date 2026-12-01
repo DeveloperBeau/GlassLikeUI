@@ -12,6 +12,8 @@ import {
 	type PointerSample
 } from '../../src/lib/actions/dragSnap';
 
+const FUZZ_SEED = 20261130;
+
 /** Arbitrary for a sorted, de-duplicated, usable detent list. */
 const detentList = fc
 	.uniqueArray(fc.integer({ min: 1, max: 100 }).map((n) => n / 100), {
@@ -46,7 +48,7 @@ describe('clampIndex', () => {
 		});
 	});
 
-	describe('fuzz', () => {
+	describe(`fuzz (fast-check seed ${FUZZ_SEED})`, () => {
 		// FALSE POSITIVE validation: never return an index that would index
 		// out of bounds.
 		it('always returns a valid index for a non-empty list', () => {
@@ -56,7 +58,7 @@ describe('clampIndex', () => {
 					expect(out).toBeGreaterThanOrEqual(0);
 					expect(out).toBeLessThanOrEqual(len - 1);
 				}),
-				{ numRuns: 500 }
+				{ seed: FUZZ_SEED, numRuns: 500 }
 			);
 		});
 
@@ -66,7 +68,7 @@ describe('clampIndex', () => {
 				fc.property(fc.integer({ min: 1, max: 50 }), (len) => {
 					for (let i = 0; i < len; i++) expect(clampIndex(i, len)).toBe(i);
 				}),
-				{ numRuns: 200 }
+				{ seed: FUZZ_SEED, numRuns: 200 }
 			);
 		});
 
@@ -75,7 +77,7 @@ describe('clampIndex', () => {
 				fc.property(fc.integer(), fc.integer({ min: 0, max: 50 }), (i, len) => {
 					expect(clampIndex(clampIndex(i, len), len)).toBe(clampIndex(i, len));
 				}),
-				{ numRuns: 500 }
+				{ seed: FUZZ_SEED, numRuns: 500 }
 			);
 		});
 	});
@@ -95,13 +97,13 @@ describe('detentAt', () => {
 		expect(detentAt([], 0)).toBe(0);
 	});
 
-	describe('fuzz', () => {
+	describe(`fuzz (fast-check seed ${FUZZ_SEED})`, () => {
 		it('returns a member of the list whenever the list is non-empty', () => {
 			fc.assert(
 				fc.property(detentList, fc.integer(), (detents, i) => {
 					expect(detents).toContain(detentAt(detents, i));
 				}),
-				{ numRuns: 500 }
+				{ seed: FUZZ_SEED, numRuns: 500 }
 			);
 		});
 	});
@@ -132,7 +134,7 @@ describe('nearestDetentIndex', () => {
 		});
 	});
 
-	describe('fuzz', () => {
+	describe(`fuzz (fast-check seed ${FUZZ_SEED})`, () => {
 		// FALSE POSITIVE validation: the returned index must genuinely be the
 		// closest - no other detent may be nearer.
 		it('never returns an index when a nearer detent exists', () => {
@@ -144,7 +146,7 @@ describe('nearestDetentIndex', () => {
 						expect(chosen).toBeLessThanOrEqual(Math.abs(d - f) + Number.EPSILON);
 					}
 				}),
-				{ numRuns: 500 }
+				{ seed: FUZZ_SEED, numRuns: 500 }
 			);
 		});
 
@@ -156,7 +158,7 @@ describe('nearestDetentIndex', () => {
 					const value = detents[i]!;
 					expect(detents[nearestDetentIndex(value, detents)]).toBe(value);
 				}),
-				{ numRuns: 500 }
+				{ seed: FUZZ_SEED, numRuns: 500 }
 			);
 		});
 
@@ -167,7 +169,7 @@ describe('nearestDetentIndex', () => {
 					expect(idx).toBeGreaterThanOrEqual(0);
 					expect(idx).toBeLessThan(detents.length);
 				}),
-				{ numRuns: 500 }
+				{ seed: FUZZ_SEED, numRuns: 500 }
 			);
 		});
 	});
@@ -233,7 +235,7 @@ describe('computeVelocity', () => {
 		});
 	});
 
-	describe('fuzz', () => {
+	describe(`fuzz (fast-check seed ${FUZZ_SEED})`, () => {
 		// FALSE POSITIVE validation: never emit a non-finite velocity, which
 		// would corrupt every downstream comparison.
 		it('always returns a finite number', () => {
@@ -249,7 +251,7 @@ describe('computeVelocity', () => {
 						expect(Number.isFinite(computeVelocity(samples))).toBe(true);
 					}
 				),
-				{ numRuns: 500 }
+				{ seed: FUZZ_SEED, numRuns: 500 }
 			);
 		});
 
@@ -268,7 +270,7 @@ describe('computeVelocity', () => {
 						expect(Math.sign(v)).toBe(Math.sign(y1 - y0));
 					}
 				),
-				{ numRuns: 500 }
+				{ seed: FUZZ_SEED, numRuns: 500 }
 			);
 		});
 	});
@@ -304,7 +306,7 @@ describe('applyRubberBand', () => {
 		});
 	});
 
-	describe('fuzz', () => {
+	describe(`fuzz (fast-check seed ${FUZZ_SEED})`, () => {
 		// FALSE POSITIVE validation: overshoot must always be damped toward the
 		// bound, never amplified past the raw pointer position.
 		it('never returns a value beyond the raw fraction', () => {
@@ -323,7 +325,7 @@ describe('applyRubberBand', () => {
 						}
 					}
 				),
-				{ numRuns: 500 }
+				{ seed: FUZZ_SEED, numRuns: 500 }
 			);
 		});
 
@@ -337,7 +339,7 @@ describe('applyRubberBand', () => {
 						expect(applyRubberBand(fraction, 0.25, 0.9, rubber)).toBe(fraction);
 					}
 				),
-				{ numRuns: 500 }
+				{ seed: FUZZ_SEED, numRuns: 500 }
 			);
 		});
 
@@ -353,7 +355,7 @@ describe('applyRubberBand', () => {
 						expect(hi).toBeGreaterThanOrEqual(lo - 1e-9);
 					}
 				),
-				{ numRuns: 500 }
+				{ seed: FUZZ_SEED, numRuns: 500 }
 			);
 		});
 	});
@@ -409,7 +411,7 @@ describe('pushSample', () => {
 		});
 	});
 
-	describe('fuzz', () => {
+	describe(`fuzz (fast-check seed ${FUZZ_SEED})`, () => {
 		const sample = fc.record({
 			y: fc.double({ min: -1e4, max: 1e4, noNaN: true }),
 			t: fc.double({ min: 0, max: 1e6, noNaN: true })
@@ -424,7 +426,7 @@ describe('pushSample', () => {
 					for (const item of samples) window = pushSample(window, item);
 					expect(window.length).toBeLessThanOrEqual(SAMPLE_WINDOW);
 				}),
-				{ numRuns: 300 }
+				{ seed: FUZZ_SEED, numRuns: 300 }
 			);
 		});
 
@@ -437,7 +439,7 @@ describe('pushSample', () => {
 					for (const item of samples) window = pushSample(window, item);
 					expect(window).toEqual(samples.slice(-SAMPLE_WINDOW));
 				}),
-				{ numRuns: 300 }
+				{ seed: FUZZ_SEED, numRuns: 300 }
 			);
 		});
 
@@ -450,7 +452,7 @@ describe('pushSample', () => {
 						expect(window.length).toBe(Math.min(i + 1, SAMPLE_WINDOW));
 					});
 				}),
-				{ numRuns: 300 }
+				{ seed: FUZZ_SEED, numRuns: 300 }
 			);
 		});
 	});
@@ -497,7 +499,7 @@ describe('chooseNextIndex', () => {
 		});
 	});
 
-	describe('fuzz', () => {
+	describe(`fuzz (fast-check seed ${FUZZ_SEED})`, () => {
 		// FALSE POSITIVE validation: the result must always be indexable.
 		it('always returns an in-range index', () => {
 			fc.assert(
@@ -512,7 +514,7 @@ describe('chooseNextIndex', () => {
 						expect(idx).toBeLessThan(detents.length);
 					}
 				),
-				{ numRuns: 500 }
+				{ seed: FUZZ_SEED, numRuns: 500 }
 			);
 		});
 
@@ -534,7 +536,7 @@ describe('chooseNextIndex', () => {
 						else expect(idx).toBeLessThanOrEqual(current);
 					}
 				),
-				{ numRuns: 500 }
+				{ seed: FUZZ_SEED, numRuns: 500 }
 			);
 		});
 
@@ -552,7 +554,7 @@ describe('chooseNextIndex', () => {
 						);
 					}
 				),
-				{ numRuns: 500 }
+				{ seed: FUZZ_SEED, numRuns: 500 }
 			);
 		});
 	});

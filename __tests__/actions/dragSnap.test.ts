@@ -7,6 +7,8 @@ import {
 	type SheetDetentName
 } from '../../src/lib/actions/dragSnap';
 
+const FUZZ_SEED = 20261130;
+
 function makeNode(): HTMLElement {
 	const el = document.createElement('div');
 	document.body.appendChild(el);
@@ -45,7 +47,7 @@ describe('detentFractions', () => {
 		expect(detentFractions(['small', 'small'])).toEqual([0.25, 0.25]);
 	});
 
-	describe('fuzz', () => {
+	describe(`fuzz (fast-check seed ${FUZZ_SEED})`, () => {
 		const name = fc.constantFrom<SheetDetentName>(
 			'small',
 			'medium',
@@ -61,7 +63,7 @@ describe('detentFractions', () => {
 					expect(out).toHaveLength(names.length);
 					names.forEach((n, i) => expect(out[i]).toBe(DEFAULT_DETENT_FRACTIONS[n]));
 				}),
-				{ numRuns: 500 }
+				{ seed: FUZZ_SEED, numRuns: 500 }
 			);
 		});
 
@@ -75,7 +77,7 @@ describe('detentFractions', () => {
 						expect(f).toBeLessThanOrEqual(1);
 					}
 				}),
-				{ numRuns: 500 }
+				{ seed: FUZZ_SEED, numRuns: 500 }
 			);
 		});
 	});
