@@ -11,9 +11,20 @@ relied on the old behaviour:
 - `Sheet` content now ends at the bottom of the screen. Delete any
   `margin-bottom` or `padding-bottom` you added to `.sheet-content` to reach the
   end of it, or the gap is doubled or wrong at other detents.
-- In the dark theme the plain `glass` `Button` is a little dimmer at rest, and
-  dims on hover and press where it used to brighten on hover. The light theme is
-  unchanged.
+- The plain `glass` `Button` looks different in both themes, so that its label
+  meets 4.5:1 over any backdrop. Dark: a smoked grey glass instead of a white
+  wash, deepening on hover and press. Light: a more opaque white. If you want
+  the old fill, set `--glass-button-fill`, but then its contrast is yours to
+  check.
+- The focus ring has two tones, and its default outline colour changed to a
+  pale blue in the dark theme and a deep blue in the light one. If you set
+  `--glass-focus-ring-color`, set `--glass-focus-ring-halo-color` to a tone at
+  least 9:1 from it, or to `transparent` for a single ring. `Button` sets the
+  halo with a `box-shadow` that outranks a one-class `box-shadow` of yours while
+  focused.
+- If a wrapper sets `--color-accent` or `--color-danger` from a stylesheet, add
+  `class="glass-accent-scope"` to it. Without it, hover, press and wash colours
+  still come from the root's colour, which can leave a label below 4.5:1.
 - A `Button` with `href` and `disabled` renders an `<a>` without `href`. Select
   it with `a[aria-disabled='true']`, not `a[href]`.
 - `withGlassTransition` returns `{ supported: false }` under reduced motion, so

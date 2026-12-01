@@ -350,16 +350,22 @@ The library's buttons, links, rows, tabs, menu items and switch draw one shared
 ring for keyboard users. Restyle the rings with these tokens, set on `:root` or
 on any ancestor:
 
-| Token                       | Default                                  |
-| --------------------------- | ---------------------------------------- |
-| `--glass-focus-ring-color`  | `#3b8eea` dark, `#0071e3` light          |
-| `--glass-focus-ring-width`  | `2px`                                    |
-| `--glass-focus-ring-offset` | `2px`                                    |
+| Token                           | Default                              |
+| ------------------------------- | ------------------------------------ |
+| `--glass-focus-ring-color`      | `#9ecbff` dark, `#00408a` light      |
+| `--glass-focus-ring-halo-color` | `#000000` dark, `#ffffff` light      |
+| `--glass-focus-ring-width`      | `2px`                                |
+| `--glass-focus-ring-offset`     | `2px`                                |
 
-The defaults hold 3:1 against the default dark and light surfaces; keep that if
-you change the colour. The three tokens are unset by default (the per theme
-colour lives in `--glass-focus-ring-color-default`), so a value you set wins in
-both themes. `ListRow` and `MenuItem` sit in clipping containers, so their ring
+The ring has two tones, because no single colour holds 3:1 against every
+backdrop: the outline, and a halo that fills the gap inside it (inside the
+outline on `ListRow` and `MenuItem`). With the defaults, one tone or the other
+holds 3:1 against any backdrop. If you change either colour, keep the two at
+least 9:1 apart, or set the halo to `transparent` and check the single ring
+against your backgrounds. The four tokens are unset by default (the per theme
+colours live in the `-default` tokens), so a value you set wins in both themes.
+The halo is a `box-shadow`. On `Button` it has to outrank the variant shadows, so
+a `box-shadow` of yours needs more than two classes to replace it there. `ListRow` and `MenuItem` sit in clipping containers, so their ring
 is always drawn inside, offset by minus the width. The colour, width and style
 rules have zero specificity, so any focus rule of your own beats them. The
 inward offsets are the exception, so that an ordinary
@@ -413,7 +419,7 @@ These are unset by default, so you can set them on `:root` or on any ancestor.
 | `--color-on-accent`       | Labels on accent fills: filled `Button`, filled `IconButton` and `glassProminent`. | `white` |
 | `--color-on-danger`       | The `destructive` `Button` label.                 | `white`               |
 | `--glass-sheet-max-width` | `Sheet` width cap on viewports from 769px.        | `900px`               |
-| `--glass-button-fill`     | The resting fill of the plain `glass` `Button`.   | see below             |
+| `--glass-button-fill`     | The resting fill of the plain `glass` `Button`. You own its contrast. | see below |
 | `--glass-button-fill-hover` | Its hover fill.                                 | `--glass-button-fill`, else the library hover fill |
 | `--glass-button-fill-active` | Its pressed fill.                              | `--glass-button-fill`, else the library pressed fill |
 
@@ -433,17 +439,43 @@ a `--color-on-accent` label. With the default colours the label holds at least
 the shade darkens the accent and the backdrop shows through, so check it over
 both black and white.
 
-The plain `glass` `Button` is see-through, so its label contrast depends on
-what is behind it. In the dark theme a light label holds 4.5:1 over backdrops no
-lighter than `rgb(53, 53, 55)`, which includes the dark `Sheet` over a white
-page. Over lighter or bright backdrops it does not; use `filled` or
-`glassProminent` there. In the light theme a dark label needs a light backdrop.
+The plain `glass` `Button` is see-through, and its default label holds 4.5:1
+(WCAG 2.2 AA) at rest, on hover and when pressed, over any backdrop, in both
+themes: smoked glass under a light label in the dark theme, and white glass,
+55% opaque or more, under a dark label in the light one. This takes your
+`--color-text` to be light in the dark theme (about `#f5f5f7`) and dark in the
+light theme (about `#1d1d1f`); the library does not set it. The button's edge
+can be faint against a backdrop of a similar grey.
 
-Change the fill with `--glass-button-fill` (a colour; by default white at about
-0.28 alpha in the dark theme and 0.3 in the light one) and, if you want hover
-and press feedback with it, the `-hover` and `-active` tokens. Reduced
-transparency ignores all three. Use them instead of styling the button's
-`::before`.
+Change the fill with `--glass-button-fill` and, if you want hover and press
+feedback with it, the `-hover` and `-active` tokens. A fill of your own owns its
+contrast: check the label against it over your lightest and darkest backdrops.
+Reduced transparency ignores all three. Use them instead of styling the
+button's `::before`.
+
+### A wrapper with its own accent
+
+`--color-accent-hover`, `-active`, `-10`, `-15`, `-25`, `-50` and
+`--color-danger-hover` and `-active` are worked out on `:root`, where you can
+still override them. A wrapper that sets `--color-accent` or `--color-danger`
+inline works them out again from its own colour. A wrapper that sets either
+from a stylesheet cannot be detected, so mark it:
+
+```svelte
+<div class="my-theme glass-accent-scope">...</div>
+```
+
+```css
+.my-theme {
+  --color-accent: #dcdff0;
+  --color-on-accent: #0f1014;
+}
+```
+
+Inside such a scope the shades follow the wrapper, in place of overrides on
+`:root`. A shade you set on the wrapper itself wins. Without the mark, hover,
+press and wash colours keep the root's colour, which can put your label below
+4.5:1. `glassProminent` follows the wrapper without a mark.
 
 ## Browser support
 

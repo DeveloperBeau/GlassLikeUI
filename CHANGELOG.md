@@ -7,9 +7,14 @@
 - A shared keyboard focus ring on `Button`, `IconButton`, `TabView` items,
   `ListRow`, `NavigationLink`, the `Menu` trigger, `MenuItem` and `Toggle`.
   Restyle it with `--glass-focus-ring-color`, `--glass-focus-ring-width` and
-  `--glass-focus-ring-offset`. The default colour is
-  `--glass-focus-ring-color-default` (`#3b8eea` dark, `#0071e3` light). The
-  rules have zero specificity, so your own focus styles win.
+  `--glass-focus-ring-offset`. The ring has two tones, so that one of them holds
+  3:1 against any backdrop: an outline (`--glass-focus-ring-color-default`,
+  `#9ecbff` dark, `#00408a` light) and a halo inside it
+  (`--glass-focus-ring-halo-color`, black dark, white light). The outline rules
+  have zero specificity, so your own focus styles win.
+- `.glass-accent-scope`, a class for a wrapper that sets `--color-accent` or
+  `--color-danger` from a stylesheet, so their hover, press and wash shades
+  follow it.
 - `--glass-track-checked`, the checked `Toggle` track. Defaults to
   `--color-accent`.
 - `--color-on-accent` and `--color-on-danger`, the labels on accent and danger
@@ -30,12 +35,13 @@
   when pressed. It replaces an accent label on a 30% accent wash, which was as
   low as 1:1 over some backgrounds. The default label now holds at least 4.5:1
   over any backdrop, in both themes.
-- **Visible change, dark theme only:** the plain `glass` `Button` fill is a
-  little dimmer at rest (0.93 of `--btn-glass-opacity`, was 1), and now dims on
-  hover (0.76, was brighter at 1.35) and again when pressed (0.6, was 0.8). Over
-  the dark `Sheet` on a white page the label was 4.4:1 at rest and 3.3:1 on
-  hover; it is now at least 4.5:1 in every state over backdrops up to
-  `rgb(53, 53, 55)`. The light theme fills are unchanged.
+- **Visible change, both themes:** the plain `glass` `Button` fill changed so
+  its label holds 4.5:1 (WCAG 2.2 AA) over any backdrop. In the dark theme it is
+  now smoked glass, `rgba(62, 62, 64, 0.75)`, deepening on hover
+  (`50, 50, 52`) and press (`38, 38, 40`). It replaces a white wash that was
+  1:1 over white. In the light theme the white fill is 0.55 opaque, 0.65 on
+  hover and 0.75 when pressed, up from 0.3, 0.405 and 0.24, which was as low as
+  1.55:1 over black. `--btn-glass-opacity` no longer sets this fill.
 - The `Toggle` focus ring now uses the shared ring colour instead of
   `--color-accent`.
 - The `Sheet` close button ring follows the shared width and offset, and
@@ -66,6 +72,12 @@
   so contrast checkers can read their backgrounds.
 - `trapTab` reads each element's style once per key press instead of walking
   the same ancestors again for every element, and checking twice.
+- Starting a drag reads computed styles only for elements that have something
+  to scroll.
+- A wrapper that sets `--color-accent` or `--color-danger` inline now gets hover,
+  press and wash shades from its own colour, not the root's. A wrapper that sets
+  them from a stylesheet needs the `glass-accent-scope` class. Solid
+  `glassProminent` under reduced transparency follows the wrapper either way.
 - `NavigationBar` is near opaque under reduced transparency instead of
   translucent and unblurred.
 - `MenuItem` no longer has a transparent focus outline.
