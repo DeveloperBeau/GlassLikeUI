@@ -213,7 +213,9 @@
 		inset: 0;
 		z-index: -1;
 		border-radius: inherit;
-		background: rgba(255, 255, 255, var(--btn-glass-opacity));
+		/* No brighter than this, or a light label falls below 4.5:1 over the dark
+		   sheet on a white page. */
+		background: rgba(255, 255, 255, calc(var(--btn-glass-opacity) * 0.93));
 		backdrop-filter: blur(var(--btn-glass-blur)) saturate(var(--btn-glass-saturation));
 		-webkit-backdrop-filter: blur(var(--btn-glass-blur)) saturate(var(--btn-glass-saturation));
 		pointer-events: none;
@@ -235,12 +237,27 @@
 		z-index: 2;
 	}
 
-	/* No brighter than this: at 1.35 the label fell below 4.5:1 on dark panels. */
+	/* Dims on hover and press: brightening would cost the label its contrast. */
 	.button.is-glass:hover::before {
-		background: rgba(255, 255, 255, calc(var(--btn-glass-opacity) * 1.2));
+		background: rgba(255, 255, 255, calc(var(--btn-glass-opacity) * 0.76));
 	}
 
 	.button.is-glass:active::before {
+		background: rgba(255, 255, 255, calc(var(--btn-glass-opacity) * 0.6));
+	}
+
+	/* The light theme has a dark label, which a brighter fill only helps, so it
+	   keeps the stronger fills. :where adds no specificity, so the prominent and
+	   reduced transparency rules below still win. */
+	:global(:where(:root[data-theme='light'])) .button.is-glass::before {
+		background: rgba(255, 255, 255, var(--btn-glass-opacity));
+	}
+
+	:global(:where(:root[data-theme='light'])) .button.is-glass:hover::before {
+		background: rgba(255, 255, 255, calc(var(--btn-glass-opacity) * 1.35));
+	}
+
+	:global(:where(:root[data-theme='light'])) .button.is-glass:active::before {
 		background: rgba(255, 255, 255, calc(var(--btn-glass-opacity) * 0.8));
 	}
 
@@ -285,21 +302,21 @@
 		.button.is-glass::before {
 			background: color-mix(
 				in srgb,
-				white calc(var(--btn-glass-opacity) * 100%),
+				white calc(var(--btn-glass-opacity) * 93%),
 				rgb(var(--glass-surface-color, 28, 28, 30))
 			);
 		}
 		.button.is-glass:hover::before {
 			background: color-mix(
 				in srgb,
-				white calc(var(--btn-glass-opacity) * 120%),
+				white calc(var(--btn-glass-opacity) * 76%),
 				rgb(var(--glass-surface-color, 28, 28, 30))
 			);
 		}
 		.button.is-glass:active::before {
 			background: color-mix(
 				in srgb,
-				white calc(var(--btn-glass-opacity) * 80%),
+				white calc(var(--btn-glass-opacity) * 60%),
 				rgb(var(--glass-surface-color, 28, 28, 30))
 			);
 		}
@@ -323,21 +340,21 @@
 	:global(:where(:root[data-reduced-transparency='true'])) .button.is-glass::before {
 		background: color-mix(
 			in srgb,
-			white calc(var(--btn-glass-opacity) * 100%),
+			white calc(var(--btn-glass-opacity) * 93%),
 			rgb(var(--glass-surface-color, 28, 28, 30))
 		);
 	}
 	:global(:where(:root[data-reduced-transparency='true'])) .button.is-glass:hover::before {
 		background: color-mix(
 			in srgb,
-			white calc(var(--btn-glass-opacity) * 120%),
+			white calc(var(--btn-glass-opacity) * 76%),
 			rgb(var(--glass-surface-color, 28, 28, 30))
 		);
 	}
 	:global(:where(:root[data-reduced-transparency='true'])) .button.is-glass:active::before {
 		background: color-mix(
 			in srgb,
-			white calc(var(--btn-glass-opacity) * 80%),
+			white calc(var(--btn-glass-opacity) * 60%),
 			rgb(var(--glass-surface-color, 28, 28, 30))
 		);
 	}

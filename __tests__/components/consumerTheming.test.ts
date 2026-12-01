@@ -7,14 +7,13 @@ import toggleSource from '../../src/lib/components/interactive/Toggle.svelte?raw
 import sheetSource from '../../src/lib/components/glass/Sheet.svelte?raw';
 import { VARIANT_CONFIG } from '../../src/lib/constants/variants';
 import { parseRules, resolveToken } from '../helpers/cssCascade';
-import { componentRules, unscoped } from '../helpers/componentCss';
+import { componentRules, declarationsOf, unscoped } from '../helpers/componentCss';
 import { contrast, hex, type Rgb } from '../helpers/contrast';
 
 /** Colours a page can change through a token, with the defaults it had before. */
 
 const rule = (source: string, selector: string, at: string | null = null) =>
-	componentRules(source).find((r) => r.at === at && unscoped(r.selector) === selector)
-		?.declarations;
+	declarationsOf(componentRules(source), selector, at);
 
 const unset = (name: string) => {
 	for (const attributes of [{}, { 'data-theme': 'light' }]) {
@@ -62,35 +61,73 @@ describe('the solid prominent glass label under reduced transparency', () => {
 	});
 });
 
-describe('the plain glass Button on hover, dark theme', () => {
-	const hover = rule(buttonSource, '.button.is-glass:hover::before')!['background']!;
-	const factor = Number(
-		/^rgba\(255, 255, 255, calc\(var\(--btn-glass-opacity\) \* ([\d.]+)\)\)$/.exec(hover)![1]
-	);
-	const alpha = VARIANT_CONFIG.regular.opacityDark * factor;
+describe('the plain glass Button label, dark theme', () => {
+	/** How many times --btn-glass-opacity the white fill is in each state. */
+	const factor = (pseudo: string) => {
+		const value = rule(buttonSource, `.button.is-glass${pseudo}::before`)!['background']!;
+		return Number(
+			/^rgba\(255, 255, 255, calc\(var\(--btn-glass-opacity\) \* ([\d.]+)\)\)$/.exec(value)![1]
+		);
+	};
 	const label: Rgb = hex('#f5f5f7');
+	const STATES = [
+		['at rest', ''],
+		['on hover', ':hover'],
+		['when pressed', ':active']
+	] as const;
 
-	// What can sit under the button on the default dark surfaces: the page, the
-	// dark sheet, and a solid panel in the surface colour.
-	it.each<[string, Rgb]>([
+	// The lightest of these bounds the rest: the dark sheet (0.80 of 28,28,30)
+	// over the 40% black backdrop over a white page, worked out in
+	// sheetFocusRing.test.ts.
+	const UNDER: [string, Rgb][] = [
 		['black page', [0, 0, 0]],
-		['dark sheet', [26, 26, 28]],
-		['solid panel', [28, 28, 30]]
-	])('keeps the label at 4.5:1 over a %s', (_name, under) => {
-		const fill = under.map((c) => alpha * 255 + (1 - alpha) * c) as Rgb;
-		expect(contrast(label, fill)).toBeGreaterThanOrEqual(4.5);
+		['dark sheet over a black page', [22.4, 22.4, 24]],
+		['solid panel', [28, 28, 30]],
+		['dark sheet over a white page', [53, 53, 54.6]]
+	];
+
+	describe.each(STATES)('%s', (_name, pseudo) => {
+		it.each(UNDER)('keeps 4.5:1 over a %s', (_surface, under) => {
+			const alpha = VARIANT_CONFIG.regular.opacityDark * factor(pseudo);
+			const fill = under.map((c) => alpha * 255 + (1 - alpha) * c) as Rgb;
+			expect(contrast(label, fill)).toBeGreaterThanOrEqual(4.5);
+		});
 	});
 
-	it('is still brighter than at rest', () => {
-		expect(factor).toBeGreaterThan(1);
+	it('dims the fill on hover and again when pressed', () => {
+		expect(factor(':hover')).toBeLessThan(factor(''));
+		expect(factor(':active')).toBeLessThan(factor(':hover'));
 	});
 
-	it.each<[string, string | null, string]>([
+	describe.each<[string, string | null, string]>([
 		['the media query', '@media (prefers-reduced-transparency: reduce)', ''],
 		['the data attribute', null, ":where(:root[data-reduced-transparency='true']) "]
-	])('uses the same strength when solid, through %s', (_path, at, prefix) => {
-		expect(rule(buttonSource, `${prefix}.button.is-glass:hover::before`, at)?.['background']).toContain(
-			`calc(var(--btn-glass-opacity) * ${factor * 100}%)`
+	])('made solid through %s', (_path, at, prefix) => {
+		it.each(STATES)('uses the same strength %s', (_name, pseudo) => {
+			expect(rule(buttonSource, `${prefix}.button.is-glass${pseudo}::before`, at)?.['background']).toContain(
+				`calc(var(--btn-glass-opacity) * ${Math.round(factor(pseudo) * 100)}%)`
+			);
+		});
+	});
+});
+
+describe('the plain glass Button, light theme', () => {
+	const LIGHT = ":where(:root[data-theme='light']) ";
+
+	it.each([
+		['at rest', '', 'var(--btn-glass-opacity)'],
+		['on hover', ':hover', 'calc(var(--btn-glass-opacity) * 1.35)'],
+		['when pressed', ':active', 'calc(var(--btn-glass-opacity) * 0.8)']
+	])('keeps the fill it always had %s', (_name, pseudo, alpha) => {
+		expect(rule(buttonSource, `${LIGHT}.button.is-glass${pseudo}::before`)?.['background']).toBe(
+			`rgba(255, 255, 255, ${alpha})`
+		);
+	});
+
+	it('comes before the reduced transparency fills, so those still win', () => {
+		const selectors = componentRules(buttonSource).map((r) => unscoped(r.selector));
+		expect(selectors.indexOf(`${LIGHT}.button.is-glass:hover::before`)).toBeLessThan(
+			selectors.indexOf(":where(:root[data-reduced-transparency='true']) .button.is-glass:hover::before")
 		);
 	});
 });
