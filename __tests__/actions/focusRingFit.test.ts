@@ -379,6 +379,21 @@ describe('fitFocusRing', () => {
 		expect(cancelled).toEqual([1, 2]);
 	});
 
+	// The element that draws the ring can be gone by the time a key arrives.
+	it('does nothing on a key press when there is no element to draw on', () => {
+		const { button } = setup();
+		const errors: unknown[] = [];
+		const onError = (event: ErrorEvent) => errors.push(event.error);
+		window.addEventListener('error', onError);
+		fitFocusRing(button, () => null);
+		press(button);
+		window.removeEventListener('error', onError);
+		expect(errors).toEqual([]);
+		// The measurement it schedules finds nothing to mark.
+		expect(() => flush()).not.toThrow();
+		expect(marked(button)).toBeNull();
+	});
+
 	it('ignores key presses once destroyed', () => {
 		const { button } = setup();
 		fitFocusRing(button)();
