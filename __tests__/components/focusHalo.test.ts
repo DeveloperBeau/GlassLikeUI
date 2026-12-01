@@ -42,12 +42,14 @@ describe.each(themes)('the %s theme ring', (_theme, attributes) => {
 	// Every channel in steps of 15: 5832 backdrops, black and white included.
 	it('has a tone at 3:1 against every backdrop', () => {
 		const steps = Array.from({ length: 18 }, (_, i) => i * 15);
+		// Read once: each read parses the whole token stylesheet.
+		const tones = [ring(), halo()] as const;
 		let worst = Infinity;
 		for (const r of steps) {
 			for (const g of steps) {
 				for (const b of steps) {
 					const backdrop: Rgb = [r, g, b];
-					worst = Math.min(worst, Math.max(contrast(ring(), backdrop), contrast(halo(), backdrop)));
+					worst = Math.min(worst, Math.max(...tones.map((tone) => contrast(tone, backdrop))));
 				}
 			}
 		}
