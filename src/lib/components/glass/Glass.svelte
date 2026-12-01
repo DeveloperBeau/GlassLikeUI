@@ -53,6 +53,10 @@
 	const cfg = $derived(INTENSITY_CONFIG[intensity] ?? INTENSITY_CONFIG[DEFAULT_INTENSITY]);
 	const vcfg = $derived(VARIANT_CONFIG[variant] ?? VARIANT_CONFIG[DEFAULT_VARIANT]);
 	const shapeStyle = $derived(glassShapeStyle(shape, cornerRadius));
+	// Marks a surface that shows the tint, not a background of the page's own.
+	const hasTint = $derived(
+		!!tint && !/(^|;)\s*background(-color|-image)?\s*:/i.test(customStyle)
+	);
 </script>
 
 {#if motion}
@@ -60,6 +64,7 @@
 		class="glass-surface {variant} {className}"
 		data-glass-shape={shape}
 		class:has-lensing={cfg.displacementScale > 0}
+		class:has-tint={hasTint}
 		class:has-shadow={shadow}
 		class:is-interactive={interactive}
 		{@attach fromAction(deviceMotion, () => ({}))}
@@ -84,6 +89,7 @@
 		class="glass-surface {variant} {className}"
 		data-glass-shape={shape}
 		class:has-lensing={cfg.displacementScale > 0}
+		class:has-tint={hasTint}
 		class:has-shadow={shadow}
 		class:is-interactive={interactive}
 		style="
@@ -220,17 +226,14 @@
 		transform: scale(calc(1 - 0.005 * var(--glass-motion-enabled)));
 	}
 
-	/* Reduced transparency: a solid surface with no blur, no lens and no blended
-	   highlight. Glass writes its effect values inline, where no token can reach
-	   them, so the properties that read them are replaced. The surface background
-	   (a tint included) moves to ::before, over an opaque base. :where keeps each
-	   rule as specific as the one it replaces. */
+	/* Reduced transparency: no blur, no lens and no blended highlight. Glass writes
+	   its effect values inline, where no token can reach them, so the properties
+	   that read them are replaced. The tokens make the background solid.
+	   A tint is see-through, so a tinted surface paints it over an opaque base;
+	   otherwise the background is left alone, so one of the page's own still wins.
+	   :where keeps each rule as specific as the one it replaces. */
 	@media (prefers-reduced-transparency: reduce) {
-		.glass-surface {
-			background: rgb(var(--glass-surface-color, 28, 28, 30));
-		}
 		.glass-surface::before {
-			background: var(--glass-surface-bg);
 			backdrop-filter: none;
 			-webkit-backdrop-filter: none;
 		}
@@ -241,12 +244,14 @@
 			background: none;
 			mix-blend-mode: normal;
 		}
-	}
-	:global(:where(:root[data-reduced-transparency='true'])) .glass-surface {
-		background: rgb(var(--glass-surface-color, 28, 28, 30));
+		.glass-surface:where(.has-tint) {
+			background: rgb(var(--glass-surface-color, 28, 28, 30));
+		}
+		.glass-surface:where(.has-tint)::before {
+			background: var(--glass-surface-bg);
+		}
 	}
 	:global(:where(:root[data-reduced-transparency='true'])) .glass-surface::before {
-		background: var(--glass-surface-bg);
 		backdrop-filter: none;
 		-webkit-backdrop-filter: none;
 	}
@@ -256,5 +261,11 @@
 	:global(:where(:root[data-reduced-transparency='true'])) .glass-surface::after {
 		background: none;
 		mix-blend-mode: normal;
+	}
+	:global(:where(:root[data-reduced-transparency='true'])) .glass-surface:where(.has-tint) {
+		background: rgb(var(--glass-surface-color, 28, 28, 30));
+	}
+	:global(:where(:root[data-reduced-transparency='true'])) .glass-surface:where(.has-tint)::before {
+		background: var(--glass-surface-bg);
 	}
 </style>

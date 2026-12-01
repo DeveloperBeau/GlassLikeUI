@@ -50,13 +50,16 @@
 
 	/* Keyboard focus ring, shared by every interactive part. Set
 	   --glass-focus-ring-color, --glass-focus-ring-width and
-	   --glass-focus-ring-offset on any element to restyle the rings inside it.
+	   --glass-focus-ring-offset on any element to restyle the rings inside it
+	   (the Sheet close button takes the colour only from :root, see below).
 	   They are left unset here so a value set anywhere wins in both themes;
 	   this is the colour used until then. */
 	--glass-focus-ring-color-default: #3b8eea;
 
 	/* Sheet close button focus ring. The inner ring hugs the button and the
-	   outer ring sits against the sheet. Override to rebrand. */
+	   outer ring sits against the sheet. Override to rebrand. The outer tone is
+	   resolved here, so it follows --glass-focus-ring-color only when that is
+	   set on :root; elsewhere, set --sheet-focus-ring-outer. */
 	--sheet-focus-ring-inner: #ffffff;
 	--sheet-focus-ring-outer: var(--glass-focus-ring-color, #3b8eea);
 
@@ -150,9 +153,26 @@
    Consumers on Chrome/Firefox can wire matchMedia into data-attrs manually.
    ======================================== */
 
+/* More contrast comes before reduced transparency, so that asking for both
+   leaves surfaces solid. */
+@media (prefers-contrast: more) {
+	:root {
+		--glass-border-width: 1.5px;
+		--glass-opacity: 0.98;
+	}
+	/* The light theme block outranks a bare :root, so repeat the opacity. */
+	:root[data-theme='light'] {
+		--glass-opacity: 0.98;
+	}
+}
+:root[data-contrast='more'] {
+	--glass-border-width: 1.5px;
+	--glass-opacity: 0.98;
+}
+
 @media (prefers-reduced-transparency: reduce) {
 	:root {
-		--glass-opacity: 0.95;
+		--glass-opacity: 1;
 		--glass-blur: 0px;
 		--glass-displacement-scale: 0;
 		--glass-saturation: 1;
@@ -163,13 +183,13 @@
 	}
 	/* Same specificity as the light theme block above and later, so it wins. */
 	:root[data-theme='light'] {
-		--glass-opacity: 0.95;
+		--glass-opacity: 1;
 		--glass-sheet-bg: rgba(255, 255, 255, 0.98);
 		--glass-nav-bg: rgba(255, 255, 255, 0.98);
 	}
 }
 :root[data-reduced-transparency='true'] {
-	--glass-opacity: 0.95;
+	--glass-opacity: 1;
 	--glass-blur: 0px;
 	--glass-displacement-scale: 0;
 	--glass-saturation: 1;
@@ -182,17 +202,6 @@
 :root[data-reduced-transparency='true'][data-theme='light'] {
 	--glass-sheet-bg: rgba(255, 255, 255, 0.98);
 	--glass-nav-bg: rgba(255, 255, 255, 0.98);
-}
-
-@media (prefers-contrast: more) {
-	:root {
-		--glass-border-width: 1.5px;
-		--glass-opacity: 0.98;
-	}
-}
-:root[data-contrast='more'] {
-	--glass-border-width: 1.5px;
-	--glass-opacity: 0.98;
 }
 
 @media (prefers-reduced-motion: reduce) {

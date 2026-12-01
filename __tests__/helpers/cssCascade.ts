@@ -49,7 +49,7 @@ export function parseRules(css: string): CssRule[] {
 export interface PageState {
 	attributes: Record<string, string>;
 	/** Media features that are on. Everything not listed is off. */
-	features: { reducedTransparency?: boolean; narrow?: boolean };
+	features: { reducedTransparency?: boolean; narrow?: boolean; moreContrast?: boolean };
 }
 
 function mediaApplies(at: string | null, features: PageState['features']): boolean {
@@ -62,6 +62,7 @@ function mediaApplies(at: string | null, features: PageState['features']): boole
 			const condition = part.trim();
 			if (condition === '(prefers-reduced-transparency: reduce)') return !!features.reducedTransparency;
 			if (condition === '(max-width: 768px)') return !!features.narrow;
+			if (condition === '(prefers-contrast: more)') return !!features.moreContrast;
 			return false;
 		});
 }
