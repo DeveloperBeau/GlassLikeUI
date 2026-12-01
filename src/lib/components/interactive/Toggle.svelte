@@ -109,8 +109,9 @@
 	/* Shared focus ring. :where keeps it at zero specificity, so a page's own
 	   focus rules win. */
 	:where(.toggle-input:focus-visible ~ .toggle-track) {
-		outline: var(--glass-focus-ring-width, 2px) solid var(--glass-focus-ring-color, var(--glass-focus-ring-color-default, #3b8eea));
+		outline: var(--glass-focus-ring-width, 2px) solid var(--glass-focus-ring-color, var(--glass-focus-ring-color-default, #9ecbff));
 		outline-offset: var(--glass-focus-ring-offset, 2px);
+		box-shadow: 0 0 0 var(--glass-focus-ring-offset, 2px) var(--glass-focus-ring-halo-color, var(--glass-focus-ring-halo-color-default, #000000));
 	}
 
 	/* The same ring moved inside, for a part flush in a container that would clip

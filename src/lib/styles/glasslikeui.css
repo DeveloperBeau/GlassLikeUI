@@ -52,8 +52,12 @@
 	   --glass-focus-ring-color, --glass-focus-ring-width and
 	   --glass-focus-ring-offset on any element to restyle the rings inside it.
 	   They are left unset here so a value set anywhere wins in both themes;
-	   this is the colour used until then. */
-	--glass-focus-ring-color-default: #3b8eea;
+	   these are the colours used until then.
+	   The ring has two tones so that it holds 3:1 against any backdrop: the
+	   outline, and a halo against it on the inside, set with
+	   --glass-focus-ring-halo-color. Keep the two at least 9:1 apart. */
+	--glass-focus-ring-color-default: #9ecbff;
+	--glass-focus-ring-halo-color-default: #000000;
 
 	/* Sheet close button focus ring. The inner ring hugs the button and the
 	   outer ring sits against the sheet. Override to rebrand.
@@ -114,6 +118,37 @@
 }
 
 /* ========================================
+   Shades for a scope with its own colours
+   The shades above are worked out on :root, so a wrapper that sets
+   --color-accent or --color-danger would inherit the root's. They are worked
+   out again for a wrapper that sets either inline, and for one marked
+   .glass-accent-scope, which a colour set from a stylesheet needs: CSS cannot
+   find it unmarked. :where adds no specificity, so a shade you set wins.
+   ======================================== */
+:where(.glass-accent-scope) {
+	--color-accent-hover: color-mix(in srgb, var(--color-accent) 85%, white);
+	--color-accent-active: color-mix(in srgb, var(--color-accent) 85%, black);
+	--color-accent-10: color-mix(in srgb, var(--color-accent) 10%, transparent);
+	--color-accent-15: color-mix(in srgb, var(--color-accent) 15%, transparent);
+	--color-accent-25: color-mix(in srgb, var(--color-accent) 25%, transparent);
+	--color-accent-50: color-mix(in srgb, var(--color-accent) 50%, transparent);
+	--color-danger-hover: color-mix(in srgb, var(--color-danger) 85%, white);
+	--color-danger-active: color-mix(in srgb, var(--color-danger) 85%, black);
+}
+:where([style*='--color-accent:']) {
+	--color-accent-hover: color-mix(in srgb, var(--color-accent) 85%, white);
+	--color-accent-active: color-mix(in srgb, var(--color-accent) 85%, black);
+	--color-accent-10: color-mix(in srgb, var(--color-accent) 10%, transparent);
+	--color-accent-15: color-mix(in srgb, var(--color-accent) 15%, transparent);
+	--color-accent-25: color-mix(in srgb, var(--color-accent) 25%, transparent);
+	--color-accent-50: color-mix(in srgb, var(--color-accent) 50%, transparent);
+}
+:where([style*='--color-danger:']) {
+	--color-danger-hover: color-mix(in srgb, var(--color-danger) 85%, white);
+	--color-danger-active: color-mix(in srgb, var(--color-danger) 85%, black);
+}
+
+/* ========================================
    Light mode overrides
    ======================================== */
 :root[data-theme='light'] {
@@ -139,7 +174,8 @@
 	--glass-nav-bg: rgba(255, 255, 255, 0.85);
 	--glass-sheet-bg: rgba(255, 255, 255, 0.88);
 
-	--glass-focus-ring-color-default: #0071e3;
+	--glass-focus-ring-color-default: #00408a;
+	--glass-focus-ring-halo-color-default: #ffffff;
 
 	--sheet-focus-ring-inner: #000000;
 	--sheet-focus-ring-outer: #0071e3;

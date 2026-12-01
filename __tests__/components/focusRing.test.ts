@@ -21,7 +21,7 @@ import { contrast, hex, type Rgb } from '../helpers/contrast';
  */
 
 const OUTLINE =
-	'var(--glass-focus-ring-width, 2px) solid var(--glass-focus-ring-color, var(--glass-focus-ring-color-default, #3b8eea))';
+	'var(--glass-focus-ring-width, 2px) solid var(--glass-focus-ring-color, var(--glass-focus-ring-color-default, #9ecbff))';
 const OUTSET = 'var(--glass-focus-ring-offset, 2px)';
 // Rows sit in a clipping container, so their ring is drawn inside them.
 const INSET = 'calc(-1 * var(--glass-focus-ring-width, 2px))';

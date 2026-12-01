@@ -155,7 +155,8 @@
 	/* Shared focus ring, drawn inside because the container clips. :where keeps
 	   it at zero specificity, so a page's own focus rules win. */
 	:where(.list-row:focus-visible) {
-		outline: var(--glass-focus-ring-width, 2px) solid var(--glass-focus-ring-color, var(--glass-focus-ring-color-default, #3b8eea));
+		outline: var(--glass-focus-ring-width, 2px) solid var(--glass-focus-ring-color, var(--glass-focus-ring-color-default, #9ecbff));
+		box-shadow: inset 0 0 0 calc(2 * var(--glass-focus-ring-width, 2px)) var(--glass-focus-ring-halo-color, var(--glass-focus-ring-halo-color-default, #000000));
 	}
 
 	/* A page's own :focus-visible rule must not push the ring back out, where

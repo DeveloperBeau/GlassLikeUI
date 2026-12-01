@@ -132,8 +132,8 @@ describe('glass Button', () => {
 
 		it.each([
 			['at rest', '', 'var(--color-accent)'],
-			['on hover', ':hover', 'var(--color-accent-active)'],
-			['when pressed', ':active', 'var(--color-accent-active)']
+			['on hover', ':hover', 'color-mix(in srgb, var(--color-accent) 85%, black)'],
+			['when pressed', ':active', 'color-mix(in srgb, var(--color-accent) 85%, black)']
 		])('fills tinted glass with solid accent %s', (_state, pseudo, fill) => {
 			const matching = [
 				'.button.is-glass',
