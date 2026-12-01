@@ -6,6 +6,7 @@ import iconButtonSource from '../../src/lib/components/interactive/IconButton.sv
 import badgeSource from '../../src/lib/components/interactive/Badge.svelte?raw';
 import tabViewSource from '../../src/lib/components/interactive/TabView.svelte?raw';
 import menuItemSource from '../../src/lib/components/menu/MenuItem.svelte?raw';
+import navigationLinkSource from '../../src/lib/components/navigation/NavigationLink.svelte?raw';
 import textSource from '../../src/lib/components/typography/Text.svelte?raw';
 import { parseRules, resolveToken } from '../helpers/cssCascade';
 import { componentRules, declarationsOf } from '../helpers/componentCss';
@@ -60,11 +61,12 @@ const rules = {
 	iconButton: componentRules(iconButtonSource),
 	badge: componentRules(badgeSource),
 	tab: componentRules(tabViewSource),
-	menuItem: componentRules(menuItemSource)
+	menuItem: componentRules(menuItemSource),
+	navLink: componentRules(navigationLinkSource)
 };
 
 /** A rule's declarations, plus the custom properties set on the part, for resolving its colours. */
-const BASE = { button: '.button', iconButton: '.icon-button', badge: '.badge', tab: '.tab-item', menuItem: '.menu-item' };
+const BASE = { button: '.button', iconButton: '.icon-button', badge: '.badge', tab: '.tab-item', menuItem: '.menu-item', navLink: '.navigation-link' };
 
 function style(source: keyof typeof rules, selector: string, tokens: Record<string, string>) {
 	const own = declarationsOf(rules[source], selector) ?? {};
@@ -98,6 +100,24 @@ describe.each(THEMES)('in the %s theme', (theme) => {
 				expect(ink).toEqual(white);
 				expect(ratio(ink, fill, theme), `${selector} over ${theme}`).toBeGreaterThanOrEqual(4.5);
 			}
+		});
+	});
+
+	describe('the active NavigationLink', () => {
+		// It carries its own accent fill, so it holds over any page or bar behind it.
+		it.each([
+			['at rest', '.navigation-link.active'],
+			['on hover', '.navigation-link.active:hover'],
+			['when pressed', '.navigation-link.active:active']
+		])('holds 4.5:1 %s', (_state, selector) => {
+			const rest = declarationsOf(rules.navLink, '.navigation-link.active') ?? {};
+			const { own, tokens } = style('navLink', selector, root);
+			const fillValue = own['background'] ?? rest['background'];
+			expect(fillValue, `${selector} needs a fill of its own`).toBeDefined();
+			const fill = colour(fillValue!, tokens);
+			expect(fill.alpha).toBe(1);
+			const ink = colour(own['color'] ?? rest['color']!, tokens);
+			expect(ratio(ink, fill, theme), `${selector} over ${theme}`).toBeGreaterThanOrEqual(4.5);
 		});
 	});
 

@@ -62,7 +62,20 @@
 		color: var(--color-text);
 	}
 
+	/* The active link has a fill of its own, as a filled Button does, so its label
+	   holds 4.5:1 over any page or bar behind it. */
 	.navigation-link.active {
-		color: white;
+		background: var(--color-accent);
+		color: var(--color-on-accent, white);
+		transition: color var(--transition-spring), background-color var(--transition-spring);
+	}
+
+	.navigation-link.active:hover {
+		background: var(--color-accent-hover);
+		color: var(--color-on-accent, white);
+	}
+
+	.navigation-link.active:active {
+		background: var(--color-accent-active);
 	}
 </style>
