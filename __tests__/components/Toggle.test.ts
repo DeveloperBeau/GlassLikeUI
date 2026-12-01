@@ -7,6 +7,10 @@ const FUZZ_SEED = 20261130;
 
 const sw = () => screen.getByRole('switch') as HTMLInputElement;
 const bound = () => screen.getByTestId('bound-value').textContent;
+// For the properties, which render dozens of times each. By role as above, but
+// without the visibility check: that reads computed styles, the bulk of a run,
+// and the role tests above already cover it.
+const fuzzSwitch = () => screen.getByRole('switch', { hidden: true }) as HTMLInputElement;
 
 describe('Toggle Component', () => {
 	describe('Rendering', () => {
@@ -175,7 +179,7 @@ describe('Toggle Component', () => {
 					async (clicks, initial) => {
 						const onchange = vi.fn();
 						const { unmount } = render(ToggleWrapper, { props: { initial, onchange } });
-						const el = screen.getByRole('switch') as HTMLInputElement;
+						const el = fuzzSwitch();
 
 						for (let i = 0; i < clicks; i++) await fireEvent.click(el);
 
@@ -202,7 +206,7 @@ describe('Toggle Component', () => {
 						const { unmount } = render(ToggleWrapper, {
 							props: { initial, disabled: true, onchange }
 						});
-						const el = screen.getByRole('switch') as HTMLInputElement;
+						const el = fuzzSwitch();
 
 						for (let i = 0; i < clicks; i++) await fireEvent.click(el);
 
@@ -224,7 +228,7 @@ describe('Toggle Component', () => {
 					const { unmount } = render(ToggleWrapper, {
 						props: { initial: false, onchange: (v: boolean) => seen.push(v) }
 					});
-					const el = screen.getByRole('switch') as HTMLInputElement;
+					const el = fuzzSwitch();
 
 					for (let i = 0; i < arr.length; i++) {
 						await fireEvent.click(el);

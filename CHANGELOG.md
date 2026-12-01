@@ -7,37 +7,103 @@
 - A shared keyboard focus ring on `Button`, `IconButton`, `TabView` items,
   `ListRow`, `NavigationLink`, the `Menu` trigger, `MenuItem` and `Toggle`.
   Restyle it with `--glass-focus-ring-color`, `--glass-focus-ring-width` and
-  `--glass-focus-ring-offset`. The default colour is
-  `--glass-focus-ring-color-default` (`#3b8eea` dark, `#0071e3` light). The
-  rules have zero specificity, so your own focus styles win.
+  `--glass-focus-ring-offset`. The ring has two tones, so that one of them holds
+  3:1 against any backdrop: an outline (`--glass-focus-ring-color-default`,
+  `#9ecbff` dark, `#00408a` light) and a halo inside it
+  (`--glass-focus-ring-halo-color`, black dark, white light). The outline rules
+  have zero specificity, so your own focus styles win.
+- `--color-accent-text`, `--color-accent-text-hover` and `--color-danger-text`,
+  optional colours for text in the accent or danger colour, and the knobs
+  behind their defaults: `--glass-accent-text-strength`,
+  `--glass-accent-text-strength-hover`, `--glass-danger-text-strength` and
+  `--glass-text-toward`. Unset by default: each part works them out from its own
+  `--color-accent` or `--color-danger`.
+- `.glass-accent-scope`, a class for a wrapper that sets `--color-accent` or
+  `--color-danger` from a stylesheet, so their hover, press and wash shades
+  follow it.
 - `--glass-track-checked`, the checked `Toggle` track. Defaults to
   `--color-accent`.
 - `--color-on-accent` and `--color-on-danger`, the labels on accent and danger
   fills. Both default to white.
 - `--glass-sheet-max-width`, the `Sheet` width cap from 769px. Defaults to
   `900px`.
+- `--glass-button-fill`, `--glass-button-fill-hover` and
+  `--glass-button-fill-active`, the plain `glass` `Button` fills. Reduced
+  transparency does not read them.
+- `data-reduced-transparency="true"` works on any element around the parts, not
+  only on `:root`.
 
 ### Changed
 
-- The plain `glass` `Button` hover fill is 1.2 times the resting fill, down from
-  1.35. At 1.35 the label was about 4.2:1 over dark panels; it is now at least
-  4.5:1. The light theme looks the same.
-
+- **Visible change:** `glassProminent` now has a `--color-on-accent` label
+  (white by default) on a deeper accent fill. The fill is `--color-accent`
+  shaded with 20% black at 84% opacity, shaded a little further on hover and
+  when pressed. It replaces an accent label on a 30% accent wash, which was as
+  low as 1:1 over some backgrounds. The default label now holds at least 4.5:1
+  over any backdrop, in both themes.
+- **Visible change, both themes:** the active `NavigationLink` has an accent
+  fill (`--color-accent`, then `--color-accent-hover` on hover and
+  `--color-accent-active` when pressed) with a `--color-on-accent` label. It was
+  white text with no fill, 1.00:1 on a light page. It now holds 4.5:1 (WCAG 2.2
+  AA) on any page.
+- **Visible change, both themes:** text in the accent or danger colour now holds
+  4.5:1 (WCAG 2.2 AA) on the surfaces of its theme: outlined, plain and tinted
+  `Button` labels, accent `Badge`, the active `TabView` label, `Text` with
+  `color="accent"` or `"danger"`, and a destructive `MenuItem`. In the dark theme
+  the colour is the accent mixed 33% with white (26% on hover), in the light
+  theme 72% with black (62% on hover); the danger text is 30% with white, 78%
+  with black. The default blue `#0071e3` was 2.2:1 on a dark grey and 3.6:1 on
+  white.
+- **Visible change:** hover is now darker, not lighter, for a filled `Button`,
+  a filled `IconButton` and a destructive `Button`, because a white label on a
+  lighter shade fell to 3.7:1. `--color-accent-hover` and `--color-danger-hover`
+  are the colour mixed 92% with black, where they were 85% with white. Your own
+  `:root` values still apply.
+- **Visible change:** the default `--color-danger` is `#d23c3c`, was `#ef4444`,
+  the lightest red a white label holds 4.5:1 on (it was 3.76:1).
+- **Visible change, both themes:** the plain `glass` `Button` fill changed so
+  its label holds 4.5:1 (WCAG 2.2 AA) over any backdrop. In the dark theme it is
+  now smoked glass, `rgba(62, 62, 64, 0.75)`, deepening on hover
+  (`50, 50, 52`) and press (`38, 38, 40`). It replaces a white wash that was
+  1:1 over white. In the light theme the white fill is 0.55 opaque, 0.65 on
+  hover and 0.75 when pressed, up from 0.3, 0.405 and 0.24, which was as low as
+  1.55:1 over black. `--btn-glass-opacity` no longer sets this fill.
 - The `Toggle` focus ring now uses the shared ring colour instead of
   `--color-accent`.
 - The `Sheet` close button ring follows the shared width and offset, and
-  `--sheet-focus-ring-outer` now defaults to `--glass-focus-ring-color` when
-  that is set on `:root`.
+  `--glass-focus-ring-color`, set on any ancestor, replaces its outer tone.
+  `--sheet-focus-ring-outer` and its defaults are unchanged.
 
 ### Fixed
 
 - `Sheet` content can be scrolled to its end at every detent. The part of the
   sheet below the screen is no longer part of the scroll area.
-- Reduced transparency now reaches `Glass` and glass `Button`s: solid surfaces,
-  no blur and no lens filter. The values they set inline used to beat the
-  `:root` tokens.
+- Reduced transparency now reaches `Glass` and glass `Button`s: no blur, no
+  lens filter and solid default and tinted surfaces. The values they set inline
+  used to beat the `:root` tokens. Backgrounds of your own are left as set.
+  `--glass-opacity` is now 1 under reduced transparency, was 0.95.
 - In the light theme, the `prefers-reduced-transparency` media query now makes
   surfaces opaque. The light theme block used to outrank it.
+- In the light theme, the `prefers-contrast: more` media query now raises the
+  surface opacity too. It was outranked the same way.
+- The focus ring of a part flush against the edge of a clipping container is
+  drawn inside it instead of being cut off.
+- A page's own global `:focus-visible` rule no longer pushes the `ListRow` and
+  `MenuItem` rings out where their containers cut them off.
+- With only the `prefers-reduced-transparency` media query, plain `:root` values of
+  `--glass-sheet-bg` or `--glass-nav-bg` set after the library stylesheet no
+  longer keep sheets and bars see-through.
+- Under reduced transparency, glass `Button`s paint their solid fill on the
+  button, and glass `Button`s and untinted `Glass` drop their `::before` layer,
+  so contrast checkers can read their backgrounds.
+- `trapTab` reads each element's style once per key press instead of walking
+  the same ancestors again for every element, and checking twice.
+- Starting a drag reads computed styles only for elements that have something
+  to scroll.
+- A wrapper that sets `--color-accent` or `--color-danger` inline now gets hover,
+  press and wash shades from its own colour, not the root's. A wrapper that sets
+  them from a stylesheet needs the `glass-accent-scope` class. Solid
+  `glassProminent` under reduced transparency follows the wrapper either way.
 - `NavigationBar` is near opaque under reduced transparency instead of
   translucent and unblurred.
 - `MenuItem` no longer has a transparent focus outline.

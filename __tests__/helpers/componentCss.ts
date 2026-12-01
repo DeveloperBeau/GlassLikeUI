@@ -16,6 +16,20 @@ export function unscoped(selector: string): string {
 }
 
 /**
+ * What the rules written with exactly this selector and at-rule add up to. A
+ * later rule overrides an earlier one, as it would in the browser, so a test
+ * cannot pass on a declaration that something further down takes back.
+ */
+export function declarationsOf(
+	rules: CssRule[],
+	selector: string,
+	at: string | null = null
+): Record<string, string> | undefined {
+	const found = rules.filter((r) => r.at === at && unscoped(r.selector) === selector);
+	return found.length ? Object.assign({}, ...found.map((r) => r.declarations)) : undefined;
+}
+
+/**
  * Specificity as a single comparable number (ids, classes, elements), for the
  * selector forms the library uses. Anything inside :where() counts nothing.
  */

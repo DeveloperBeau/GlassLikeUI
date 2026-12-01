@@ -169,11 +169,11 @@ export function computeVelocity(samples: PointerSample[]): number {
 
 export function findScrollableAncestor(el: Element | null, stopAt: Element): HTMLElement | null {
 	for (let node: Element | null = el; node && node !== stopAt; node = node.parentElement) {
-		if (node instanceof HTMLElement) {
+		// Overflow first: reading the computed style costs far more, and most
+		// elements have nothing to scroll.
+		if (node instanceof HTMLElement && node.scrollHeight > node.clientHeight) {
 			const overflowY = getComputedStyle(node).overflowY;
-			if ((overflowY === 'auto' || overflowY === 'scroll') && node.scrollHeight > node.clientHeight) {
-				return node;
-			}
+			if (overflowY === 'auto' || overflowY === 'scroll') return node;
 		}
 	}
 	return null;

@@ -12,6 +12,7 @@ import { sheetYForFraction, DEFAULT_DETENT_FRACTIONS, type SheetDetentName } fro
 
 afterEach(() => {
 	cleanup();
+	vi.restoreAllMocks();
 	vi.unstubAllGlobals();
 });
 
@@ -55,6 +56,5 @@ describe('the height of the sheet below the screen', () => {
 		pointer(handle, 'pointerup', 150);
 		await tick();
 		expect(hidden(container)).toBe(sheetYForFraction(0.9));
-		vi.restoreAllMocks();
 	});
 });

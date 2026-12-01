@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import { tick } from 'svelte';
+	import { fitFocusRing } from '../../actions/focusRingFit';
 
 	interface Props {
 		label: Snippet;
@@ -81,6 +82,7 @@
 <div class="glass-menu">
 	<button
 		bind:this={triggerEl}
+		{@attach fitFocusRing}
 		type="button"
 		class="glass-menu-trigger {className}"
 		aria-haspopup="menu"
@@ -129,8 +131,22 @@
 	/* Shared focus ring. :where keeps it at zero specificity, so a page's own
 	   focus rules win. */
 	:where(.glass-menu-trigger:focus-visible) {
-		outline: var(--glass-focus-ring-width, 2px) solid var(--glass-focus-ring-color, var(--glass-focus-ring-color-default, #3b8eea));
+		outline: var(--glass-focus-ring-width, 2px) solid var(--glass-focus-ring-color, var(--glass-focus-ring-color-default, #9ecbff));
 		outline-offset: var(--glass-focus-ring-offset, 2px);
+		box-shadow: 0 0 0 var(--glass-focus-ring-offset, 2px) var(--glass-focus-ring-halo-color, var(--glass-focus-ring-halo-color-default, #000000));
+	}
+
+	/* The same ring moved inside, for a part flush in a container that would clip
+	   it (see focusRingFit). The trigger has no padding, so it goes no
+	   deeper than its edge. */
+	:where(.glass-menu-trigger:global([data-focus-ring='inset']):focus-visible) {
+		outline-color: var(--glass-focus-ring-color, currentColor);
+	}
+
+	/* A page's own :focus-visible rule must not push the ring back out, where
+	   the container cuts it off. Only the offset outranks it. */
+	.glass-menu-trigger:global([data-focus-ring='inset']):where(:focus-visible) {
+		outline-offset: calc(-1 * var(--glass-focus-ring-width, 2px));
 	}
 
 	.glass-menu-panel {

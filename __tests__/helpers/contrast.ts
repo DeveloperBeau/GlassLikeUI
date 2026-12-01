@@ -1,7 +1,7 @@
 export type Rgb = [number, number, number];
 
 /** WCAG 2.x relative luminance of an sRGB colour with channels 0 to 255. */
-function luminance([r, g, b]: Rgb): number {
+export function luminance([r, g, b]: Rgb): number {
 	const lin = (c: number) => {
 		const s = c / 255;
 		return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;

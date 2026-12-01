@@ -3,19 +3,73 @@
 No exports, props, classes or tokens were removed or renamed. Check these if you
 relied on the old behaviour:
 
+- `glassProminent` looks different: a white label on a deeper, less see-through
+  accent fill, in place of an accent label on a pale wash. If you changed
+  `--color-accent` to a light colour, also set `--color-on-accent` to a dark
+  one, or the label will be white on a light fill. If you styled this button's
+  `color` or `::before` yourself, check that your rules still apply.
 - `Sheet` content now ends at the bottom of the screen. Delete any
   `margin-bottom` or `padding-bottom` you added to `.sheet-content` to reach the
   end of it, or the gap is doubled or wrong at other detents.
-- The plain `glass` `Button` hover fill is a little dimmer in the dark theme.
+- The active `NavigationLink` now draws its own accent fill. If you put a fill
+  behind it to make the white label readable, remove it; it follows
+  `--color-accent`, `--color-accent-hover`, `--color-accent-active` and
+  `--color-on-accent`.
+- Text in the accent or danger colour changed: outlined, plain and tinted
+  `Button` labels, accent `Badge`, the active `TabView` label, `Text` with
+  `color="accent"` or `"danger"`, and a destructive `MenuItem` are now a lighter
+  tint of the colour in the dark theme and a deeper shade in the light one,
+  worked out from `--color-accent` or `--color-danger` where the part is. To
+  keep the exact colour, set `--color-accent-text` and `--color-danger-text` (and
+  `--color-accent-text-hover`) to it, and check its contrast: you own it. If you
+  read `--color-accent-hover` for text of your own, note that it is now darker.
+- The hover and press fills of filled and destructive buttons follow
+  `--color-accent-hover` and `--color-danger-hover`, which are now darker than
+  the resting colour instead of lighter. Your own values on `:root` still apply.
+- The default `--color-danger` is darker: `#d23c3c`, was `#ef4444`. Set it back
+  to restore the old red, but a white label is then 3.76:1.
+- The plain `glass` `Button` looks different in both themes, so that its label
+  meets 4.5:1 over any backdrop. Dark: a smoked grey glass instead of a white
+  wash, deepening on hover and press. Light: a more opaque white. If you want
+  the old fill, set `--glass-button-fill`, but then its contrast is yours to
+  check.
+- The focus ring has two tones, and its default outline colour changed to a
+  pale blue in the dark theme and a deep blue in the light one. If you set
+  `--glass-focus-ring-color`, set `--glass-focus-ring-halo-color` to a tone at
+  least 9:1 from it, or to `transparent` for a single ring. `Button` sets the
+  halo with a `box-shadow` that outranks a one-class `box-shadow` of yours while
+  focused.
+- If a wrapper sets `--color-accent` or `--color-danger` from a stylesheet, add
+  `class="glass-accent-scope"` to it. Without it, hover, press and wash colours
+  still come from the root's colour, which can leave a label below 4.5:1.
 - A `Button` with `href` and `disabled` renders an `<a>` without `href`. Select
   it with `a[aria-disabled='true']`, not `a[href]`.
 - `withGlassTransition` returns `{ supported: false }` under reduced motion, so
   `transition` is absent. `isViewTransitionsSupported()` is unchanged.
 - Keyboard focus draws the library ring in place of the browser's default one.
   Your own focus rules still win. See "Focus ring" in the README.
-- Under reduced transparency, a `background` you set directly on a `Glass`
-  surface is covered. Set `--glass-surface-bg` or `--glass-surface-color`
-  instead. Any `!important` workaround for solid surfaces can go.
+- The `Toggle` focus ring no longer follows `--color-accent`. Set
+  `--glass-focus-ring-color` to give it your colour.
+- Interactive parts may set `data-focus-ring="inset"` on themselves while
+  focused, when a container would clip the ring.
+- Inward ring offsets (`ListRow`, `MenuItem` and parts marked inset) outrank a
+  one-class focus rule such as `:focus-visible`. They weigh two classes on
+  `ListRow` and `MenuItem`, three on parts marked inset and four on a marked
+  `Toggle` track. Use a heavier selector to change them.
+- Under reduced transparency `--glass-opacity` is now 1. A background of your
+  own is left as you set it, so make a see-through one opaque there yourself.
+  `!important` workarounds that made the default surfaces solid can go. To
+  recolour one surface set `--glass-surface-bg` or `tint` on it;
+  `--glass-surface-color` recolours surfaces only when set on `:root`.
+- Under reduced transparency, glass `Button`s and untinted `Glass` have no
+  `::before` layer, and the button's solid fill is on the button itself. Rules
+  of yours that styled `::before` for that state can go.
+- With the media query, your own plain `:root` values for `--glass-sheet-bg`,
+  `--glass-nav-bg`, `--glass-opacity` and the blur tokens no longer win. If you
+  set solid colours of your own there, use `:root:root:root` inside the media
+  query.
+- Replace a `::before` override of the plain `glass` `Button` fill with
+  `--glass-button-fill`.
 
 # Upgrading to v1.0
 

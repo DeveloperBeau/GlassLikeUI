@@ -3,6 +3,7 @@
 	import { onMount } from 'svelte';
 	import { Glass } from '../glass';
 	import { HStack } from '../layout';
+	import { fitFocusRing } from '../../actions/focusRingFit';
 
 	interface Tab {
 		id: string;
@@ -103,6 +104,7 @@
 						class:active={activeTab === tab.id}
 						onclick={() => selectTab(tab.id)}
 						bind:this={buttonEls[tab.id]}
+						{@attach fitFocusRing}
 					>
 						{#if tab.icon}
 							<span class="tab-icon">{@render tab.icon()}</span>
@@ -196,13 +198,27 @@
 		font-weight: 500;
 		cursor: pointer;
 		transition: color var(--transition-fast);
+		--_accent-text: var(--color-accent-text, color-mix(in srgb, var(--color-accent) var(--glass-accent-text-strength, 33%), var(--glass-text-toward, white)));
 	}
 
 	/* Shared focus ring. :where keeps it at zero specificity, so a page's own
 	   focus rules win. */
 	:where(.tab-item:focus-visible) {
-		outline: var(--glass-focus-ring-width, 2px) solid var(--glass-focus-ring-color, var(--glass-focus-ring-color-default, #3b8eea));
+		outline: var(--glass-focus-ring-width, 2px) solid var(--glass-focus-ring-color, var(--glass-focus-ring-color-default, #9ecbff));
 		outline-offset: var(--glass-focus-ring-offset, 2px);
+		box-shadow: 0 0 0 var(--glass-focus-ring-offset, 2px) var(--glass-focus-ring-halo-color, var(--glass-focus-ring-halo-color-default, #000000));
+	}
+
+	/* The same ring moved inside, for a part flush in a container that would clip
+	   it (see focusRingFit). The label colour stands out on the part's own fill. */
+	:where(.tab-item:global([data-focus-ring='inset']):focus-visible) {
+		outline-color: var(--glass-focus-ring-color, currentColor);
+	}
+
+	/* A page's own :focus-visible rule must not push the ring back out, where
+	   the container cuts it off. Only the offset outranks it. */
+	.tab-item:global([data-focus-ring='inset']):where(:focus-visible) {
+		outline-offset: calc(-2 * var(--glass-focus-ring-width, 2px));
 	}
 
 	.tab-item:not(.active):hover {
@@ -210,7 +226,7 @@
 	}
 
 	.tab-item.active {
-		color: var(--color-accent);
+		color: var(--_accent-text);
 	}
 
 	.tab-icon,

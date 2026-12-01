@@ -52,29 +52,46 @@
 	   --glass-focus-ring-color, --glass-focus-ring-width and
 	   --glass-focus-ring-offset on any element to restyle the rings inside it.
 	   They are left unset here so a value set anywhere wins in both themes;
-	   this is the colour used until then. */
-	--glass-focus-ring-color-default: #3b8eea;
+	   these are the colours used until then.
+	   The ring has two tones so that it holds 3:1 against any backdrop: the
+	   outline, and a halo against it on the inside, set with
+	   --glass-focus-ring-halo-color. Keep the two at least 9:1 apart. */
+	--glass-focus-ring-color-default: #9ecbff;
+	--glass-focus-ring-halo-color-default: #000000;
 
 	/* Sheet close button focus ring. The inner ring hugs the button and the
-	   outer ring sits against the sheet. Override to rebrand. */
+	   outer ring sits against the sheet. Override to rebrand.
+	   --glass-focus-ring-color, when set, replaces the outer tone. */
 	--sheet-focus-ring-inner: #ffffff;
-	--sheet-focus-ring-outer: var(--glass-focus-ring-color, #3b8eea);
+	--sheet-focus-ring-outer: #3b8eea;
 
 	/* ========================================
 	   Accent system
 	   ======================================== */
 	--color-accent: #0071e3;
-	--color-accent-hover: color-mix(in srgb, var(--color-accent) 85%, white);
+	--color-accent-hover: color-mix(in srgb, var(--color-accent) 92%, black);
 	--color-accent-active: color-mix(in srgb, var(--color-accent) 85%, black);
 	--color-accent-10: color-mix(in srgb, var(--color-accent) 10%, transparent);
 	--color-accent-15: color-mix(in srgb, var(--color-accent) 15%, transparent);
 	--color-accent-25: color-mix(in srgb, var(--color-accent) 25%, transparent);
 	--color-accent-50: color-mix(in srgb, var(--color-accent) 50%, transparent);
 
-	/* Semantic danger — adapts to light/dark via color-mix */
-	--color-danger: #ef4444;
-	--color-danger-hover: color-mix(in srgb, var(--color-danger) 85%, white);
+	/* Semantic danger — adapts to light/dark via color-mix. The default is the
+	   lightest red a white label holds 4.5:1 on. */
+	--color-danger: #d23c3c;
+	--color-danger-hover: color-mix(in srgb, var(--color-danger) 92%, black);
 	--color-danger-active: color-mix(in srgb, var(--color-danger) 85%, black);
+
+	/* Text in the accent or danger colour, as in an outlined Button or a
+	   destructive MenuItem, is the colour mixed toward white in the dark theme and
+	   toward black in the light one, so that it holds 4.5:1 on the theme's own
+	   surfaces. Each part works it out from its own --color-accent or
+	   --color-danger. Set --color-accent-text, --color-accent-text-hover or
+	   --color-danger-text to use a colour of your own instead. */
+	--glass-accent-text-strength: 33%;
+	--glass-accent-text-strength-hover: 26%;
+	--glass-danger-text-strength: 30%;
+	--glass-text-toward: white;
 
 	/* ========================================
 	   Radius system
@@ -113,6 +130,37 @@
 }
 
 /* ========================================
+   Shades for a scope with its own colours
+   The shades above are worked out on :root, so a wrapper that sets
+   --color-accent or --color-danger would inherit the root's. They are worked
+   out again for a wrapper that sets either inline, and for one marked
+   .glass-accent-scope, which a colour set from a stylesheet needs: CSS cannot
+   find it unmarked. :where adds no specificity, so a shade you set wins.
+   ======================================== */
+:where(.glass-accent-scope) {
+	--color-accent-hover: color-mix(in srgb, var(--color-accent) 92%, black);
+	--color-accent-active: color-mix(in srgb, var(--color-accent) 85%, black);
+	--color-accent-10: color-mix(in srgb, var(--color-accent) 10%, transparent);
+	--color-accent-15: color-mix(in srgb, var(--color-accent) 15%, transparent);
+	--color-accent-25: color-mix(in srgb, var(--color-accent) 25%, transparent);
+	--color-accent-50: color-mix(in srgb, var(--color-accent) 50%, transparent);
+	--color-danger-hover: color-mix(in srgb, var(--color-danger) 92%, black);
+	--color-danger-active: color-mix(in srgb, var(--color-danger) 85%, black);
+}
+:where([style*='--color-accent:']) {
+	--color-accent-hover: color-mix(in srgb, var(--color-accent) 92%, black);
+	--color-accent-active: color-mix(in srgb, var(--color-accent) 85%, black);
+	--color-accent-10: color-mix(in srgb, var(--color-accent) 10%, transparent);
+	--color-accent-15: color-mix(in srgb, var(--color-accent) 15%, transparent);
+	--color-accent-25: color-mix(in srgb, var(--color-accent) 25%, transparent);
+	--color-accent-50: color-mix(in srgb, var(--color-accent) 50%, transparent);
+}
+:where([style*='--color-danger:']) {
+	--color-danger-hover: color-mix(in srgb, var(--color-danger) 92%, black);
+	--color-danger-active: color-mix(in srgb, var(--color-danger) 85%, black);
+}
+
+/* ========================================
    Light mode overrides
    ======================================== */
 :root[data-theme='light'] {
@@ -138,10 +186,16 @@
 	--glass-nav-bg: rgba(255, 255, 255, 0.85);
 	--glass-sheet-bg: rgba(255, 255, 255, 0.88);
 
-	--glass-focus-ring-color-default: #0071e3;
+	--glass-accent-text-strength: 72%;
+	--glass-accent-text-strength-hover: 62%;
+	--glass-danger-text-strength: 78%;
+	--glass-text-toward: black;
+
+	--glass-focus-ring-color-default: #00408a;
+	--glass-focus-ring-halo-color-default: #ffffff;
 
 	--sheet-focus-ring-inner: #000000;
-	--sheet-focus-ring-outer: var(--glass-focus-ring-color, #0071e3);
+	--sheet-focus-ring-outer: #0071e3;
 }
 
 /* ========================================
@@ -150,9 +204,31 @@
    Consumers on Chrome/Firefox can wire matchMedia into data-attrs manually.
    ======================================== */
 
-@media (prefers-reduced-transparency: reduce) {
+/* More contrast comes before reduced transparency, so that asking for both
+   leaves surfaces solid. */
+@media (prefers-contrast: more) {
 	:root {
-		--glass-opacity: 0.95;
+		--glass-border-width: 1.5px;
+		--glass-opacity: 0.98;
+	}
+	/* The light theme block outranks a bare :root, so repeat the opacity. */
+	:root[data-theme='light'] {
+		--glass-opacity: 0.98;
+	}
+}
+:root[data-contrast='more'] {
+	--glass-border-width: 1.5px;
+	--glass-opacity: 0.98;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+	/* :root:root outranks a page's plain :root values, so see-through sheets and
+	   bars set that way after this file do not outlive the preference before a
+	   script has set the attribute. It does not outrank everything: a selector of
+	   the same weight that comes later, such as :root[data-theme='dark'], or a
+	   heavier one, still wins. */
+	:root:root {
+		--glass-opacity: 1;
 		--glass-blur: 0px;
 		--glass-displacement-scale: 0;
 		--glass-saturation: 1;
@@ -161,15 +237,15 @@
 		--glass-sheet-bg: rgba(28, 28, 30, 0.98);
 		--glass-nav-bg: rgba(0, 0, 0, 0.98);
 	}
-	/* Same specificity as the light theme block above and later, so it wins. */
-	:root[data-theme='light'] {
-		--glass-opacity: 0.95;
+	/* One :root more than the dark values above, so the light ones win. */
+	:root:root[data-theme='light'] {
+		--glass-opacity: 1;
 		--glass-sheet-bg: rgba(255, 255, 255, 0.98);
 		--glass-nav-bg: rgba(255, 255, 255, 0.98);
 	}
 }
 :root[data-reduced-transparency='true'] {
-	--glass-opacity: 0.95;
+	--glass-opacity: 1;
 	--glass-blur: 0px;
 	--glass-displacement-scale: 0;
 	--glass-saturation: 1;
@@ -184,15 +260,22 @@
 	--glass-nav-bg: rgba(255, 255, 255, 0.98);
 }
 
-@media (prefers-contrast: more) {
-	:root {
-		--glass-border-width: 1.5px;
-		--glass-opacity: 0.98;
-	}
+/* The attribute on an element inside the page, such as a preview. The surface
+   background is repeated because it is otherwise resolved on :root. */
+[data-reduced-transparency='true']:where(:not(:root)) {
+	--glass-opacity: 1;
+	--glass-surface-bg: rgb(var(--glass-surface-color));
+	--glass-blur: 0px;
+	--glass-displacement-scale: 0;
+	--glass-saturation: 1;
+	--glass-blur-nav: 0px;
+	--glass-backdrop-blur: 0px;
+	--glass-sheet-bg: rgba(28, 28, 30, 0.98);
+	--glass-nav-bg: rgba(0, 0, 0, 0.98);
 }
-:root[data-contrast='more'] {
-	--glass-border-width: 1.5px;
-	--glass-opacity: 0.98;
+:root[data-theme='light'] [data-reduced-transparency='true']:where(:not(:root)) {
+	--glass-sheet-bg: rgba(255, 255, 255, 0.98);
+	--glass-nav-bg: rgba(255, 255, 255, 0.98);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -231,7 +314,7 @@
 /* The small viewport block above comes later and has the same specificity as the
    reduced transparency media block, so repeat the nav blur reset after it. */
 @media (max-width: 768px) and (prefers-reduced-transparency: reduce) {
-	:root {
+	:root:root {
 		--glass-blur-nav: 0px;
 	}
 }

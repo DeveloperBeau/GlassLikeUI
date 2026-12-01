@@ -5,16 +5,13 @@ import buttonSource from '../../src/lib/components/interactive/Button.svelte?raw
 import iconButtonSource from '../../src/lib/components/interactive/IconButton.svelte?raw';
 import toggleSource from '../../src/lib/components/interactive/Toggle.svelte?raw';
 import sheetSource from '../../src/lib/components/glass/Sheet.svelte?raw';
-import { VARIANT_CONFIG } from '../../src/lib/constants/variants';
 import { parseRules, resolveToken } from '../helpers/cssCascade';
-import { componentRules, unscoped } from '../helpers/componentCss';
-import { contrast, hex, type Rgb } from '../helpers/contrast';
+import { componentRules, declarationsOf } from '../helpers/componentCss';
 
 /** Colours a page can change through a token, with the defaults it had before. */
 
 const rule = (source: string, selector: string, at: string | null = null) =>
-	componentRules(source).find((r) => r.at === at && unscoped(r.selector) === selector)
-		?.declarations;
+	declarationsOf(componentRules(source), selector, at);
 
 const unset = (name: string) => {
 	for (const attributes of [{}, { 'data-theme': 'light' }]) {
@@ -54,7 +51,7 @@ describe.each([
 describe('the solid prominent glass label under reduced transparency', () => {
 	it.each<[string, string | null, string]>([
 		['the media query', '@media (prefers-reduced-transparency: reduce)', ''],
-		['the data attribute', null, ":where(:root[data-reduced-transparency='true']) "]
+		['the data attribute', null, ":where([data-reduced-transparency='true']) "]
 	])('follows --color-on-accent through %s', (_path, at, prefix) => {
 		expect(rule(buttonSource, `${prefix}.button.is-glass.is-tinted`, at)?.['color']).toBe(
 			'var(--color-on-accent, white)'
@@ -62,36 +59,18 @@ describe('the solid prominent glass label under reduced transparency', () => {
 	});
 });
 
-describe('the plain glass Button on hover, dark theme', () => {
-	const hover = rule(buttonSource, '.button.is-glass:hover::before')!['background']!;
-	const factor = Number(
-		/^rgba\(255, 255, 255, calc\(var\(--btn-glass-opacity\) \* ([\d.]+)\)\)$/.exec(hover)![1]
+describe('the plain glass Button fill tokens', () => {
+	it.each(['--glass-button-fill', '--glass-button-fill-hover', '--glass-button-fill-active'])(
+		'leaves %s unset',
+		(name) => unset(name)
 	);
-	const alpha = VARIANT_CONFIG.regular.opacityDark * factor;
-	const label: Rgb = hex('#f5f5f7');
 
-	// What can sit under the button on the default dark surfaces: the page, the
-	// dark sheet, and a solid panel in the surface colour.
-	it.each<[string, Rgb]>([
-		['black page', [0, 0, 0]],
-		['dark sheet', [26, 26, 28]],
-		['solid panel', [28, 28, 30]]
-	])('keeps the label at 4.5:1 over a %s', (_name, under) => {
-		const fill = under.map((c) => alpha * 255 + (1 - alpha) * c) as Rgb;
-		expect(contrast(label, fill)).toBeGreaterThanOrEqual(4.5);
-	});
-
-	it('is still brighter than at rest', () => {
-		expect(factor).toBeGreaterThan(1);
-	});
-
-	it.each<[string, string | null, string]>([
-		['the media query', '@media (prefers-reduced-transparency: reduce)', ''],
-		['the data attribute', null, ":where(:root[data-reduced-transparency='true']) "]
-	])('uses the same strength when solid, through %s', (_path, at, prefix) => {
-		expect(rule(buttonSource, `${prefix}.button.is-glass:hover::before`, at)?.['background']).toContain(
-			`calc(var(--btn-glass-opacity) * ${factor * 100}%)`
+	it('never reach the solid fills of reduced transparency, or prominent glass', () => {
+		const others = componentRules(buttonSource).filter((r) =>
+			/reduced-transparency|is-tinted/.test(`${r.at} ${r.selector}`)
 		);
+		expect(others.length).toBeGreaterThan(0);
+		expect(JSON.stringify(others)).not.toContain('--glass-button-fill');
 	});
 });
 

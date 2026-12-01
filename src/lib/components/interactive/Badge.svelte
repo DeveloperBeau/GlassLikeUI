@@ -26,6 +26,7 @@
 		border-radius: var(--glass-radius-full);
 		font-weight: 500;
 		white-space: nowrap;
+		--_accent-text: var(--color-accent-text, color-mix(in srgb, var(--color-accent) var(--glass-accent-text-strength, 33%), var(--glass-text-toward, white)));
 	}
 
 	.badge.size-sm {
@@ -46,7 +47,7 @@
 
 	.badge.variant-accent {
 		background: var(--color-accent-15);
-		color: var(--color-accent);
+		color: var(--_accent-text);
 		border: 1px solid var(--color-accent-25);
 	}
 </style>

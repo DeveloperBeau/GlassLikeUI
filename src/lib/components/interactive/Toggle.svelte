@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { fitFocusRing } from '../../actions/focusRingFit';
+
 	interface Props {
 		/** Two-way bound on/off state. */
 		checked?: boolean;
@@ -39,6 +41,7 @@
 		aria-checked={checked}
 		{disabled}
 		onchange={handleChange}
+		{@attach (input: HTMLInputElement) => fitFocusRing(input, (node) => node.nextElementSibling)}
 	/>
 	<span class="toggle-track" aria-hidden="true">
 		<span class="toggle-thumb"></span>
@@ -106,7 +109,20 @@
 	/* Shared focus ring. :where keeps it at zero specificity, so a page's own
 	   focus rules win. */
 	:where(.toggle-input:focus-visible ~ .toggle-track) {
-		outline: var(--glass-focus-ring-width, 2px) solid var(--glass-focus-ring-color, var(--glass-focus-ring-color-default, #3b8eea));
+		outline: var(--glass-focus-ring-width, 2px) solid var(--glass-focus-ring-color, var(--glass-focus-ring-color-default, #9ecbff));
 		outline-offset: var(--glass-focus-ring-offset, 2px);
+		box-shadow: 0 0 0 var(--glass-focus-ring-offset, 2px) var(--glass-focus-ring-halo-color, var(--glass-focus-ring-halo-color-default, #000000));
+	}
+
+	/* The same ring moved inside, for a part flush in a container that would clip
+	   it (see focusRingFit). The label colour stands out on the part's own fill. */
+	:where(.toggle-input:focus-visible ~ .toggle-track:global([data-focus-ring='inset'])) {
+		outline-color: var(--glass-focus-ring-color, currentColor);
+	}
+
+	/* A page's own :focus-visible rule must not push the ring back out, where
+	   the container cuts it off. Only the offset outranks it. */
+	.toggle-input:where(:focus-visible) ~ .toggle-track:global([data-focus-ring='inset']) {
+		outline-offset: calc(-2 * var(--glass-focus-ring-width, 2px));
 	}
 </style>
