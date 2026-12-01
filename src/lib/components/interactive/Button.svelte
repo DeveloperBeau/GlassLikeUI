@@ -234,14 +234,16 @@
 		background: rgba(255, 255, 255, calc(var(--btn-glass-opacity) * 0.8));
 	}
 
+	/* Prominent glass: a see-through accent fill, shaded so the label holds 4.5:1
+	   whatever is behind it. An accent label on an accent wash could not. */
 	.button.is-glass.is-tinted {
-		color: var(--color-accent);
+		color: var(--color-on-accent, white);
 	}
 
 	.button.is-glass.is-tinted::before {
 		background: color-mix(
 			in srgb,
-			var(--color-accent) calc(var(--btn-glass-opacity) * 100%),
+			color-mix(in srgb, var(--color-accent) 80%, black) 84%,
 			transparent
 		);
 	}
@@ -249,15 +251,22 @@
 	.button.is-glass.is-tinted:hover::before {
 		background: color-mix(
 			in srgb,
-			var(--color-accent) calc(var(--btn-glass-opacity) * 135%),
+			color-mix(in srgb, var(--color-accent) 76%, black) 84%,
+			transparent
+		);
+	}
+
+	.button.is-glass.is-tinted:active::before {
+		background: color-mix(
+			in srgb,
+			color-mix(in srgb, var(--color-accent) 72%, black) 84%,
 			transparent
 		);
 	}
 
 	/* Reduced transparency: no blur, and a solid fill. Plain glass mixes its white
-	   fill into the surface colour. Prominent glass becomes solid accent, because
-	   an accent label on an accent wash is too faint. The blur values are inline,
-	   so the property that reads them is replaced. */
+	   fill into the surface colour. Prominent glass becomes solid accent. The blur
+	   values are inline, so the property that reads them is replaced. */
 	@media (prefers-reduced-transparency: reduce) {
 		.button.is-glass::before {
 			backdrop-filter: none;
@@ -293,6 +302,9 @@
 		.button.is-glass.is-tinted:hover::before {
 			background: var(--color-accent-active);
 		}
+		.button.is-glass.is-tinted:active::before {
+			background: var(--color-accent-active);
+		}
 	}
 	:global(:where(:root[data-reduced-transparency='true'])) .button.is-glass::before {
 		backdrop-filter: none;
@@ -326,6 +338,9 @@
 		background: var(--color-accent);
 	}
 	:global(:where(:root[data-reduced-transparency='true'])) .button.is-glass.is-tinted:hover::before {
+		background: var(--color-accent-active);
+	}
+	:global(:where(:root[data-reduced-transparency='true'])) .button.is-glass.is-tinted:active::before {
 		background: var(--color-accent-active);
 	}
 
