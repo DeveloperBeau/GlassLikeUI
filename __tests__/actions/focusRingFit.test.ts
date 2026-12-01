@@ -44,6 +44,15 @@ describe('isRingClipped', () => {
 		expect(isRingClipped(box, [edges(96, 204, 144, 96.6)], 4)).toBe(true);
 	});
 
+	it.each([
+		['top', edges(96.5, 204, 144, 96)],
+		['right', edges(96, 203.5, 144, 96)],
+		['bottom', edges(96, 204, 143.5, 96)],
+		['left', edges(96, 204, 144, 96.5)]
+	])('still allows the %s side exactly half a pixel short', (_side, clip) => {
+		expect(isRingClipped(box, [clip], 4)).toBe(false);
+	});
+
 	it('looks at every clipping box, not only the nearest', () => {
 		expect(isRingClipped(box, [WIDE, edges(100, 204, 144, 96)], 4)).toBe(true);
 	});
@@ -194,6 +203,49 @@ describe('fitFocusRing', () => {
 		expect(marked(button)).toBeNull();
 	});
 
+	// Only one edge is tight, and only once the border is taken off it.
+	it.each([
+		['left', { left: 98, top: 80, width: 200, height: 100, border: 6 }],
+		['top', { left: 80, top: 98, width: 200, height: 100, border: 6 }]
+	])('adds the border to the %s edge of the clipping box', (_side, inner) => {
+		const { button } = setup({ inner });
+		fitFocusRing(button);
+		button.focus();
+		flush();
+		expect(marked(button)).toBe('inset');
+	});
+
+	it.each([
+		['height', { left: 100, top: 100, width: 100, height: 0 }],
+		['width', { left: 100, top: 100, width: 0, height: 40 }]
+	])('counts a clipping ancestor collapsed to no %s', (_side, inner) => {
+		const { button } = setup({ inner });
+		fitFocusRing(button);
+		button.focus();
+		flush();
+		expect(marked(button)).toBe('inset');
+	});
+
+	it('does not mark a part already cut off whose ring does not stick out', () => {
+		const { button } = setup({
+			offset: '-2px',
+			inner: { left: 150, top: 120, width: 20, height: 10 }
+		});
+		fitFocusRing(button);
+		button.focus();
+		flush();
+		expect(marked(button)).toBeNull();
+	});
+
+	it('clears a mark left from before when the part takes focus again', () => {
+		const { button } = setup({ inner: { left: 90, top: 90, width: 120, height: 60 } });
+		fitFocusRing(button);
+		button.setAttribute('data-focus-ring', 'inset');
+		button.focus();
+		flush();
+		expect(marked(button)).toBeNull();
+	});
+
 	it('ignores a clipping ancestor with no box of its own', () => {
 		const { button } = setup({ inner: { left: 0, top: 0, width: 0, height: 0 } });
 		fitFocusRing(button);
@@ -262,6 +314,7 @@ describe('fitFocusRing', () => {
 		fitFocusRing(button, () => null);
 		button.focus();
 		expect(() => flush()).not.toThrow();
+		expect(window.getComputedStyle).not.toHaveBeenCalled();
 		expect(() => button.blur()).not.toThrow();
 		expect(marked(button)).toBeNull();
 	});
@@ -283,7 +336,10 @@ describe('fitFocusRing', () => {
 		flush();
 		destroy();
 		expect(marked(button)).toBeNull();
+		// A blur after that must not touch the element.
+		button.setAttribute('data-focus-ring', 'inset');
 		button.blur();
+		expect(marked(button)).toBe('inset');
 		button.focus();
 		expect(frames).toEqual([]);
 	});

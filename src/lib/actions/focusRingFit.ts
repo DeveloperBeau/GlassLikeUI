@@ -38,11 +38,11 @@ function clippingBoxes(element: Element): Edges[] {
 	const boxes: Edges[] = [];
 	const { body } = element.ownerDocument;
 	for (let node = element.parentElement; node && node !== body; node = node.parentElement) {
+		// An element with no box of its own, such as an inline one, clips nothing.
+		if (node.clientWidth === 0 && node.clientHeight === 0) continue;
 		const style = getComputedStyle(node);
 		const across = clips(style.overflowX);
 		const down = clips(style.overflowY);
-		// An element with no box of its own, such as an inline one, clips nothing.
-		if ((!across && !down) || (node.clientWidth === 0 && node.clientHeight === 0)) continue;
 		const rect = node.getBoundingClientRect();
 		const left = rect.left + node.clientLeft;
 		const top = rect.top + node.clientTop;
