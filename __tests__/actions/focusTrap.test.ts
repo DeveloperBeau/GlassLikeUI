@@ -294,3 +294,32 @@ describe('trapTab', () => {
 		);
 	});
 });
+
+describe('the work one Tab press costs', () => {
+	afterEach(() => {
+		vi.restoreAllMocks();
+		document.body.innerHTML = '';
+	});
+
+	it.each(['forward', 'backward'])('reads the style of each element at most twice going %s', (way) => {
+		document.body.innerHTML =
+			'<div><section><div id="box" tabindex="-1"><div><p><button>a</button><button>b</button><button>c</button><button>d</button></p></div></div></section></div>';
+		const box = document.getElementById('box')!;
+		const real = window.getComputedStyle.bind(window);
+		const reads = new Map<Element, number>();
+		vi.spyOn(window, 'getComputedStyle').mockImplementation((element) => {
+			reads.set(element, (reads.get(element) ?? 0) + 1);
+			return real(element);
+		});
+		box.focus();
+		trapTab(
+			new KeyboardEvent('keydown', { key: 'Tab', shiftKey: way === 'backward', cancelable: true }),
+			box
+		);
+		// A button is read for visibility and for display; an ancestor, shared by
+		// all four, for display only.
+		expect(Math.max(...reads.values())).toBeLessThanOrEqual(2);
+		const ancestors = [...reads].filter(([element]) => element.tagName !== 'BUTTON');
+		expect(ancestors.map(([, count]) => count)).toEqual(ancestors.map(() => 1));
+	});
+});

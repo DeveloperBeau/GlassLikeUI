@@ -25,15 +25,33 @@ export type TabDirection = 'forward' | 'backward';
 
 /** True when the element can take focus by Tab: not disabled, hidden or inert, and not tabindex -1. */
 export function isTabbable(element: HTMLElement): boolean {
+	return tabbableWith(element, new Map());
+}
+
+/**
+ * isTabbable, remembering in `hidden` whether each node is `display: none`, so
+ * that elements checked together read each shared ancestor's style only once.
+ */
+function tabbableWith(element: HTMLElement, hidden: Map<Element, boolean>): boolean {
 	if (element.tabIndex < 0 || element.matches(':disabled, input[type="hidden"]')) return false;
 	if (element.closest('[inert], [hidden]')) return false;
 	const view = element.ownerDocument.defaultView;
 	if (!view) return true;
 	if (view.getComputedStyle(element).visibility === 'hidden') return false;
 	for (let node: Element | null = element; node; node = node.parentElement) {
-		if (view.getComputedStyle(node).display === 'none') return false;
+		let none = hidden.get(node);
+		if (none === undefined) {
+			none = view.getComputedStyle(node).display === 'none';
+			hidden.set(node, none);
+		}
+		if (none) return false;
 	}
 	return true;
+}
+
+function tabbableAmong(elements: readonly HTMLElement[]): HTMLElement[] {
+	const hidden = new Map<Element, boolean>();
+	return elements.filter((element) => tabbableWith(element, hidden));
 }
 
 /**
@@ -46,7 +64,15 @@ export function nextFocusTarget(
 	active: Element | null,
 	direction: TabDirection
 ): HTMLElement | null {
-	const tabbable = focusables.filter(isTabbable);
+	return edgeTarget(tabbableAmong(focusables), active, direction);
+}
+
+/** nextFocusTarget over elements already known to be tabbable. */
+function edgeTarget(
+	tabbable: readonly HTMLElement[],
+	active: Element | null,
+	direction: TabDirection
+): HTMLElement | null {
 	const first = tabbable[0];
 	const last = tabbable[tabbable.length - 1];
 	if (!first || !last) return null;
@@ -71,12 +97,13 @@ export function trapTab(event: KeyboardEvent, container: HTMLElement): void {
 	if (event.key !== 'Tab' || event.defaultPrevented) return;
 	const focusables = Array.from(container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR));
 	const direction: TabDirection = event.shiftKey ? 'backward' : 'forward';
-	if (!focusables.some(isTabbable)) {
+	const tabbable = tabbableAmong(focusables);
+	if (tabbable.length === 0) {
 		event.preventDefault();
 		container.focus({ preventScroll: true });
 		return;
 	}
-	const target = nextFocusTarget(focusables, container.ownerDocument.activeElement, direction);
+	const target = edgeTarget(tabbable, container.ownerDocument.activeElement, direction);
 	if (!target) return;
 	event.preventDefault();
 	target.focus({ preventScroll: true });
