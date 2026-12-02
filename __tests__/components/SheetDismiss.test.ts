@@ -91,8 +91,10 @@ describe('close button', () => {
 		expect(svg.querySelector('polyline')).toBeNull();
 	});
 
-	it('sits at the trailing end of the header, with the title before it', () => {
-		const { container } = render(SheetWrapper, { props: { isOpen: true, title: 'Options' } });
+	it("sits at the trailing end of the header, with the title before it, when closePlacement is 'trailing'", () => {
+		const { container } = render(SheetWrapper, {
+			props: { isOpen: true, title: 'Options', closePlacement: 'trailing' }
+		});
 		const header = container.querySelector('.sheet-header')!;
 		const children = [...header.children];
 		const button = children.findIndex((c) => c.classList.contains('sheet-close-btn'));
