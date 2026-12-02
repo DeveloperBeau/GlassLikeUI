@@ -30,8 +30,9 @@ const parts = (c: HTMLElement) =>
 					? 'spacer'
 					: el.tagName
 	);
+// jsdom keeps the grid-column shorthand as written and leaves the longhands unset.
 const column = (c: HTMLElement, selector: string) =>
-	getComputedStyle(header(c).querySelector(selector)!).gridColumnStart;
+	getComputedStyle(header(c).querySelector(selector)!).gridColumn;
 
 function open(closePlacement?: Placement, target?: HTMLElement) {
 	return render(SheetWrapper, {
