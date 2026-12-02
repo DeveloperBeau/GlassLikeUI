@@ -98,6 +98,9 @@
 
 <style>
 	.button {
+		/* A <button> is border-box in the browser's own styles, an <a> is not.
+		   Set for both, so a full width link keeps its padding inside its width. */
+		box-sizing: border-box;
 		display: inline-flex;
 		align-items: center;
 		justify-content: center;
