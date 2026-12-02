@@ -39,6 +39,14 @@
 		 * close button, Escape and the backdrop still close the sheet.
 		 */
 		interactiveDismissDisabled?: boolean;
+		/**
+		 * Which side of the header the close button sits on. 'leading' (the
+		 * default, as on iOS 26 sheets) is the left in LTR and the right in RTL;
+		 * 'trailing' is the opposite side, the placement before 1.9. The button
+		 * moves in the DOM too, so it is first in the header's Tab order when it
+		 * leads.
+		 */
+		closePlacement?: 'leading' | 'trailing';
 		class?: string;
 	}
 
@@ -53,11 +61,14 @@
 		showHandle = true,
 		draggable = true,
 		interactiveDismissDisabled = false,
+		closePlacement = 'leading',
 		class: className = ''
 	}: Props = $props();
 
 	const uid = $props.id();
 	const titleId = `${uid}-title`;
+
+	const closeLeads = $derived(closePlacement !== 'trailing');
 
 	const fractions = $derived(detentFractions(detents));
 	const initialIndex = $derived(Math.max(0, detents.indexOf(initialDetent)));
@@ -211,6 +222,26 @@
 
 <svelte:window onkeydown={handleKeydown} />
 
+{#snippet closeButton()}
+	<button type="button" class="sheet-close-btn" onclick={close} aria-label="Close">
+		<svg
+			xmlns="http://www.w3.org/2000/svg"
+			width="16"
+			height="16"
+			viewBox="0 0 24 24"
+			fill="none"
+			stroke="currentColor"
+			stroke-width="2.5"
+			stroke-linecap="round"
+			stroke-linejoin="round"
+			aria-hidden="true"
+			focusable="false"
+		>
+			{@html getIconPath('xmark')}
+		</svg>
+	</button>
+{/snippet}
+
 {#if present}
 	<div
 		class="sheet-backdrop"
@@ -248,26 +279,18 @@
 			{/if}
 
 			{#if title}
-				<header class="sheet-header">
-					<div class="sheet-spacer"></div>
+				<header class="sheet-header" data-close-placement={closeLeads ? 'leading' : 'trailing'}>
+					{#if closeLeads}
+						{@render closeButton()}
+					{:else}
+						<div class="sheet-spacer"></div>
+					{/if}
 					<h2 class="sheet-title" id={titleId}>{title}</h2>
-					<button type="button" class="sheet-close-btn" onclick={close} aria-label="Close">
-						<svg
-							xmlns="http://www.w3.org/2000/svg"
-							width="16"
-							height="16"
-							viewBox="0 0 24 24"
-							fill="none"
-							stroke="currentColor"
-							stroke-width="2.5"
-							stroke-linecap="round"
-							stroke-linejoin="round"
-							aria-hidden="true"
-							focusable="false"
-						>
-							{@html getIconPath('xmark')}
-						</svg>
-					</button>
+					{#if closeLeads}
+						<div class="sheet-spacer"></div>
+					{:else}
+						{@render closeButton()}
+					{/if}
 				</header>
 			{/if}
 
@@ -350,8 +373,9 @@
 		border-radius: 3px;
 	}
 
-	/* Title centred between an empty cell and the trailing close button, so the
-	   title stays centred whatever its length. The header is also a drag region. */
+	/* Title centred between the close button and an empty cell of the same
+	   width, so the title stays centred whatever its length. The header is also a
+	   drag region. */
 	.sheet-header {
 		padding: 0 var(--spacing-md);
 		height: 56px;
@@ -360,6 +384,23 @@
 		grid-template-columns: 36px minmax(0, 1fr) 36px;
 		align-items: center;
 		gap: var(--spacing-sm);
+	}
+
+	/* Grid lines are logical: column 1 is the inline start, so a leading close
+	   button sits on the left in LTR and on the right in RTL. The DOM order
+	   matches, so Tab reaches the button on the side it is drawn. */
+	.sheet-title {
+		grid-column: 2;
+	}
+
+	.sheet-header[data-close-placement='leading'] .sheet-close-btn,
+	.sheet-header[data-close-placement='trailing'] .sheet-spacer {
+		grid-column: 1;
+	}
+
+	.sheet-header[data-close-placement='leading'] .sheet-spacer,
+	.sheet-header[data-close-placement='trailing'] .sheet-close-btn {
+		grid-column: 3;
 	}
 
 	.sheet-close-btn {

@@ -1,3 +1,17 @@
+# Upgrading to v1.9
+
+No exports, props, classes or tokens were removed or renamed. Check this if you
+relied on the old behaviour:
+
+- The `Sheet` close button moved from the trailing side of the header to the
+  leading side (the left in LTR, the right in RTL), and from after the title to
+  before it in the DOM. To keep the old placement, pass
+  `closePlacement="trailing"`. If you styled or selected the header children by
+  position (`:first-child`, `:last-child`, `:nth-child`), select
+  `.sheet-close-btn`, `.sheet-title` and `.sheet-spacer` by class instead, or
+  use `.sheet-header[data-close-placement='leading']`. Tests that expect the
+  button after the title need the new order or the `trailing` prop.
+
 # Upgrading to v1.8
 
 No exports, props, classes or tokens were removed or renamed. Check these if you

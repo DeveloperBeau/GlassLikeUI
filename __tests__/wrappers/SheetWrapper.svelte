@@ -11,6 +11,7 @@
 		showHandle?: boolean;
 		draggable?: boolean;
 		interactiveDismissDisabled?: boolean;
+		closePlacement?: 'leading' | 'trailing';
 		onClose?: () => void;
 		onDetentChange?: (name: SheetDetentName) => void;
 		controls?: boolean;
@@ -27,6 +28,7 @@
 		showHandle = true,
 		draggable = true,
 		interactiveDismissDisabled = false,
+		closePlacement,
 		onClose,
 		onDetentChange,
 		controls = false,
@@ -36,7 +38,8 @@
 
 	const rest = $derived({
 		...(onClose === undefined ? {} : { onClose }),
-		...(onDetentChange === undefined ? {} : { onDetentChange })
+		...(onDetentChange === undefined ? {} : { onDetentChange }),
+		...(closePlacement === undefined ? {} : { closePlacement })
 	});
 </script>
 
