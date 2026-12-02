@@ -1,6 +1,6 @@
 {
 	"$schema": "./node_modules/@stryker-mutator/core/schema/stryker-schema.json",
-	"_comment": "Mutation testing proves the tests are connected to the code. Scoped to TypeScript: Stryker cannot instrument .svelte files, so it targets the actions, constants and icon registry where the logic lives.",
+	"_comment": "Mutation testing proves the tests are connected to the code. Scoped to TypeScript: Stryker cannot instrument .svelte files, so it targets the actions, constants and icon registry where the logic lives. Sheet keeps its decisions in actions/sheetLogic.ts for this reason.",
 	"packageManager": "npm",
 	"testRunner": "vitest",
 	"vitest": {
