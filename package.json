@@ -1,6 +1,6 @@
 {
 	"name": "glasslikeui",
-	"version": "1.7.0",
+	"version": "1.8.0",
 	"description": "Svelte component library with frosted glass materials",
 	"license": "MPL-2.0",
 	"type": "module",
