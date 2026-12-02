@@ -384,6 +384,10 @@
 		grid-template-columns: 36px minmax(0, 1fr) 36px;
 		align-items: center;
 		gap: var(--spacing-sm);
+		/* The library does not set --color-text, so fall back to the theme's own
+		   text colour: unset, the header took the page's, black by default, onto
+		   a dark sheet. The close button glyph follows it through currentColor. */
+		color: var(--color-text, var(--glass-text-color-default, #f5f5f7));
 	}
 
 	/* Grid lines are logical: column 1 is the inline start, so a leading close
@@ -446,7 +450,7 @@
 	.sheet-title {
 		font-size: 17px;
 		font-weight: 600;
-		color: var(--color-text);
+		color: var(--color-text, var(--glass-text-color-default, #f5f5f7));
 		text-align: center;
 		font-family: var(--font-system);
 		margin: 0;
