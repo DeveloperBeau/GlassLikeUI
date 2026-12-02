@@ -403,6 +403,17 @@
 		grid-column: 3;
 	}
 
+	/* The button is narrower than its column. Each placement pushes it to the
+	   column's side nearest the title, so the two sit the same distance in from
+	   the header's padding and are exact mirrors. */
+	.sheet-header[data-close-placement='leading'] .sheet-close-btn {
+		justify-self: end;
+	}
+
+	.sheet-header[data-close-placement='trailing'] .sheet-close-btn {
+		justify-self: start;
+	}
+
 	.sheet-close-btn {
 		display: inline-flex;
 		align-items: center;

@@ -113,6 +113,32 @@ describe('Sheet close placement', () => {
 		);
 	});
 
+	describe('mirroring', () => {
+		// The side columns are 36px and the button 32px. The trailing button sits
+		// at the start of its column, 4px in from the end padding; the leading one
+		// sits at the end of its column, 4px in from the start padding. The
+		// alignment is logical, so RTL mirrors both.
+		const justify = (c: HTMLElement) =>
+			getComputedStyle(header(c).querySelector('.sheet-close-btn')!).justifySelf;
+
+		it('aligns the trailing close button to the start of its column, as before 1.9.1', () => {
+			const { container } = open('trailing');
+			expect(justify(container)).toBe('start');
+		});
+
+		it('aligns the leading close button to the end of its column, the mirror of trailing', () => {
+			const { container } = open('leading');
+			expect(justify(container)).toBe('end');
+		});
+
+		it('sizes the button narrower than its column, so the alignment shows as a 4px inset', () => {
+			const { container } = open('leading');
+			const tracks = getComputedStyle(header(container)).gridTemplateColumns.split(' ');
+			const button = getComputedStyle(header(container).querySelector('.sheet-close-btn')!);
+			expect(parseFloat(tracks[0]!) - parseFloat(button.width)).toBe(4);
+		});
+	});
+
 	describe('right to left', () => {
 		it.each<Placement>(['leading', 'trailing'])(
 			'keeps the same DOM order and logical columns under dir="rtl" (%s)',
