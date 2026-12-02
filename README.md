@@ -173,6 +173,12 @@ when there is none).
   under `dir="rtl"` leading is the right. The button moves in the DOM as well,
   so Tab reaches it first in the header when it leads. The title stays centred
   either way. The header carries `data-close-placement` with the value in use.
+  Either way the button sits 4px in from the header's padding, so the two
+  placements are mirror images.
+- The title and the close button glyph use `--color-text` and
+  `--color-text-secondary` when the page sets them. Unset, they fall back to
+  `--glass-text-color-default`: `#f5f5f7` in the dark theme and `#1d1d1f` in
+  the light one.
 
 ```svelte
 <Sheet bind:isOpen title="Options" closePlacement="trailing">
@@ -432,6 +438,7 @@ These are unset by default, so you can set them on `:root` or on any ancestor.
 | `--color-on-accent`       | Labels on accent fills: filled `Button`, filled `IconButton` and `glassProminent`. | `white` |
 | `--color-on-danger`       | The `destructive` `Button` label.                 | `white`               |
 | `--glass-sheet-max-width` | `Sheet` width cap on viewports from 769px.        | `900px`               |
+| `--color-text`            | Text, including the `Sheet` title and header.     | the page's; the `Sheet` header falls back to `--glass-text-color-default` (`#f5f5f7` dark, `#1d1d1f` light) |
 | `--glass-button-fill`     | The resting fill of the plain `glass` `Button`. You own its contrast. | see below |
 | `--glass-button-fill-hover` | Its hover fill.                                 | `--glass-button-fill`, else the library hover fill |
 | `--glass-button-fill-active` | Its pressed fill.                              | `--glass-button-fill`, else the library pressed fill |
