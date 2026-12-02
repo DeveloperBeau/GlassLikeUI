@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.9.0
+
+### Added
+
+- `Sheet` accepts `closePlacement` (`'leading' | 'trailing'`, default
+  `'leading'`), the side of the header the close button sits on. The sides are
+  logical, so under `dir="rtl"` leading is the right. The header carries
+  `data-close-placement` with the value in use.
+
+### Changed
+
+- **Visible change:** the `Sheet` close button (X) now sits at the leading
+  side of the header (the left in LTR), matching iOS 26 sheets. It was at the
+  trailing side. The button moves in the DOM too, so it comes before the title
+  and is the first stop in the header's Tab order. The title stays centred.
+  Pass `closePlacement="trailing"` to keep the old placement.
+
 ## 1.8.0
 
 ### Added

@@ -164,8 +164,21 @@ to mirror all of these onto an ancestor that your strip can read.
 ```
 
 A sheet with a `title` shows a header with the title centred and an icon-only
-close button (`aria-label="Close"`) at the trailing side. The sheet is a modal
-`dialog`, labelled by its title (or by an `aria-label` when there is none).
+close button (`aria-label="Close"`) at the leading side, as on iOS 26 sheets.
+The sheet is a modal `dialog`, labelled by its title (or by an `aria-label`
+when there is none).
+
+- `closePlacement` picks the side of the close button: `'leading'` (the
+  default) or `'trailing'`, the placement before 1.9. The sides are logical:
+  under `dir="rtl"` leading is the right. The button moves in the DOM as well,
+  so Tab reaches it first in the header when it leads. The title stays centred
+  either way. The header carries `data-close-placement` with the value in use.
+
+```svelte
+<Sheet bind:isOpen title="Options" closePlacement="trailing">
+  {#snippet children()}...{/snippet}
+</Sheet>
+```
 
 - Dragging the handle or the header moves the sheet between its detents.
   Presses on the close button or on interactive content never start a drag.
