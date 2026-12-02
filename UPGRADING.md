@@ -1,3 +1,18 @@
+# Upgrading to v1.9.1
+
+No exports, props, classes or tokens were removed or renamed. One token was
+added, `--glass-text-color-default`. Check these if you relied on the old
+behaviour:
+
+- A full width `Button` with an `href` is now exactly as wide as its container.
+  If you worked around the overflow, for example with `box-sizing` or a
+  negative margin of your own, remove it.
+- The leading `Sheet` close button sits 4px further in, matching the trailing
+  one. Screenshot tests of the default header need updating.
+- If your page sets no `--color-text`, the `Sheet` title and close button now
+  use `--glass-text-color-default` instead of the page's text colour. Set
+  `--color-text` (and `--color-text-secondary`) to choose the colour yourself.
+
 # Upgrading to v1.9
 
 No exports, props, classes or tokens were removed or renamed. Check this if you
