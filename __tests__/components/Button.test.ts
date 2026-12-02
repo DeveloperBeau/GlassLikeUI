@@ -237,7 +237,7 @@ describe('Button Component', () => {
 			['link', '#x']
 		])('sizes a full width %s with its padding inside its width', (_kind, href) => {
 			const { container } = render(ButtonWrapper, {
-				props: { text: 'Button', fullWidth: true, href }
+				props: { text: 'Button', fullWidth: true, ...(href ? { href } : {}) }
 			});
 
 			const part = container.querySelector<HTMLElement>('.button')!;
