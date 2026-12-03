@@ -1,4 +1,4 @@
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, afterEach, vi } from 'vitest';
 import fc from 'fast-check';
 import { isToolbarItem, ownsArrowKeys, toolbarFocus, toolbarItems } from '../../src/lib/actions/toolbarFocus';
 
@@ -114,11 +114,68 @@ describe('toolbarFocus', () => {
 		});
 
 		it('ignores focus on something that is not a control', () => {
-			const bar = mount(`${THREE}<span id="s" tabindex="0">s</span>`);
-			byId('s').dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+			mount(`${THREE}<span id="s" tabindex="0">s</span>`);
+			byId('c').focus();
 
-			expect(tabIndexes(['a', 'b', 'c'])).toEqual([0, -1, -1]);
-			expect(bar.contains(byId('s'))).toBe(true);
+			byId('s').focus();
+
+			expect(tabIndexes(['a', 'b', 'c'])).toEqual([-1, -1, 0]);
+		});
+
+		it('keeps the tab stop on its control when other content changes', async () => {
+			const bar = mount(THREE);
+			byId('b').focus();
+
+			bar.appendChild(document.createElement('button'));
+			await Promise.resolve();
+
+			expect(tabIndexes(['a', 'b', 'c'])).toEqual([-1, 0, -1]);
+		});
+
+		it('hands the tab stop on when its control turns inert', async () => {
+			mount(`<div id="wrap"><button id="a">A</button></div><button id="b">B</button>`);
+
+			byId('wrap').setAttribute('inert', '');
+			await Promise.resolve();
+
+			expect(byId('b').tabIndex).toBe(0);
+		});
+
+		it('takes in a link that gains an href, off the tab order', async () => {
+			mount(`<a id="a">A</a><button id="b">B</button>`);
+			expect(byId('b').tabIndex).toBe(0);
+
+			byId('a').setAttribute('href', '#x');
+			await Promise.resolve();
+
+			// A link with an href is a tab stop of its own unless the toolbar manages it.
+			expect(byId('a').tabIndex).toBe(-1);
+			expect(byId('b').tabIndex).toBe(0);
+		});
+
+		it('drops a field whose type turns hidden', async () => {
+			mount(`<input id="a"><button id="b">B</button>`);
+			expect(byId('a').tabIndex).toBe(0);
+
+			byId('a').setAttribute('type', 'hidden');
+			await Promise.resolve();
+
+			expect(byId('b').tabIndex).toBe(0);
+		});
+
+		it('works, without watching for changes, where MutationObserver is missing', () => {
+			vi.stubGlobal('MutationObserver', undefined);
+			try {
+				mount(THREE);
+				byId('a').focus();
+				press('ArrowRight');
+
+				expect(byId('b')).toHaveFocus();
+				expect(() => teardown!()).not.toThrow();
+				teardown = undefined;
+			} finally {
+				vi.unstubAllGlobals();
+			}
 		});
 
 		it('gives a control added later a tab index of -1', async () => {

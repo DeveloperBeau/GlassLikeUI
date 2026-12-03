@@ -63,13 +63,14 @@ export function toolbarFocus(toolbar: HTMLElement, orientation: 'horizontal' | '
 
 	function sync() {
 		const items = toolbarItems(toolbar);
-		if (active === null || !items.includes(active)) active = items[0] ?? null;
+		// Keep the tab stop where it was while that control is still there.
+		active = items.find((item) => item === active) ?? items[0] ?? null;
 		for (const item of items) item.tabIndex = item === active ? 0 : -1;
 	}
 
 	function onFocusIn(event: FocusEvent) {
 		const item = toolbarItems(toolbar).find((candidate) => candidate === event.target);
-		if (item === undefined || item === active) return;
+		if (item === undefined) return;
 		active = item;
 		sync();
 	}
