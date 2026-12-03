@@ -82,11 +82,11 @@ attributes on non-Safari browsers:
 | `Sheet`                  | Bottom sheet with detents + drag-to-snap.        |
 | `NavigationBar`          | Top chrome; supports `largeTitle` collapse.      |
 | `NavigationLink`         | Pill-style link.                                 |
-| `TabView`                | Floating tab bar.                                |
+| `TabView`                | Floating tab bar with badges, a search tab, a bottom accessory and minimise on scroll. |
 | `Button`                 | `filled` / `outlined` / `plain` / `tinted` / `destructive` / `glass` / `glassProminent`. |
 | `IconButton`             | `plain` / `filled`.                              |
 | `Toggle`                 | iOS-style switch over a native checkbox.         |
-| `Badge`                  | `default` / `accent`.                            |
+| `Badge`                  | `default` / `accent` / `notification`; text, count or dot. |
 | `Text`                   | Dynamic-Type-aware text.                         |
 | `Label`                  | Icon + title pair with SwiftUI label styles.     |
 | `List` / `ListRow`       | Grouped list with insets and swipe actions.      |
@@ -210,6 +210,64 @@ when there is none).
   starts, and reopening during the slide cancels it. With
   `prefers-reduced-motion` or `data-reduced-motion="true"` the sheet
   unmounts immediately.
+
+## Tab bar
+
+`TabView` mirrors the iOS 26 tab bar. With none of the options below it is
+the single floating glass capsule it has always been.
+
+```svelte
+<TabView
+	tabs={[
+		{ id: 'home', label: 'Home', icon: homeIcon },
+		{ id: 'inbox', label: 'Inbox', icon: inboxIcon, badge: 3 },
+		{ id: 'updates', label: 'Updates', icon: bellIcon, badge: true, badgeLabel: 'New updates' },
+		{ id: 'search', label: 'Search', role: 'search' }
+	]}
+	bind:activeTab
+	label="Sections"
+	minimizeBehavior="onScrollDown"
+>
+	{#snippet bottomAccessory({ placement })}
+		<NowPlaying compact={placement === 'inline'} />
+	{/snippet}
+	{#snippet children(id)}...{/snippet}
+</TabView>
+```
+
+- `badge` on a tab: a count (below 1 shows nothing, above 99 reads `99+`), a
+  short text, or `true` for a dot. The badge is the notification red with
+  white text (4.7:1 on the default `--color-danger`; set
+  `--glass-badge-notification-bg` and `--glass-badge-notification-text` to
+  change it). It is added to the tab's accessible name, as "Inbox, 3".
+  `badgeLabel` sets the words read instead, and a dot reads "New" without one.
+- `role: 'search'` sets the tab apart at the trailing end of the bar in its own
+  glass circle, showing its icon alone (a magnifying glass when it has none).
+  It stays in the same tab list, last in the arrow key order.
+- `bottomAccessory` renders in its own glass capsule above the bar. It gets
+  `placement`: `'expanded'` above the bar, `'inline'` when the bar is
+  minimised and the accessory sits between the collapsed tab and the search
+  tab. It is outside the tab list, so its controls keep their own Tab stops.
+- `minimizeBehavior`: `'never'` (default), `'onScrollDown'` or `'onScrollUp'`.
+  The bar follows the window and the tab content. A run of 24px one way
+  changes it, so small jitter does not, and it is always expanded within 8px of
+  the top. Minimised, it shows only the selected tab's icon (the first tab's
+  when the search tab is selected). Clicking that tab or moving focus into the
+  bar expands it. The root carries `data-minimized="true"` or `"false"`.
+
+Any of these options lays the bar out as a dock: one fixed (or, with `inline`,
+static) wrapper, `.tab-dock`, holding the glass groups. The main capsule keeps
+its `.tab-bar-container` class but is placed by the dock.
+
+`Badge` takes the same forms on its own:
+
+```svelte
+<Badge count={5} variant="notification" label="5 unread messages" />
+<Badge count={120} max={99} variant="notification" />  <!-- 99+ -->
+<Badge dot variant="notification" label="New" />
+```
+
+With `count` or `dot`, `label` is the text read aloud rather than shown.
 
 ## Actions
 

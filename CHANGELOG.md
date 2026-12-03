@@ -11,6 +11,23 @@
   move to the previous and next tab and select it, wrapping at either end and
   swapping under `dir="rtl"`; Home and End go to the first and last tab.
 - `TabView` accepts `label`, the accessible name of the tab list.
+- `TabView` tabs accept `badge`: a count (hidden below 1, `99+` above 99), a
+  short text, or `true` for a dot, in the notification red. The badge is part
+  of the tab's accessible name; `badgeLabel` sets the words read.
+- `TabView` tabs accept `role: 'search'`, which sets the tab apart at the
+  trailing end of the bar in its own glass circle. It stays in the same tab
+  list, last in the arrow key order.
+- `TabView` accepts `bottomAccessory`, a snippet in its own glass capsule above
+  the bar that moves inline when the bar minimises. It receives `placement`
+  (`'expanded'` or `'inline'`).
+- `TabView` accepts `minimizeBehavior` (`'never'`, the default,
+  `'onScrollDown'` or `'onScrollUp'`). The bar minimises to the selected tab as
+  the window or the tab content scrolls, and expands on the way back, on a
+  click on the collapsed tab, or when focus moves into it. The root carries
+  `data-minimized`.
+- `Badge` accepts `count` (with `max`, default 99) and `dot` for the compact
+  count and dot forms, and a `notification` variant. With either form, `label`
+  is the text read aloud.
 
 ### Changed
 
