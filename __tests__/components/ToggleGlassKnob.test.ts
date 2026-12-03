@@ -1,0 +1,292 @@
+/// <reference types="vite/client" />
+import { describe, it, expect, vi } from 'vitest';
+import { render, screen, fireEvent } from '@testing-library/svelte';
+import fc from 'fast-check';
+import ToggleWrapper from '../wrappers/ToggleWrapper.svelte';
+import source from '../../src/lib/components/interactive/Toggle.svelte?raw';
+import { componentRules, declarationsOf } from '../helpers/componentCss';
+
+const FUZZ_SEED = 20261203;
+
+const sw = () => screen.getByRole('switch', { hidden: true }) as HTMLInputElement;
+const toggle = (container: HTMLElement) => container.querySelector('.toggle') as HTMLLabelElement;
+const thumb = (container: HTMLElement) => container.querySelector('.toggle-thumb') as HTMLElement;
+const bound = () => screen.getByTestId('bound-value').textContent;
+
+async function down(target: Element, x: number, button = 0) {
+	await fireEvent.pointerDown(target, { clientX: x, button });
+}
+async function moveTo(x: number) {
+	await fireEvent.pointerMove(window, { clientX: x });
+}
+async function up() {
+	await fireEvent.pointerUp(window);
+}
+
+/** A whole drag on the switch, ending in the click the browser sends after it. */
+async function drag(target: Element, dx: number) {
+	await down(target, 100);
+	await moveTo(100 + dx);
+	await up();
+	await fireEvent.click(target);
+}
+
+describe('Toggle knob', () => {
+	describe('solid (default)', () => {
+		it('keeps the solid knob by default, with no glass class', () => {
+			const { container } = render(ToggleWrapper, {});
+
+			expect(toggle(container)).not.toHaveClass('is-glass-knob');
+		});
+
+		it('does not press or drag the solid knob', async () => {
+			const onchange = vi.fn();
+			const { container } = render(ToggleWrapper, { props: { onchange } });
+
+			await down(sw(), 100);
+			expect(toggle(container)).not.toHaveClass('is-pressed');
+			await moveTo(140);
+			expect(thumb(container).getAttribute('style')).toBeNull();
+			await up();
+
+			expect(onchange).not.toHaveBeenCalled();
+		});
+
+		it('still flips on the click that ends a pointer move, as before', async () => {
+			render(ToggleWrapper, {});
+
+			await drag(sw(), 40);
+
+			expect(sw().checked).toBe(true);
+		});
+	});
+
+	describe('glass', () => {
+		it('marks the toggle so the knob can turn to glass', () => {
+			const { container } = render(ToggleWrapper, { props: { knob: 'glass' } });
+
+			expect(toggle(container)).toHaveClass('is-glass-knob');
+		});
+
+		it('turns the knob to glass while pressed, and back on release', async () => {
+			const { container } = render(ToggleWrapper, { props: { knob: 'glass' } });
+
+			await down(sw(), 100);
+			expect(toggle(container)).toHaveClass('is-pressed');
+
+			await up();
+			expect(toggle(container)).not.toHaveClass('is-pressed');
+		});
+
+		it('lets go on pointercancel without changing the value', async () => {
+			const onchange = vi.fn();
+			const { container } = render(ToggleWrapper, { props: { knob: 'glass', onchange } });
+
+			await down(sw(), 100);
+			await moveTo(140);
+			await fireEvent(window, new Event('pointercancel'));
+
+			expect(toggle(container)).not.toHaveClass('is-pressed');
+			expect(toggle(container)).not.toHaveClass('is-dragging');
+			expect(onchange).not.toHaveBeenCalled();
+			expect(sw().checked).toBe(false);
+		});
+
+		it('ignores a press with a button other than the main one', async () => {
+			const { container } = render(ToggleWrapper, { props: { knob: 'glass' } });
+
+			await down(sw(), 100, 2);
+
+			expect(toggle(container)).not.toHaveClass('is-pressed');
+		});
+
+		it('ignores pointer moves and releases with no press', async () => {
+			const onchange = vi.fn();
+			const { container } = render(ToggleWrapper, { props: { knob: 'glass', onchange } });
+
+			await moveTo(140);
+			await up();
+
+			expect(toggle(container)).not.toHaveClass('is-dragging');
+			expect(onchange).not.toHaveBeenCalled();
+		});
+
+		it('still flips on a plain click, a tap with no drag', async () => {
+			const onchange = vi.fn();
+			render(ToggleWrapper, { props: { knob: 'glass', onchange } });
+
+			await down(sw(), 100);
+			await moveTo(103);
+			await up();
+			await fireEvent.click(sw());
+
+			expect(sw().checked).toBe(true);
+			expect(onchange).toHaveBeenCalledTimes(1);
+			expect(onchange).toHaveBeenCalledWith(true);
+		});
+
+		it('moves the knob with the pointer once past the slop', async () => {
+			const { container } = render(ToggleWrapper, { props: { knob: 'glass' } });
+
+			await down(sw(), 100);
+			await moveTo(104);
+			expect(thumb(container).getAttribute('style')).toBeNull();
+
+			await moveTo(108);
+			expect(toggle(container)).toHaveClass('is-dragging');
+			expect(thumb(container).style.transform).toBe('translateX(8px)');
+
+			await moveTo(400);
+			expect(thumb(container).style.transform).toBe('translateX(20px)');
+		});
+
+		it('turns on when dragged past the middle, exactly once', async () => {
+			const onchange = vi.fn();
+			const { container } = render(ToggleWrapper, { props: { knob: 'glass', onchange } });
+
+			await drag(sw(), 15);
+
+			expect(sw().checked).toBe(true);
+			expect(sw()).toHaveAttribute('aria-checked', 'true');
+			expect(bound()).toBe('true');
+			expect(onchange.mock.calls).toEqual([[true]]);
+			expect(thumb(container).getAttribute('style')).toBeNull();
+		});
+
+		it('turns off when an on switch is dragged back past the middle', async () => {
+			const onchange = vi.fn();
+			render(ToggleWrapper, { props: { knob: 'glass', initial: true, onchange } });
+
+			await drag(sw(), -15);
+
+			expect(sw().checked).toBe(false);
+			expect(onchange.mock.calls).toEqual([[false]]);
+		});
+
+		it('stays as it was when the drag ends on the same side', async () => {
+			const onchange = vi.fn();
+			render(ToggleWrapper, { props: { knob: 'glass', onchange } });
+
+			await drag(sw(), 8);
+
+			expect(sw().checked).toBe(false);
+			expect(onchange).not.toHaveBeenCalled();
+		});
+
+		it('swallows the click that ends a drag started on the label text', async () => {
+			render(ToggleWrapper, { props: { knob: 'glass' } });
+
+			await drag(screen.getByText('Wi-Fi'), 15);
+
+			expect(sw().checked).toBe(true);
+		});
+
+		it('lets the next click through after a drag', async () => {
+			render(ToggleWrapper, { props: { knob: 'glass' } });
+
+			await drag(sw(), 15);
+			await fireEvent.click(sw());
+
+			expect(sw().checked).toBe(false);
+		});
+
+		it('does not press or drag a disabled switch', async () => {
+			const onchange = vi.fn();
+			const { container } = render(ToggleWrapper, { props: { knob: 'glass', disabled: true, onchange } });
+
+			await drag(sw(), 15);
+
+			expect(toggle(container)).not.toHaveClass('is-pressed');
+			expect(sw().checked).toBe(false);
+			expect(onchange).not.toHaveBeenCalled();
+		});
+
+		it('removes its window listeners when unmounted', () => {
+			const remove = vi.spyOn(window, 'removeEventListener');
+			const { unmount } = render(ToggleWrapper, { props: { knob: 'glass' } });
+
+			unmount();
+
+			expect(remove.mock.calls.map(([type]) => type)).toEqual(
+				expect.arrayContaining(['pointermove', 'pointerup', 'pointercancel'])
+			);
+			remove.mockRestore();
+		});
+
+		it('drops a press under way when switched back to the solid knob', async () => {
+			const { container, rerender } = render(ToggleWrapper, { props: { knob: 'glass' } });
+			await down(sw(), 100);
+
+			await rerender({ knob: 'solid' });
+
+			expect(toggle(container)).not.toHaveClass('is-pressed');
+			expect(toggle(container)).not.toHaveClass('is-glass-knob');
+		});
+	});
+
+	describe(`fuzz (fast-check seed ${FUZZ_SEED})`, () => {
+		// A drag ends on the side the knob was let go on, reports only a real
+		// change, and the click after it never flips the switch back.
+		it('ends every drag on the side it was let go on', async () => {
+			await fc.assert(
+				fc.asyncProperty(fc.boolean(), fc.integer({ min: -60, max: 60 }), async (initial, dx) => {
+					const onchange = vi.fn();
+					const { unmount } = render(ToggleWrapper, { props: { knob: 'glass', initial, onchange } });
+					await drag(sw(), dx);
+					// Hand checked: a drag of 4px or less is a tap, which the click flips.
+					// Off starts at 0px and on at 20px, so the middle is crossed at 10px either way.
+					const tap = Math.abs(dx) <= 4;
+					const expected = tap ? !initial : initial ? dx > -10 : dx > 10;
+					expect(sw().checked).toBe(expected);
+					expect(onchange).toHaveBeenCalledTimes(expected === initial ? 0 : 1);
+					unmount();
+				}),
+				{ seed: FUZZ_SEED, numRuns: 60 }
+			);
+		});
+	});
+
+	describe('styles', () => {
+		const rules = componentRules(source);
+
+		it('leaves the default knob rule as it was', () => {
+			const resting = declarationsOf(rules, '.toggle-thumb')!;
+			expect(resting['background']).toBe('#ffffff');
+			expect(resting['transition']).toBe('transform var(--transition-fast)');
+			expect(resting['scale']).toBeUndefined();
+		});
+
+		it('widens the pressed glass knob into see-through glass', () => {
+			const pressed = declarationsOf(rules, '.toggle.is-glass-knob.is-pressed .toggle-thumb')!;
+			expect(pressed['scale']).toBe('1.4 1.2');
+			expect(pressed['background']).toBe('rgba(255, 255, 255, 0.16)');
+			expect(pressed['backdrop-filter']).toContain('blur(1px)');
+		});
+
+		it('animates the glass knob with the reduced motion aware token', () => {
+			const knob = declarationsOf(rules, '.toggle.is-glass-knob .toggle-thumb')!;
+			expect(knob['transition']).toContain('scale var(--transition-fast)');
+		});
+
+		it('does not animate the position of a dragged knob', () => {
+			const dragging = declarationsOf(rules, '.toggle.is-glass-knob.is-dragging .toggle-thumb')!;
+			expect(dragging['transition']).not.toContain('transform');
+		});
+
+		it('keeps the pressed knob solid under reduced transparency', () => {
+			const media = declarationsOf(
+				rules,
+				'.toggle.is-glass-knob.is-pressed .toggle-thumb',
+				'@media (prefers-reduced-transparency: reduce)'
+			)!;
+			expect(media['background']).toBe('#ffffff');
+			expect(media['backdrop-filter']).toBe('none');
+			const attribute = declarationsOf(
+				rules,
+				":where([data-reduced-transparency='true']) .toggle.is-glass-knob.is-pressed .toggle-thumb"
+			)!;
+			expect(attribute['background']).toBe('#ffffff');
+			expect(attribute['backdrop-filter']).toBe('none');
+		});
+	});
+});
