@@ -9,11 +9,11 @@ export interface AlertAction {
 	 * `cancel` dismisses without acting: Escape runs it, and it sits apart from
 	 * the other buttons. `destructive` draws the label in the danger colour.
 	 */
-	role?: 'cancel' | 'destructive';
+	role?: 'cancel' | 'destructive' | undefined;
 	/** The default action: drawn filled, and run by Return in the alert's text field. */
-	preferred?: boolean;
+	preferred?: boolean | undefined;
 	/** Shows the button but stops it from being chosen. */
-	disabled?: boolean;
+	disabled?: boolean | undefined;
 	/** Runs when the button is chosen, before the dialog closes. */
-	onclick?: () => void;
+	onclick?: (() => void) | undefined;
 }

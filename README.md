@@ -80,6 +80,8 @@ attributes on non-Safari browsers:
 | `GlassMorph`             | Tag a subtree for View Transitions morph.        |
 | `LensFilters`            | SVG filter defs (mount once).                    |
 | `Sheet`                  | Bottom sheet with detents + drag-to-snap.        |
+| `Alert`                  | Centred alert with roles and an optional field.  |
+| `ActionSheet`            | Confirmation dialog that grows from its source.  |
 | `NavigationBar`          | Top chrome; supports `largeTitle` collapse.      |
 | `NavigationLink`         | Pill-style link.                                 |
 | `TabView`                | Floating tab bar.                                |
@@ -210,6 +212,82 @@ when there is none).
   starts, and reopening during the slide cancels it. With
   `prefers-reduced-motion` or `data-reduced-motion="true"` the sheet
   unmounts immediately.
+
+## Alert and ActionSheet
+
+Both take a list of `AlertAction`s, mirroring SwiftUI's `.alert` and
+`.confirmationDialog` with button roles:
+
+```ts
+interface AlertAction {
+  label: string;
+  role?: 'cancel' | 'destructive';
+  preferred?: boolean; // drawn filled; Return in the text field runs it
+  disabled?: boolean;
+  onclick?: () => void;
+}
+```
+
+```svelte
+<Alert
+  bind:isOpen
+  title="Delete photo?"
+  message="This photo will be deleted from all your devices."
+  actions={[
+    { label: 'Cancel', role: 'cancel' },
+    { label: 'Delete', role: 'destructive', onclick: remove }
+  ]}
+/>
+```
+
+- `Alert` is a modal `alertdialog`, named by its title and described by its
+  message. The page behind is inert, Tab stays inside, and focus returns to
+  the element that had it when the alert closes.
+- One or two short buttons sit in a row, the cancel button leading. Three or
+  more, or a label longer than 14 characters, stack, with the cancel button
+  last. With no actions the alert shows a single OK button.
+- Focus starts on the text field if there is one, else on the cancel button,
+  else on the first button that is not destructive (the least destructive
+  choice, as the WAI-ARIA alertdialog pattern asks).
+- Escape runs the cancel action. An alert with one button and no cancel, such
+  as an OK alert, runs that button. Otherwise Escape does nothing, and a click
+  outside never closes an alert: the choice has to be made.
+- `textField` (`{ label, placeholder?, type? }`) adds a field above the
+  buttons, its text bound through `bind:value`. Return in the field runs the
+  `preferred` action.
+- Choosing an action sets `isOpen` to `false`, runs its `onclick`, then calls
+  `onClose`. A disabled action does nothing.
+
+```svelte
+<button bind:this={source} onclick={() => (isOpen = true)}>Discard</button>
+<ActionSheet
+  bind:isOpen
+  anchor={source}
+  title="Discard this draft?"
+  actions={[
+    { label: 'Discard Draft', role: 'destructive', onclick: discard },
+    { label: 'Save Draft', onclick: save },
+    { label: 'Cancel', role: 'cancel' }
+  ]}
+/>
+```
+
+- `ActionSheet` is a modal `alertdialog`, named by its `title`, or by `label`
+  (`'Actions'` by default) when there is none.
+- With an `anchor` on a regular width (600px and up) it grows out of that
+  control, as iOS 26 does, and drops its Cancel button: a click outside or
+  Escape cancels instead. Without an anchor, or on a compact width, it rises
+  from the bottom edge with the cancel action in a group of its own.
+- Escape and a click outside run the cancel action. With no cancel action they
+  just close the sheet. While the cancel action is disabled they do nothing.
+- Under `prefers-reduced-motion` or `data-reduced-motion="true"` the alert and
+  the action sheet fade in, with no scale, slide or grow. Under reduced
+  transparency their panels turn opaque, like the sheet.
+- Text uses `--color-text` when the page sets it, else
+  `--glass-text-color-default`. Destructive labels use the danger text colour.
+  `--glass-alert-radius` (34px) and `--glass-action-sheet-radius` (28px) set
+  the corners.
+- A list with two cancel actions or an empty label logs a console warning.
 
 ## Actions
 

@@ -1,0 +1,221 @@
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
+import { render, screen, fireEvent } from '@testing-library/svelte';
+import { tick } from 'svelte';
+import ActionSheetWrapper from '../wrappers/ActionSheetWrapper.svelte';
+import type { AlertAction } from '../../src/lib/constants/alertAction';
+
+const WIDTH = window.innerWidth;
+const HEIGHT = window.innerHeight;
+
+function setViewport(width: number, height = 800) {
+	Object.defineProperty(window, 'innerWidth', { configurable: true, value: width });
+	Object.defineProperty(window, 'innerHeight', { configurable: true, value: height });
+}
+
+beforeEach(() => setViewport(1280));
+
+afterEach(() => {
+	vi.restoreAllMocks();
+	setViewport(WIDTH, HEIGHT);
+	delete (HTMLElement.prototype as { animate?: unknown }).animate;
+});
+
+const opener = () => document.getElementById('opener') as HTMLButtonElement;
+const sheet = () => screen.getByRole('alertdialog');
+const labels = (root: Element) => [...root.querySelectorAll('button')].map((b) => b.textContent?.trim());
+
+const ACTIONS: AlertAction[] = [
+	{ label: 'Cancel', role: 'cancel' },
+	{ label: 'Save Draft' },
+	{ label: 'Delete Draft', role: 'destructive' }
+];
+
+async function openWith(props: Record<string, unknown>) {
+	render(ActionSheetWrapper, { props: { actions: ACTIONS, ...props } });
+	opener().focus();
+	await fireEvent.click(opener());
+	await tick();
+}
+
+describe('ActionSheet', () => {
+	describe('semantics', () => {
+		it('renders nothing while closed', () => {
+			render(ActionSheetWrapper, { props: { actions: ACTIONS } });
+			expect(screen.queryByRole('alertdialog')).toBeNull();
+		});
+
+		it('is a modal alertdialog named by its title and described by its message', async () => {
+			await openWith({ title: 'Discard changes?', message: 'Your edits will be lost.' });
+			expect(sheet()).toHaveAttribute('aria-modal', 'true');
+			expect(sheet()).toHaveAccessibleName('Discard changes?');
+			expect(sheet()).toHaveAccessibleDescription('Your edits will be lost.');
+		});
+
+		it('is named by its label when there is no title, Actions by default', async () => {
+			await openWith({});
+			expect(sheet()).toHaveAccessibleName('Actions');
+			expect(sheet()).not.toHaveAttribute('aria-describedby');
+		});
+
+		it('takes a custom label', async () => {
+			await openWith({ label: 'Draft options' });
+			expect(sheet()).toHaveAccessibleName('Draft options');
+		});
+
+		it('makes the page behind inert while open', async () => {
+			await openWith({});
+			expect(document.getElementById('behind')).toHaveAttribute('inert');
+		});
+	});
+
+	describe('bottom placement', () => {
+		it('rises from the bottom with cancel in its own group when there is no anchor', async () => {
+			await openWith({ title: 'Draft' });
+			expect(sheet()).toHaveAttribute('data-placement', 'bottom');
+			const groups = sheet().querySelectorAll('.glass-action-sheet-group');
+			expect(groups).toHaveLength(2);
+			expect(labels(groups[0]!)).toEqual(['Save Draft', 'Delete Draft']);
+			expect(labels(groups[1]!)).toEqual(['Cancel']);
+			expect(sheet().style.top).toBe('');
+		});
+
+		it('uses the bottom form on a compact width even with an anchor', async () => {
+			setViewport(390);
+			await openWith({ anchored: true });
+			expect(sheet()).toHaveAttribute('data-placement', 'bottom');
+			expect(screen.getByRole('button', { name: 'Cancel' })).toBeInTheDocument();
+		});
+
+		it('has a single group when no action cancels', async () => {
+			await openWith({ actions: [{ label: 'One' }, { label: 'Two' }] });
+			expect(sheet().querySelectorAll('.glass-action-sheet-group')).toHaveLength(1);
+		});
+	});
+
+	describe('anchored placement', () => {
+		it('sits next to its anchor and grows out of it, with no cancel button', async () => {
+			const animate = vi.fn(() => ({}) as Animation);
+			(HTMLElement.prototype as { animate?: unknown }).animate = animate;
+			vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+				return this.id === 'opener'
+					? ({ top: 100, left: 500, width: 80, height: 40, right: 580, bottom: 140, x: 500, y: 100 } as DOMRect)
+					: ({ top: 0, left: 0, width: 0, height: 0, right: 0, bottom: 0, x: 0, y: 0 } as DOMRect);
+			});
+			await openWith({ anchored: true });
+			expect(sheet()).toHaveAttribute('data-placement', 'anchored');
+			// jsdom lays out nothing, so the panel is 0 by 0: centred on the anchor, 8px below it.
+			expect(sheet().style.top).toBe('148px');
+			expect(sheet().style.left).toBe('540px');
+			expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull();
+			expect(animate).toHaveBeenCalledTimes(1);
+		});
+
+		it('only fades in under reduced motion', async () => {
+			const animate = vi.fn(() => ({}) as Animation);
+			(HTMLElement.prototype as { animate?: unknown }).animate = animate;
+			document.documentElement.setAttribute('data-reduced-motion', 'true');
+			try {
+				await openWith({ anchored: true });
+				expect(animate).toHaveBeenCalledWith([{ opacity: 0 }, { opacity: 1 }], { duration: 150, easing: 'linear' });
+			} finally {
+				document.documentElement.removeAttribute('data-reduced-motion');
+			}
+		});
+
+		it('drops to the bottom form when the window narrows, clearing the placement', async () => {
+			await openWith({ anchored: true });
+			expect(sheet().style.top).not.toBe('');
+			setViewport(390);
+			await fireEvent(window, new Event('resize'));
+			await tick();
+			expect(sheet()).toHaveAttribute('data-placement', 'bottom');
+			expect(sheet().style.top).toBe('');
+			expect(sheet().style.left).toBe('');
+		});
+	});
+
+	describe('choosing and dismissing', () => {
+		it('runs the chosen action, closes, and returns focus to the opener', async () => {
+			const onclick = vi.fn();
+			const onClose = vi.fn();
+			await openWith({ actions: [{ label: 'Cancel', role: 'cancel' }, { label: 'Save', onclick }], onClose });
+			await fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+			await tick();
+			expect(onclick).toHaveBeenCalledTimes(1);
+			expect(onClose).toHaveBeenCalledTimes(1);
+			expect(screen.queryByRole('alertdialog')).toBeNull();
+			expect(document.activeElement).toBe(opener());
+		});
+
+		it('focuses the cancel button first', async () => {
+			await openWith({});
+			expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Cancel' }));
+		});
+
+		it('runs cancel on Escape', async () => {
+			const cancel = vi.fn();
+			await openWith({ actions: [{ label: 'Save' }, { label: 'Cancel', role: 'cancel', onclick: cancel }] });
+			await fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+			expect(cancel).toHaveBeenCalledTimes(1);
+			expect(screen.queryByRole('alertdialog')).toBeNull();
+		});
+
+		it('runs cancel on a tap outside, but not on a tap inside the panel', async () => {
+			const cancel = vi.fn();
+			await openWith({ actions: [{ label: 'Save' }, { label: 'Cancel', role: 'cancel', onclick: cancel }] });
+			await fireEvent.click(sheet());
+			expect(cancel).not.toHaveBeenCalled();
+			await fireEvent.click(document.querySelector('.glass-action-sheet-backdrop')!);
+			expect(cancel).toHaveBeenCalledTimes(1);
+		});
+
+		it('just closes on Escape when no action cancels', async () => {
+			const one = vi.fn();
+			const onClose = vi.fn();
+			await openWith({ actions: [{ label: 'One', onclick: one }], onClose });
+			await fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+			expect(one).not.toHaveBeenCalled();
+			expect(onClose).toHaveBeenCalledTimes(1);
+			expect(document.getElementById('state')!.textContent).toBe('closed');
+		});
+
+		it('stays open while the cancel action is disabled', async () => {
+			await openWith({ actions: [{ label: 'Save' }, { label: 'Cancel', role: 'cancel', disabled: true }] });
+			await fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+			await fireEvent.click(document.querySelector('.glass-action-sheet-backdrop')!);
+			expect(sheet()).toBeInTheDocument();
+		});
+
+		it('ignores a disabled action', async () => {
+			const onclick = vi.fn();
+			await openWith({ actions: [{ label: 'Save', disabled: true, onclick }] });
+			const save = screen.getByRole('button', { name: 'Save' });
+			expect(save).toBeDisabled();
+			save.removeAttribute('disabled');
+			await fireEvent.click(save);
+			expect(onclick).not.toHaveBeenCalled();
+		});
+
+		it('keeps Tab inside the sheet', async () => {
+			await openWith({});
+			const last = screen.getByRole('button', { name: 'Cancel' });
+			last.focus();
+			await fireEvent.keyDown(last, { key: 'Tab' });
+			expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Save Draft' }));
+		});
+
+		it('marks destructive, cancel and preferred buttons', async () => {
+			await openWith({ actions: [...ACTIONS, { label: 'Publish', preferred: true }] });
+			expect(screen.getByRole('button', { name: 'Delete Draft' })).toHaveClass('destructive');
+			expect(screen.getByRole('button', { name: 'Cancel' })).toHaveClass('cancel');
+			expect(screen.getByRole('button', { name: 'Publish' })).toHaveClass('preferred');
+		});
+	});
+
+	it('warns about an empty label but still renders', async () => {
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		await openWith({ actions: [{ label: '' }] });
+		expect(warn).toHaveBeenCalledWith(expect.stringContaining('[glasslikeui] ActionSheet: an action has an empty label'));
+		expect(sheet()).toBeInTheDocument();
+	});
+});

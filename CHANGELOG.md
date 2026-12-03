@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- `Alert`, a centred modal `alertdialog` mirroring the iOS 26 alert: title,
+  message, an optional text field bound through `value`, and actions with
+  `cancel` and `destructive` roles, a `preferred` default action and a
+  `disabled` state. Two short actions sit in a row with cancel leading; more
+  stack with cancel last. Focus starts on the field or the least destructive
+  action, Tab stays inside, the page is inert, and focus returns to the opener.
+  Escape runs the cancel action, or the only action of a one button alert.
+- `ActionSheet`, a confirmation dialog with the same actions. Given an
+  `anchor`, it grows out of that control on a regular width, as iOS 26 does;
+  otherwise it rises from the bottom edge with Cancel in its own group. Escape
+  and a click outside cancel.
+- The `AlertAction` type.
+
 ## 1.9.1
 
 ### Fixed

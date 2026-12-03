@@ -15,9 +15,9 @@
 		/** Whether the action sheet is on screen. Choosing an action, Escape or a tap outside sets it back to false. */
 		isOpen?: boolean;
 		/** Optional heading. It names the dialog when given. */
-		title?: string;
+		title?: string | undefined;
 		/** Optional text under the title, which also describes the dialog. */
-		message?: string;
+		message?: string | undefined;
 		/** The choices. A `cancel` action is drawn apart, and runs on Escape or a tap outside. */
 		actions: readonly AlertAction[];
 		/**
@@ -25,12 +25,12 @@
 		 * of it, as iOS 26 does. Without one, or on a compact width, the sheet rises
 		 * from the bottom edge.
 		 */
-		anchor?: HTMLElement | null;
+		anchor?: HTMLElement | null | undefined;
 		/** The dialog's accessible name when there is no title. */
-		label?: string;
+		label?: string | undefined;
 		/** Runs after the sheet closes, whatever closed it. */
-		onClose?: () => void;
-		class?: string;
+		onClose?: (() => void) | undefined;
+		class?: string | undefined;
 	}
 
 	let {

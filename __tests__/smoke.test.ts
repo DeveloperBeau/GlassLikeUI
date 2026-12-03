@@ -44,6 +44,12 @@ describe('library smoke test', () => {
 		expect(lib.NavigationBar).toBeDefined();
 	});
 
+	it('exports dialog components', async () => {
+		const lib = await import('../src/lib');
+		expect(lib.Alert).toBeDefined();
+		expect(lib.ActionSheet).toBeDefined();
+	});
+
 	it('exports menu components', async () => {
 		const lib = await import('../src/lib');
 		expect(lib.Menu).toBeDefined();

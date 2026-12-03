@@ -15,8 +15,8 @@
 	interface AlertTextField {
 		/** The field's accessible name. */
 		label: string;
-		placeholder?: string;
-		type?: 'text' | 'password' | 'email' | 'url' | 'tel' | 'search';
+		placeholder?: string | undefined;
+		type?: 'text' | 'password' | 'email' | 'url' | 'tel' | 'search' | undefined;
 	}
 
 	interface Props {
@@ -25,16 +25,16 @@
 		/** The alert's title, which also names the dialog. */
 		title: string;
 		/** Text under the title, which also describes the dialog. */
-		message?: string;
+		message?: string | undefined;
 		/** The buttons. With none, the alert shows a single OK button. */
-		actions?: readonly AlertAction[];
+		actions?: readonly AlertAction[] | undefined;
 		/** Adds a text field above the buttons. Its text is bound through `value`. */
-		textField?: AlertTextField;
+		textField?: AlertTextField | undefined;
 		/** The text in the text field. */
 		value?: string;
 		/** Runs after an action closes the alert. */
-		onClose?: () => void;
-		class?: string;
+		onClose?: (() => void) | undefined;
+		class?: string | undefined;
 	}
 
 	let {
@@ -237,7 +237,9 @@
 		font-size: 17px;
 		font-weight: 500;
 		color: inherit;
-		background: color-mix(in srgb, currentColor 12%, transparent);
+		/* The glass highlight: a faint white lift on a dark alert and a near white
+		   capsule on a light one, so every label, red included, keeps its contrast. */
+		background-color: var(--glass-highlight);
 		border: none;
 		border-radius: var(--glass-radius-full);
 		cursor: pointer;
@@ -246,7 +248,7 @@
 	}
 
 	.glass-alert-button:hover:not(:disabled) {
-		background: color-mix(in srgb, currentColor 18%, transparent);
+		background-image: linear-gradient(var(--glass-hover-bg), var(--glass-hover-bg));
 	}
 
 	.glass-alert-button:active:not(:disabled) {
@@ -279,7 +281,8 @@
 
 	/* Shared focus ring. :where keeps it at zero specificity, so a page's own
 	   focus rules win. */
-	:where(.glass-alert-button:focus-visible, .glass-alert-field:focus-visible) {
+	:where(.glass-alert-button:focus-visible),
+	:where(.glass-alert-field:focus-visible) {
 		outline: var(--glass-focus-ring-width, 2px) solid var(--glass-focus-ring-color, var(--glass-focus-ring-color-default, #9ecbff));
 		outline-offset: var(--glass-focus-ring-offset, 2px);
 		box-shadow: 0 0 0 var(--glass-focus-ring-offset, 2px) var(--glass-focus-ring-halo-color, var(--glass-focus-ring-halo-color-default, #000000));
