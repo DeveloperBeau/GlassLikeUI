@@ -2,9 +2,11 @@ import { describe, it, expect } from 'vitest';
 import {
 	canCloseSheet,
 	closeButtonLeads,
+	grabberKeyTarget,
 	initialDetentIndex,
 	isAtScrollTop,
-	sheetKeyAction
+	sheetKeyAction,
+	shouldReturnFocus
 } from '../../src/lib/actions/sheetLogic';
 
 describe('sheetKeyAction', () => {
@@ -75,5 +77,89 @@ describe('isAtScrollTop', () => {
 	it('is not at the top once scrolled, even by a fraction of a pixel', () => {
 		expect(isAtScrollTop(0.5)).toBe(false);
 		expect(isAtScrollTop(1)).toBe(false);
+	});
+});
+
+describe('sheetKeyAction with a context', () => {
+	it('keeps the modal behaviour when the context says modal', () => {
+		expect(sheetKeyAction('Escape', true, { modal: true, focusInside: false })).toBe('close');
+		expect(sheetKeyAction('Tab', true, { modal: true, focusInside: false })).toBe('trap');
+	});
+
+	it('defaults to modal with focus inside', () => {
+		expect(sheetKeyAction('Escape', true, {})).toBe('close');
+		expect(sheetKeyAction('Tab', true, {})).toBe('trap');
+		expect(sheetKeyAction('Escape', true, { modal: false })).toBe('close');
+	});
+
+	it('never traps Tab in a non-modal sheet', () => {
+		expect(sheetKeyAction('Tab', true, { modal: false, focusInside: true })).toBe('none');
+		expect(sheetKeyAction('Tab', true, { modal: false, focusInside: false })).toBe('none');
+	});
+
+	it('closes a non-modal sheet on Escape only with focus inside it', () => {
+		expect(sheetKeyAction('Escape', true, { modal: false, focusInside: true })).toBe('close');
+		expect(sheetKeyAction('Escape', true, { modal: false, focusInside: false })).toBe('none');
+	});
+
+	it('ignores keys on a closed non-modal sheet', () => {
+		expect(sheetKeyAction('Escape', false, { modal: false, focusInside: true })).toBe('none');
+	});
+});
+
+describe('shouldReturnFocus', () => {
+	it('always gives focus back from a modal sheet', () => {
+		expect(shouldReturnFocus(true, true)).toBe(true);
+		expect(shouldReturnFocus(true, false)).toBe(true);
+	});
+
+	it('gives focus back from a non-modal sheet only when focus is in it or nowhere', () => {
+		expect(shouldReturnFocus(false, true)).toBe(true);
+		expect(shouldReturnFocus(false, false)).toBe(false);
+	});
+});
+
+describe('grabberKeyTarget', () => {
+	it('grows one detent on ArrowUp, ArrowRight and PageUp', () => {
+		for (const key of ['ArrowUp', 'ArrowRight', 'PageUp']) expect(grabberKeyTarget(key, 0, 3)).toBe(1);
+	});
+
+	it('shrinks one detent on ArrowDown, ArrowLeft and PageDown', () => {
+		for (const key of ['ArrowDown', 'ArrowLeft', 'PageDown']) {
+			expect(grabberKeyTarget(key, 2, 3)).toBe(1);
+		}
+	});
+
+	it('stops at either end instead of wrapping', () => {
+		expect(grabberKeyTarget('ArrowUp', 2, 3)).toBe(2);
+		expect(grabberKeyTarget('ArrowDown', 0, 3)).toBe(0);
+	});
+
+	it('goes to the smallest on Home and the largest on End', () => {
+		expect(grabberKeyTarget('Home', 2, 3)).toBe(0);
+		expect(grabberKeyTarget('End', 0, 3)).toBe(2);
+	});
+
+	it('ignores other keys', () => {
+		for (const key of ['Enter', ' ', 'Escape', 'Tab', 'arrowup', 'home', '']) {
+			expect(grabberKeyTarget(key, 1, 3)).toBeNull();
+		}
+	});
+
+	it('handles nothing when there are no detents', () => {
+		for (const key of ['ArrowUp', 'ArrowDown', 'Home', 'End']) expect(grabberKeyTarget(key, 0, 0)).toBeNull();
+	});
+});
+
+describe('initialDetentIndex with custom detents', () => {
+	it('matches a custom detent by value', () => {
+		const detents = ['medium', { fraction: 0.3 }, { height: 200 }] as const;
+		expect(initialDetentIndex(detents, { fraction: 0.3 })).toBe(1);
+		expect(initialDetentIndex(detents, { height: 200 })).toBe(2);
+	});
+
+	it('falls back to the first detent for a value not in the list', () => {
+		expect(initialDetentIndex([{ fraction: 0.3 }, 'large'], { fraction: 0.4 })).toBe(0);
+		expect(initialDetentIndex([{ height: 200 }, 'large'], { fraction: 200 })).toBe(0);
 	});
 });

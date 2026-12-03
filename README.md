@@ -186,6 +186,39 @@ when there is none).
 </Sheet>
 ```
 
+- `detents` takes the named sizes (`small`, `medium`, `large`,
+  `fullscreen`) and custom ones, smallest first: `{ fraction: 0.3 }` is a share
+  of the viewport height and `{ height: 320 }` a height in CSS pixels, capped
+  at the viewport. `initialDetent` matches a custom one by value, and
+  `onDetentChange` gets the detent you passed.
+
+```svelte
+<Sheet bind:isOpen detents={[{ height: 240 }, 'medium', 'large']} initialDetent={{ height: 240 }}>
+  {#snippet children()}...{/snippet}
+</Sheet>
+```
+
+- With more than one detent, the grabber is a keyboard `slider` ("Sheet
+  size"): Up and Right grow the sheet a detent, Down and Left shrink it,
+  Page Up and Page Down do the same, and Home and End go to the smallest and
+  largest. It is the first Tab stop in the sheet.
+- `modal={false}` shows a non-modal sheet: no dimmed backdrop, and the page
+  behind stays usable. It is a `dialog` without `aria-modal`; Tab is not
+  trapped, the page is not made inert or scroll locked, Escape closes it only
+  while focus is inside it, and focus returns to the opener on close only if
+  it was still in the sheet.
+- `inset` floats the sheet in from the sides and bottom of the screen with
+  rounded lower corners below full height, as on iOS 26. At `large` or taller
+  it meets the edges and turns more opaque. Tune it with `--glass-sheet-inset`
+  (8px), `--glass-sheet-inset-radius` (`--glass-radius-xl`) and
+  `--glass-sheet-full-height-alpha` (0.94).
+
+```svelte
+<Sheet bind:isOpen title="Directions" modal={false} inset>
+  {#snippet children()}...{/snippet}
+</Sheet>
+```
+
 - Dragging the handle or the header moves the sheet between its detents.
   Presses on the close button or on interactive content never start a drag.
 - The body drags too. A press in the content starts a drag once it pulls down
@@ -297,7 +330,7 @@ Cross-browser fallback attributes (flip at `:root`):
 
 Call `syncAccessibilityPreferences()` to manage these automatically.
 
-`Sheet` is a modal dialog. While it is open or sliding out, the siblings of the
+`Sheet` is a modal dialog unless you pass `modal={false}`. While it is open or sliding out, the siblings of the
 sheet and of each ancestor up to `body` get the `inert` attribute, and are
 restored exactly when it closes. Ancestors are never made inert, and anything
 you had already made inert stays inert. Tab and Shift+Tab wrap inside the
@@ -438,6 +471,9 @@ These are unset by default, so you can set them on `:root` or on any ancestor.
 | `--color-on-accent`       | Labels on accent fills: filled `Button`, filled `IconButton` and `glassProminent`. | `white` |
 | `--color-on-danger`       | The `destructive` `Button` label.                 | `white`               |
 | `--glass-sheet-max-width` | `Sheet` width cap on viewports from 769px.        | `900px`               |
+| `--glass-sheet-inset`     | Gap around an `inset` `Sheet` below full height.  | `8px`                 |
+| `--glass-sheet-inset-radius` | Lower corner radius of an `inset` `Sheet`.     | `--glass-radius-xl`   |
+| `--glass-sheet-full-height-alpha` | Least background alpha of an `inset` `Sheet` at full height. | `0.94` |
 | `--color-text`            | Text, including the `Sheet` title and header.     | the page's; the `Sheet` header falls back to `--glass-text-color-default` (`#f5f5f7` dark, `#1d1d1f` light) |
 | `--glass-button-fill`     | The resting fill of the plain `glass` `Button`. You own its contrast. | see below |
 | `--glass-button-fill-hover` | Its hover fill.                                 | `--glass-button-fill`, else the library hover fill |

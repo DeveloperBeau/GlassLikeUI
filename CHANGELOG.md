@@ -1,5 +1,41 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- `Sheet` detents can be custom sizes next to the named ones: `{ fraction }`,
+  a share of the viewport height (SwiftUI's `.fraction`), or `{ height }`, a
+  height in CSS pixels (`.height`), capped at the viewport and kept in step
+  with it on resize. `initialDetent` matches a custom detent by value, and
+  `onDetentChange` reports the detent as you passed it. New types:
+  `SheetDetent`, `SheetFractionDetent` and `SheetHeightDetent`.
+- The `Sheet` grabber works from the keyboard. With more than one detent and
+  dragging on, it is a vertical `slider` named "Sheet size", with the detent
+  read out as its value ("Medium", "30%", "320 pixels"). Up and Right (and
+  Page Up) grow the sheet one detent, Down and Left (and Page Down) shrink it,
+  and Home and End go to the smallest and largest. Each change calls
+  `onDetentChange`, and it moves without animation under reduced motion. The
+  grabber draws the shared focus ring on its pill.
+- `Sheet` accepts `modal` (default `true`). `modal={false}` shows a
+  non-modal sheet: a `dialog` without `aria-modal`, with no dimmed or blurred
+  backdrop, and the page behind stays usable, scrollable and out of `inert`.
+  Tab is not trapped, Escape closes it only while focus is inside it, and on
+  close focus goes back to the opener only if it was still in the sheet. The
+  close button and drag to dismiss still close it.
+- `Sheet` accepts `inset` (default `false`): below full height the sheet
+  floats `--glass-sheet-inset` (8px) in from the sides and bottom of the
+  screen with rounded lower corners (`--glass-sheet-inset-radius`, default
+  `--glass-radius-xl`), as iOS 26 shows sheets. At a full height detent
+  (`large` or taller) it grows to the edges and its background turns more
+  opaque (alpha at least `--glass-sheet-full-height-alpha`, default 0.94).
+
+### Changed
+
+- **Keyboard change:** a `Sheet` with more than one detent and dragging on has
+  a new first Tab stop, the grabber, ahead of the close button. A sheet with
+  one detent, `draggable={false}` or `showHandle={false}` is unchanged.
+
 ## 1.9.1
 
 ### Fixed
