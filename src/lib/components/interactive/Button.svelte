@@ -2,11 +2,30 @@
 	import type { Snippet } from 'svelte';
 	import { fitFocusRing } from '../../actions/focusRingFit';
 	import { glassButtonVars, type ButtonVariant } from '../../constants/variants';
+	import {
+		DEFAULT_BUTTON_SHAPE,
+		buttonBlocked,
+		buttonBoxStyle,
+		isButtonRole,
+		type ButtonRole,
+		type ButtonShape,
+		type ButtonSize
+	} from '../../constants/buttons';
+	import ProgressView from './ProgressView.svelte';
 
 	interface Props {
 		children: Snippet;
 		variant?: ButtonVariant;
-		size?: 'sm' | 'md' | 'lg';
+		/** `xl` is iOS 26's extra large control size. */
+		size?: ButtonSize;
+		/** Border shape, as SwiftUI's buttonBorderShape. `circle` suits an icon. */
+		shape?: ButtonShape;
+		/** As SwiftUI's ButtonRole. `destructive` turns the accent red; `primary` sets the label in semibold. */
+		role?: ButtonRole | undefined;
+		/** Shows a spinner in place of the label and blocks activation, keeping focus. */
+		loading?: boolean;
+		/** Spoken while loading, in place of the label. Defaults to the label. */
+		loadingLabel?: string | undefined;
 		fullWidth?: boolean;
 		disabled?: boolean;
 		href?: string | undefined;
@@ -23,6 +42,10 @@
 		children,
 		variant = 'filled',
 		size = 'md',
+		shape = DEFAULT_BUTTON_SHAPE,
+		role,
+		loading = false,
+		loadingLabel,
 		fullWidth = false,
 		disabled = false,
 		href,
@@ -33,13 +56,25 @@
 		class: className = ''
 	}: Props = $props();
 
-	const sizeStyles = {
-		sm: { padding: '8px 16px', fontSize: '0.875rem' },
-		md: { padding: '12px 24px', fontSize: '1rem' },
-		lg: { padding: '16px 32px', fontSize: '1.0625rem' }
-	};
+	const styles = $derived(buttonBoxStyle(size, shape));
+	const knownRole = $derived(isButtonRole(role) ? role : undefined);
+	const blocked = $derived(buttonBlocked(disabled, loading));
+	// Only a shape other than the default emits its box, so a default Button's
+	// inline style is unchanged.
+	const shapeStyle = $derived(
+		shape === DEFAULT_BUTTON_SHAPE
+			? ''
+			: `--btn-radius: ${styles.radius};${styles.aspectRatio ? ` aspect-ratio: ${styles.aspectRatio};` : ''}`
+	);
 
-	const styles = $derived(sizeStyles[size]);
+	// A loading button keeps focus but must not act, nor submit its form.
+	function handleClick(e: MouseEvent) {
+		if (loading) {
+			e.preventDefault();
+			return;
+		}
+		onclick?.(e);
+	}
 
 	// null for the solid variants, so they emit no backdrop-filter layer.
 	const glass = $derived(glassButtonVars(variant));
@@ -56,25 +91,33 @@
 	<!-- A disabled link keeps its element but loses its destination: with no href
 	     it cannot be focused or followed. The role keeps it announced as a link. -->
 	<a
-		href={disabled ? undefined : href}
-		target={disabled ? undefined : target}
-		rel={disabled ? undefined : (rel ?? (target === '_blank' ? 'noopener noreferrer' : undefined))}
-		role={disabled ? 'link' : undefined}
-		aria-disabled={disabled ? 'true' : undefined}
+		href={blocked ? undefined : href}
+		target={blocked ? undefined : target}
+		rel={blocked ? undefined : (rel ?? (target === '_blank' ? 'noopener noreferrer' : undefined))}
+		role={blocked ? 'link' : undefined}
+		aria-disabled={blocked ? 'true' : undefined}
+		aria-busy={loading ? 'true' : undefined}
+		aria-label={loading && loadingLabel ? loadingLabel : undefined}
+		data-role={knownRole}
+		data-shape={shape === DEFAULT_BUTTON_SHAPE ? undefined : shape}
 		class="button variant-{variant} size-{size} {className}"
 		class:full-width={fullWidth}
 		class:disabled
 		class:is-glass={!!glass}
 		class:is-tinted={glass?.tinted}
-		onclick={disabled ? undefined : onclick}
+		class:is-loading={loading}
+		class:role-destructive={knownRole === 'destructive'}
+		class:role-primary={knownRole === 'primary'}
+		onclick={disabled ? undefined : loading ? handleClick : onclick}
 		{@attach fitFocusRing}
 		style="
 			--btn-padding: {styles.padding};
 			--btn-font-size: {styles.fontSize};
+			{shapeStyle}
 			{glassStyle}
 		"
 	>
-		{@render children()}
+		{@render content()}
 	</a>
 {:else}
 	<button
@@ -82,19 +125,39 @@
 		class:full-width={fullWidth}
 		class:is-glass={!!glass}
 		class:is-tinted={glass?.tinted}
+		class:is-loading={loading}
+		class:role-destructive={knownRole === 'destructive'}
+		class:role-primary={knownRole === 'primary'}
+		data-role={knownRole}
+		data-shape={shape === DEFAULT_BUTTON_SHAPE ? undefined : shape}
+		aria-busy={loading ? 'true' : undefined}
+		aria-disabled={loading && !disabled ? 'true' : undefined}
+		aria-label={loading && loadingLabel ? loadingLabel : undefined}
 		{disabled}
-		{onclick}
+		onclick={loading ? handleClick : onclick}
 		{type}
 		{@attach fitFocusRing}
 		style="
 			--btn-padding: {styles.padding};
 			--btn-font-size: {styles.fontSize};
+			{shapeStyle}
 			{glassStyle}
 		"
 	>
-		{@render children()}
+		{@render content()}
 	</button>
 {/if}
+
+<!-- Unchanged markup unless loading. While loading the label stays in the DOM,
+     transparent, so the button keeps its width and its accessible name. -->
+{#snippet content()}
+	{#if loading}
+		<span class="button-spinner" aria-hidden="true"><ProgressView size="sm" /></span>
+		<span class="button-label">{@render children()}</span>
+	{:else}
+		{@render children()}
+	{/if}
+{/snippet}
 
 <style>
 	.button {
@@ -110,7 +173,7 @@
 		font-weight: 500;
 		font-family: inherit;
 		border: none;
-		border-radius: var(--glass-radius-full);
+		border-radius: var(--btn-radius, var(--glass-radius-full));
 		cursor: pointer;
 		text-decoration: none;
 		transition: all var(--transition-fast);
@@ -123,6 +186,49 @@
 
 	.button.full-width {
 		width: 100%;
+	}
+
+	/* Loading: the spinner in the label's colour, centred over the label,
+	   which turns transparent but keeps its space and its accessible name. */
+	.button.is-loading {
+		cursor: progress;
+	}
+
+	.button.is-loading > .button-label {
+		opacity: 0;
+	}
+
+	.button.is-loading > .button-spinner {
+		position: absolute;
+		inset: 0;
+		z-index: 3;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		--progress-spinner-color: currentColor;
+	}
+
+	/* Primary role: the emphasised, semibold label. */
+	.button.role-primary {
+		font-weight: 600;
+	}
+
+	/* Destructive role: the variant keeps its shape, with danger in place of
+	   the accent. Plain glass keeps its neutral label, which a red one could
+	   not hold at 4.5:1 over every backdrop. */
+	.button.role-destructive {
+		--color-accent: var(--color-danger);
+		--color-accent-hover: var(--color-danger-hover);
+		--color-accent-active: var(--color-danger-active);
+		--color-accent-10: color-mix(in srgb, var(--color-danger) 10%, transparent);
+		--color-accent-15: color-mix(in srgb, var(--color-danger) 15%, transparent);
+		--color-accent-25: color-mix(in srgb, var(--color-danger) 25%, transparent);
+		--color-accent-50: color-mix(in srgb, var(--color-danger) 50%, transparent);
+		--color-on-accent: var(--color-on-danger, white);
+		/* Mixed with the accent text strengths, not the danger one: the label
+		   also sits on a danger wash here, which needs the stronger shade. */
+		--_accent-text: var(--color-danger-text, color-mix(in srgb, var(--color-danger) var(--glass-accent-text-strength, 33%), var(--glass-text-toward, white)));
+		--_accent-text-hover: var(--color-danger-text, color-mix(in srgb, var(--color-danger) var(--glass-accent-text-strength-hover, 26%), var(--glass-text-toward, white)));
 	}
 
 	/* Shared focus ring. :where keeps it at zero specificity, so a page's own

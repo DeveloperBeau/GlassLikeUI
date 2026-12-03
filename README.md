@@ -84,7 +84,7 @@ attributes on non-Safari browsers:
 | `NavigationLink`         | Pill-style link.                                 |
 | `TabView`                | Floating tab bar.                                |
 | `Button`                 | `filled` / `outlined` / `plain` / `tinted` / `destructive` / `glass` / `glassProminent`. |
-| `IconButton`             | `plain` / `filled`.                              |
+| `IconButton`             | `plain` / `filled` / `glass` / `glassProminent`. |
 | `Toggle`                 | iOS-style switch over a native checkbox.         |
 | `ProgressView`           | Spinner, bar or ring; determinate or not.        |
 | `Badge`                  | `default` / `accent`.                            |
@@ -117,6 +117,39 @@ Bare text directly inside a `rect` is not centred, wrap it in a `span`.
 Buttons get the same treatment through the `glass` and
 `glassProminent` variants, which read their blur and saturation from
 the shared intensity tokens rather than duplicating them.
+
+## Button sizes, shapes, roles and loading
+
+`Button` mirrors SwiftUI's `controlSize`, `buttonBorderShape` and
+`ButtonRole`. All of these are opt in; a Button without them is unchanged.
+
+```svelte
+<Button variant="glass" size="xl">Continue</Button>
+<Button variant="glassProminent" shape="circle">Go</Button>
+<Button variant="glass" shape="roundedRect">Edit</Button>
+<Button variant="tinted" role="destructive">Delete</Button>
+<Button variant="filled" role="primary">Done</Button>
+<Button variant="filled" loading loadingLabel="Saving">Save</Button>
+```
+
+- `size`: `sm`, `md` (default), `lg` or `xl`, the iOS 26 extra large size.
+- `shape`: `capsule` (default), `circle` (square, for a short label; for an icon alone use `IconButton`, which takes a `label`) or
+  `roundedRect` (`--glass-radius-sm`). Works with every variant.
+- `role`: `destructive` swaps the accent for `--color-danger` within the
+  variant (fill, text and wash; the plain `glass` label stays neutral, since
+  red text cannot hold 4.5:1 over every backdrop). `primary` sets the label in
+  semibold. `cancel` carries no look of its own. The role shows as
+  `data-role`.
+- `loading`: shows the iOS spinner over the label, in the label colour. The
+  label stays in place, transparent, so the width does not jump and the
+  accessible name is kept (or replaced by `loadingLabel`). The button gets
+  `aria-busy="true"` and `aria-disabled="true"`, stays focusable, and ignores
+  clicks, including form submission. A link drops its `href` while loading,
+  as when disabled.
+
+`IconButton` takes `variant="glass"` and `variant="glassProminent"`, the
+iOS 26 toolbar glass buttons. It is already a circle at every size, and its
+glass layers are the same rules as the glass `Button`.
 
 ## Progress
 

@@ -81,6 +81,8 @@ interface Case {
 	/** The ::before fill layer, for glass. */
 	glassLayer?: boolean;
 	backdrops: (theme: Theme) => Rgb[];
+	/** A Button role whose rule layers over the variant, such as destructive. */
+	role?: string;
 }
 
 const solid = (variant: string): Case => ({
@@ -106,8 +108,11 @@ const CASES: Case[] = [
 
 /** For glassProminent the plain glass rules apply first, as in the browser. */
 function elementDecls(c: Case, pseudo: string, theme: Theme) {
-	const base = cascade(() => '.button', '', theme);
-	if (c.name === 'glassProminent') {
+	const base = {
+		...cascade(() => '.button', '', theme),
+		...(c.role ? (declarationsOf(rules, `.button.role-${c.role}`) ?? {}) : {})
+	};
+	if (c.name.startsWith('glassProminent')) {
 		return { ...base, ...cascade((p) => `.button.is-glass${p}`, pseudo, theme), ...cascade(c.element, pseudo, theme) };
 	}
 	return { ...base, ...cascade(c.element, pseudo, theme) };
@@ -116,7 +121,7 @@ function elementDecls(c: Case, pseudo: string, theme: Theme) {
 function layerDecls(c: Case, pseudo: string, theme: Theme) {
 	if (!c.glassLayer) return {};
 	const plain = cascade((p) => `.button.is-glass${p}`, pseudo, theme, '::before');
-	return c.name === 'glassProminent'
+	return c.name.startsWith('glassProminent')
 		? { ...plain, ...cascade((p) => `.button.is-glass.is-tinted${p}`, pseudo, theme, '::before') }
 		: plain;
 }
@@ -138,9 +143,15 @@ function labelContrast(c: Case, pseudo: string, theme: Theme, accent: string): n
 	);
 }
 
+const DESTRUCTIVE: Case[] = CASES.filter((c) => c.name !== 'destructive').map((c) => ({
+	...c,
+	name: `${c.name} role="destructive"`,
+	role: 'destructive'
+}));
+
 describe.each(ACCENTS)('with the %s accent', (accent) => {
 	describe.each(THEMES)('in the %s theme', (theme) => {
-		describe.each(CASES.map((c) => [c.name, c] as const))('the %s Button', (_name, c) => {
+		describe.each([...CASES, ...DESTRUCTIVE].map((c) => [c.name, c] as const))('the %s Button', (_name, c) => {
 			it.each(STATES.map((s) => [s || 'at rest', s] as const))('holds 4.5:1 %s', (_state, pseudo) => {
 				expect(labelContrast(c, pseudo, theme, accent)).toBeGreaterThanOrEqual(4.5);
 			});
@@ -149,6 +160,12 @@ describe.each(ACCENTS)('with the %s accent', (accent) => {
 });
 
 describe('the measurement itself', () => {
+	it('reads the destructive role into the fill', () => {
+		const filled = CASES[0]!;
+		const asRole = DESTRUCTIVE[0]!;
+		expect(labelContrast(asRole, '', 'dark', 'default')).not.toBe(labelContrast(filled, '', 'dark', 'default'));
+	});
+
 	it('fails a pale accent under a white label, so a pass means something', () => {
 		expect(labelContrast(solid('filled'), '', 'dark', '#ffd60a')).toBeLessThan(4.5);
 	});

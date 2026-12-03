@@ -11,6 +11,25 @@
   determinate and `aria-busy` when not. It honours reduced motion and reduced
   transparency. The logic helpers (`progressAria`, `progressFraction`,
   `resolveProgressStyle` and friends) are exported too.
+- `Button` `size="xl"`, the iOS 26 extra large control size.
+- `Button` `shape` (`'capsule' | 'circle' | 'roundedRect'`, default
+  `'capsule'`), as SwiftUI's `buttonBorderShape`.
+- `Button` `role` (`'cancel' | 'destructive' | 'primary'`). `destructive`
+  swaps the accent for the danger colour within the variant; `primary` sets
+  the label in semibold.
+- `Button` `loading` and `loadingLabel`: a spinner over the label,
+  `aria-busy`, and activation blocked while focus is kept.
+- `IconButton` `variant="glass"` and `variant="glassProminent"`, the iOS 26
+  toolbar glass buttons.
+- Contrast tests for every `Button` variant and the destructive role under
+  the default accent and a custom one (`#1e73be`), in both themes.
+
+### Fixed
+
+- A `glass` `Button` on a page that sets no `--color-text` now labels itself
+  with `--glass-text-color-default` (`#f5f5f7` dark, `#1d1d1f` light) instead
+  of the inherited page colour, which could be black on the dark glass. Pages
+  that set `--color-text` see no change.
 
 ## 1.9.1
 
