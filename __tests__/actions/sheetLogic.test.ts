@@ -3,7 +3,6 @@ import {
 	canCloseSheet,
 	closeButtonLeads,
 	grabberKeyTarget,
-	initialDetentIndex,
 	isAtScrollTop,
 	sheetKeyAction,
 	shouldReturnFocus
@@ -44,19 +43,6 @@ describe('canCloseSheet', () => {
 	});
 });
 
-describe('initialDetentIndex', () => {
-	it('opens at the initial detent', () => {
-		expect(initialDetentIndex(['medium', 'large'], 'medium')).toBe(0);
-		expect(initialDetentIndex(['medium', 'large'], 'large')).toBe(1);
-		expect(initialDetentIndex(['small', 'medium', 'large'], 'large')).toBe(2);
-	});
-
-	it('opens at the first detent when the initial one is not offered', () => {
-		expect(initialDetentIndex(['large'], 'medium')).toBe(0);
-		expect(initialDetentIndex(['medium', 'large'], 'small')).toBe(0);
-	});
-});
-
 describe('closeButtonLeads', () => {
 	it('leads by default and for leading', () => {
 		expect(closeButtonLeads(undefined)).toBe(true);
@@ -86,10 +72,12 @@ describe('sheetKeyAction with a context', () => {
 		expect(sheetKeyAction('Tab', true, { modal: true, focusInside: false })).toBe('trap');
 	});
 
-	it('defaults to modal with focus inside', () => {
+	it('defaults to modal with focus outside', () => {
 		expect(sheetKeyAction('Escape', true, {})).toBe('close');
 		expect(sheetKeyAction('Tab', true, {})).toBe('trap');
-		expect(sheetKeyAction('Escape', true, { modal: false })).toBe('close');
+		// Non-modal alone must not close from anywhere on the page.
+		expect(sheetKeyAction('Escape', true, { modal: false })).toBe('none');
+		expect(sheetKeyAction('Escape', true, { focusInside: true })).toBe('close');
 	});
 
 	it('never traps Tab in a non-modal sheet', () => {
@@ -151,15 +139,3 @@ describe('grabberKeyTarget', () => {
 	});
 });
 
-describe('initialDetentIndex with custom detents', () => {
-	it('matches a custom detent by value', () => {
-		const detents = ['medium', { fraction: 0.3 }, { height: 200 }] as const;
-		expect(initialDetentIndex(detents, { fraction: 0.3 })).toBe(1);
-		expect(initialDetentIndex(detents, { height: 200 })).toBe(2);
-	});
-
-	it('falls back to the first detent for a value not in the list', () => {
-		expect(initialDetentIndex([{ fraction: 0.3 }, 'large'], { fraction: 0.4 })).toBe(0);
-		expect(initialDetentIndex([{ height: 200 }, 'large'], { fraction: 200 })).toBe(0);
-	});
-});

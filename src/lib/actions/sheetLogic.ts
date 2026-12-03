@@ -4,7 +4,6 @@
  * its state and the DOM. Internal.
  */
 
-import { detentKey, type SheetDetent } from './dragSnapMath';
 
 /** What a key press on the window does to the sheet. */
 export type SheetKeyAction = 'close' | 'trap' | 'none';
@@ -13,7 +12,7 @@ export type SheetKeyAction = 'close' | 'trap' | 'none';
 export interface SheetKeyContext {
 	/** A modal sheet (the default) traps Tab and closes on Escape from anywhere. */
 	modal?: boolean;
-	/** Whether focus is inside the sheet. A non-modal sheet only closes on Escape then. */
+	/** Whether focus is inside the sheet. A non-modal sheet only closes on Escape then. Default `false`. */
 	focusInside?: boolean;
 }
 
@@ -26,7 +25,7 @@ export interface SheetKeyContext {
 export function sheetKeyAction(
 	key: string,
 	isOpen: boolean,
-	{ modal = true, focusInside = true }: SheetKeyContext = {}
+	{ modal = true, focusInside = false }: SheetKeyContext = {}
 ): SheetKeyAction {
 	if (!isOpen) return 'none';
 	if (key === 'Escape') return modal || focusInside ? 'close' : 'none';
@@ -76,15 +75,6 @@ export function grabberKeyTarget(key: string, index: number, count: number): num
  */
 export function canCloseSheet(isOpen: boolean, exiting: boolean): boolean {
 	return isOpen && !exiting;
-}
-
-/** The detent the sheet opens at: `initial`, or the first one when it is not offered. */
-export function initialDetentIndex(
-	detents: readonly SheetDetent[],
-	initial: SheetDetent
-): number {
-	const key = detentKey(initial);
-	return Math.max(0, detents.findIndex((d) => detentKey(d) === key));
 }
 
 /** Whether the close button leads the header. Anything but 'trailing' leads. */

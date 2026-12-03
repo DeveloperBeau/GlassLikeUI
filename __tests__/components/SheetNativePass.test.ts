@@ -192,6 +192,77 @@ describe('Custom detents', () => {
 	});
 });
 
+describe('Detent order and duplicates', () => {
+	const values = () => [
+		grabber().getAttribute('aria-valuenow'),
+		grabber().getAttribute('aria-valuemax'),
+		grabber().getAttribute('aria-valuetext')
+	];
+
+	it('walks an out of order list smallest first, so ArrowUp always grows the sheet', async () => {
+		const onDetentChange = vi.fn();
+		render(SheetWrapper, {
+			props: { detents: [{ height: 600 }, 'small'], initialDetent: 'small', onDetentChange }
+		});
+		await settle();
+		expect(sheetY()).toBe('75vh');
+		expect(values()).toEqual(['1', '2', 'Small']);
+		await press('ArrowUp');
+		expect(onDetentChange).toHaveBeenLastCalledWith({ height: 600 });
+		expect(sheetY()).toBe('40vh');
+		expect(values()).toEqual(['2', '2', '600 pixels']);
+		await press('ArrowUp');
+		expect(onDetentChange).toHaveBeenCalledTimes(1);
+	});
+
+	it('counts detents that resolve to the same size once', async () => {
+		const onDetentChange = vi.fn();
+		render(SheetWrapper, {
+			props: { detents: ['medium', { fraction: 0.5 }, 'large'], initialDetent: { fraction: 0.5 }, onDetentChange }
+		});
+		await settle();
+		expect(values()).toEqual(['1', '2', 'Medium']);
+		await press('ArrowUp');
+		expect(onDetentChange).toHaveBeenLastCalledWith('large');
+		await press('ArrowDown');
+		expect(onDetentChange).toHaveBeenLastCalledWith('medium');
+	});
+
+	it('collapses a height the viewport caps into fullscreen', async () => {
+		render(SheetWrapper, { props: { detents: ['medium', 'fullscreen', { height: 2000 }] } });
+		await settle();
+		expect(grabber()).toHaveAttribute('aria-valuemax', '2');
+	});
+
+	it('collapses two heights when the viewport shrinks, and keeps the index in range', async () => {
+		render(SheetWrapper, {
+			props: { detents: [{ height: 300 }, { height: 600 }, { height: 900 }], initialDetent: { height: 900 } }
+		});
+		await settle();
+		expect(values()).toEqual(['3', '3', '900 pixels']);
+		Object.defineProperty(window, 'innerHeight', { value: 600, configurable: true });
+		window.dispatchEvent(new Event('resize'));
+		await settle();
+		expect(grabber()).toHaveAttribute('aria-valuemax', '2');
+		expect(Number(grabber().getAttribute('aria-valuenow'))).toBeLessThanOrEqual(2);
+		expect(sheetY()).toBe('0vh');
+	});
+
+	it('clamps the detent when the list shrinks while the sheet is open', async () => {
+		const { rerender } = render(SheetWrapper, {
+			props: { detents: ['small', 'medium', 'large'], initialDetent: 'small' }
+		});
+		await settle();
+		await press('End');
+		expect(values()).toEqual(['3', '3', 'Large']);
+		await rerender({ detents: ['small', 'medium'], initialDetent: 'small' });
+		await settle();
+		const [now, max] = values();
+		expect(Number(now)).toBeLessThanOrEqual(Number(max));
+		expect(max).toBe('2');
+	});
+});
+
 describe('Non-modal sheet', () => {
 	const PAGE = '<div id="app"><button id="page-btn">Page</button><div id="slot"></div></div>';
 	function mountPage() {

@@ -7,7 +7,9 @@
 - `Sheet` detents can be custom sizes next to the named ones: `{ fraction }`,
   a share of the viewport height (SwiftUI's `.fraction`), or `{ height }`, a
   height in CSS pixels (`.height`), capped at the viewport and kept in step
-  with it on resize. `initialDetent` matches a custom detent by value, and
+  with it on resize. The sheet sorts the detents smallest first and counts
+  detents that come to the same size once (the first one given), again on
+  every resize. `initialDetent` matches a custom detent by value, and
   `onDetentChange` reports the detent as you passed it. New types:
   `SheetDetent`, `SheetFractionDetent` and `SheetHeightDetent`.
 - The `Sheet` grabber works from the keyboard. With more than one detent and

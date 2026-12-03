@@ -10,9 +10,10 @@
 		/** Called with the detent the sheet settles on after a drag or a key press. */
 		onDetentChange?: (detent: D) => void;
 		/**
-		 * The sizes the sheet snaps to, smallest first: the named sizes, or custom
-		 * ones as `{ fraction }` (a share of the viewport height, like SwiftUI's
-		 * `.fraction`) or `{ height }` (CSS pixels, like `.height`). Mix freely.
+		 * The sizes the sheet snaps to: the named sizes, or custom ones as
+		 * `{ fraction }` (a share of the viewport height, like SwiftUI's
+		 * `.fraction`) or `{ height }` (CSS pixels, like `.height`). Mix freely in
+		 * any order: the sheet sorts them, and counts sizes that match once.
 		 */
 		detents?: readonly D[];
 		/** The detent the sheet opens at. A custom one matches by value. */
@@ -58,7 +59,9 @@
 		detentLabel,
 		isDragStartAllowed,
 		isFullHeightFraction,
-		resolveDetentFractions,
+		clampIndex,
+		levelIndexOf,
+		normalizeDetents,
 		sheetYForFraction,
 		detentAt
 	} from '../../actions/dragSnapMath';
@@ -69,7 +72,6 @@
 		canCloseSheet,
 		closeButtonLeads,
 		grabberKeyTarget,
-		initialDetentIndex,
 		isAtScrollTop,
 		sheetKeyAction,
 		shouldReturnFocus
@@ -108,16 +110,23 @@
 
 	// Height detents are a share of the viewport, so they follow its height.
 	let viewportHeight = $state(typeof window === 'undefined' ? 0 : window.innerHeight);
-	const fractions = $derived(resolveDetentFractions(detents, viewportHeight));
-	const initialIndex = $derived(initialDetentIndex(detents, initialDetent));
+	// Sorted smallest first and deduplicated, so the grabber, the slider value
+	// and the drag all walk the sizes in order. Each level keeps the detent the
+	// consumer passed, which is what onDetentChange reports.
+	const levels = $derived(normalizeDetents(detents, viewportHeight));
+	const fractions = $derived(levels.map((level) => level.fraction));
+	const initialIndex = $derived(levelIndexOf(levels, initialDetent, viewportHeight));
 
-	let currentIndex = $derived(initialIndex);
+	let selectedIndex = $derived(initialIndex);
+	// Clamped, so a detent list that shrinks while the sheet is open never
+	// leaves the index past its end.
+	const currentIndex = $derived(clampIndex(selectedIndex, levels.length));
 	let sheetEl = $state<HTMLElement | undefined>();
 
 	// The grabber is a vertical slider over the detents when there is more than
 	// one to move between.
-	const grabberActive = $derived(showHandle && draggable && detents.length > 1);
-	const currentDetent = $derived(detents[currentIndex] ?? detents[0]);
+	const grabberActive = $derived(showHandle && draggable && levels.length > 1);
+	const currentDetent = $derived(levels[currentIndex]?.detent);
 	const fullHeight = $derived(isFullHeightFraction(detentAt(fractions, currentIndex)));
 
 	// The sheet stays in the DOM after isOpen turns false, for as long as its exit
@@ -198,14 +207,14 @@
 	}
 
 	function handleSnap(index: number) {
-		currentIndex = index;
-		const detent = detents[index];
+		selectedIndex = index;
+		const detent = levels[index]?.detent;
 		if (detent !== undefined) onDetentChange?.(detent);
 	}
 
 	/** Arrow keys, Page Up and Down, Home and End on the grabber change the detent. */
 	function handleGrabberKey(e: KeyboardEvent) {
-		const next = grabberKeyTarget(e.key, currentIndex, detents.length);
+		const next = grabberKeyTarget(e.key, currentIndex, levels.length);
 		if (next === null) return;
 		e.preventDefault();
 		if (next !== currentIndex) handleSnap(next);
@@ -336,7 +345,7 @@
 					aria-label="Sheet size"
 					aria-orientation="vertical"
 					aria-valuemin={1}
-					aria-valuemax={detents.length}
+					aria-valuemax={levels.length}
 					aria-valuenow={currentIndex + 1}
 					aria-valuetext={currentDetent === undefined ? undefined : detentLabel(currentDetent)}
 					onkeydown={handleGrabberKey}

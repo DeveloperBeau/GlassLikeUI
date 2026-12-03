@@ -5,7 +5,8 @@ import {
 	detentLabel,
 	isFullHeightFraction,
 	resolveDetentFraction,
-	resolveDetentFractions,
+	levelIndexOf,
+	normalizeDetents,
 	type SheetDetent
 } from '../../src/lib/actions/dragSnapMath';
 
@@ -44,12 +45,6 @@ describe('resolveDetentFraction', () => {
 		expect(resolveDetentFraction({ height: 200 }, -1)).toBe(0);
 	});
 
-	it('resolves a list in order', () => {
-		expect(resolveDetentFractions(['small', { fraction: 0.4 }, { height: 600 }, 'large'], 1000)).toEqual([
-			0.25, 0.4, 0.6, 0.9
-		]);
-		expect(resolveDetentFractions([], 1000)).toEqual([]);
-	});
 });
 
 describe('detentKey', () => {
@@ -98,5 +93,74 @@ describe('isFullHeightFraction', () => {
 	it('is false below it', () => {
 		expect(isFullHeightFraction(0.89)).toBe(false);
 		expect(isFullHeightFraction(0.5)).toBe(false);
+	});
+});
+
+const fractionsOf = (levels: { fraction: number }[]) => levels.map((l) => l.fraction);
+
+describe('normalizeDetents', () => {
+	it('keeps an ordered list as it is, with each detent beside its fraction', () => {
+		expect(normalizeDetents(['small', { fraction: 0.4 }, { height: 600 }, 'large'], 1000)).toEqual([
+			{ detent: 'small', fraction: 0.25 },
+			{ detent: { fraction: 0.4 }, fraction: 0.4 },
+			{ detent: { height: 600 }, fraction: 0.6 },
+			{ detent: 'large', fraction: 0.9 }
+		]);
+	});
+
+	it('sorts a list passed out of order, smallest first', () => {
+		const levels = normalizeDetents([{ height: 600 }, 'small', 'large', { fraction: 0.4 }], 1000);
+		expect(fractionsOf(levels)).toEqual([0.25, 0.4, 0.6, 0.9]);
+		expect(levels.map((l) => l.detent)).toEqual(['small', { fraction: 0.4 }, { height: 600 }, 'large']);
+	});
+
+	it('collapses detents with the same fraction into the first one given', () => {
+		const levels = normalizeDetents([{ fraction: 0.5 }, 'medium', 'large'], 1000);
+		expect(levels).toEqual([
+			{ detent: { fraction: 0.5 }, fraction: 0.5 },
+			{ detent: 'large', fraction: 0.9 }
+		]);
+		expect(normalizeDetents(['medium', { fraction: 0.5 }], 1000)[0]!.detent).toBe('medium');
+	});
+
+	it('collapses a height capped at the viewport into fullscreen', () => {
+		const levels = normalizeDetents(['medium', 'fullscreen', { height: 2000 }], 1000);
+		expect(fractionsOf(levels)).toEqual([0.5, 1]);
+		expect(levels[1]!.detent).toBe('fullscreen');
+	});
+
+	it('collapses two heights that a shorter viewport caps to the same size', () => {
+		const detents = [{ height: 300 }, { height: 600 }, { height: 900 }];
+		expect(fractionsOf(normalizeDetents(detents, 1000))).toEqual([0.3, 0.6, 0.9]);
+		const short = normalizeDetents(detents, 600);
+		expect(fractionsOf(short)).toEqual([0.5, 1]);
+		expect(short[1]!.detent).toEqual({ height: 600 });
+	});
+
+	it('is empty for no detents', () => {
+		expect(normalizeDetents([], 1000)).toEqual([]);
+	});
+});
+
+describe('levelIndexOf', () => {
+	const levels = normalizeDetents(['large', { fraction: 0.3 }, { height: 200 }, 'medium'], 1000);
+
+	it('finds a detent by value, in sorted order', () => {
+		expect(levelIndexOf(levels, { height: 200 }, 1000)).toBe(0);
+		expect(levelIndexOf(levels, { fraction: 0.3 }, 1000)).toBe(1);
+		expect(levelIndexOf(levels, 'medium', 1000)).toBe(2);
+		expect(levelIndexOf(levels, 'large', 1000)).toBe(3);
+	});
+
+	it('finds a detent that was collapsed through the level with its fraction', () => {
+		const merged = normalizeDetents(['medium', { fraction: 0.5 }, 'large'], 1000);
+		expect(levelIndexOf(merged, { fraction: 0.5 }, 1000)).toBe(0);
+		expect(levelIndexOf(merged, { height: 900 }, 1000)).toBe(1);
+	});
+
+	it('falls back to the smallest for a detent not offered', () => {
+		expect(levelIndexOf(levels, { fraction: 0.45 }, 1000)).toBe(0);
+		expect(levelIndexOf(levels, 'fullscreen', 1000)).toBe(0);
+		expect(levelIndexOf([], 'medium', 1000)).toBe(0);
 	});
 });

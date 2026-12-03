@@ -237,14 +237,6 @@ export function resolveDetentFraction(detent: SheetDetent, viewportHeight: numbe
 	return clampFraction(detent.height / viewportHeight);
 }
 
-/** resolveDetentFraction over a list, in the order given. */
-export function resolveDetentFractions(
-	detents: readonly SheetDetent[],
-	viewportHeight: number
-): number[] {
-	return detents.map((d) => resolveDetentFraction(d, viewportHeight));
-}
-
 /**
  * A string that identifies a detent by value, so a fresh `{ fraction: 0.3 }`
  * literal matches the one in the list.
@@ -276,4 +268,48 @@ export function detentLabel(detent: SheetDetent): string {
  */
 export function isFullHeightFraction(fraction: number): boolean {
 	return fraction >= DEFAULT_DETENT_FRACTIONS.large;
+}
+
+/** A detent as the sheet uses it: the value the consumer passed and its resolved fraction. */
+export interface DetentLevel<D extends SheetDetent = SheetDetent> {
+	detent: D;
+	fraction: number;
+}
+
+/**
+ * The detents the sheet moves between: each resolved against the viewport,
+ * sorted smallest first, with detents that resolve to the same fraction
+ * collapsed into the first one given. So a list passed out of order, a height
+ * capped at the viewport next to `fullscreen`, or `{ fraction: 0.5 }` next to
+ * `medium` still gives one ordered set of distinct sizes. The sort is stable.
+ */
+export function normalizeDetents<D extends SheetDetent>(
+	detents: readonly D[],
+	viewportHeight: number
+): DetentLevel<D>[] {
+	const sorted = detents
+		.map((detent) => ({ detent, fraction: resolveDetentFraction(detent, viewportHeight) }))
+		.sort((a, b) => a.fraction - b.fraction);
+	const levels: DetentLevel<D>[] = [];
+	for (const level of sorted) {
+		if (levels.at(-1)?.fraction === level.fraction) continue;
+		levels.push(level);
+	}
+	return levels;
+}
+
+/**
+ * The index in `levels` of a detent: the level it is, by value, else the level
+ * it collapsed into (same fraction), else the smallest.
+ */
+export function levelIndexOf(
+	levels: readonly DetentLevel[],
+	detent: SheetDetent,
+	viewportHeight: number
+): number {
+	const key = detentKey(detent);
+	const exact = levels.findIndex((level) => detentKey(level.detent) === key);
+	if (exact !== -1) return exact;
+	const fraction = resolveDetentFraction(detent, viewportHeight);
+	return Math.max(0, levels.findIndex((level) => level.fraction === fraction));
 }

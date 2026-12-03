@@ -187,9 +187,11 @@ when there is none).
 ```
 
 - `detents` takes the named sizes (`small`, `medium`, `large`,
-  `fullscreen`) and custom ones, smallest first: `{ fraction: 0.3 }` is a share
-  of the viewport height and `{ height: 320 }` a height in CSS pixels, capped
-  at the viewport. `initialDetent` matches a custom one by value, and
+  `fullscreen`) and custom ones: `{ fraction: 0.3 }` is a share of the
+  viewport height and `{ height: 320 }` a height in CSS pixels, capped at the
+  viewport. The sheet sorts them smallest first and counts detents that come
+  to the same size once (the first one given), worked out again when the
+  viewport resizes. `initialDetent` matches a custom one by value, and
   `onDetentChange` gets the detent you passed.
 
 ```svelte
