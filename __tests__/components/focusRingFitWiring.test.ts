@@ -8,6 +8,7 @@ import ButtonWrapper from '../wrappers/ButtonWrapper.svelte';
 import IconButtonWrapper from '../wrappers/IconButtonWrapper.svelte';
 import MenuWrapper from '../wrappers/MenuWrapper.svelte';
 import NavigationLinkWrapper from '../wrappers/NavigationLinkWrapper.svelte';
+import SliderWrapper from '../wrappers/SliderWrapper.svelte';
 import TabViewWrapper from '../wrappers/TabViewWrapper.svelte';
 import ToggleWrapper from '../wrappers/ToggleWrapper.svelte';
 import * as lib from '../../src/lib';
@@ -25,6 +26,7 @@ describe.each<[string, AnyWrapper, Record<string, unknown>, string, string]>([
 	['IconButton', IconButtonWrapper as unknown as AnyWrapper, {}, '.icon-button', '.icon-button'],
 	['Menu trigger', MenuWrapper as unknown as AnyWrapper, {}, '.glass-menu-trigger', '.glass-menu-trigger'],
 	['NavigationLink', NavigationLinkWrapper as unknown as AnyWrapper, {}, '.navigation-link', '.navigation-link'],
+	['Slider', SliderWrapper as unknown as AnyWrapper, {}, '.slider-input', '.slider-knob'],
 	['TabView item', TabViewWrapper as unknown as AnyWrapper, {}, '.tab-item', '.tab-item'],
 	['Toggle', ToggleWrapper as unknown as AnyWrapper, {}, '.toggle-input', '.toggle-track']
 ])('%s', (_name, component, props, focused, drawn) => {
