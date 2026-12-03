@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- Added `standards.md` and `Documentation/Architecture/`, which set out what
+  belongs in the library, the API, accessibility and testing bar, the release
+  flow, and the dependency rings of `src/lib`.
+- An architecture test now fails on any import from an inner ring into an outer
+  one, on a file or import that sits in no ring, and on an empty scan. The
+  package contents and behaviour are unchanged.
+
 ## 1.9.1
 
 ### Fixed

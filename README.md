@@ -574,7 +574,12 @@ npm run package        # svelte-package build
 npm test               # vitest once
 npm run test:watch     # vitest watch
 npm run test:coverage  # with v8 coverage
+npm run test:mutation  # Stryker mutation tests
 ```
+
+The engineering rules are in `standards.md`. How the library is built, and
+the dependency rings its architecture test enforces, are in
+`Documentation/Architecture/`.
 
 ## License
 
