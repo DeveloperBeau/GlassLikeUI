@@ -1,10 +1,10 @@
 name: CI
 
 # The publish workflow only runs tests on a version tag, which is far too late
-# to learn that main is broken.
+# to learn that release is broken.
 on:
   push:
-    branches: [main]
+    branches: [release]
   pull_request:
 
 jobs:
