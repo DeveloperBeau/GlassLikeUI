@@ -1,5 +1,33 @@
 # Changelog
 
+## 1.9.1
+
+### Fixed
+
+- A full width `Button` with an `href` now fits its container. The link was
+  its horizontal padding wider than the container (408px in a 360px one at
+  `size="md"`), because an `<a>` sizes its width without its padding where a
+  `<button>` does not. `Button` is now `box-sizing: border-box` either way. A
+  flush full width link in a clipping container also gets its whole focus ring
+  back: its right side had been cut off with the overflow.
+- The leading `Sheet` close button now sits 4px in from the header padding,
+  the mirror of the trailing one. It was flush with the padding, so the two
+  placements were not mirror images. The trailing button has not moved.
+- The `Sheet` title, and the close button glyph when
+  `--color-text-secondary` is unset, no longer render in the page's text colour
+  (black by default) on a dark sheet when the page sets no `--color-text`. They
+  fall back to the new `--glass-text-color-default`, `#f5f5f7` in the dark theme
+  and `#1d1d1f` in the light one: 16.6:1 and 14.1:1 on the sheet.
+
+### Changed
+
+- **Visible change:** the leading `Sheet` close button moved 4px toward the
+  title (see Fixed).
+- **Visible change:** with no `--color-text` on the page, the `Sheet` title and
+  close button follow the theme instead of the page's inherited text colour.
+- `Sheet` keeps its close, key and initial detent decisions in an internal
+  TypeScript module, so mutation testing covers them. Behaviour is unchanged.
+
 ## 1.9.0
 
 ### Added

@@ -229,6 +229,23 @@ describe('Button Component', () => {
 			expect(button).toHaveClass('full-width');
 		});
 
+		// A full width part is 100% wide with padding inside. A <button> is
+		// border-box in the browser's own styles but an <a> is not, so without
+		// this a full width link was its padding wider than its container.
+		it.each([
+			['button', undefined],
+			['link', '#x']
+		])('sizes a full width %s with its padding inside its width', (_kind, href) => {
+			const { container } = render(ButtonWrapper, {
+				props: { text: 'Button', fullWidth: true, ...(href ? { href } : {}) }
+			});
+
+			const part = container.querySelector<HTMLElement>('.button')!;
+			expect(part.tagName).toBe(href ? 'A' : 'BUTTON');
+			expect(getComputedStyle(part).boxSizing).toBe('border-box');
+			expect(getComputedStyle(part).width).toBe('100%');
+		});
+
 		it('should disable the button when disabled is true', () => {
 			render(ButtonWrapper, {
 				props: { text: 'Button', disabled: true }

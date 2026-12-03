@@ -65,6 +65,11 @@
 	--sheet-focus-ring-inner: #ffffff;
 	--sheet-focus-ring-outer: #3b8eea;
 
+	/* Text where the page sets no --color-text, such as the Sheet title. The
+	   library leaves --color-text to the page; this is the colour used until
+	   then. */
+	--glass-text-color-default: #f5f5f7;
+
 	/* ========================================
 	   Accent system
 	   ======================================== */
@@ -196,6 +201,8 @@
 
 	--sheet-focus-ring-inner: #000000;
 	--sheet-focus-ring-outer: #0071e3;
+
+	--glass-text-color-default: #1d1d1f;
 }
 
 /* ========================================

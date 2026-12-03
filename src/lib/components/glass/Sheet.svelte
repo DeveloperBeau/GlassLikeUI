@@ -13,6 +13,13 @@
 	import { startSheetExit, type SheetExit } from '../../actions/sheetExit';
 	import { inertSiblings } from '../../actions/inertSiblings';
 	import { trapTab } from '../../actions/focusTrap';
+	import {
+		canCloseSheet,
+		closeButtonLeads,
+		initialDetentIndex,
+		isAtScrollTop,
+		sheetKeyAction
+	} from '../../actions/sheetLogic';
 
 	/** The parts of the sheet a drag starts from on the press: the handle and the header. */
 	const DRAG_REGIONS = '.sheet-handle-container, .sheet-header';
@@ -68,10 +75,10 @@
 	const uid = $props.id();
 	const titleId = `${uid}-title`;
 
-	const closeLeads = $derived(closePlacement !== 'trailing');
+	const closeLeads = $derived(closeButtonLeads(closePlacement));
 
 	const fractions = $derived(detentFractions(detents));
-	const initialIndex = $derived(Math.max(0, detents.indexOf(initialDetent)));
+	const initialIndex = $derived(initialDetentIndex(detents, initialDetent));
 
 	let currentIndex = $derived(initialIndex);
 	let sheetEl = $state<HTMLElement | undefined>();
@@ -120,7 +127,7 @@
 	function close() {
 		// A closed or already closing sheet ignores repeat requests, so onClose
 		// fires exactly once per close.
-		if (!isOpen || exit) return;
+		if (!canCloseSheet(isOpen, exit !== null)) return;
 		beginExit();
 		isOpen = false;
 		onClose?.();
@@ -128,11 +135,11 @@
 
 	function handleKeydown(e: KeyboardEvent) {
 		// The window listener is always attached, so a closed sheet would
-		// otherwise fire onClose on every Escape.
-		if (!isOpen) return;
-		if (e.key === 'Escape') {
+		// otherwise fire onClose on every Escape: sheetKeyAction ignores keys then.
+		const action = sheetKeyAction(e.key, isOpen);
+		if (action === 'close') {
 			close();
-		} else if (e.key === 'Tab' && sheetEl) {
+		} else if (action === 'trap' && sheetEl) {
 			trapTab(e, sheetEl);
 		}
 	}
@@ -168,7 +175,7 @@
 
 	function trackScrollTop(node: HTMLElement) {
 		// Content is mounted afresh on every open, so start from its real offset.
-		const sync = () => (contentAtTop = node.scrollTop <= 0);
+		const sync = () => (contentAtTop = isAtScrollTop(node.scrollTop));
 		sync();
 		node.addEventListener('scroll', sync, { passive: true });
 		return () => node.removeEventListener('scroll', sync);
@@ -384,6 +391,10 @@
 		grid-template-columns: 36px minmax(0, 1fr) 36px;
 		align-items: center;
 		gap: var(--spacing-sm);
+		/* The library does not set --color-text, so fall back to the theme's own
+		   text colour: unset, the header took the page's, black by default, onto
+		   a dark sheet. The close button glyph follows it through currentColor. */
+		color: var(--color-text, var(--glass-text-color-default, #f5f5f7));
 	}
 
 	/* Grid lines are logical: column 1 is the inline start, so a leading close
@@ -401,6 +412,17 @@
 	.sheet-header[data-close-placement='leading'] .sheet-spacer,
 	.sheet-header[data-close-placement='trailing'] .sheet-close-btn {
 		grid-column: 3;
+	}
+
+	/* The button is narrower than its column. Each placement pushes it to the
+	   column's side nearest the title, so the two sit the same distance in from
+	   the header's padding and are exact mirrors. */
+	.sheet-header[data-close-placement='leading'] .sheet-close-btn {
+		justify-self: end;
+	}
+
+	.sheet-header[data-close-placement='trailing'] .sheet-close-btn {
+		justify-self: start;
 	}
 
 	.sheet-close-btn {
@@ -435,7 +457,7 @@
 	.sheet-title {
 		font-size: 17px;
 		font-weight: 600;
-		color: var(--color-text);
+		color: var(--color-text, var(--glass-text-color-default, #f5f5f7));
 		text-align: center;
 		font-family: var(--font-system);
 		margin: 0;
