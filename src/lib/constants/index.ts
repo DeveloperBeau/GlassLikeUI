@@ -3,3 +3,4 @@ export * from './colors';
 export * from './variants';
 export * from './shapes';
 export * from './label';
+export * from './alertAction';

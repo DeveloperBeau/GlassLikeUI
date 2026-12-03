@@ -1,0 +1,341 @@
+<script lang="ts">
+	import { untrack } from 'svelte';
+	import type { AlertAction } from '../../constants/alertAction';
+	import {
+		actionSheetDismissal,
+		actionSheetGroups,
+		initialFocusIndex,
+		warnAlertActions
+	} from '../../actions/alertLogic';
+	import { openModalDialog } from '../../actions/modalDialog';
+	import { isCompactWidth, placeAnchored, playGrow } from '../../actions/anchorPlacement';
+	import { prefersReducedMotion } from '../../actions/reducedMotion';
+
+	interface Props {
+		/** Whether the action sheet is on screen. Choosing an action, Escape or a tap outside sets it back to false. */
+		isOpen?: boolean;
+		/** Optional heading. It names the dialog when given. */
+		title?: string;
+		/** Optional text under the title, which also describes the dialog. */
+		message?: string;
+		/** The choices. A `cancel` action is drawn apart, and runs on Escape or a tap outside. */
+		actions: readonly AlertAction[];
+		/**
+		 * The control that opened the sheet. On a regular width the sheet grows out
+		 * of it, as iOS 26 does. Without one, or on a compact width, the sheet rises
+		 * from the bottom edge.
+		 */
+		anchor?: HTMLElement | null;
+		/** The dialog's accessible name when there is no title. */
+		label?: string;
+		/** Runs after the sheet closes, whatever closed it. */
+		onClose?: () => void;
+		class?: string;
+	}
+
+	let {
+		isOpen = $bindable(false),
+		title,
+		message,
+		actions,
+		anchor = null,
+		label = 'Actions',
+		onClose,
+		class: className = ''
+	}: Props = $props();
+
+	const uid = $props.id();
+	const titleId = `${uid}-title`;
+	const messageId = `${uid}-message`;
+
+	const groups = $derived(actionSheetGroups(actions));
+
+	let viewportWidth = $state(typeof window === 'undefined' ? 0 : window.innerWidth);
+	const anchored = $derived(anchor !== null && !isCompactWidth(viewportWidth));
+
+	let dialogEl = $state<HTMLElement | undefined>();
+	const buttonEls: (HTMLButtonElement | undefined)[] = $state([]);
+
+	$effect(() => warnAlertActions('ActionSheet', actions));
+
+	function close() {
+		if (!isOpen) return;
+		isOpen = false;
+		onClose?.();
+	}
+
+	function choose(index: number) {
+		const action = actions[index];
+		if (!action || action.disabled || !isOpen) return;
+		isOpen = false;
+		action.onclick?.();
+		onClose?.();
+	}
+
+	/** Escape and a tap outside: see actionSheetDismissal. */
+	function cancel() {
+		const outcome = actionSheetDismissal(actions);
+		if (outcome === 'close') close();
+		else if (outcome !== null) choose(outcome);
+	}
+
+	function handleBackdropClick(event: MouseEvent) {
+		if (event.target === event.currentTarget) cancel();
+	}
+
+	/**
+	 * Places an anchored sheet next to its anchor. The style is written straight
+	 * to the element, not through state, so the grow that follows reads the
+	 * final box.
+	 */
+	function measure() {
+		if (!dialogEl) return;
+		if (!anchor || !anchored) {
+			dialogEl.style.removeProperty('top');
+			dialogEl.style.removeProperty('left');
+			return;
+		}
+		const rtl = getComputedStyle(anchor).direction === 'rtl';
+		const p = placeAnchored(
+			anchor.getBoundingClientRect(),
+			{ width: dialogEl.offsetWidth, height: dialogEl.offsetHeight },
+			{ width: window.innerWidth, height: window.innerHeight },
+			'center',
+			rtl
+		);
+		dialogEl.style.top = `${p.top}px`;
+		dialogEl.style.left = `${p.left}px`;
+	}
+
+	$effect(() => {
+		const dialog = dialogEl;
+		if (!dialog) return;
+		return untrack(() => {
+			measure();
+			if (anchored && anchor) playGrow(dialog, anchor, prefersReducedMotion());
+			return openModalDialog(dialog, {
+				initialFocus: () => {
+					const index = initialFocusIndex(actions);
+					return index === null ? null : (buttonEls[index] ?? null);
+				},
+				onEscape: cancel
+			});
+		});
+	});
+</script>
+
+<svelte:window onresize={() => ((viewportWidth = window.innerWidth), measure())} />
+
+{#snippet actionButton(index: number)}
+	{@const action = actions[index]!}
+	<button
+		bind:this={buttonEls[index]}
+		type="button"
+		class="glass-action-sheet-button"
+		class:destructive={action.role === 'destructive'}
+		class:cancel={action.role === 'cancel'}
+		class:preferred={action.preferred}
+		disabled={action.disabled}
+		onclick={() => choose(index)}
+	>
+		{action.label}
+	</button>
+{/snippet}
+
+{#if isOpen}
+	<div
+		class="glass-action-sheet-backdrop"
+		class:anchored
+		role="presentation"
+		onclick={handleBackdropClick}
+	>
+		<div
+			bind:this={dialogEl}
+			class="glass-action-sheet {className}"
+			class:anchored
+			data-placement={anchored ? 'anchored' : 'bottom'}
+			role="alertdialog"
+			aria-modal="true"
+			aria-labelledby={title ? titleId : undefined}
+			aria-label={title ? undefined : label}
+			aria-describedby={message ? messageId : undefined}
+			tabindex="-1"
+		>
+			<div class="glass-action-sheet-group">
+				{#if title || message}
+					<div class="glass-action-sheet-header">
+						{#if title}
+							<h2 class="glass-action-sheet-title" id={titleId}>{title}</h2>
+						{/if}
+						{#if message}
+							<p class="glass-action-sheet-message" id={messageId}>{message}</p>
+						{/if}
+					</div>
+				{/if}
+				{#each groups.main as index (index)}
+					{@render actionButton(index)}
+				{/each}
+			</div>
+			<!-- Anchored, the sheet drops its Cancel button as iOS does: a tap
+			     outside or Escape cancels instead. -->
+			{#if groups.cancel !== null && !anchored}
+				<div class="glass-action-sheet-group cancel-group">
+					{@render actionButton(groups.cancel)}
+				</div>
+			{/if}
+		</div>
+	</div>
+{/if}
+
+<style>
+	.glass-action-sheet-backdrop {
+		position: fixed;
+		inset: 0;
+		z-index: 1100;
+		display: flex;
+		align-items: flex-end;
+		justify-content: center;
+		padding: 8px 8px max(8px, env(safe-area-inset-bottom));
+		box-sizing: border-box;
+		background: rgba(0, 0, 0, 0.4);
+		animation: glass-action-sheet-fade var(--glass-action-sheet-duration, 0.3s) ease-out;
+	}
+
+	/* Anchored, the page stays visible: iOS does not dim behind a popover. */
+	.glass-action-sheet-backdrop.anchored {
+		background: transparent;
+	}
+
+	.glass-action-sheet {
+		box-sizing: border-box;
+		width: min(400px, 100%);
+		max-height: calc(100vh - 16px);
+		overflow-y: auto;
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+		color: var(--color-text, var(--glass-text-color-default, #f5f5f7));
+		font-family: var(--font-system);
+		outline: none;
+		animation: glass-action-sheet-rise var(--glass-action-sheet-duration, 0.3s) cubic-bezier(0.32, 0.72, 0, 1);
+	}
+
+	.glass-action-sheet.anchored {
+		position: fixed;
+		width: 280px;
+		/* playGrow animates the grow from the anchor. */
+		animation: none;
+	}
+
+	.glass-action-sheet-group {
+		display: flex;
+		flex-direction: column;
+		overflow: hidden;
+		background: var(--glass-sheet-bg);
+		backdrop-filter: blur(var(--glass-blur-nav)) saturate(var(--glass-saturation));
+		-webkit-backdrop-filter: blur(var(--glass-blur-nav)) saturate(var(--glass-saturation));
+		border: var(--glass-border-width) solid var(--glass-border);
+		border-radius: var(--glass-action-sheet-radius, 28px);
+		box-shadow:
+			0 16px 48px -12px var(--glass-shadow),
+			inset 0 1px 0 0 var(--glass-highlight);
+	}
+
+	.glass-action-sheet-header {
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
+		padding: 16px 20px 12px;
+		text-align: center;
+	}
+
+	.glass-action-sheet-title {
+		margin: 0;
+		font-size: 13px;
+		font-weight: 600;
+		line-height: 1.35;
+	}
+
+	.glass-action-sheet-message {
+		margin: 0;
+		font-size: 13px;
+		line-height: 1.35;
+	}
+
+	.glass-action-sheet-button {
+		min-height: 52px;
+		padding: 12px 20px;
+		font: inherit;
+		font-size: 17px;
+		color: inherit;
+		background: none;
+		border: none;
+		border-top: var(--glass-border-width) solid var(--glass-divider);
+		cursor: pointer;
+		transition: background var(--transition-fast);
+		--_danger-text: var(--color-danger-text, color-mix(in srgb, var(--color-danger) var(--glass-danger-text-strength, 30%), var(--glass-text-toward, white)));
+	}
+
+	.glass-action-sheet-group > .glass-action-sheet-button:first-child {
+		border-top: none;
+	}
+
+	.glass-action-sheet-button:hover:not(:disabled) {
+		background: var(--glass-hover-bg);
+	}
+
+	.glass-action-sheet-button:active:not(:disabled) {
+		background: var(--glass-active-bg);
+	}
+
+	.glass-action-sheet-button.destructive {
+		color: var(--_danger-text);
+	}
+
+	.glass-action-sheet-button.cancel,
+	.glass-action-sheet-button.preferred {
+		font-weight: 600;
+	}
+
+	.glass-action-sheet-button:disabled {
+		cursor: default;
+		opacity: 0.45;
+	}
+
+	/* Shared focus ring, drawn inside because the group clips. :where keeps it at
+	   zero specificity, so a page's own focus rules win. */
+	:where(.glass-action-sheet-button:focus-visible) {
+		outline: var(--glass-focus-ring-width, 2px) solid var(--glass-focus-ring-color, var(--glass-focus-ring-color-default, #9ecbff));
+		outline-offset: calc(-1 * var(--glass-focus-ring-width, 2px));
+		box-shadow: inset 0 0 0 calc(2 * var(--glass-focus-ring-width, 2px)) var(--glass-focus-ring-halo-color, var(--glass-focus-ring-halo-color-default, #000000));
+	}
+
+	@keyframes glass-action-sheet-rise {
+		from {
+			transform: translateY(100%);
+		}
+		to {
+			transform: translateY(0);
+		}
+	}
+
+	@keyframes glass-action-sheet-fade {
+		from {
+			opacity: 0;
+		}
+		to {
+			opacity: 1;
+		}
+	}
+
+	/* Reduced motion: the sheet fades in where it ends up, with no slide. */
+	@media (prefers-reduced-motion: reduce) {
+		.glass-action-sheet:not(.anchored) {
+			animation-name: glass-action-sheet-fade;
+		}
+	}
+
+	:global([data-reduced-motion='true']) .glass-action-sheet:not(.anchored) {
+		animation-name: glass-action-sheet-fade;
+	}
+</style>

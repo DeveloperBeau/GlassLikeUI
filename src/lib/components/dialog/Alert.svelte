@@ -1,0 +1,318 @@
+<script lang="ts">
+	import { untrack } from 'svelte';
+	import type { AlertAction } from '../../constants/alertAction';
+	import {
+		DEFAULT_ALERT_ACTIONS,
+		alertLayout,
+		escapeActionIndex,
+		initialFocusIndex,
+		submitActionIndex,
+		warnAlertActions
+	} from '../../actions/alertLogic';
+	import { openModalDialog } from '../../actions/modalDialog';
+
+	/** The optional text field of an alert, as in SwiftUI's alert with a TextField action. */
+	interface AlertTextField {
+		/** The field's accessible name. */
+		label: string;
+		placeholder?: string;
+		type?: 'text' | 'password' | 'email' | 'url' | 'tel' | 'search';
+	}
+
+	interface Props {
+		/** Whether the alert is on screen. Choosing any action sets it back to false. */
+		isOpen?: boolean;
+		/** The alert's title, which also names the dialog. */
+		title: string;
+		/** Text under the title, which also describes the dialog. */
+		message?: string;
+		/** The buttons. With none, the alert shows a single OK button. */
+		actions?: readonly AlertAction[];
+		/** Adds a text field above the buttons. Its text is bound through `value`. */
+		textField?: AlertTextField;
+		/** The text in the text field. */
+		value?: string;
+		/** Runs after an action closes the alert. */
+		onClose?: () => void;
+		class?: string;
+	}
+
+	let {
+		isOpen = $bindable(false),
+		title,
+		message,
+		actions = DEFAULT_ALERT_ACTIONS,
+		textField,
+		value = $bindable(''),
+		onClose,
+		class: className = ''
+	}: Props = $props();
+
+	const uid = $props.id();
+	const titleId = `${uid}-title`;
+	const messageId = `${uid}-message`;
+
+	const shown = $derived(actions.length > 0 ? actions : DEFAULT_ALERT_ACTIONS);
+	const layout = $derived(alertLayout(shown));
+
+	let dialogEl = $state<HTMLElement | undefined>();
+	let fieldEl = $state<HTMLInputElement | undefined>();
+	const buttonEls: (HTMLButtonElement | undefined)[] = $state([]);
+
+	$effect(() => warnAlertActions('Alert', actions));
+
+	function choose(index: number) {
+		const action = shown[index];
+		if (!action || action.disabled || !isOpen) return;
+		isOpen = false;
+		action.onclick?.();
+		onClose?.();
+	}
+
+	function handleFieldKeydown(event: KeyboardEvent) {
+		if (event.key !== 'Enter' || event.isComposing) return;
+		const index = submitActionIndex(shown);
+		if (index === null) return;
+		event.preventDefault();
+		choose(index);
+	}
+
+	$effect(() => {
+		const dialog = dialogEl;
+		if (!dialog) return;
+		return untrack(() =>
+			openModalDialog(dialog, {
+				initialFocus: () => {
+					if (fieldEl) return fieldEl;
+					const index = initialFocusIndex(shown);
+					return index === null ? null : (buttonEls[index] ?? null);
+				},
+				onEscape: () => {
+					const index = escapeActionIndex(shown);
+					if (index !== null) choose(index);
+				}
+			})
+		);
+	});
+</script>
+
+{#if isOpen}
+	<div class="glass-alert-backdrop" role="presentation">
+		<div
+			bind:this={dialogEl}
+			class="glass-alert {className}"
+			role="alertdialog"
+			aria-modal="true"
+			aria-labelledby={titleId}
+			aria-describedby={message ? messageId : undefined}
+			tabindex="-1"
+		>
+			<div class="glass-alert-text">
+				<h2 class="glass-alert-title" id={titleId}>{title}</h2>
+				{#if message}
+					<p class="glass-alert-message" id={messageId}>{message}</p>
+				{/if}
+			</div>
+			{#if textField}
+				<input
+					bind:this={fieldEl}
+					bind:value
+					class="glass-alert-field"
+					type={textField.type ?? 'text'}
+					aria-label={textField.label}
+					placeholder={textField.placeholder}
+					onkeydown={handleFieldKeydown}
+				/>
+			{/if}
+			<div class="glass-alert-actions" data-axis={layout.axis}>
+				{#each layout.order as index (index)}
+					{@const action = shown[index]!}
+					<button
+						bind:this={buttonEls[index]}
+						type="button"
+						class="glass-alert-button"
+						class:destructive={action.role === 'destructive'}
+						class:cancel={action.role === 'cancel'}
+						class:preferred={action.preferred}
+						disabled={action.disabled}
+						onclick={() => choose(index)}
+					>
+						{action.label}
+					</button>
+				{/each}
+			</div>
+		</div>
+	</div>
+{/if}
+
+<style>
+	.glass-alert-backdrop {
+		position: fixed;
+		inset: 0;
+		z-index: 1100;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		padding: var(--spacing-md, 16px);
+		background: rgba(0, 0, 0, 0.4);
+		animation: glass-alert-fade var(--glass-alert-duration, 0.25s) ease-out;
+	}
+
+	.glass-alert {
+		box-sizing: border-box;
+		width: min(300px, 100%);
+		max-height: calc(100vh - 32px);
+		overflow-y: auto;
+		display: flex;
+		flex-direction: column;
+		gap: 16px;
+		padding: 22px 18px 18px;
+		background: var(--glass-sheet-bg);
+		backdrop-filter: blur(var(--glass-blur-nav)) saturate(var(--glass-saturation));
+		-webkit-backdrop-filter: blur(var(--glass-blur-nav)) saturate(var(--glass-saturation));
+		border: var(--glass-border-width) solid var(--glass-border);
+		border-radius: var(--glass-alert-radius, 34px);
+		box-shadow:
+			0 24px 60px -12px var(--glass-shadow),
+			inset 0 1px 0 0 var(--glass-highlight);
+		color: var(--color-text, var(--glass-text-color-default, #f5f5f7));
+		font-family: var(--font-system);
+		text-align: center;
+		outline: none;
+		animation: glass-alert-pop var(--glass-alert-duration, 0.25s) cubic-bezier(0.32, 0.72, 0, 1);
+	}
+
+	.glass-alert-text {
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
+	}
+
+	.glass-alert-title {
+		margin: 0;
+		font-size: 17px;
+		font-weight: 600;
+		line-height: 1.3;
+	}
+
+	.glass-alert-message {
+		margin: 0;
+		font-size: 14px;
+		line-height: 1.4;
+	}
+
+	.glass-alert-field {
+		box-sizing: border-box;
+		width: 100%;
+		padding: 10px 14px;
+		font: inherit;
+		font-size: 15px;
+		color: inherit;
+		background: color-mix(in srgb, currentColor 10%, transparent);
+		border: var(--glass-border-width) solid var(--glass-border);
+		border-radius: var(--glass-radius-sm);
+	}
+
+	.glass-alert-field::placeholder {
+		color: inherit;
+		opacity: 0.7;
+	}
+
+	.glass-alert-actions {
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+	}
+
+	.glass-alert-actions[data-axis='horizontal'] {
+		flex-direction: row;
+	}
+
+	.glass-alert-button {
+		flex: 1 1 0;
+		min-width: 0;
+		min-height: 44px;
+		padding: 10px 16px;
+		font: inherit;
+		font-size: 17px;
+		font-weight: 500;
+		color: inherit;
+		background: color-mix(in srgb, currentColor 12%, transparent);
+		border: none;
+		border-radius: var(--glass-radius-full);
+		cursor: pointer;
+		transition: background var(--transition-fast), transform var(--transition-fast);
+		--_danger-text: var(--color-danger-text, color-mix(in srgb, var(--color-danger) var(--glass-danger-text-strength, 30%), var(--glass-text-toward, white)));
+	}
+
+	.glass-alert-button:hover:not(:disabled) {
+		background: color-mix(in srgb, currentColor 18%, transparent);
+	}
+
+	.glass-alert-button:active:not(:disabled) {
+		transform: scale(0.97);
+	}
+
+	.glass-alert-button.destructive {
+		color: var(--_danger-text);
+	}
+
+	/* The default action is filled with the accent, white text on it. */
+	.glass-alert-button.preferred {
+		font-weight: 600;
+		color: #ffffff;
+		background: var(--color-accent);
+	}
+
+	.glass-alert-button.preferred:hover:not(:disabled) {
+		background: var(--color-accent-hover);
+	}
+
+	.glass-alert-button.preferred.destructive {
+		background: var(--color-danger-active);
+	}
+
+	.glass-alert-button:disabled {
+		cursor: default;
+		opacity: 0.45;
+	}
+
+	/* Shared focus ring. :where keeps it at zero specificity, so a page's own
+	   focus rules win. */
+	:where(.glass-alert-button:focus-visible, .glass-alert-field:focus-visible) {
+		outline: var(--glass-focus-ring-width, 2px) solid var(--glass-focus-ring-color, var(--glass-focus-ring-color-default, #9ecbff));
+		outline-offset: var(--glass-focus-ring-offset, 2px);
+		box-shadow: 0 0 0 var(--glass-focus-ring-offset, 2px) var(--glass-focus-ring-halo-color, var(--glass-focus-ring-halo-color-default, #000000));
+	}
+
+	@keyframes glass-alert-pop {
+		from {
+			opacity: 0;
+			transform: scale(1.12);
+		}
+		to {
+			opacity: 1;
+			transform: scale(1);
+		}
+	}
+
+	@keyframes glass-alert-fade {
+		from {
+			opacity: 0;
+		}
+		to {
+			opacity: 1;
+		}
+	}
+
+	/* Reduced motion: the alert fades in, with no change of size. */
+	@media (prefers-reduced-motion: reduce) {
+		.glass-alert {
+			animation-name: glass-alert-fade;
+		}
+	}
+
+	:global([data-reduced-motion='true']) .glass-alert {
+		animation-name: glass-alert-fade;
+	}
+</style>

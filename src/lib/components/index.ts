@@ -26,3 +26,6 @@ export * from './media';
 
 // Menu
 export * from './menu';
+
+// Dialog
+export * from './dialog';
