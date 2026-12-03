@@ -30,6 +30,8 @@ const PARTS: [string, string, string, string | undefined][] = [
 	['Button', buttonSource, ':where(.button:focus-visible)', OUTSET],
 	['IconButton', iconButtonSource, ':where(.icon-button:focus-visible)', OUTSET],
 	['TabView item', tabViewSource, ':where(.tab-item:focus-visible)', OUTSET],
+	// The panel scrolls, so its ring is drawn inside it, like a row's.
+	['TabView panel', tabViewSource, ':where(.tab-content:focus-visible)', INSET],
 	['Toggle', toggleSource, ':where(.toggle-input:focus-visible ~ .toggle-track)', OUTSET],
 	['ListRow', listRowSource, ':where(.list-row:focus-visible)', undefined],
 	['Menu trigger', menuSource, ':where(.glass-menu-trigger:focus-visible)', OUTSET],
@@ -51,7 +53,11 @@ describe.each(PARTS)('%s focus ring', (_name, source, selector, offset) => {
 	});
 
 	it('has no other rule that hides or repaints the outline', () => {
-		const others = rules.filter((r) => r !== ring && 'outline' in r.declarations);
+		// Rules for this part only: one component can hold several parts' rings.
+		const part = /\.[\w-]+/.exec(selector)![0];
+		const others = rules.filter(
+			(r) => r !== ring && 'outline' in r.declarations && unscoped(r.selector).includes(part)
+		);
 		expect(others).toEqual([]);
 	});
 });
