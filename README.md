@@ -359,6 +359,16 @@ Under reduced motion, `withGlassTransition` runs the update with no view
 transition and returns `{ supported: false }`, and `GlassMorph` elements do not
 animate even in a view transition you start yourself.
 
+`TabView` follows the WAI-ARIA tabs pattern. The bar is a `tablist` (named by
+the optional `label` prop) of `tab`s carrying `aria-selected`, and the content
+is a `tabpanel` labelled by the selected tab. Only the selected tab is in the
+Tab order. Left and Right select the previous and next tab, wrapping at either
+end and swapping under `dir="rtl"`; Home and End select the first and last.
+
+```svelte
+<TabView {tabs} bind:activeTab label="Sections" />
+```
+
 A `Button` with `href` and `disabled` renders a link with no `href`, marked
 `aria-disabled="true"`. It cannot be focused or followed and does not call
 `onclick`.
