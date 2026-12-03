@@ -192,21 +192,26 @@ describe('Tab stays inside the sheet', () => {
 		return event;
 	};
 	const sheetEl = () => document.querySelector<HTMLElement>('.sheet-container')!;
-	const focusables = () => [...document.querySelectorAll<HTMLElement>('.sheet-container button')];
+	// The grabber is a slider and the first stop, ahead of the close button.
+	const focusables = () => [
+		...document.querySelectorAll<HTMLElement>('.sheet-container button, .sheet-container [role="slider"]')
+	];
 
 	it('sends Tab on the last focusable element to the first', () => {
 		render(SheetButtonsWrapper, { props: { count: 2 } });
-		const [close, , last] = focusables();
+		const all = focusables();
+		const [first, last] = [all[0], all.at(-1)];
 		last!.focus();
 		const event = tab();
 		expect(event.defaultPrevented).toBe(true);
-		expect(document.activeElement).toBe(close);
+		expect(document.activeElement).toBe(first);
 	});
 
 	it('sends Shift+Tab on the first focusable element to the last', () => {
 		render(SheetButtonsWrapper, { props: { count: 2 } });
-		const [close, , last] = focusables();
-		close!.focus();
+		const all = focusables();
+		const [first, last] = [all[0], all.at(-1)];
+		first!.focus();
 		const event = tab(true);
 		expect(event.defaultPrevented).toBe(true);
 		expect(document.activeElement).toBe(last);
@@ -214,7 +219,8 @@ describe('Tab stays inside the sheet', () => {
 
 	it('sends Tab from the container to the first and Shift+Tab to the last', () => {
 		render(SheetButtonsWrapper, { props: { count: 2 } });
-		const [first, , last] = focusables();
+		const all = focusables();
+		const [first, last] = [all[0], all.at(-1)];
 		sheetEl().focus();
 		tab();
 		expect(document.activeElement).toBe(first);
@@ -233,8 +239,9 @@ describe('Tab stays inside the sheet', () => {
 	});
 
 	it('keeps focus on the container when nothing inside can take it', () => {
-		render(SheetWrapper, { props: { isOpen: true } });
-		expect(document.querySelector('.sheet-container button')).toBeNull();
+		// One detent, so the grabber is not a slider either.
+		render(SheetWrapper, { props: { isOpen: true, detents: ['large'] } });
+		expect(document.querySelector('.sheet-container button, .sheet-container [tabindex="0"]')).toBeNull();
 		expect(document.activeElement).toBe(sheetEl());
 		expect(tab().defaultPrevented).toBe(true);
 		expect(document.activeElement).toBe(sheetEl());
@@ -253,7 +260,7 @@ describe('Tab stays inside the sheet', () => {
 
 	it('does not trap Tab once the sheet is closing', async () => {
 		const { rerender } = render(SheetButtonsWrapper, { props: { count: 1 } });
-		const last = focusables()[1]!;
+		const last = focusables().at(-1)!;
 		last.focus();
 		await rerender({ isOpen: false });
 		expect(tab(false, last).defaultPrevented).toBe(false);
@@ -266,7 +273,7 @@ describe('Tab stays inside the sheet', () => {
 
 	it('ignores other keys', () => {
 		render(SheetButtonsWrapper, { props: { count: 1 } });
-		const last = focusables()[1]!;
+		const last = focusables().at(-1)!;
 		last.focus();
 		const event = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
 		last.dispatchEvent(event);
@@ -291,8 +298,8 @@ describe('Tab stays inside the sheet', () => {
 					for (const shift of presses) {
 						const event = tab(shift);
 						if (!event.defaultPrevented) {
-							// The browser's own step: next button in document order, page buttons included.
-							const order = [...document.querySelectorAll<HTMLElement>('button')];
+							// The browser's own step: next tab stop in document order, page buttons included.
+							const order = [...document.querySelectorAll<HTMLElement>('button, [role="slider"]')];
 							const at = order.indexOf(document.activeElement as HTMLElement);
 							order[at + (shift ? -1 : 1)]?.focus();
 						}

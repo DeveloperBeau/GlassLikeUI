@@ -204,3 +204,74 @@ export type SheetDetentName = keyof typeof DEFAULT_DETENT_FRACTIONS;
 export function detentFractions(names: readonly SheetDetentName[]): number[] {
 	return names.map((n) => DEFAULT_DETENT_FRACTIONS[n]);
 }
+
+/** A custom detent: a share of the viewport height, mirroring SwiftUI's `.fraction`. */
+export interface SheetFractionDetent {
+	/** The visible share of the viewport height, from 0 to 1. */
+	fraction: number;
+}
+
+/** A custom detent: a fixed visible height in CSS pixels, mirroring SwiftUI's `.height`. */
+export interface SheetHeightDetent {
+	/** The visible height in CSS pixels. Capped at the viewport height. */
+	height: number;
+}
+
+/** A sheet detent: one of the named sizes, a fraction of the viewport, or a height. */
+export type SheetDetent = SheetDetentName | SheetFractionDetent | SheetHeightDetent;
+
+/** Clamp a fraction into 0..1, treating anything that is not a finite number as 0. */
+function clampFraction(fraction: number): number {
+	return Number.isFinite(fraction) ? Math.min(1, Math.max(0, fraction)) : 0;
+}
+
+/**
+ * The visible share of the viewport for a detent. A height detent is divided by
+ * `viewportHeight`, and is 0 while that is unknown (no window yet).
+ */
+export function resolveDetentFraction(detent: SheetDetent, viewportHeight: number): number {
+	if (typeof detent === 'string') return DEFAULT_DETENT_FRACTIONS[detent] ?? 0;
+	if ('fraction' in detent) return clampFraction(detent.fraction);
+	return viewportHeight > 0 ? clampFraction(detent.height / viewportHeight) : 0;
+}
+
+/** resolveDetentFraction over a list, in the order given. */
+export function resolveDetentFractions(
+	detents: readonly SheetDetent[],
+	viewportHeight: number
+): number[] {
+	return detents.map((d) => resolveDetentFraction(d, viewportHeight));
+}
+
+/**
+ * A string that identifies a detent by value, so a fresh `{ fraction: 0.3 }`
+ * literal matches the one in the list.
+ */
+export function detentKey(detent: SheetDetent): string {
+	if (typeof detent === 'string') return detent;
+	if ('fraction' in detent) return `fraction:${detent.fraction}`;
+	return `height:${detent.height}`;
+}
+
+/** Spoken names of the named detents. */
+const DETENT_LABELS: Record<SheetDetentName, string> = {
+	small: 'Small',
+	medium: 'Medium',
+	large: 'Large',
+	fullscreen: 'Full screen'
+};
+
+/** How a detent is read out: its name, a percentage of the screen, or a height in pixels. */
+export function detentLabel(detent: SheetDetent): string {
+	if (typeof detent === 'string') return DETENT_LABELS[detent] ?? detent;
+	if ('fraction' in detent) return `${Math.round(clampFraction(detent.fraction) * 100)}%`;
+	return `${Math.round(detent.height)} pixels`;
+}
+
+/**
+ * Whether a sheet at this fraction counts as full height: at or above the large
+ * detent. An inset sheet meets the screen edges there, as on iOS 26.
+ */
+export function isFullHeightFraction(fraction: number): boolean {
+	return fraction >= DEFAULT_DETENT_FRACTIONS.large;
+}

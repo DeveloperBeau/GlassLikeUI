@@ -76,4 +76,10 @@ export {
 	shouldDismiss,
 	sheetYForFraction
 } from './dragSnapMath';
-export type { PointerSample, SheetDetentName } from './dragSnapMath';
+export type {
+	PointerSample,
+	SheetDetent,
+	SheetDetentName,
+	SheetFractionDetent,
+	SheetHeightDetent
+} from './dragSnapMath';

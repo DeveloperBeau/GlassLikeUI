@@ -1,43 +1,22 @@
-<script lang="ts">
+<script lang="ts" module>
 	import type { Snippet } from 'svelte';
-	import { fromAction } from 'svelte/attachments';
-	import { getIconPath } from '../../icons';
-	import { dragSurface } from '../../actions/dragSurface';
-	import {
-		detentFractions,
-		isDragStartAllowed,
-		sheetYForFraction,
-		detentAt,
-		type SheetDetentName
-	} from '../../actions/dragSnapMath';
-	import { startSheetExit, type SheetExit } from '../../actions/sheetExit';
-	import { inertSiblings } from '../../actions/inertSiblings';
-	import { trapTab } from '../../actions/focusTrap';
-	import {
-		canCloseSheet,
-		closeButtonLeads,
-		initialDetentIndex,
-		isAtScrollTop,
-		sheetKeyAction
-	} from '../../actions/sheetLogic';
+	import type { SheetDetent, SheetDetentName } from '../../actions/dragSnapMath';
 
-	/** The parts of the sheet a drag starts from on the press: the handle and the header. */
-	const DRAG_REGIONS = '.sheet-handle-container, .sheet-header';
-
-	/**
-	 * The body, where a press only arms a drag that starts once it pulls down
-	 * with the content at the top, so taps and scrolling there keep working.
-	 */
-	const BODY_DRAG_REGION = '.sheet-content';
-
-	interface Props {
+	export interface SheetProps<D extends SheetDetent = SheetDetentName> {
 		isOpen?: boolean;
 		title?: string;
 		children: Snippet;
 		onClose?: () => void;
-		onDetentChange?: (name: SheetDetentName) => void;
-		detents?: readonly SheetDetentName[];
-		initialDetent?: SheetDetentName;
+		/** Called with the detent the sheet settles on after a drag or a key press. */
+		onDetentChange?: (detent: D) => void;
+		/**
+		 * The sizes the sheet snaps to, smallest first: the named sizes, or custom
+		 * ones as `{ fraction }` (a share of the viewport height, like SwiftUI's
+		 * `.fraction`) or `{ height }` (CSS pixels, like `.height`). Mix freely.
+		 */
+		detents?: readonly D[];
+		/** The detent the sheet opens at. A custom one matches by value. */
+		initialDetent?: D;
 		showHandle?: boolean;
 		draggable?: boolean;
 		/**
@@ -54,8 +33,56 @@
 		 * leads.
 		 */
 		closePlacement?: 'leading' | 'trailing';
+		/**
+		 * `false` shows a non-modal sheet, like a SwiftUI sheet with background
+		 * interaction enabled: no dimmed backdrop, and the page behind stays
+		 * usable. Focus is not trapped and the page is not made inert. Escape
+		 * closes it only while focus is inside it. Default `true`.
+		 */
+		modal?: boolean;
+		/**
+		 * Floats the sheet in from the screen edges with rounded bottom corners, as
+		 * iOS 26 shows sheets below full height. At a full height detent (`large`
+		 * or taller) it meets the edges and turns more opaque. Default `false`.
+		 */
+		inset?: boolean;
 		class?: string;
 	}
+</script>
+
+<script lang="ts" generics="D extends SheetDetent = SheetDetentName">
+	import { fromAction } from 'svelte/attachments';
+	import { getIconPath } from '../../icons';
+	import { dragSurface } from '../../actions/dragSurface';
+	import {
+		detentLabel,
+		isDragStartAllowed,
+		isFullHeightFraction,
+		resolveDetentFractions,
+		sheetYForFraction,
+		detentAt
+	} from '../../actions/dragSnapMath';
+	import { startSheetExit, type SheetExit } from '../../actions/sheetExit';
+	import { inertSiblings } from '../../actions/inertSiblings';
+	import { trapTab } from '../../actions/focusTrap';
+	import {
+		canCloseSheet,
+		closeButtonLeads,
+		grabberKeyTarget,
+		initialDetentIndex,
+		isAtScrollTop,
+		sheetKeyAction,
+		shouldReturnFocus
+	} from '../../actions/sheetLogic';
+
+	/** The parts of the sheet a drag starts from on the press: the handle and the header. */
+	const DRAG_REGIONS = '.sheet-handle-container, .sheet-header';
+
+	/**
+	 * The body, where a press only arms a drag that starts once it pulls down
+	 * with the content at the top, so taps and scrolling there keep working.
+	 */
+	const BODY_DRAG_REGION = '.sheet-content';
 
 	let {
 		isOpen = $bindable(false),
@@ -63,25 +90,35 @@
 		children,
 		onClose,
 		onDetentChange,
-		detents = ['medium', 'large'],
-		initialDetent = 'medium',
+		detents = ['medium', 'large'] as readonly SheetDetent[] as readonly D[],
+		initialDetent = 'medium' as D,
 		showHandle = true,
 		draggable = true,
 		interactiveDismissDisabled = false,
 		closePlacement = 'leading',
+		modal = true,
+		inset = false,
 		class: className = ''
-	}: Props = $props();
+	}: SheetProps<D> = $props();
 
 	const uid = $props.id();
 	const titleId = `${uid}-title`;
 
 	const closeLeads = $derived(closeButtonLeads(closePlacement));
 
-	const fractions = $derived(detentFractions(detents));
+	// Height detents are a share of the viewport, so they follow its height.
+	let viewportHeight = $state(typeof window === 'undefined' ? 0 : window.innerHeight);
+	const fractions = $derived(resolveDetentFractions(detents, viewportHeight));
 	const initialIndex = $derived(initialDetentIndex(detents, initialDetent));
 
 	let currentIndex = $derived(initialIndex);
 	let sheetEl = $state<HTMLElement | undefined>();
+
+	// The grabber is a vertical slider over the detents when there is more than
+	// one to move between.
+	const grabberActive = $derived(showHandle && draggable && detents.length > 1);
+	const currentDetent = $derived(detents[currentIndex] ?? detents[0]);
+	const fullHeight = $derived(isFullHeightFraction(detentAt(fractions, currentIndex)));
 
 	// The sheet stays in the DOM after isOpen turns false, for as long as its exit
 	// animation runs. `mounted` is set once it has been shown and cleared when the
@@ -115,12 +152,19 @@
 	}
 
 	function finishExit() {
+		const active = document.activeElement;
+		const giveBack = shouldReturnFocus(
+			modal,
+			!active || active === document.body || (sheetEl?.contains(active) ?? false)
+		);
 		exit = null;
 		mounted = false;
 		// The opener sits behind the sheet, so it cannot take focus until the page
 		// is no longer inert.
 		releaseInert?.();
-		if (opener instanceof HTMLElement && opener.isConnected) opener.focus({ preventScroll: true });
+		if (giveBack && opener instanceof HTMLElement && opener.isConnected) {
+			opener.focus({ preventScroll: true });
+		}
 		opener = null;
 	}
 
@@ -136,7 +180,10 @@
 	function handleKeydown(e: KeyboardEvent) {
 		// The window listener is always attached, so a closed sheet would
 		// otherwise fire onClose on every Escape: sheetKeyAction ignores keys then.
-		const action = sheetKeyAction(e.key, isOpen);
+		const action = sheetKeyAction(e.key, isOpen, {
+			modal,
+			focusInside: sheetEl?.contains(document.activeElement) ?? false
+		});
 		if (action === 'close') {
 			close();
 		} else if (action === 'trap' && sheetEl) {
@@ -152,8 +199,16 @@
 
 	function handleSnap(index: number) {
 		currentIndex = index;
-		const name = detents[index];
-		if (name) onDetentChange?.(name);
+		const detent = detents[index];
+		if (detent !== undefined) onDetentChange?.(detent);
+	}
+
+	/** Arrow keys, Page Up and Down, Home and End on the grabber change the detent. */
+	function handleGrabberKey(e: KeyboardEvent) {
+		const next = grabberKeyTarget(e.key, currentIndex, detents.length);
+		if (next === null) return;
+		e.preventDefault();
+		if (next !== currentIndex) handleSnap(next);
 	}
 
 	function canStartDrag(event: PointerEvent): boolean {
@@ -206,7 +261,7 @@
 	// The page behind a modal dialog is inert for as long as the sheet is on screen.
 	// Declared after the focus effect so the opener is recorded before it goes inert.
 	$effect(() => {
-		if (!sheetEl) return;
+		if (!sheetEl || !modal) return;
 		const release = inertSiblings(sheetEl);
 		releaseInert = release;
 		return () => {
@@ -215,8 +270,9 @@
 		};
 	});
 
+	// Only a modal sheet locks the page's scroll: a non-modal one leaves it usable.
 	$effect(() => {
-		if (present) {
+		if (present && modal) {
 			document.body.style.overflow = 'hidden';
 		}
 		return () => {
@@ -227,7 +283,7 @@
 	$effect(() => () => exit?.cancel());
 </script>
 
-<svelte:window onkeydown={handleKeydown} />
+<svelte:window onkeydown={handleKeydown} bind:innerHeight={viewportHeight} />
 
 {#snippet closeButton()}
 	<button type="button" class="sheet-close-btn" onclick={close} aria-label="Close">
@@ -249,62 +305,93 @@
 	</button>
 {/snippet}
 
+{#snippet panel()}
+	<div
+		bind:this={sheetEl}
+		class="sheet-container {className}"
+		style:--sheet-hidden-height={sheetYForFraction(detentAt(fractions, currentIndex))}
+		class:open={isOpen}
+		data-sheet-state={sheetState}
+		role="dialog"
+		aria-modal={modal ? 'true' : undefined}
+		aria-labelledby={title ? titleId : undefined}
+		aria-label={title ? undefined : 'Sheet'}
+		tabindex="-1"
+		{@attach fromAction(dragSurface, () => ({
+			detents: fractions,
+			initial: currentIndex,
+			disabled: !draggable || (fractions.length < 2 && interactiveDismissDisabled),
+			canStart: canStartDrag,
+			canStartAfterSlop: canStartBodyDrag,
+			onSnap: handleSnap,
+			...(interactiveDismissDisabled ? {} : { onDismiss: close })
+		}))}
+	>
+		{#if showHandle}
+			{#if grabberActive}
+				<div
+					class="sheet-handle-container"
+					role="slider"
+					tabindex="0"
+					aria-label="Sheet size"
+					aria-orientation="vertical"
+					aria-valuemin={1}
+					aria-valuemax={detents.length}
+					aria-valuenow={currentIndex + 1}
+					aria-valuetext={currentDetent === undefined ? undefined : detentLabel(currentDetent)}
+					onkeydown={handleGrabberKey}
+				>
+					<div class="sheet-handle"></div>
+				</div>
+			{:else}
+				<div class="sheet-handle-container">
+					<div class="sheet-handle"></div>
+				</div>
+			{/if}
+		{/if}
+
+		{#if title}
+			<header class="sheet-header" data-close-placement={closeLeads ? 'leading' : 'trailing'}>
+				{#if closeLeads}
+					{@render closeButton()}
+				{:else}
+					<div class="sheet-spacer"></div>
+				{/if}
+				<h2 class="sheet-title" id={titleId}>{title}</h2>
+				{#if closeLeads}
+					<div class="sheet-spacer"></div>
+				{:else}
+					{@render closeButton()}
+				{/if}
+			</header>
+		{/if}
+
+		<div class="sheet-content" data-scroll-at-top={contentAtTop} {@attach trackScrollTop}>
+			{@render children()}
+		</div>
+	</div>
+{/snippet}
+
 {#if present}
 	<div
 		class="sheet-backdrop"
 		class:open={isOpen}
 		data-sheet-state={sheetState}
+		data-modal={modal ? 'true' : 'false'}
 		onclick={handleBackdropClick}
 		onkeydown={(e) => e.key === 'Escape' && close()}
 		role="presentation"
 	>
-		<div
-			bind:this={sheetEl}
-			class="sheet-container {className}"
-			style:--sheet-hidden-height={sheetYForFraction(detentAt(fractions, currentIndex))}
-			class:open={isOpen}
-			data-sheet-state={sheetState}
-			role="dialog"
-			aria-modal="true"
-			aria-labelledby={title ? titleId : undefined}
-			aria-label={title ? undefined : 'Sheet'}
-			tabindex="-1"
-			{@attach fromAction(dragSurface, () => ({
-				detents: fractions,
-				initial: currentIndex,
-				disabled: !draggable || (fractions.length < 2 && interactiveDismissDisabled),
-				canStart: canStartDrag,
-				canStartAfterSlop: canStartBodyDrag,
-				onSnap: handleSnap,
-				...(interactiveDismissDisabled ? {} : { onDismiss: close })
-			}))}
-		>
-			{#if showHandle}
-				<div class="sheet-handle-container">
-					<div class="sheet-handle"></div>
-				</div>
-			{/if}
-
-			{#if title}
-				<header class="sheet-header" data-close-placement={closeLeads ? 'leading' : 'trailing'}>
-					{#if closeLeads}
-						{@render closeButton()}
-					{:else}
-						<div class="sheet-spacer"></div>
-					{/if}
-					<h2 class="sheet-title" id={titleId}>{title}</h2>
-					{#if closeLeads}
-						<div class="sheet-spacer"></div>
-					{:else}
-						{@render closeButton()}
-					{/if}
-				</header>
-			{/if}
-
-			<div class="sheet-content" data-scroll-at-top={contentAtTop} {@attach trackScrollTop}>
-				{@render children()}
+		{#if inset}
+			<!-- Clips the sheet above the bottom edge and rounds its lower corners.
+			     It ignores the pointer, so a press above the sheet still reaches the
+			     backdrop. -->
+			<div class="sheet-inset-frame" data-full-height={fullHeight ? 'true' : 'false'}>
+				{@render panel()}
 			</div>
-		</div>
+		{:else}
+			{@render panel()}
+		{/if}
 	</div>
 {/if}
 
@@ -378,6 +465,19 @@
 		height: 5px;
 		background: var(--glass-handle);
 		border-radius: 3px;
+	}
+
+	/* The grabber's keyboard focus ring goes on the pill: the sheet clips its
+	   own edges, so a ring around the full width row would be cut off. :where
+	   keeps it at zero specificity, so a page's own focus rules win. */
+	.sheet-handle-container:focus-visible {
+		outline: none;
+	}
+
+	:where(.sheet-handle-container:focus-visible) .sheet-handle {
+		outline: var(--glass-focus-ring-width, 2px) solid var(--glass-focus-ring-color, var(--glass-focus-ring-color-default, #9ecbff));
+		outline-offset: var(--glass-focus-ring-offset, 2px);
+		box-shadow: 0 0 0 var(--glass-focus-ring-offset, 2px) var(--glass-focus-ring-halo-color, var(--glass-focus-ring-halo-color-default, #000000));
 	}
 
 	/* Title centred between the close button and an empty cell of the same
@@ -503,6 +603,81 @@
 
 	@media (min-width: 769px) {
 		.sheet-container {
+			max-width: var(--glass-sheet-max-width, 900px);
+		}
+	}
+
+	/* Non-modal: no dimming or blur, and presses beside the sheet reach the page.
+	   The sheet itself still takes the pointer, except while it slides out. */
+	.sheet-backdrop[data-modal='false'] {
+		background: transparent;
+		backdrop-filter: none;
+		-webkit-backdrop-filter: none;
+		pointer-events: none;
+	}
+
+	.sheet-backdrop[data-modal='false'] > .sheet-container:not([data-sheet-state='closing']),
+	.sheet-inset-frame > .sheet-container:not([data-sheet-state='closing']) {
+		pointer-events: auto;
+	}
+
+	/* Inset: a frame fixed to the viewport, its sides and bottom pulled in by
+	   --glass-sheet-inset, clips the sheet and rounds its lower corners. The
+	   sheet slides inside it exactly as it does on its own. At a full height
+	   detent the frame grows to the screen edges, in step with the slide. */
+	.sheet-inset-frame {
+		--_sheet-lift: var(--glass-sheet-inset, 8px);
+		position: fixed;
+		top: 0;
+		bottom: var(--_sheet-lift);
+		left: var(--_sheet-lift);
+		right: var(--_sheet-lift);
+		margin: 0 auto;
+		overflow: hidden;
+		border-radius: 0 0 var(--glass-sheet-inset-radius, var(--glass-radius-xl))
+			var(--glass-sheet-inset-radius, var(--glass-radius-xl));
+		pointer-events: none;
+		z-index: 1001;
+		transition:
+			left var(--transition-spring, 0.4s cubic-bezier(0.32, 0.72, 0, 1)),
+			right var(--transition-spring, 0.4s cubic-bezier(0.32, 0.72, 0, 1)),
+			bottom var(--transition-spring, 0.4s cubic-bezier(0.32, 0.72, 0, 1)),
+			border-radius var(--transition-spring, 0.4s cubic-bezier(0.32, 0.72, 0, 1));
+	}
+
+	.sheet-inset-frame[data-full-height='true'] {
+		--_sheet-lift: 0px;
+		border-radius: 0;
+	}
+
+	.sheet-inset-frame > .sheet-container {
+		position: absolute;
+		max-width: none;
+		margin: 0;
+	}
+
+	/* Full height is more opaque, as on iOS 26: the sheet's own colour with its
+	   alpha raised to --glass-sheet-full-height-alpha. Engines without relative
+	   colours keep --glass-sheet-bg. */
+	.sheet-inset-frame[data-full-height='true'] > .sheet-container {
+		background: var(--glass-sheet-bg);
+		background: rgb(from var(--glass-sheet-bg) r g b / max(alpha, var(--glass-sheet-full-height-alpha, 0.94)));
+	}
+
+	/* The frame ends --_sheet-lift above the screen's bottom, so the content
+	   gives up that much more to keep its end reachable. */
+	.sheet-inset-frame .sheet-content {
+		margin-bottom: calc(var(--sheet-hidden-height, 0px) + var(--_sheet-lift));
+	}
+
+	@supports (height: 100dvh) {
+		.sheet-inset-frame .sheet-content {
+			margin-bottom: calc(var(--sheet-hidden-height, 0px) + var(--_sheet-lift) + 100vh - 100dvh);
+		}
+	}
+
+	@media (min-width: 769px) {
+		.sheet-inset-frame {
 			max-width: var(--glass-sheet-max-width, 900px);
 		}
 	}
