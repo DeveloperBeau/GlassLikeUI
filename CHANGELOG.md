@@ -4,6 +4,20 @@
 
 ### Added
 
+- `Popover`, a glass panel anchored to its source that grows out of it. It is a
+  non-modal `dialog` that moves focus inside, closes on Escape (returning
+  focus to the source) or a press outside, and follows its source on scroll
+  and resize. Under 600px wide it becomes a modal sheet inset from the screen
+  edges, unless `compactAdaptation="popover"`. It uses the top layer where the
+  browser supports the `popover` attribute.
+- `MenuSection`, a titled group of menu items set off by a wider band, with
+  `size` `'small' | 'medium' | 'large'` mirroring UIMenu's element sizes.
+- `MenuSubmenu`, a menu item that opens a nested menu in place, with
+  ArrowRight to open and ArrowLeft or Escape to close only the submenu.
+- `MenuItem` accepts `checked` (a `menuitemcheckbox` with a checkmark) and
+  `disabled` (dimmed, focusable, does nothing).
+- `Menu` accepts `morph`, which grows the panel out of the trigger instead of
+  the scale and fade. It only fades under reduced motion.
 - `Alert`, a centred modal `alertdialog` mirroring the iOS 26 alert: title,
   message, an optional text field bound through `value`, and actions with
   `cancel` and `destructive` roles, a `preferred` default action and a

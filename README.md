@@ -80,6 +80,7 @@ attributes on non-Safari browsers:
 | `GlassMorph`             | Tag a subtree for View Transitions morph.        |
 | `LensFilters`            | SVG filter defs (mount once).                    |
 | `Sheet`                  | Bottom sheet with detents + drag-to-snap.        |
+| `Popover`                | Panel anchored to its source; a sheet on compact widths. |
 | `Alert`                  | Centred alert with roles and an optional field.  |
 | `ActionSheet`            | Confirmation dialog that grows from its source.  |
 | `NavigationBar`          | Top chrome; supports `largeTitle` collapse.      |
@@ -92,6 +93,7 @@ attributes on non-Safari browsers:
 | `Text`                   | Dynamic-Type-aware text.                         |
 | `Label`                  | Icon + title pair with SwiftUI label styles.     |
 | `List` / `ListRow`       | Grouped list with insets and swipe actions.      |
+| `Menu` / `MenuItem` / `MenuSection` / `MenuSubmenu` | Pull-down menu with sections, submenus, checkable and disabled items. |
 | `HStack` / `VStack` / `ZStack` / `Grid` / `Spacer` / `Divider` / `ScrollView` | Layout primitives. |
 | `SymbolImage`            | SVG icon renderer.                               |
 
@@ -212,6 +214,72 @@ when there is none).
   starts, and reopening during the slide cancels it. With
   `prefers-reduced-motion` or `data-reduced-motion="true"` the sheet
   unmounts immediately.
+
+## Popover
+
+```svelte
+<Popover title="Share">
+  {#snippet label()}Share{/snippet}
+  <p>Anyone with the link can view.</p>
+</Popover>
+```
+
+`Popover` renders a trigger from `label` and shows its content in a glass
+panel anchored to it. To anchor to a control of your own, leave out `label`
+and pass the element as `anchor`, then open it with `bind:isOpen`.
+
+- On a regular width the panel sits 8px below its source (above when there is
+  no room), lined up by `align` (`'start' | 'center' | 'end'`, default
+  `'center'`, logical so swapped under `dir="rtl"`), and kept 8px inside the
+  viewport. It grows out of the source, as popovers do on iOS 26. It follows
+  the source as the page scrolls or resizes.
+- It is a non-modal `dialog` named by `title`, else by the trigger. Focus moves
+  to its first focusable element (or the panel). Escape closes it and returns
+  focus to the source. A press outside closes it.
+- Under 600px wide it becomes a modal sheet inset from the screen edges, as on
+  iPhone: the page behind is inert, Tab stays inside, and a tap on the dimmed
+  backdrop or Escape closes it. Set `compactAdaptation="popover"` to keep the
+  anchored popover instead.
+- Where the browser supports the `popover` attribute the panel goes in the top
+  layer, so no ancestor's `overflow` or stacking clips it.
+- `onClose` fires once each time it closes. Under reduced motion it fades in
+  with no grow or slide.
+
+## Menu
+
+```svelte
+<Menu morph>
+  {#snippet label()}Options{/snippet}
+  {#snippet children()}
+    <MenuSection title="Edit" size="medium">
+      <MenuItem icon="doc.on.doc" onclick={copy}>Copy</MenuItem>
+      <MenuItem icon="trash" destructive disabled>Delete</MenuItem>
+    </MenuSection>
+    <MenuSection>
+      <MenuItem checked={grid} onclick={() => (grid = !grid)}>Show grid</MenuItem>
+      <MenuSubmenu label="Sort by">
+        <MenuItem checked={sort === 'name'} onclick={() => (sort = 'name')}>Name</MenuItem>
+        <MenuItem checked={sort === 'date'} onclick={() => (sort = 'date')}>Date</MenuItem>
+      </MenuSubmenu>
+    </MenuSection>
+  {/snippet}
+</Menu>
+```
+
+- `MenuSection` groups items (`role="group"`, named by `title`) and is set off
+  from its neighbours by a wider band. `size` mirrors UIMenu's element sizes:
+  `'large'` (the default list), `'medium'` (a row, icon over title) or
+  `'small'` (a row of icons, the title kept as the accessible name).
+- `MenuItem` takes `checked` to become a `menuitemcheckbox` with a checkmark,
+  and `disabled` to dim it. A disabled item stays focusable, as the menu
+  pattern asks, but does nothing and does not close the menu. A disabled link
+  item drops its `href`.
+- `MenuSubmenu` opens its items in place under it, as on iOS. Click, Enter,
+  Space or ArrowRight opens it and focuses its first item; ArrowLeft or Escape
+  closes only the submenu and returns focus to its item. The arrows swap
+  under `dir="rtl"`. Up and Down move within the menu that has focus.
+- `morph` grows the panel out of the trigger instead of the default scale and
+  fade. Under reduced motion it only fades.
 
 ## Alert and ActionSheet
 

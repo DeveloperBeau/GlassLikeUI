@@ -54,6 +54,9 @@ describe('library smoke test', () => {
 		const lib = await import('../src/lib');
 		expect(lib.Menu).toBeDefined();
 		expect(lib.MenuItem).toBeDefined();
+		expect(lib.MenuSection).toBeDefined();
+		expect(lib.MenuSubmenu).toBeDefined();
+		expect(lib.Popover).toBeDefined();
 	});
 
 	it('exports design tokens', async () => {

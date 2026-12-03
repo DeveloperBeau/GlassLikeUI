@@ -6,3 +6,6 @@ export { default as LensFilters } from './LensFilters.svelte';
 export { default as GlassDimLayer } from './GlassDimLayer.svelte';
 export { default as GlassEffectContainer } from './GlassEffectContainer.svelte';
 export { default as GlassMorph } from './GlassMorph.svelte';
+export { default as Popover } from './Popover.svelte';
+export type { AnchorAlignment } from '../../actions/anchorPlacement';
+export type { PopoverCompactAdaptation } from '../../actions/popoverLogic';
