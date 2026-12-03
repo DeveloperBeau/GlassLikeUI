@@ -316,7 +316,6 @@
 		box-shadow:
 			0 12px 40px -8px var(--glass-shadow),
 			0 4px 12px -2px var(--glass-shadow);
-		outline: none;
 	}
 
 	/* On a compact width the popover is a sheet inset from the screen edges, as
