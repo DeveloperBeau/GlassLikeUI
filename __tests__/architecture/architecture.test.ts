@@ -5,8 +5,9 @@ import type { LayerViolation } from '../../scripts/architecture/LayerViolation';
 import type { SourceFile } from '../../scripts/architecture/SourceFile';
 
 // Composition root of the architecture check: all file reading lives here, the rules stay
-// pure. The glob is expanded on every run, so a new file or folder is always scanned.
-const RAW_SOURCES: Record<string, string> = import.meta.glob('/src/lib/**/*.{ts,js,svelte,css}', {
+// pure. svelte-package ships every file in src/lib, so every file is scanned, dotfiles too.
+// The glob is expanded on every run, so a new file or folder is always scanned.
+const RAW_SOURCES: Record<string, string> = import.meta.glob(['/src/lib/**/*', '/src/lib/**/.*'], {
 	query: '?raw',
 	import: 'default',
 	eager: true
@@ -23,6 +24,10 @@ function describeViolation(violation: LayerViolation): string {
 	switch (violation.kind) {
 		case 'unclassified-file':
 			return `${violation.file}: not in any ring, place its folder in a ring`;
+		case 'test-file':
+			return `${violation.file}: a test file inside src/lib would be published, move it to __tests__`;
+		case 'unknown-extension':
+			return `${violation.file}: the package is built only from .ts, .svelte and .css files`;
 		case 'unclassified-import':
 			return `${violation.file}: imports '${violation.specifier}' (${violation.target}), which is in no ring`;
 		case 'outward-import':
@@ -56,6 +61,23 @@ describe('architecture rings on the real source tree', () => {
 		expect(findLayerViolations(planted).map(describeViolation)).toEqual([
 			'src/lib/stores/theme.ts: not in any ring, place its folder in a ring'
 		]);
+	});
+
+	it.each([
+		['src/lib/actions/data.json', 'unknown-extension'],
+		['src/lib/styles/glass.scss', 'unknown-extension'],
+		['src/lib/icons/README.md', 'unknown-extension'],
+		['src/lib/actions/.DS_Store', 'unknown-extension'],
+		['src/lib/actions/a.test.ts', 'test-file'],
+		['src/lib/components/__tests__/x.ts', 'test-file']
+	])('fails a copy of the tree with %s planted in it', (path, kind) => {
+		expect(findLayerViolations([...files, { path, contents: '' }])).toEqual([{ kind, file: path }]);
+	});
+
+	it('scans every file, whatever its kind', () => {
+		const kinds = new Set(paths.map((path) => path.slice(path.lastIndexOf('.'))));
+		expect([...kinds].sort()).toEqual(['.css', '.svelte', '.ts']);
+		expect(paths).toContain('src/lib/test-setup.ts');
 	});
 
 	it('fails a copy of the real Glass with an import of a control', () => {

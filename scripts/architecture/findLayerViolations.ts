@@ -28,7 +28,9 @@ function ringTable(): readonly RingDefinition[] {
 				'src/lib/components/typography/'
 			]
 		},
-		{ ring: 'surface', owns: ['src/lib/index.ts', 'src/lib/components/index.ts'] }
+		{ ring: 'surface', owns: ['src/lib/index.ts', 'src/lib/components/index.ts'] },
+		// The Vitest setup. Outermost, so no library file may import it.
+		{ ring: 'test-support', owns: ['src/lib/test-setup.ts'] }
 	];
 }
 
@@ -37,19 +39,20 @@ function owns(entry: string, path: string): boolean {
 	return path.startsWith(entry) || path === entry.slice(0, -1);
 }
 
-// Test code ships with no ring, so a library file that imports it is reported.
-function isTestOnly(path: string): boolean {
-	return (
-		path.split('/').includes('__tests__') ||
-		path === 'src/lib/test-setup.ts' ||
-		path.endsWith('.test.ts') ||
-		path.endsWith('.spec.ts')
-	);
+// Tests live in the root __tests__ folder. svelte-package ships everything in src/lib, so a
+// test file or folder there would be published.
+function isTestFile(path: string): boolean {
+	return /(?:^|\/)__tests__\/|\.(?:test|spec)\.[^/]*$/.test(path);
+}
+
+// The only kinds of file the package is built from.
+function hasKnownExtension(path: string): boolean {
+	return /\.(?:ts|svelte|css)$/.test(path);
 }
 
 /** The rank of the ring that owns the path (0 is innermost), or -1 when no ring owns it. */
 function ringRank(rings: readonly RingDefinition[], path: string): number {
-	if (isTestOnly(path)) return -1;
+	if (isTestFile(path)) return -1;
 	return rings.findIndex((definition) => definition.owns.some((entry) => owns(entry, path)));
 }
 
@@ -118,10 +121,8 @@ function resolveToScannedFile(scanned: ReadonlySet<string>, path: string): strin
 	const candidates = [
 		path,
 		`${path}.ts`,
-		`${path}.js`,
 		`${path}.svelte`,
 		`${path}/index.ts`,
-		`${path}/index.js`,
 		`${path.replace(/\.js$/, '')}.ts`
 	];
 	return candidates.find((candidate) => scanned.has(candidate)) ?? path;
@@ -134,19 +135,27 @@ function orderByPath(files: readonly SourceFile[]): SourceFile[] {
 }
 
 /**
- * Lists every broken rule, ordered by file path, then imports in source order. A scan with no
- * library file in it is reported as one empty-scan violation, so it can never pass.
+ * Lists every broken rule, ordered by file path, then imports in source order. Each file gives
+ * at most one of test-file, unclassified-file and unknown-extension, in that order, and only a
+ * file with none of them has its imports read. An empty scan is reported, so it never passes.
  */
 export function findLayerViolations(files: readonly SourceFile[]): LayerViolation[] {
+	if (files.length === 0) return [{ kind: 'empty-scan' }];
 	const rings = ringTable();
-	const sources = orderByPath(files).filter((file) => !isTestOnly(file.path));
-	if (sources.length === 0) return [{ kind: 'empty-scan' }];
 	const scanned = new Set(files.map((file) => file.path));
 	const violations: LayerViolation[] = [];
-	for (const { path: file, contents } of sources) {
+	for (const { path: file, contents } of orderByPath(files)) {
+		if (isTestFile(file)) {
+			violations.push({ kind: 'test-file', file });
+			continue;
+		}
 		const fromRank = ringRank(rings, file);
 		if (fromRank === -1) {
 			violations.push({ kind: 'unclassified-file', file });
+			continue;
+		}
+		if (!hasKnownExtension(file)) {
+			violations.push({ kind: 'unknown-extension', file });
 			continue;
 		}
 		for (const use of importUses(contents)) {

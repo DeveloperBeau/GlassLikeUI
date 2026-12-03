@@ -15,7 +15,8 @@ const RING_FILES = [
 	{ ring: 'behaviour', path: 'src/lib/actions/dragSnap.ts' },
 	{ ring: 'primitives', path: 'src/lib/components/glass/Glass.svelte' },
 	{ ring: 'controls', path: 'src/lib/components/interactive/Button.svelte' },
-	{ ring: 'surface', path: 'src/lib/index.ts' }
+	{ ring: 'surface', path: 'src/lib/index.ts' },
+	{ ring: 'test-support', path: 'src/lib/test-setup.ts' }
 ] as const;
 
 describe('findLayerViolations', () => {
@@ -24,15 +25,10 @@ describe('findLayerViolations', () => {
 			expect(findLayerViolations([])).toEqual([{ kind: 'empty-scan' }]);
 		});
 
-		it('reports a scan that holds only test code', () => {
-			expect(
-				findLayerViolations([
-					file('src/lib/test-setup.ts'),
-					file('src/lib/actions/__tests__/a.ts'),
-					file('src/lib/actions/a.test.ts'),
-					file('src/lib/actions/a.spec.ts')
-				])
-			).toEqual([{ kind: 'empty-scan' }]);
+		it('reports a scan of only test files as test files, not as empty', () => {
+			expect(findLayerViolations([file('src/lib/actions/a.test.ts')])).toEqual([
+				{ kind: 'test-file', file: 'src/lib/actions/a.test.ts' }
+			]);
 		});
 
 		it('passes a scan with one library file', () => {
@@ -55,7 +51,8 @@ describe('findLayerViolations', () => {
 			'src/lib/components/navigation/NavigationBar.svelte',
 			'src/lib/components/typography/Text.svelte',
 			'src/lib/components/index.ts',
-			'src/lib/index.ts'
+			'src/lib/index.ts',
+			'src/lib/test-setup.ts'
 		])('places %s in a ring', (path) => {
 			expect(findLayerViolations([file(path)])).toEqual([]);
 		});
@@ -80,16 +77,12 @@ describe('findLayerViolations', () => {
 			]);
 		});
 
-		it('skips test code instead of reporting it as in no ring', () => {
+		it('checks the imports of the test setup like any other file', () => {
 			expect(
-				findLayerViolations([
-					file('src/lib/index.ts'),
-					file('src/lib/test-setup.ts', "import '../../stray';\n"),
-					file('src/lib/widgets/__tests__/a.ts'),
-					file('src/lib/widgets/a.test.ts'),
-					file('src/lib/widgets/a.spec.ts')
-				])
-			).toEqual([]);
+				findLayerViolations([file('src/lib/test-setup.ts', "import 'vitest';\nimport '../../stray';\n")])
+			).toEqual([
+				{ kind: 'unclassified-import', file: 'src/lib/test-setup.ts', specifier: '../../stray', target: 'stray' }
+			]);
 		});
 
 		for (const [fromIndex, from] of RING_FILES.entries()) {
@@ -138,6 +131,59 @@ describe('findLayerViolations', () => {
 		});
 	});
 
+	describe('files the package must not ship', () => {
+		it.each([
+			'src/lib/actions/a.test.ts',
+			'src/lib/actions/a.spec.ts',
+			'src/lib/actions/a.test.svelte.ts',
+			'src/lib/actions/a.spec.js',
+			'src/lib/__tests__/a.ts',
+			'src/lib/components/__tests__/A.svelte',
+			'src/lib/stores/a.test.ts',
+			'__tests__/a.ts'
+		])('reports the test file %s', (path) => {
+			expect(findLayerViolations([file(path, "import x from '../../index';\n")])).toEqual([
+				{ kind: 'test-file', file: path }
+			]);
+		});
+
+		it.each([
+			'src/lib/actions/latest.ts',
+			'src/lib/actions/a.testing.ts',
+			'src/lib/actions/contest.spec-like.ts',
+			'src/lib/actions/my__tests__/a.ts',
+			'src/lib/actions/a.test/b.ts'
+		])('does not take %s for a test file', (path) => {
+			expect(findLayerViolations([file(path)])).toEqual([]);
+		});
+
+		it.each([
+			'src/lib/actions/a.js',
+			'src/lib/actions/a.mjs',
+			'src/lib/actions/data.json',
+			'src/lib/icons/arrow.svg',
+			'src/lib/icons/README.md',
+			'src/lib/styles/glass.scss',
+			'src/lib/styles/glass.cssx',
+			'src/lib/actions/a.tsx',
+			'src/lib/actions/a.ts.bak',
+			'src/lib/components/glass/A.svelte.orig',
+			'src/lib/actions/.DS_Store',
+			'src/lib/actions/Makefile',
+			'src/lib/actions/__tests__'
+		])('reports %s as a kind of file the package is not built from', (path) => {
+			expect(findLayerViolations([file(path, "import x from '../index';\n")])).toEqual([
+				{ kind: 'unknown-extension', file: path }
+			]);
+		});
+
+		it('reports a file of an unknown kind in no ring as in no ring', () => {
+			expect(findLayerViolations([file('src/lib/data/a.json')])).toEqual([
+				{ kind: 'unclassified-file', file: 'src/lib/data/a.json' }
+			]);
+		});
+	});
+
 	describe('imports landing where no ring covers', () => {
 		it.each([
 			['../stray', 'src/lib/stray'],
@@ -145,7 +191,6 @@ describe('findLayerViolations', () => {
 			['../../../scripts/tool', 'scripts/tool'],
 			['../../../../outside', '../outside'],
 			['../../../../../outside', '../../outside'],
-			['../test-setup', 'src/lib/test-setup.ts'],
 			['./a.test', 'src/lib/actions/a.test.ts'],
 			['./__tests__/helper', 'src/lib/actions/__tests__/helper.ts'],
 			['/src/routes/page', 'src/routes/page']
@@ -156,9 +201,9 @@ describe('findLayerViolations', () => {
 				file('src/lib/actions/a.test.ts'),
 				file('src/lib/actions/__tests__/helper.ts')
 			];
-			expect(findLayerViolations(files)).toEqual([
-				{ kind: 'unclassified-import', file: 'src/lib/actions/a.ts', specifier, target }
-			]);
+			expect(
+				findLayerViolations(files).filter((violation) => violation.kind !== 'test-file')
+			).toEqual([{ kind: 'unclassified-import', file: 'src/lib/actions/a.ts', specifier, target }]);
 		});
 	});
 
@@ -170,8 +215,8 @@ describe('findLayerViolations', () => {
 				file(from, `import x from '${specifier}';\n`),
 				...scanned.map((path) => file(path))
 			]);
-			const [first] = violations;
-			return first && 'target' in first ? first.target : undefined;
+			const found = violations.find((violation) => 'file' in violation && violation.file === from);
+			return found && 'target' in found ? found.target : undefined;
 		}
 
 		it.each([
@@ -217,10 +262,8 @@ describe('findLayerViolations', () => {
 		it.each([
 			['src/lib/actions/b', 'src/lib/actions/b'],
 			['src/lib/actions/b.ts', 'src/lib/actions/b.ts'],
-			['src/lib/actions/b.js', 'src/lib/actions/b.js'],
 			['src/lib/actions/b.svelte', 'src/lib/actions/b.svelte'],
-			['src/lib/actions/b/index.ts', 'src/lib/actions/b/index.ts'],
-			['src/lib/actions/b/index.js', 'src/lib/actions/b/index.js']
+			['src/lib/actions/b/index.ts', 'src/lib/actions/b/index.ts']
 		])('picks the scanned file %s', (scanned, target) => {
 			expect(targetOf('../actions/b', [scanned])).toBe(target);
 		});
@@ -236,10 +279,8 @@ describe('findLayerViolations', () => {
 
 		it('tries the candidates in order', () => {
 			const all = [
-				'src/lib/actions/b/index.js',
 				'src/lib/actions/b/index.ts',
 				'src/lib/actions/b.svelte',
-				'src/lib/actions/b.js',
 				'src/lib/actions/b.ts',
 				'src/lib/actions/b'
 			];
