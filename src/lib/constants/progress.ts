@@ -16,6 +16,9 @@ export type ResolvedProgressStyle = Exclude<ProgressViewStyle, 'automatic'>;
 
 export const DEFAULT_PROGRESS_VIEW_STYLE: ProgressViewStyle = 'automatic';
 
+/** Accessible name used when a ProgressView is given no label of any kind. */
+export const DEFAULT_PROGRESS_LABEL = 'Loading';
+
 /** Control sizes, as SwiftUI's `controlSize`. */
 export const PROGRESS_SIZES = ['sm', 'md', 'lg'] as const;
 

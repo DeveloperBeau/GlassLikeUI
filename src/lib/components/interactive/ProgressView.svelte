@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import {
+		DEFAULT_PROGRESS_LABEL,
 		DEFAULT_PROGRESS_VIEW_STYLE,
 		PROGRESS_SIZE_PX,
 		isDeterminate,
@@ -27,7 +28,7 @@
 		children?: Snippet | undefined;
 		/** Visible text for the current value, such as "40%". Also read as aria-valuetext. */
 		currentValueLabel?: string | undefined;
-		/** Accessible name when there is no visible label. */
+		/** Accessible name when there is no visible label. Defaults to "Loading", so the progressbar is never nameless. */
 		accessibilityLabel?: string | undefined;
 		/** Sets the view on a glass platter. */
 		glass?: boolean;
@@ -56,6 +57,9 @@
 	const aria = $derived(progressAria(value, total, currentValueLabel));
 	const px = $derived(PROGRESS_SIZE_PX[size] ?? PROGRESS_SIZE_PX.md);
 	const hasLabel = $derived(!!children || !!label);
+	const valueLabelId = `${uid}-value`;
+	// A progressbar needs a name (axe aria-progressbar-name).
+	const fallbackName = $derived(accessibilityLabel || DEFAULT_PROGRESS_LABEL);
 	const spokes = spinnerSpokeOpacities();
 	// A 20 unit view box, scaled to the size; the ring's stroke sits inside it.
 	const RING_RADIUS = 8.5;
@@ -70,7 +74,8 @@
 	data-progress-style={shape}
 	role="progressbar"
 	aria-labelledby={hasLabel ? labelId : undefined}
-	aria-label={hasLabel ? undefined : accessibilityLabel}
+	aria-label={hasLabel ? undefined : fallbackName}
+	aria-describedby={!determinate && currentValueLabel ? valueLabelId : undefined}
 	{...aria}
 	style="--progress-fraction: {fraction ?? 0}; --progress-diameter: {px.diameter}px; --progress-track: {px.track}px;"
 >
@@ -112,8 +117,9 @@
 	{/if}
 
 	{#if currentValueLabel}
-		<!-- Determinate, the value is already read as aria-valuetext. -->
-		<span class="progress-value-label" aria-hidden={determinate ? 'true' : undefined}>{currentValueLabel}</span>
+		<!-- A progressbar's children are presentational, so the text reaches assistive
+		     tech as aria-valuetext (determinate) or aria-describedby (indeterminate). -->
+		<span class="progress-value-label" id={valueLabelId} aria-hidden={determinate ? 'true' : undefined}>{currentValueLabel}</span>
 	{/if}
 </div>
 
@@ -123,7 +129,7 @@
 		flex-direction: column;
 		align-items: center;
 		gap: 6px;
-		color: var(--color-text);
+		color: var(--color-text, var(--glass-text-color-default, #f5f5f7));
 		font-size: 0.9375rem;
 		box-sizing: border-box;
 		position: relative;
@@ -137,11 +143,11 @@
 	}
 
 	.progress-label {
-		color: var(--color-text);
+		color: var(--color-text, var(--glass-text-color-default, #f5f5f7));
 	}
 
 	.progress-value-label {
-		color: var(--color-text-secondary);
+		color: var(--color-text-secondary, var(--glass-text-color-default, #f5f5f7));
 		font-size: 0.8125rem;
 		font-variant-numeric: tabular-nums;
 	}
@@ -203,7 +209,7 @@
 
 	/* The iOS activity indicator: grey spokes, stepping round once a second. */
 	.progress-spinner {
-		color: var(--progress-spinner-color, var(--color-text-secondary));
+		color: var(--progress-spinner-color, var(--color-text-secondary, var(--glass-text-color-default, #f5f5f7)));
 		animation: progress-spin 1s steps(8, end) infinite;
 	}
 
