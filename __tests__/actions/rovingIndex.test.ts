@@ -89,6 +89,7 @@ describe('rovingTarget', () => {
 			expect(rovingTarget('ArrowLeft', -1, 4, radio)).toBe(3);
 			expect(rovingTarget('ArrowRight', 9, 4, toolbar)).toBe(0);
 			expect(rovingTarget('ArrowLeft', 4, 4, toolbar)).toBe(3);
+			expect(rovingTarget('ArrowLeft', -1, 4, toolbar)).toBe(3);
 		});
 
 		it('stays put with a single item', () => {
