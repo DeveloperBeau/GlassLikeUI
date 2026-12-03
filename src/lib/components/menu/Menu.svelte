@@ -2,15 +2,34 @@
 	import type { Snippet } from 'svelte';
 	import { tick } from 'svelte';
 	import { fitFocusRing } from '../../actions/focusRingFit';
+	import {
+		MENU_ITEM_SELECTOR,
+		activationCloses,
+		menuItemState,
+		menuKeyTarget
+	} from '../../actions/menuLogic';
+	import { playGrow } from '../../actions/anchorPlacement';
+	import { prefersReducedMotion } from '../../actions/reducedMotion';
 
 	interface Props {
 		label: Snippet;
 		children: Snippet;
 		align?: 'start' | 'end';
+		/**
+		 * Grows the panel out of the trigger, as menus do on iOS 26, instead of
+		 * the default scale and fade. Under reduced motion it only fades.
+		 */
+		morph?: boolean;
 		class?: string;
 	}
 
-	let { label, children, align = 'start', class: className = '' }: Props = $props();
+	let {
+		label,
+		children,
+		align = 'start',
+		morph = false,
+		class: className = ''
+	}: Props = $props();
 
 	const panelId = $props.id();
 
@@ -18,14 +37,23 @@
 	let triggerEl = $state<HTMLButtonElement>();
 	let panelEl = $state<HTMLDivElement>();
 
-	function menuItems(): HTMLElement[] {
+	/**
+	 * The items of the menu that holds `from`: the panel itself, or an open
+	 * submenu. Items of a nested submenu belong to it, not to this list.
+	 */
+	function menuItems(from: Element | null = null): HTMLElement[] {
 		if (!panelEl) return [];
-		return Array.from(panelEl.querySelectorAll<HTMLElement>('[role="menuitem"]'));
+		const owner = from?.closest('[role="menu"]') ?? panelEl;
+		const menu = panelEl.contains(owner) ? owner : panelEl;
+		return Array.from(menu.querySelectorAll<HTMLElement>(MENU_ITEM_SELECTOR)).filter(
+			(item) => item.parentElement?.closest('[role="menu"]') === menu
+		);
 	}
 
 	async function openMenu() {
 		open = true;
 		await tick();
+		if (morph && panelEl && triggerEl) playGrow(panelEl, triggerEl, prefersReducedMotion());
 		menuItems()[0]?.focus();
 	}
 
@@ -40,31 +68,23 @@
 	}
 
 	function handlePanelKeydown(e: KeyboardEvent) {
-		const items = menuItems();
-		if (items.length === 0) return;
-		const current = items.indexOf(document.activeElement as HTMLElement);
-
+		if (e.defaultPrevented) return;
 		if (e.key === 'Escape') {
 			e.preventDefault();
 			closeMenu(true);
-		} else if (e.key === 'ArrowDown') {
-			e.preventDefault();
-			items[(current + 1) % items.length]?.focus();
-		} else if (e.key === 'ArrowUp') {
-			e.preventDefault();
-			items[(current - 1 + items.length) % items.length]?.focus();
-		} else if (e.key === 'Home') {
-			e.preventDefault();
-			items[0]?.focus();
-		} else if (e.key === 'End') {
-			e.preventDefault();
-			items[items.length - 1]?.focus();
+			return;
 		}
+		const active = document.activeElement;
+		const items = menuItems(active);
+		const next = menuKeyTarget(e.key, items.indexOf(active as HTMLElement), items.length);
+		if (next === null) return;
+		e.preventDefault();
+		items[next]?.focus();
 	}
 
 	function handlePanelClick(e: MouseEvent) {
-		const target = e.target as HTMLElement;
-		if (target.closest('[role="menuitem"]')) {
+		const item = (e.target as HTMLElement).closest(MENU_ITEM_SELECTOR);
+		if (item && activationCloses(menuItemState(item))) {
 			closeMenu();
 		}
 	}
@@ -101,6 +121,7 @@
 			tabindex="-1"
 			class="glass-menu-panel"
 			class:align-end={align === 'end'}
+			class:morph
 			onkeydown={handlePanelKeydown}
 			onclick={handlePanelClick}
 		>
@@ -175,8 +196,16 @@
 		transform-origin: top right;
 	}
 
+	/* The grow from the trigger runs in script, so the keyframes stand down. */
+	.glass-menu-panel.morph {
+		animation: none;
+	}
+
 	/* Hairline divider between consecutive items. */
-	.glass-menu-panel :global(.menu-item + .menu-item) {
+	.glass-menu-panel :global(.menu-item + .menu-item),
+	.glass-menu-panel :global(.menu-item + .menu-submenu),
+	.glass-menu-panel :global(.menu-submenu + .menu-item),
+	.glass-menu-panel :global(.menu-submenu + .menu-submenu) {
 		border-top: var(--glass-border-width) solid var(--glass-divider);
 	}
 
