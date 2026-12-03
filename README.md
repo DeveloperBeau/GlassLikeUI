@@ -83,6 +83,7 @@ attributes on non-Safari browsers:
 | `NavigationBar`          | Top chrome; supports `largeTitle` collapse.      |
 | `NavigationLink`         | Pill-style link.                                 |
 | `TabView`                | Floating tab bar.                                |
+| `SegmentedControl`       | iOS-style segmented picker with a sliding thumb. |
 | `Button`                 | `filled` / `outlined` / `plain` / `tinted` / `destructive` / `glass` / `glassProminent`. |
 | `IconButton`             | `plain` / `filled`.                              |
 | `Toggle`                 | iOS-style switch over a native checkbox.         |
@@ -210,6 +211,49 @@ when there is none).
   starts, and reopening during the slide cancels it. With
   `prefers-reduced-motion` or `data-reduced-motion="true"` the sheet
   unmounts immediately.
+
+## Segmented control
+
+```svelte
+<script lang="ts">
+  import { SegmentedControl } from 'glasslikeui';
+  let range = $state('week');
+</script>
+
+<SegmentedControl
+  label="Range"
+  bind:value={range}
+  segments={[
+    { value: 'day', label: 'Day' },
+    { value: 'week', label: 'Week' },
+    { value: 'month', label: 'Month', disabled: true }
+  ]}
+/>
+```
+
+A row of mutually exclusive choices on a glass track, with a raised thumb that
+slides to the chosen segment, like the iOS 26 segmented picker. Use it to pick
+one value. To switch between views with their own content, use `TabView`.
+
+- `segments` is a list of `{ value, label, icon?, hidesLabel?, disabled? }`.
+  `hidesLabel` keeps the label as the accessible name of an icon-only segment.
+  The `Segment` type is exported.
+- `value` is bindable. `onchange` fires with the new value when the user picks a
+  different segment, never on render or on a click of the chosen one. A value
+  that matches no segment checks nothing and hides the thumb.
+- `label` names the group for assistive technology. `disabled` disables every
+  segment.
+- It is a WAI-ARIA radio group: a `radiogroup` of `radio` buttons with
+  `aria-checked`. It picks a value and controls no panel, so it is not a
+  `tablist`. Tab reaches the chosen segment only. The arrow keys move to the
+  next or previous segment and choose it, wrapping at the ends and skipping
+  disabled segments. Left and Right swap under `dir="rtl"`. Space and Enter
+  choose the focused segment.
+- The thumb slides with `--transition-spring`, so reduced motion makes it jump.
+  Under reduced transparency the track drops its blur and turns solid.
+- Restyle with `--glass-segmented-track` and `--glass-segmented-thumb`. The
+  defaults are `#636366` (dark) and `#ffffff` (light) for the thumb, where the
+  default labels hold at least 4.5:1.
 
 ## Actions
 
@@ -435,6 +479,8 @@ These are unset by default, so you can set them on `:root` or on any ancestor.
 | Token                     | Used by                                           | Default               |
 | ------------------------- | ------------------------------------------------- | --------------------- |
 | `--glass-track-checked`   | The checked `Toggle` track.                       | `--color-accent`      |
+| `--glass-segmented-track` | The `SegmentedControl` track.                   | `rgba(118, 118, 128, 0.24)` dark, `0.12` alpha light |
+| `--glass-segmented-thumb` | The chosen `SegmentedControl` segment's thumb.  | `#636366` dark, `#ffffff` light |
 | `--color-on-accent`       | Labels on accent fills: filled `Button`, filled `IconButton` and `glassProminent`. | `white` |
 | `--color-on-danger`       | The `destructive` `Button` label.                 | `white`               |
 | `--glass-sheet-max-width` | `Sheet` width cap on viewports from 769px.        | `900px`               |

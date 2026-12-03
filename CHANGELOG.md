@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- `SegmentedControl`, a segmented picker with a glass track and a sliding
+  thumb, mirroring the iOS 26 control. It is a WAI-ARIA radio group with a
+  bindable `value`, arrow key selection that wraps and skips disabled
+  segments, per segment `disabled`, icon-only segments and the shared focus
+  ring. The thumb follows reduced motion and the track follows reduced
+  transparency. The `Segment` type is exported with it.
+
 ## 1.9.1
 
 ### Fixed
