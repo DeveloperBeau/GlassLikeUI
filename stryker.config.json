@@ -1,6 +1,6 @@
 {
 	"$schema": "./node_modules/@stryker-mutator/core/schema/stryker-schema.json",
-	"_comment": "Mutation testing proves the tests are connected to the code. Scoped to TypeScript: Stryker cannot instrument .svelte files, so it targets the actions, constants and icon registry where the logic lives. Sheet keeps its decisions in actions/sheetLogic.ts for this reason.",
+	"_comment": "Mutation testing proves the tests are connected to the code. Scoped to TypeScript: Stryker cannot instrument .svelte files, so it targets the actions, constants, icon registry and the architecture check, where the logic lives. Sheet keeps its decisions in actions/sheetLogic.ts for this reason.",
 	"packageManager": "npm",
 	"testRunner": "vitest",
 	"vitest": {
@@ -11,7 +11,12 @@
 		"fileName": "reports/mutation/index.html"
 	},
 	"coverageAnalysis": "perTest",
-	"mutate": ["src/lib/actions/*.ts", "src/lib/constants/*.ts", "src/lib/icons/index.ts"],
+	"mutate": [
+		"src/lib/actions/*.ts",
+		"src/lib/constants/*.ts",
+		"src/lib/icons/index.ts",
+		"scripts/architecture/findLayerViolations.ts"
+	],
 	"_comment_thresholds": "break sits just under the achieved score, as a ratchet. a11ySync, deviceMotion, viewTransition and constants are at 100%. The remaining survivors are largely equivalent mutants: layered guards that cover each other (samples.length < 2 vs !first || !last), and boundaries where both branches compute the same value (fraction >= maxDetent adds zero).",
 	"thresholds": {
 		"high": 97,
