@@ -363,6 +363,9 @@ A `Button` with `href` and `disabled` renders a link with no `href`, marked
 `aria-disabled="true"`. It cannot be focused or followed and does not call
 `onclick`.
 
+A disabled `Button`, link or `<button>`, renders at 50% opacity and ignores
+the pointer, as a disabled `IconButton` does.
+
 ### Focus ring
 
 The library's buttons, links, rows, tabs, menu items and switch draw one shared

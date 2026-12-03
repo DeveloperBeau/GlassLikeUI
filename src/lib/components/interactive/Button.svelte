@@ -144,7 +144,10 @@
 		outline-offset: calc(-2 * var(--glass-focus-ring-width, 2px));
 	}
 
-	.button.disabled {
+	/* A disabled link carries .disabled; a disabled <button> has the
+	   attribute. Both dim, as IconButton already does. */
+	.button.disabled,
+	.button:disabled {
 		opacity: 0.5;
 		pointer-events: none;
 	}

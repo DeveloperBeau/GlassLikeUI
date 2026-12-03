@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- A disabled `Button` rendered as a `<button>` is now dimmed to 50% opacity
+  and ignores the pointer, as a disabled `Button` link and a disabled
+  `IconButton` already were. It used to look exactly like an enabled one.
+
+### Changed
+
+- **Visible change:** disabled `Button`s (without `href`) render at 50%
+  opacity (see Fixed).
+
 ## 1.9.1
 
 ### Fixed
