@@ -1,0 +1,288 @@
+<script lang="ts">
+	import type { Snippet } from 'svelte';
+	import {
+		DEFAULT_PROGRESS_VIEW_STYLE,
+		PROGRESS_SIZE_PX,
+		isDeterminate,
+		progressAria,
+		progressFraction,
+		resolveProgressStyle,
+		ringDash,
+		spinnerSpokeOpacities,
+		type ProgressSize,
+		type ProgressViewStyle
+	} from '../../constants/progress';
+
+	interface Props {
+		/** Completed amount. Leave unset (or null) for an indeterminate view. */
+		value?: number | null | undefined;
+		/** The value that means complete. Defaults to 1, as in SwiftUI. */
+		total?: number;
+		/** `automatic` draws a bar when determinate and a spinner when not. */
+		progressViewStyle?: ProgressViewStyle;
+		size?: ProgressSize;
+		/** Visible label, which also names the progressbar. */
+		label?: string | undefined;
+		/** A custom label, in place of `label`. */
+		children?: Snippet | undefined;
+		/** Visible text for the current value, such as "40%". Also read as aria-valuetext. */
+		currentValueLabel?: string | undefined;
+		/** Accessible name when there is no visible label. */
+		accessibilityLabel?: string | undefined;
+		/** Sets the view on a glass platter. */
+		glass?: boolean;
+		class?: string;
+	}
+
+	let {
+		value,
+		total = 1,
+		progressViewStyle = DEFAULT_PROGRESS_VIEW_STYLE,
+		size = 'md',
+		label,
+		children,
+		currentValueLabel,
+		accessibilityLabel,
+		glass = false,
+		class: className = ''
+	}: Props = $props();
+
+	const uid = $props.id();
+	const labelId = `${uid}-label`;
+
+	const determinate = $derived(isDeterminate(value));
+	const fraction = $derived(progressFraction(value, total));
+	const shape = $derived(resolveProgressStyle(progressViewStyle, determinate));
+	const aria = $derived(progressAria(value, total, currentValueLabel));
+	const px = $derived(PROGRESS_SIZE_PX[size] ?? PROGRESS_SIZE_PX.md);
+	const hasLabel = $derived(!!children || !!label);
+	const spokes = spinnerSpokeOpacities();
+	// A 20 unit view box, scaled to the size; the ring's stroke sits inside it.
+	const RING_RADIUS = 8.5;
+	const dash = $derived(ringDash(fraction ?? 0, RING_RADIUS));
+</script>
+
+<div
+	class="progress-view style-{shape} size-{size} {className}"
+	class:determinate
+	class:indeterminate={!determinate}
+	class:is-glass={glass}
+	data-progress-style={shape}
+	role="progressbar"
+	aria-labelledby={hasLabel ? labelId : undefined}
+	aria-label={hasLabel ? undefined : accessibilityLabel}
+	{...aria}
+	style="--progress-fraction: {fraction ?? 0}; --progress-diameter: {px.diameter}px; --progress-track: {px.track}px;"
+>
+	{#if hasLabel}
+		<span class="progress-label" id={labelId}>
+			{#if children}{@render children()}{:else}{label}{/if}
+		</span>
+	{/if}
+
+	{#if shape === 'linear'}
+		<span class="progress-track" aria-hidden="true">
+			<span class="progress-fill"></span>
+		</span>
+	{:else if determinate}
+		<svg class="progress-ring" viewBox="0 0 20 20" aria-hidden="true" focusable="false">
+			<circle class="ring-track" cx="10" cy="10" r={RING_RADIUS} />
+			<circle
+				class="ring-fill"
+				cx="10"
+				cy="10"
+				r={RING_RADIUS}
+				stroke-dasharray={dash.length}
+				stroke-dashoffset={dash.offset}
+			/>
+		</svg>
+	{:else}
+		<svg class="progress-spinner" viewBox="0 0 20 20" aria-hidden="true" focusable="false">
+			{#each spokes as opacity, i (i)}
+				<line
+					x1="10"
+					y1="2"
+					x2="10"
+					y2="5.5"
+					opacity={opacity}
+					transform="rotate({-i * (360 / spokes.length)} 10 10)"
+				/>
+			{/each}
+		</svg>
+	{/if}
+
+	{#if currentValueLabel}
+		<!-- Determinate, the value is already read as aria-valuetext. -->
+		<span class="progress-value-label" aria-hidden={determinate ? 'true' : undefined}>{currentValueLabel}</span>
+	{/if}
+</div>
+
+<style>
+	.progress-view {
+		display: inline-flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 6px;
+		color: var(--color-text);
+		font-size: 0.9375rem;
+		box-sizing: border-box;
+		position: relative;
+	}
+
+	/* A bar fills the width it is given, label above and value below. */
+	.progress-view.style-linear {
+		display: flex;
+		align-items: stretch;
+		width: 100%;
+	}
+
+	.progress-label {
+		color: var(--color-text);
+	}
+
+	.progress-value-label {
+		color: var(--color-text-secondary);
+		font-size: 0.8125rem;
+		font-variant-numeric: tabular-nums;
+	}
+
+	/* Linear: a translucent track, as iOS's system fill, with an accent bar. */
+	.progress-track {
+		position: relative;
+		display: block;
+		height: var(--progress-track);
+		border-radius: var(--glass-radius-full, 9999px);
+		background: var(--glass-progress-track, rgba(120, 120, 128, 0.36));
+		overflow: hidden;
+	}
+
+	.progress-fill {
+		position: absolute;
+		inset-block: 0;
+		inset-inline-start: 0;
+		border-radius: inherit;
+		background: var(--color-accent);
+	}
+
+	/* Logical size, so the bar grows from the right under dir="rtl". */
+	.determinate .progress-fill {
+		inline-size: calc(var(--progress-fraction) * 100%);
+		transition: inline-size var(--transition-fast, 150ms ease);
+	}
+
+	.indeterminate .progress-fill {
+		inline-size: 30%;
+		animation: progress-slide 1.4s ease-in-out infinite;
+	}
+
+	.progress-ring,
+	.progress-spinner {
+		display: block;
+		width: var(--progress-diameter);
+		height: var(--progress-diameter);
+	}
+
+	.ring-track,
+	.ring-fill {
+		fill: none;
+		stroke-width: 3;
+	}
+
+	.ring-track {
+		stroke: var(--glass-progress-track, rgba(120, 120, 128, 0.36));
+	}
+
+	/* Starts at twelve o'clock and runs clockwise. */
+	.ring-fill {
+		stroke: var(--color-accent);
+		stroke-linecap: round;
+		transform: rotate(-90deg);
+		transform-origin: 50% 50%;
+		transition: stroke-dashoffset var(--transition-fast, 150ms ease);
+	}
+
+	/* The iOS activity indicator: grey spokes, stepping round once a second. */
+	.progress-spinner {
+		color: var(--color-text-secondary);
+		animation: progress-spin 1s steps(8, end) infinite;
+	}
+
+	.progress-spinner line {
+		stroke: currentColor;
+		stroke-width: 2;
+		stroke-linecap: round;
+	}
+
+	/* Glass platter: a blurred capsule behind the whole view. */
+	.progress-view.is-glass {
+		padding: 10px 14px;
+		border-radius: var(--glass-radius-lg, 16px);
+		background: var(--glass-surface-bg, rgba(28, 28, 30, 0.3));
+		backdrop-filter: blur(20px) saturate(1.8);
+		-webkit-backdrop-filter: blur(20px) saturate(1.8);
+		border: var(--glass-border-width, 0.5px) solid var(--glass-border, rgba(255, 255, 255, 0.12));
+		box-shadow: inset 0 1px 0 0 var(--glass-highlight, rgba(255, 255, 255, 0.08));
+	}
+
+	@keyframes progress-spin {
+		to {
+			transform: rotate(360deg);
+		}
+	}
+
+	@keyframes progress-slide {
+		from {
+			inset-inline-start: -30%;
+		}
+		to {
+			inset-inline-start: 100%;
+		}
+	}
+
+	@keyframes progress-pulse {
+		50% {
+			opacity: 0.45;
+		}
+	}
+
+	/* Reduced motion: nothing spins or slides. A slow fade still says busy;
+	   a determinate bar jumps to its value. */
+	@media (prefers-reduced-motion: reduce) {
+		.progress-spinner {
+			animation: progress-pulse 2s ease-in-out infinite;
+		}
+		.indeterminate .progress-fill {
+			inline-size: 100%;
+			animation: progress-pulse 2s ease-in-out infinite;
+		}
+		.determinate .progress-fill,
+		.ring-fill {
+			transition: none;
+		}
+	}
+	:global([data-reduced-motion='true']) .progress-spinner {
+		animation: progress-pulse 2s ease-in-out infinite;
+	}
+	:global([data-reduced-motion='true']) .indeterminate .progress-fill {
+		inline-size: 100%;
+		animation: progress-pulse 2s ease-in-out infinite;
+	}
+	:global([data-reduced-motion='true']) .determinate .progress-fill,
+	:global([data-reduced-motion='true']) .ring-fill {
+		transition: none;
+	}
+
+	/* Reduced transparency: a solid platter. */
+	@media (prefers-reduced-transparency: reduce) {
+		.progress-view.is-glass {
+			backdrop-filter: none;
+			-webkit-backdrop-filter: none;
+			background: rgb(var(--glass-surface-color, 28, 28, 30));
+		}
+	}
+	:global(:where([data-reduced-transparency='true'])) .progress-view.is-glass {
+		backdrop-filter: none;
+		-webkit-backdrop-filter: none;
+		background: rgb(var(--glass-surface-color, 28, 28, 30));
+	}
+</style>

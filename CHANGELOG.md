@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- `ProgressView`, mirroring SwiftUI's `ProgressView`: the iOS spinner, a
+  linear bar and a ring, determinate or indeterminate, with an optional label,
+  a current value label, three sizes and an optional glass platter. It is a
+  `progressbar` with `aria-valuemin`, `aria-valuemax` and `aria-valuenow` when
+  determinate and `aria-busy` when not. It honours reduced motion and reduced
+  transparency. The logic helpers (`progressAria`, `progressFraction`,
+  `resolveProgressStyle` and friends) are exported too.
+
 ## 1.9.1
 
 ### Fixed
