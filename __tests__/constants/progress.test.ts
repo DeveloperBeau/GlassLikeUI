@@ -3,6 +3,7 @@ import fc from 'fast-check';
 import {
 	PROGRESS_VIEW_STYLES,
 	DEFAULT_PROGRESS_VIEW_STYLE,
+	DEFAULT_PROGRESS_LABEL,
 	PROGRESS_SIZES,
 	PROGRESS_SIZE_PX,
 	SPINNER_SPOKES,
@@ -21,6 +22,10 @@ describe('progress', () => {
 	it('lists the SwiftUI styles, automatic by default', () => {
 		expect(PROGRESS_VIEW_STYLES).toEqual(['automatic', 'linear', 'circular']);
 		expect(DEFAULT_PROGRESS_VIEW_STYLE).toBe('automatic');
+	});
+
+	it('names an unlabelled view Loading', () => {
+		expect(DEFAULT_PROGRESS_LABEL).toBe('Loading');
 	});
 
 	it('sizes the spinner like the iOS activity indicators', () => {

@@ -170,9 +170,11 @@ determinate one.
   ring are both available.
 - `size`: `sm`, `md` (default, the 20pt iOS indicator) or `lg` (37pt).
 - `label` (or a `children` snippet) names the progressbar and sits above a
-  bar or below a spinner. Without one, pass `accessibilityLabel`.
+  bar or below a spinner. Without one, pass `accessibilityLabel`; with
+  neither, the progressbar is named "Loading", so it is never nameless.
 - `currentValueLabel` shows under the view. When determinate it is also the
-  `aria-valuetext`.
+  `aria-valuetext`; when indeterminate it describes the progressbar through
+  `aria-describedby`.
 - `glass` sets the view on a blurred glass platter.
 
 It renders `role="progressbar"`. Determinate views carry `aria-valuemin`
@@ -183,7 +185,8 @@ motion the spinner and the indeterminate bar stop moving and fade slowly
 instead, and a determinate fill jumps to its value. Under reduced
 transparency the glass platter turns solid. The fill uses `--color-accent`;
 restyle the track with `--glass-progress-track` and the spinner with
-`--progress-spinner-color`.
+`--progress-spinner-color`. Text follows `--color-text` and `--color-text-secondary`,
+falling back to `--glass-text-color-default` when the page sets neither.
 
 ## Swipe actions and pull to refresh
 

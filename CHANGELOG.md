@@ -8,7 +8,10 @@
   linear bar and a ring, determinate or indeterminate, with an optional label,
   a current value label, three sizes and an optional glass platter. It is a
   `progressbar` with `aria-valuemin`, `aria-valuemax` and `aria-valuenow` when
-  determinate and `aria-busy` when not. It honours reduced motion and reduced
+  determinate and `aria-busy` when not. It is named "Loading" when given no label, and an
+  indeterminate view's `currentValueLabel` is its `aria-describedby`. Its text
+  falls back to `--glass-text-color-default` when the page sets no
+  `--color-text`. It honours reduced motion and reduced
   transparency. The logic helpers (`progressAria`, `progressFraction`,
   `resolveProgressStyle` and friends) are exported too.
 - `Button` `size="xl"`, the iOS 26 extra large control size.

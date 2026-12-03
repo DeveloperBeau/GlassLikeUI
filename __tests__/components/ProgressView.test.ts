@@ -41,9 +41,18 @@ describe('ProgressView', () => {
 			expect(bar()).toHaveAttribute('aria-busy', 'true');
 		});
 
-		it('reads a current value label out, since there is no aria-valuetext', () => {
+		it('describes itself with a current value label, since there is no aria-valuetext', () => {
 			render(ProgressViewWrapper, { props: { currentValueLabel: 'Connecting' } });
-			expect(screen.getByText('Connecting')).not.toHaveAttribute('aria-hidden');
+			const text = screen.getByText('Connecting');
+			expect(text).not.toHaveAttribute('aria-hidden');
+			expect(bar()).toHaveAttribute('aria-describedby', text.id);
+			expect(bar()).toHaveAccessibleDescription('Connecting');
+			expect(bar()).not.toHaveAttribute('aria-valuetext');
+		});
+
+		it('has no description without a current value label', () => {
+			render(ProgressViewWrapper, { props: {} });
+			expect(bar()).not.toHaveAttribute('aria-describedby');
 		});
 	});
 
@@ -85,6 +94,7 @@ describe('ProgressView', () => {
 			render(ProgressViewWrapper, { props: { value: 0.4, currentValueLabel: '40%' } });
 			expect(bar()).toHaveAttribute('aria-valuetext', '40%');
 			expect(screen.getByText('40%')).toHaveAttribute('aria-hidden', 'true');
+			expect(bar()).not.toHaveAttribute('aria-describedby');
 		});
 	});
 
@@ -98,6 +108,30 @@ describe('ProgressView', () => {
 		it('takes a custom label snippet', () => {
 			render(ProgressViewWrapper, { props: { customLabel: 'Uploading photos' } });
 			expect(screen.getByRole('progressbar', { name: 'Uploading photos' })).toBeInTheDocument();
+		});
+
+		it('is named Loading when given no name at all', () => {
+			render(ProgressViewWrapper, { props: {} });
+			expect(screen.getByRole('progressbar', { name: 'Loading' })).toBeInTheDocument();
+		});
+
+		it('is named Loading for an empty accessibilityLabel', () => {
+			render(ProgressViewWrapper, { props: { accessibilityLabel: '', value: 0.5 } });
+			expect(screen.getByRole('progressbar', { name: 'Loading' })).toBeInTheDocument();
+		});
+
+		it.each([
+			['nothing', {}],
+			['a determinate value', { value: 0.3 }],
+			['a ring', { value: 0.3, progressViewStyle: 'circular' as const }],
+			['an indeterminate bar', { progressViewStyle: 'linear' as const }],
+			['only a value label', { currentValueLabel: '3 of 9' }],
+			['a label', { label: 'Copying' }],
+			['a label snippet', { customLabel: 'Copying' }],
+			['an accessibility label', { accessibilityLabel: 'Copying' }]
+		])('is never nameless, given %s', (_name, props) => {
+			render(ProgressViewWrapper, { props });
+			expect(bar()).toHaveAccessibleName();
 		});
 
 		it('falls back to accessibilityLabel', () => {
@@ -147,9 +181,18 @@ describe('ProgressView', () => {
 
 		it('colours the spinner grey, unless a parent sets --progress-spinner-color', () => {
 			expect(declarationsOf(rules, '.progress-spinner')?.['color']).toBe(
-				'var(--progress-spinner-color, var(--color-text-secondary))'
+				'var(--progress-spinner-color, var(--color-text-secondary, var(--glass-text-color-default, #f5f5f7)))'
 			);
 		});
+
+		it.each(['.progress-view', '.progress-label', '.progress-value-label'])(
+			'falls back to the theme text colour for %s when the page sets none',
+			(selector) => {
+				expect(declarationsOf(rules, selector)?.['color']).toMatch(
+					/^var\(--color-text(-secondary)?, var\(--glass-text-color-default, #f5f5f7\)\)$/
+				);
+			}
+		);
 
 		it('fills the bar with logical size, so it follows RTL', () => {
 			expect(declarationsOf(rules, '.determinate .progress-fill')?.['inline-size']).toBe(
