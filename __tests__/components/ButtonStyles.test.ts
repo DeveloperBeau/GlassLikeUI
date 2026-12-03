@@ -182,6 +182,8 @@ describe('Button loading', () => {
 		expect(spinner['position']).toBe('absolute');
 		expect(spinner['--progress-spinner-color']).toBe('currentColor');
 		expect(declarationsOf(rules, '.button.is-loading > .button-label')?.['opacity']).toBe('0');
+		// The ProgressView sets its own colour, which the spinner would otherwise read.
+		expect(declarationsOf(rules, '.button.is-loading > .button-spinner > .progress-view')?.['color']).toBe('inherit');
 	});
 
 	it('outranks the glass rule that would make the spinner relative', () => {

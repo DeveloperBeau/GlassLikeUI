@@ -208,6 +208,12 @@
 		--progress-spinner-color: currentColor;
 	}
 
+	/* The ProgressView sets its own text colour; inherit the label's instead,
+	   so the spinner (currentColor) matches the label on every variant. */
+	.button.is-loading > .button-spinner > :global(.progress-view) {
+		color: inherit;
+	}
+
 	/* Primary role: the emphasised, semibold label. */
 	.button.role-primary {
 		font-weight: 600;
