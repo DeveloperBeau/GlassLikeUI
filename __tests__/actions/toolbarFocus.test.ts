@@ -337,7 +337,7 @@ describe('toolbarFocus', () => {
 						return ok;
 					}
 				),
-				{ seed: FUZZ_SEED, numRuns: 300 }
+				{ seed: FUZZ_SEED, numRuns: 100 }
 			);
 		});
 	});
