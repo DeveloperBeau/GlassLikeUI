@@ -152,7 +152,8 @@ describe('findLayerViolations', () => {
 			'src/lib/actions/a.testing.ts',
 			'src/lib/actions/contest.spec-like.ts',
 			'src/lib/actions/my__tests__/a.ts',
-			'src/lib/actions/a.test/b.ts'
+			'src/lib/actions/a.test/b.ts',
+			'src/lib/actions/v1.test.data/b.ts'
 		])('does not take %s for a test file', (path) => {
 			expect(findLayerViolations([file(path)])).toEqual([]);
 		});
