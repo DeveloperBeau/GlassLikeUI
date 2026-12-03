@@ -90,10 +90,23 @@ describe('openModalDialog', () => {
 
 	it('does not focus an opener that has left the page', () => {
 		const byId = page();
+		const opener = byId('opener');
 		const end = openModalDialog(byId('dialog'), { initialFocus: () => byId('a'), onEscape: () => {} });
-		byId('opener').remove();
+		opener.remove();
+		const focus = vi.spyOn(opener, 'focus');
 		end();
+		expect(focus).not.toHaveBeenCalled();
 		expect(document.activeElement).toBe(byId('a'));
+	});
+
+	it('moves focus in and back without scrolling the page', () => {
+		const byId = page();
+		const inner = vi.spyOn(byId('a'), 'focus');
+		const back = vi.spyOn(byId('opener'), 'focus');
+		const end = openModalDialog(byId('dialog'), { initialFocus: () => byId('a'), onEscape: () => {} });
+		expect(inner).toHaveBeenCalledWith({ preventScroll: true });
+		end();
+		expect(back).toHaveBeenCalledWith({ preventScroll: true });
 	});
 
 	it('does not focus the body when nothing had focus before', () => {

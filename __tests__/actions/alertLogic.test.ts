@@ -130,6 +130,7 @@ describe('alertLogic', () => {
 	describe('submitActionIndex', () => {
 		it('returns the first enabled preferred action', () => {
 			expect(submitActionIndex([cancel, save])).toBe(1);
+			expect(submitActionIndex([save, cancel])).toBe(0);
 			expect(submitActionIndex([{ ...save, disabled: true }, { label: 'B', preferred: true }])).toBe(1);
 		});
 

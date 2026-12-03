@@ -47,7 +47,7 @@ export function alertLayout(actions: readonly AlertAction[]): AlertLayout {
 export function escapeActionIndex(actions: readonly AlertAction[]): number | null {
 	const cancel = cancelIndex(actions);
 	const index = cancel >= 0 ? cancel : actions.length === 1 ? 0 : -1;
-	if (index < 0 || actions[index]?.disabled) return null;
+	if (index < 0 || actions[index]!.disabled) return null;
 	return index;
 }
 
@@ -121,5 +121,5 @@ export const DEFAULT_ALERT_ACTIONS: readonly AlertAction[] = Object.freeze([{ la
 export function actionSheetDismissal(actions: readonly AlertAction[]): number | 'close' | null {
 	const cancel = cancelIndex(actions);
 	if (cancel < 0) return 'close';
-	return actions[cancel]?.disabled ? null : cancel;
+	return actions[cancel]!.disabled ? null : cancel;
 }
