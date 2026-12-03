@@ -44,6 +44,13 @@ describe('library smoke test', () => {
 		expect(lib.NavigationBar).toBeDefined();
 	});
 
+	it('exports toolbar components', async () => {
+		const lib = await import('../src/lib');
+		expect(lib.Toolbar).toBeDefined();
+		expect(lib.ToolbarItemGroup).toBeDefined();
+		expect(lib.ToolbarSpacer).toBeDefined();
+	});
+
 	it('exports menu components', async () => {
 		const lib = await import('../src/lib');
 		expect(lib.Menu).toBeDefined();
