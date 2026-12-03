@@ -212,7 +212,9 @@
 	/* Glass variants (SwiftUI .glass / .glassProminent) */
 	.button.is-glass {
 		background: transparent;
-		color: var(--color-text);
+		/* The theme's text colour when the page sets no --color-text, rather than
+		   whatever the page inherits, which may be dark on the dark glass. */
+		color: var(--color-text, var(--glass-text-color-default, #f5f5f7));
 		isolation: isolate;
 	}
 
