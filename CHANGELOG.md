@@ -8,8 +8,12 @@
   belongs in the library, the API, accessibility and testing bar, the release
   flow, and the dependency rings of `src/lib`.
 - An architecture test now fails on any import from an inner ring into an outer
-  one, on a file or import that sits in no ring, and on an empty scan. The
+  one, on a file or import that sits in no ring, on a test file or a file other
+  than `.ts`, `.svelte` or `.css` inside `src/lib`, and on an empty scan. The
   package contents and behaviour are unchanged.
+- Mutation testing now covers every TypeScript file in `src/lib` and runs every
+  test that needs no Svelte compiler. A test checks those globs against the
+  tree.
 
 ## 1.9.1
 

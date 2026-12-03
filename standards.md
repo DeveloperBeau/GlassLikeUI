@@ -54,7 +54,8 @@ CI runs the same steps on every pull request. See [Test layout](Documentation/Ar
 ## Architecture
 
 - `src/lib` is split into dependency rings. A file imports only its own ring or an inner one.
-- Every file under `src/lib` sits in a ring. A new folder fails the architecture test until it is placed on purpose.
+- Every file under `src/lib` sits in a ring, including the Vitest setup, which is in the outermost ring. A new folder fails the architecture test until it is placed on purpose.
+- `src/lib` holds only `.ts`, `.svelte` and `.css` files, because `svelte-package` ships all of it. Tests live in the root `__tests__` folder. The one exception is `src/lib/test-setup.ts`, which ships today as an open owner call.
 - See [Dependency rings](Documentation/Architecture/rings.md).
 
 ## Documentation
