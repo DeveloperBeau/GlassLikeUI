@@ -1,7 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
 	DEFAULT_DETENT_FRACTIONS,
-	detentKey,
 	detentLabel,
 	isFullHeightFraction,
 	resolveDetentFraction,
@@ -45,19 +44,6 @@ describe('resolveDetentFraction', () => {
 		expect(resolveDetentFraction({ height: 200 }, -1)).toBe(0);
 	});
 
-});
-
-describe('detentKey', () => {
-	it('is the name for a named detent', () => {
-		expect(detentKey('medium')).toBe('medium');
-	});
-
-	it('tells fractions and heights apart by kind and value', () => {
-		expect(detentKey({ fraction: 0.3 })).toBe('fraction:0.3');
-		expect(detentKey({ height: 300 })).toBe('height:300');
-		expect(detentKey({ fraction: 0.3 })).toBe(detentKey({ fraction: 0.3 }));
-		expect(detentKey({ fraction: 0.3 })).not.toBe(detentKey({ fraction: 0.4 }));
-	});
 });
 
 describe('detentLabel', () => {
@@ -143,9 +129,12 @@ describe('normalizeDetents', () => {
 });
 
 describe('levelIndexOf', () => {
-	const levels = normalizeDetents(['large', { fraction: 0.3 }, { height: 200 }, 'medium'], 1000);
+	// Built inside each test, not at collection, so mutation coverage sees it per test.
+	const sample = () =>
+		normalizeDetents(['large', { fraction: 0.3 }, { height: 200 }, 'medium'], 1000);
 
 	it('finds a detent by value, in sorted order', () => {
+		const levels = sample();
 		expect(levelIndexOf(levels, { height: 200 }, 1000)).toBe(0);
 		expect(levelIndexOf(levels, { fraction: 0.3 }, 1000)).toBe(1);
 		expect(levelIndexOf(levels, 'medium', 1000)).toBe(2);
@@ -159,6 +148,7 @@ describe('levelIndexOf', () => {
 	});
 
 	it('falls back to the smallest for a detent not offered', () => {
+		const levels = sample();
 		expect(levelIndexOf(levels, { fraction: 0.45 }, 1000)).toBe(0);
 		expect(levelIndexOf(levels, 'fullscreen', 1000)).toBe(0);
 		expect(levelIndexOf([], 'medium', 1000)).toBe(0);

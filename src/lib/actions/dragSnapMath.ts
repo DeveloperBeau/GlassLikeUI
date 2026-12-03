@@ -237,16 +237,6 @@ export function resolveDetentFraction(detent: SheetDetent, viewportHeight: numbe
 	return clampFraction(detent.height / viewportHeight);
 }
 
-/**
- * A string that identifies a detent by value, so a fresh `{ fraction: 0.3 }`
- * literal matches the one in the list.
- */
-export function detentKey(detent: SheetDetent): string {
-	if (typeof detent === 'string') return detent;
-	if ('fraction' in detent) return `fraction:${detent.fraction}`;
-	return `height:${detent.height}`;
-}
-
 /** Spoken names of the named detents. */
 const DETENT_LABELS: Record<SheetDetentName, string> = {
 	small: 'Small',
@@ -299,17 +289,15 @@ export function normalizeDetents<D extends SheetDetent>(
 }
 
 /**
- * The index in `levels` of a detent: the level it is, by value, else the level
- * it collapsed into (same fraction), else the smallest.
+ * The index in `levels` of a detent: the level with its fraction, which is the
+ * detent itself or the one it collapsed into (levels have distinct fractions),
+ * else the smallest.
  */
 export function levelIndexOf(
 	levels: readonly DetentLevel[],
 	detent: SheetDetent,
 	viewportHeight: number
 ): number {
-	const key = detentKey(detent);
-	const exact = levels.findIndex((level) => detentKey(level.detent) === key);
-	if (exact !== -1) return exact;
 	const fraction = resolveDetentFraction(detent, viewportHeight);
 	return Math.max(0, levels.findIndex((level) => level.fraction === fraction));
 }
