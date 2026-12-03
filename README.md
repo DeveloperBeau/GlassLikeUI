@@ -211,6 +211,23 @@ when there is none).
   `prefers-reduced-motion` or `data-reduced-motion="true"` the sheet
   unmounts immediately.
 
+## Toggle
+
+```svelte
+<Toggle label="Wi-Fi" bind:checked={wifi} knob="glass" />
+```
+
+A switch over a native checkbox with `role="switch"`. `knob` picks the knob:
+
+- `'solid'` (the default) is the white knob, unchanged.
+- `'glass'` mirrors iOS 26. While pressed, the knob widens into a clear glass
+  lens. It can be dragged along the track and is let go on the side it was
+  dragged to: past the middle turns the switch over, short of it leaves it as
+  it was. A drag fires `onchange` once, and only when the value changed. A
+  move of 4px or less is a tap, which flips the switch as before. Keyboard
+  use is unchanged. Under reduced motion the knob changes shape without
+  animating. Under reduced transparency it widens but stays solid white.
+
 ## Actions
 
 | Export                           | Purpose                                                |

@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- `Toggle` accepts `knob` (`'solid' | 'glass'`, default `'solid'`). With
+  `'glass'` the knob widens into clear glass while pressed and can be dragged
+  across the track, as on iOS 26. The default knob is unchanged.
+
 ## 1.9.1
 
 ### Fixed
