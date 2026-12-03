@@ -232,7 +232,9 @@ function clampFraction(fraction: number): number {
 export function resolveDetentFraction(detent: SheetDetent, viewportHeight: number): number {
 	if (typeof detent === 'string') return DEFAULT_DETENT_FRACTIONS[detent] ?? 0;
 	if ('fraction' in detent) return clampFraction(detent.fraction);
-	return viewportHeight > 0 ? clampFraction(detent.height / viewportHeight) : 0;
+	// An unknown (0) or invalid viewport height divides to Infinity, NaN or a
+	// negative number, all of which clampFraction turns into 0.
+	return clampFraction(detent.height / viewportHeight);
 }
 
 /** resolveDetentFraction over a list, in the order given. */
