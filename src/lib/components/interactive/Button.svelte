@@ -6,8 +6,8 @@
 		DEFAULT_BUTTON_SHAPE,
 		buttonBlocked,
 		buttonBoxStyle,
-		isButtonRole,
-		type ButtonRole,
+		resolveButtonRole,
+		type ButtonRoleInput,
 		type ButtonShape,
 		type ButtonSize
 	} from '../../constants/buttons';
@@ -20,8 +20,11 @@
 		size?: ButtonSize;
 		/** Border shape, as SwiftUI's buttonBorderShape. `circle` suits an icon. */
 		shape?: ButtonShape;
-		/** As SwiftUI's ButtonRole. `destructive` turns the accent red; `primary` sets the label in semibold. */
-		role?: ButtonRole | undefined;
+		/**
+		 * As SwiftUI's ButtonRole. `destructive` turns the accent red; `confirm`
+		 * (alias `primary`) sets the label in semibold; `cancel` has no look.
+		 */
+		buttonRole?: ButtonRoleInput | undefined;
 		/** Shows a spinner in place of the label and blocks activation, keeping focus. */
 		loading?: boolean;
 		/** Spoken while loading, in place of the label. Defaults to the label. */
@@ -43,7 +46,7 @@
 		variant = 'filled',
 		size = 'md',
 		shape = DEFAULT_BUTTON_SHAPE,
-		role,
+		buttonRole,
 		loading = false,
 		loadingLabel,
 		fullWidth = false,
@@ -57,7 +60,7 @@
 	}: Props = $props();
 
 	const styles = $derived(buttonBoxStyle(size, shape));
-	const knownRole = $derived(isButtonRole(role) ? role : undefined);
+	const knownRole = $derived(resolveButtonRole(buttonRole));
 	const blocked = $derived(buttonBlocked(disabled, loading));
 	// Only a shape other than the default emits its box, so a default Button's
 	// inline style is unchanged.
@@ -89,13 +92,16 @@
 
 {#if href}
 	<!-- A disabled link keeps its element but loses its destination: with no href
-	     it cannot be focused or followed. The role keeps it announced as a link. -->
+	     it cannot be focused or followed. The role keeps it announced as a link.
+	     A loading link loses its destination too, but tabindex keeps it in the
+	     Tab order, so a link that had focus keeps it. -->
 	<a
 		href={blocked ? undefined : href}
 		target={blocked ? undefined : target}
 		rel={blocked ? undefined : (rel ?? (target === '_blank' ? 'noopener noreferrer' : undefined))}
 		role={blocked ? 'link' : undefined}
 		aria-disabled={blocked ? 'true' : undefined}
+		tabindex={loading && !disabled ? 0 : undefined}
 		aria-busy={loading ? 'true' : undefined}
 		aria-label={loading && loadingLabel ? loadingLabel : undefined}
 		data-role={knownRole}
@@ -107,7 +113,7 @@
 		class:is-tinted={glass?.tinted}
 		class:is-loading={loading}
 		class:role-destructive={knownRole === 'destructive'}
-		class:role-primary={knownRole === 'primary'}
+		class:role-confirm={knownRole === 'confirm'}
 		onclick={disabled ? undefined : loading ? handleClick : onclick}
 		{@attach fitFocusRing}
 		style="
@@ -127,7 +133,7 @@
 		class:is-tinted={glass?.tinted}
 		class:is-loading={loading}
 		class:role-destructive={knownRole === 'destructive'}
-		class:role-primary={knownRole === 'primary'}
+		class:role-confirm={knownRole === 'confirm'}
 		data-role={knownRole}
 		data-shape={shape === DEFAULT_BUTTON_SHAPE ? undefined : shape}
 		aria-busy={loading ? 'true' : undefined}
@@ -214,8 +220,8 @@
 		color: inherit;
 	}
 
-	/* Primary role: the emphasised, semibold label. */
-	.button.role-primary {
+	/* Confirm role: the emphasised, semibold label. */
+	.button.role-confirm {
 		font-weight: 600;
 	}
 

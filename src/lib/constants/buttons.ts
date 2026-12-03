@@ -34,10 +34,16 @@ export type ButtonShape = (typeof BUTTON_SHAPES)[number];
 
 export const DEFAULT_BUTTON_SHAPE: ButtonShape = 'capsule';
 
-/** Roles, as SwiftUI's `ButtonRole`. */
-export const BUTTON_ROLES = ['cancel', 'destructive', 'primary'] as const;
+/** Roles, as SwiftUI's `ButtonRole` (`.cancel`, `.destructive`, `.confirm`). */
+export const BUTTON_ROLES = ['cancel', 'destructive', 'confirm'] as const;
 
 export type ButtonRole = (typeof BUTTON_ROLES)[number];
+
+/** Accepted aliases, resolved to a role. `primary` is the audit's name for `confirm`. */
+export const BUTTON_ROLE_ALIASES = { primary: 'confirm' } as const satisfies Record<string, ButtonRole>;
+
+/** What the `buttonRole` prop takes: a role or an alias. */
+export type ButtonRoleInput = ButtonRole | keyof typeof BUTTON_ROLE_ALIASES;
 
 export interface ButtonBoxStyle {
 	/** CSS padding shorthand. */
@@ -69,9 +75,10 @@ export function buttonBoxStyle(size: ButtonSize, shape: ButtonShape): ButtonBoxS
 	};
 }
 
-/** Whether a role is one the Button knows; anything else renders as no role. */
-export function isButtonRole(role: unknown): role is ButtonRole {
-	return (BUTTON_ROLES as readonly unknown[]).includes(role);
+/** The role a `buttonRole` value means, with aliases resolved; anything else is no role. */
+export function resolveButtonRole(role: unknown): ButtonRole | undefined {
+	if ((BUTTON_ROLES as readonly unknown[]).includes(role)) return role as ButtonRole;
+	return own(BUTTON_ROLE_ALIASES, role as string) ? BUTTON_ROLE_ALIASES[role as 'primary'] : undefined;
 }
 
 /**

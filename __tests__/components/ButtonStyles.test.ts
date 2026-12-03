@@ -62,35 +62,45 @@ describe('Button sizes and shapes', () => {
 });
 
 describe('Button roles', () => {
-	it.each(['cancel', 'destructive', 'primary'] as const)('marks the %s role', (role) => {
-		render(ButtonWrapper, { props: { role } });
-		expect(button()).toHaveAttribute('data-role', role);
-		expect(button()).toHaveClass(`variant-filled`);
+	it.each(['cancel', 'destructive', 'confirm'] as const)('marks the %s role', (buttonRole) => {
+		render(ButtonWrapper, { props: { buttonRole } });
+		expect(button()).toHaveAttribute('data-role', buttonRole);
+		expect(button()).toHaveClass('variant-filled');
+		// A Button role is not an ARIA role: the element stays a button.
+		expect(button()).not.toHaveAttribute('role');
+	});
+
+	it('treats primary as confirm', () => {
+		render(ButtonWrapper, { props: { buttonRole: 'primary' } });
+		expect(button()).toHaveAttribute('data-role', 'confirm');
+		expect(button()).toHaveClass('role-confirm');
 	});
 
 	it('ignores an unknown role', () => {
-		render(ButtonWrapper, { props: { role: 'confirm' as 'cancel' } });
+		render(ButtonWrapper, { props: { buttonRole: 'close' as 'cancel' } });
 		expect(button()).not.toHaveAttribute('data-role');
+		expect(button()).not.toHaveClass('role-confirm');
+		expect(button()).not.toHaveClass('role-destructive');
 	});
 
 	it('turns the accent to danger for destructive, and only for destructive', () => {
-		render(ButtonWrapper, { props: { role: 'destructive', variant: 'tinted' } });
+		render(ButtonWrapper, { props: { buttonRole: 'destructive', variant: 'tinted' } });
 		expect(button()).toHaveClass('role-destructive');
-		expect(button()).not.toHaveClass('role-primary');
+		expect(button()).not.toHaveClass('role-confirm');
 		const rule = declarationsOf(componentRules(buttonSource), '.button.role-destructive')!;
 		expect(rule['--color-accent']).toBe('var(--color-danger)');
 		expect(rule['--color-on-accent']).toBe('var(--color-on-danger, white)');
 		expect(rule['--_accent-text']).toContain('var(--color-danger-text,');
 	});
 
-	it('sets a primary label in semibold', () => {
-		render(ButtonWrapper, { props: { role: 'primary' } });
-		expect(button()).toHaveClass('role-primary');
-		expect(declarationsOf(componentRules(buttonSource), '.button.role-primary')?.['font-weight']).toBe('600');
+	it('sets a confirm label in semibold', () => {
+		render(ButtonWrapper, { props: { buttonRole: 'confirm' } });
+		expect(button()).toHaveClass('role-confirm');
+		expect(declarationsOf(componentRules(buttonSource), '.button.role-confirm')?.['font-weight']).toBe('600');
 	});
 
 	it('marks a link role too', () => {
-		render(ButtonWrapper, { props: { role: 'destructive', href: '/x' } });
+		render(ButtonWrapper, { props: { buttonRole: 'destructive', href: '/x' } });
 		expect(screen.getByRole('link')).toHaveAttribute('data-role', 'destructive');
 		expect(screen.getByRole('link')).toHaveClass('role-destructive');
 	});
@@ -174,6 +184,28 @@ describe('Button loading', () => {
 		expect(link).toHaveAttribute('aria-busy', 'true');
 		await fireEvent.click(link);
 		expect(onclick).not.toHaveBeenCalled();
+	});
+
+	it('keeps a focused link focusable, and focused, when it starts loading', async () => {
+		const { rerender } = render(ButtonWrapper, { props: { text: 'Open', href: '/x' } });
+		const link = screen.getByRole('link', { name: 'Open' });
+		link.focus();
+		expect(link).toHaveFocus();
+		await rerender({ text: 'Open', href: '/x', loading: true });
+		expect(link).not.toHaveAttribute('href');
+		expect(link).toHaveAttribute('tabindex', '0');
+		expect(link).toHaveFocus();
+		// Enter and click alike do nothing while loading.
+		await fireEvent.keyDown(link, { key: 'Enter' });
+		await rerender({ text: 'Open', href: '/x', loading: false });
+		expect(link).toHaveAttribute('href', '/x');
+		expect(link).not.toHaveAttribute('tabindex');
+		expect(link).toHaveFocus();
+	});
+
+	it('leaves a disabled loading link out of the Tab order', () => {
+		render(ButtonWrapper, { props: { href: '/x', loading: true, disabled: true } });
+		expect(screen.getByRole('link')).not.toHaveAttribute('tabindex');
 	});
 
 	it('keeps the spinner centred above the glass label layer', () => {

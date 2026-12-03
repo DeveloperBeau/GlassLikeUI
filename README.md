@@ -127,25 +127,28 @@ the shared intensity tokens rather than duplicating them.
 <Button variant="glass" size="xl">Continue</Button>
 <Button variant="glassProminent" shape="circle">Go</Button>
 <Button variant="glass" shape="roundedRect">Edit</Button>
-<Button variant="tinted" role="destructive">Delete</Button>
-<Button variant="filled" role="primary">Done</Button>
+<Button variant="tinted" buttonRole="destructive">Delete</Button>
+<Button variant="filled" buttonRole="confirm">Done</Button>
 <Button variant="filled" loading loadingLabel="Saving">Save</Button>
 ```
 
 - `size`: `sm`, `md` (default), `lg` or `xl`, the iOS 26 extra large size.
 - `shape`: `capsule` (default), `circle` (square, for a short label; for an icon alone use `IconButton`, which takes a `label`) or
   `roundedRect` (`--glass-radius-sm`). Works with every variant.
-- `role`: `destructive` swaps the accent for `--color-danger` within the
-  variant (fill, text and wash; the plain `glass` label stays neutral, since
-  red text cannot hold 4.5:1 over every backdrop). `primary` sets the label in
-  semibold. `cancel` carries no look of its own. The role shows as
-  `data-role`.
+- `buttonRole`: `cancel`, `destructive` or `confirm` (`primary` is accepted
+  as an alias of `confirm`). `destructive` swaps the accent for
+  `--color-danger` within the variant (fill, text and wash; the plain `glass`
+  label stays neutral, since red text cannot hold 4.5:1 over every backdrop).
+  `confirm` sets the label in semibold. `cancel` carries no look of its own.
+  The resolved role shows as `data-role`. It is not an ARIA role: the element
+  stays a button or link.
 - `loading`: shows the iOS spinner over the label, in the label colour. The
   label stays in place, transparent, so the width does not jump and the
   accessible name is kept (or replaced by `loadingLabel`). The button gets
   `aria-busy="true"` and `aria-disabled="true"`, stays focusable, and ignores
   clicks, including form submission. A link drops its `href` while loading,
-  as when disabled.
+  as when disabled, but gets `tabindex="0"`, so it stays in the Tab order and
+  keeps focus if it had it.
 
 `IconButton` takes `variant="glass"` and `variant="glassProminent"`, the
 iOS 26 toolbar glass buttons. It is already a circle at every size, and its

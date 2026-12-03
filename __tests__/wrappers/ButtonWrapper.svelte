@@ -1,12 +1,12 @@
 <script lang="ts">
-	import { Button, type ButtonVariant, type ButtonSize, type ButtonShape, type ButtonRole } from '$lib';
+	import { Button, type ButtonVariant, type ButtonSize, type ButtonShape, type ButtonRoleInput } from '$lib';
 
 	interface Props {
 		text?: string;
 		variant?: ButtonVariant;
 		size?: ButtonSize;
 		shape?: ButtonShape;
-		role?: ButtonRole;
+		buttonRole?: ButtonRoleInput;
 		loading?: boolean;
 		loadingLabel?: string;
 		fullWidth?: boolean;
@@ -24,7 +24,7 @@
 		variant = 'filled',
 		size = 'md',
 		shape = 'capsule',
-		role,
+		buttonRole,
 		loading = false,
 		loadingLabel,
 		fullWidth = false,
@@ -38,7 +38,7 @@
 	}: Props = $props();
 </script>
 
-<Button {variant} {size} {shape} {role} {loading} {loadingLabel} {fullWidth} {disabled} {href} {target} {rel} {onclick} {type} class={className}>
+<Button {variant} {size} {shape} {buttonRole} {loading} {loadingLabel} {fullWidth} {disabled} {href} {target} {rel} {onclick} {type} class={className}>
 	{#snippet children()}
 		{text}
 	{/snippet}

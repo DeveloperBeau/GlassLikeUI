@@ -81,7 +81,7 @@ interface Case {
 	/** The ::before fill layer, for glass. */
 	glassLayer?: boolean;
 	backdrops: (theme: Theme) => Rgb[];
-	/** A Button role whose rule layers over the variant, such as destructive. */
+	/** A buttonRole whose rule layers over the variant, such as destructive. */
 	role?: string;
 }
 
@@ -145,7 +145,7 @@ function labelContrast(c: Case, pseudo: string, theme: Theme, accent: string): n
 
 const DESTRUCTIVE: Case[] = CASES.filter((c) => c.name !== 'destructive').map((c) => ({
 	...c,
-	name: `${c.name} role="destructive"`,
+	name: `${c.name} buttonRole=destructive`,
 	role: 'destructive'
 }));
 

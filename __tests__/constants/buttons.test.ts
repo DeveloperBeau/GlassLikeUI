@@ -6,8 +6,9 @@ import {
 	BUTTON_SHAPES,
 	DEFAULT_BUTTON_SHAPE,
 	BUTTON_ROLES,
+	BUTTON_ROLE_ALIASES,
 	buttonBoxStyle,
-	isButtonRole,
+	resolveButtonRole,
 	buttonBlocked
 } from '../../src/lib/constants/buttons';
 
@@ -31,8 +32,9 @@ describe('buttons', () => {
 		expect(DEFAULT_BUTTON_SHAPE).toBe('capsule');
 	});
 
-	it('lists the roles', () => {
-		expect(BUTTON_ROLES).toEqual(['cancel', 'destructive', 'primary']);
+	it('lists the SwiftUI roles, with primary as an alias of confirm', () => {
+		expect(BUTTON_ROLES).toEqual(['cancel', 'destructive', 'confirm']);
+		expect(BUTTON_ROLE_ALIASES).toEqual({ primary: 'confirm' });
 	});
 
 	describe('buttonBoxStyle', () => {
@@ -73,10 +75,11 @@ describe('buttons', () => {
 		});
 	});
 
-	describe('isButtonRole', () => {
-		it.each(['cancel', 'destructive', 'primary'])('accepts %s', (r) => expect(isButtonRole(r)).toBe(true));
-		it.each(['', 'confirm', 'toString', undefined, null, 1])('rejects %s', (r) =>
-			expect(isButtonRole(r)).toBe(false)
+	describe('resolveButtonRole', () => {
+		it.each(['cancel', 'destructive', 'confirm'])('keeps %s', (r) => expect(resolveButtonRole(r)).toBe(r));
+		it('resolves primary to confirm', () => expect(resolveButtonRole('primary')).toBe('confirm'));
+		it.each(['', 'close', 'toString', 'hasOwnProperty', undefined, null, 1])('rejects %s', (r) =>
+			expect(resolveButtonRole(r)).toBeUndefined()
 		);
 	});
 

@@ -17,14 +17,15 @@
 - `Button` `size="xl"`, the iOS 26 extra large control size.
 - `Button` `shape` (`'capsule' | 'circle' | 'roundedRect'`, default
   `'capsule'`), as SwiftUI's `buttonBorderShape`.
-- `Button` `role` (`'cancel' | 'destructive' | 'primary'`). `destructive`
-  swaps the accent for the danger colour within the variant; `primary` sets
-  the label in semibold.
+- `Button` `buttonRole` (`'cancel' | 'destructive' | 'confirm'`, with
+  `'primary'` as an alias of `'confirm'`), as SwiftUI's `ButtonRole`.
+  `destructive` swaps the accent for the danger colour within the variant;
+  `confirm` sets the label in semibold.
 - `Button` `loading` and `loadingLabel`: a spinner over the label,
   `aria-busy`, and activation blocked while focus is kept.
 - `IconButton` `variant="glass"` and `variant="glassProminent"`, the iOS 26
   toolbar glass buttons.
-- Contrast tests for every `Button` variant and the destructive role under
+- Contrast tests for every `Button` variant and `buttonRole="destructive"` under
   the default accent and a custom one (`#1e73be`), in both themes.
 
 ### Fixed
