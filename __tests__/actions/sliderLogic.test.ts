@@ -44,6 +44,8 @@ describe('stepDecimals', () => {
 
 	it('reads a step written in exponent form', () => {
 		expect(stepDecimals(1e-7)).toBe(7);
+		expect(stepDecimals(1e-12)).toBe(12);
+		expect(stepDecimals(2.5e-8)).toBe(9);
 	});
 });
 
@@ -84,6 +86,7 @@ describe('sliderValue', () => {
 	it('uses the midpoint for a value that is not a number', () => {
 		expect(sliderValue(NaN, percent)).toBe(50);
 		expect(sliderValue(Infinity, sliderRange(0, 10, 1))).toBe(5);
+		expect(sliderValue(NaN, sliderRange(10, 20, 1))).toBe(15);
 	});
 
 	it('is min when the bounds meet', () => {

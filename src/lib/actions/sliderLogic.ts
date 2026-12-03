@@ -27,11 +27,12 @@ export function sliderRange(min: number, max: number, step: number): SliderRange
 
 /** The number of decimal places in `step`, so snapping does not leave float noise. */
 export function stepDecimals(step: number): number {
-	const text = String(step);
-	const exponent = /e-(\d+)$/.exec(text);
-	if (exponent) return Number(exponent[1]);
-	const dot = text.indexOf('.');
-	return dot === -1 ? 0 : text.length - dot - 1;
+	// Small numbers print in exponent form, such as 2.5e-8: the mantissa's
+	// decimals plus the exponent.
+	const [mantissa, exponent] = String(step).split('e-') as [string, string?];
+	const dot = mantissa.indexOf('.');
+	const own = dot === -1 ? 0 : mantissa.length - dot - 1;
+	return own + (exponent === undefined ? 0 : Number(exponent));
 }
 
 /**
