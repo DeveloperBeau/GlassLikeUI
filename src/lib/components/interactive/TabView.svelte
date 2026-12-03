@@ -160,10 +160,16 @@
 	let indicatorLeft = $state(0);
 	let indicatorWidth = $state(0);
 	let indicatorReady = $state(false);
+	// The widths of the collapsed tab and the search circle, which set the
+	// inline accessory's margins on a minimised bar.
+	let leadEl = $state<HTMLDivElement | undefined>();
+	let trailEl = $state<HTMLDivElement | undefined>();
 	let leadWidth = $state(0);
 	let trailWidth = $state(0);
 
 	function measure() {
+		leadWidth = leadEl?.offsetWidth ?? 0;
+		trailWidth = trailEl?.offsetWidth ?? 0;
 		const wrapper = wrapperEl;
 		const btn = buttonEls[activeTab];
 		// A selected search tab sits in its own circle: the pill stays hidden.
@@ -191,6 +197,8 @@
 		if (typeof ResizeObserver === 'undefined' || !wrapperEl) return;
 		const ro = new ResizeObserver(() => measure());
 		ro.observe(wrapperEl);
+		if (leadEl) ro.observe(leadEl);
+		if (trailEl) ro.observe(trailEl);
 		return () => ro.disconnect();
 	});
 </script>
@@ -338,7 +346,7 @@
 				onfocusin={expand}
 			>
 				{#if groups.main.length > 0}
-					<div class="tab-dock-main" bind:offsetWidth={leadWidth}>
+					<div class="tab-dock-main" bind:this={leadEl}>
 						<Glass
 							variant="regular"
 							intensity="prominent"
@@ -351,7 +359,7 @@
 					</div>
 				{/if}
 				{#if groups.search.length > 0}
-					<div class="tab-dock-search" bind:offsetWidth={trailWidth}>
+					<div class="tab-dock-search" bind:this={trailEl}>
 						<Glass
 							variant="regular"
 							intensity="prominent"

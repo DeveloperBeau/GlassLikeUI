@@ -44,9 +44,8 @@ export function minimizeStep(
 	y: number
 ): MinimizeStep {
 	if (!Number.isFinite(y)) return { minimized, run };
-	const wasDown = run.last > run.anchor;
-	const wasUp = run.last < run.anchor;
-	const turned = (wasDown && y < run.last) || (wasUp && y > run.last);
+	// A turn is a step against the run so far: the two moves have opposite signs.
+	const turned = (y - run.last) * (run.last - run.anchor) < 0;
 	const anchor = turned ? run.last : run.anchor;
 	const next: ScrollRun = { anchor, last: y };
 	if (behavior === 'never' || y <= MINIMIZE_TOP_ZONE) return { minimized: false, run: next };
