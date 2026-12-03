@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- `Slider`, mirroring the iOS 26 slider: an accent fill and a knob that grows
+  into clear glass while pressed or dragged. A native range input underneath
+  provides the slider role, its `aria-value*`, the keys and pointer drag. It
+  has a bindable `value`, `min`, `max`, `step`, `valueText`, `oninput` and
+  `onchange`, and follows reduced motion and reduced transparency.
+
 ## 1.9.1
 
 ### Fixed
