@@ -25,11 +25,11 @@
 		 * The content of a trigger button the popover renders and anchors to. Leave
 		 * it out and pass `anchor` to anchor to a control of your own.
 		 */
-		label?: Snippet;
+		label?: Snippet | undefined;
 		/** The element the popover grows from, when it renders no trigger of its own. */
-		anchor?: HTMLElement;
+		anchor?: HTMLElement | undefined;
 		/** A heading at the top of the popover, and its accessible name. */
-		title?: string;
+		title?: string | undefined;
 		/** Which edges of the popover and its source line up. Logical, so swapped under right to left text. */
 		align?: AnchorAlignment;
 		/**
@@ -38,7 +38,7 @@
 		 */
 		compactAdaptation?: PopoverCompactAdaptation;
 		/** Called once each time the popover closes, however it was closed. */
-		onClose?: () => void;
+		onClose?: (() => void) | undefined;
 		children: Snippet;
 		class?: string;
 	}

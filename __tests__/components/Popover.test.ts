@@ -173,7 +173,8 @@ describe('Popover', () => {
 				expect(layer).toHaveAttribute('popover', 'manual');
 				expect(show).toHaveBeenCalledTimes(1);
 			} finally {
-				proto.showPopover = original;
+				if (original) proto.showPopover = original;
+				else delete proto.showPopover;
 			}
 		});
 
