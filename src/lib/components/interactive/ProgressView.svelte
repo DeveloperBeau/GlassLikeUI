@@ -203,7 +203,7 @@
 
 	/* The iOS activity indicator: grey spokes, stepping round once a second. */
 	.progress-spinner {
-		color: var(--color-text-secondary);
+		color: var(--progress-spinner-color, var(--color-text-secondary));
 		animation: progress-spin 1s steps(8, end) infinite;
 	}
 

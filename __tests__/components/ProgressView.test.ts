@@ -145,6 +145,12 @@ describe('ProgressView', () => {
 			expect(declarationsOf(rules, '.indeterminate .progress-fill')?.['animation']).toMatch(/progress-slide/);
 		});
 
+		it('colours the spinner grey, unless a parent sets --progress-spinner-color', () => {
+			expect(declarationsOf(rules, '.progress-spinner')?.['color']).toBe(
+				'var(--progress-spinner-color, var(--color-text-secondary))'
+			);
+		});
+
 		it('fills the bar with logical size, so it follows RTL', () => {
 			expect(declarationsOf(rules, '.determinate .progress-fill')?.['inline-size']).toBe(
 				'calc(var(--progress-fraction) * 100%)'

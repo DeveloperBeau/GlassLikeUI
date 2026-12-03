@@ -149,7 +149,8 @@ logical sizing, so it grows from the right under `dir="rtl"`. Under reduced
 motion the spinner and the indeterminate bar stop moving and fade slowly
 instead, and a determinate fill jumps to its value. Under reduced
 transparency the glass platter turns solid. The fill uses `--color-accent`;
-restyle the track with `--glass-progress-track`.
+restyle the track with `--glass-progress-track` and the spinner with
+`--progress-spinner-color`.
 
 ## Swipe actions and pull to refresh
 
