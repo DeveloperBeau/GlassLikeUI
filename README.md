@@ -83,6 +83,7 @@ attributes on non-Safari browsers:
 | `NavigationBar`          | Top chrome; supports `largeTitle` collapse.      |
 | `NavigationLink`         | Pill-style link.                                 |
 | `TabView`                | Floating tab bar.                                |
+| `Toolbar` / `ToolbarItemGroup` / `ToolbarSpacer` | Toolbar of grouped glass capsules with roving focus. |
 | `Button`                 | `filled` / `outlined` / `plain` / `tinted` / `destructive` / `glass` / `glassProminent`. |
 | `IconButton`             | `plain` / `filled`.                              |
 | `Toggle`                 | iOS-style switch over a native checkbox.         |
@@ -210,6 +211,51 @@ when there is none).
   starts, and reopening during the slide cancels it. With
   `prefers-reduced-motion` or `data-reduced-motion="true"` the sheet
   unmounts immediately.
+
+## Toolbar
+
+```svelte
+<script lang="ts">
+  import { Toolbar, ToolbarItemGroup, ToolbarSpacer, IconButton, SymbolImage } from 'glasslikeui';
+</script>
+
+<Toolbar label="Editing">
+  <ToolbarItemGroup label="Markup">
+    <IconButton label="Draw"><SymbolImage name="pencil" /></IconButton>
+    <IconButton label="Tag"><SymbolImage name="tag" /></IconButton>
+  </ToolbarItemGroup>
+  <ToolbarSpacer sizing="fixed" />
+  <ToolbarItemGroup>
+    <IconButton label="Share"><SymbolImage name="square.and.arrow.up" /></IconButton>
+  </ToolbarItemGroup>
+  <ToolbarSpacer />
+  <ToolbarItemGroup>
+    <IconButton label="Delete"><SymbolImage name="trash" /></IconButton>
+  </ToolbarItemGroup>
+</Toolbar>
+```
+
+A row of controls grouped on glass, like an iOS 26 toolbar. The toolbar has
+no fill of its own. Each `ToolbarItemGroup` is one glass capsule shared by
+its controls, and `ToolbarSpacer` splits the groups apart.
+
+- `Toolbar` takes `label`, its accessible name, and `orientation`
+  (`'horizontal'`, the default, or `'vertical'`). Place it yourself, for
+  example fixed to the bottom of the screen.
+- `ToolbarItemGroup` takes an optional `label`. With one, it is announced as
+  a `group`. `variant` picks `regular` (default) or `clear` glass.
+- `ToolbarSpacer` takes `sizing`: `'flexible'` (the default, as in SwiftUI)
+  takes all the free room and pushes what follows to the far end. `'fixed'`
+  is a set gap between two groups, `--toolbar-spacer-fixed` (default
+  `--spacing-xs`). Spacers are hidden from assistive technology.
+- It is a WAI-ARIA `toolbar`: one tab stop, on the last control used (the
+  first at the start). Left and Right move between the controls across every
+  group, swapped under `dir="rtl"`, Up and Down in a vertical toolbar. Focus
+  wraps at the ends. Home and End jump to them. Disabled controls are skipped,
+  `aria-disabled` ones stay reachable. A text field, slider or select keeps
+  the arrow keys for itself. Controls added later join the roving order.
+- Spacing tokens: `--toolbar-gap` between items, `--toolbar-group-gap` and
+  `--toolbar-group-padding` inside a capsule.
 
 ## Actions
 
