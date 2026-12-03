@@ -1,6 +1,9 @@
+/// <reference types="vite/client" />
 import { describe, it, expect, vi } from 'vitest';
 import { render, fireEvent } from '@testing-library/svelte';
 import TabViewWrapper from '../wrappers/TabViewWrapper.svelte';
+import tabViewSource from '../../src/lib/components/interactive/TabView.svelte?raw';
+import { componentRules, declarationsOf } from '../helpers/componentCss';
 
 function tabsOf(container: HTMLElement) {
 	return Array.from(container.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
@@ -183,5 +186,42 @@ describe('TabView tabs pattern', () => {
 			await fireEvent.keyDown(list, { key: 'End' });
 			expect(onchange).not.toHaveBeenCalled();
 		});
+	});
+});
+
+describe('TabView ids', () => {
+	it('keeps tab and panel ids unique across two instances with the same tab ids', () => {
+		const a = render(TabViewWrapper, { props: { withContent: true } });
+		const b = render(TabViewWrapper, { props: { withContent: true } });
+		const ids = [a.container, b.container].flatMap((c) => [
+			...Array.from(c.querySelectorAll('[role="tab"], [role="tabpanel"]')).map((el) => el.id)
+		]);
+		expect(ids).toHaveLength(8);
+		expect(new Set(ids).size).toBe(8);
+		for (const c of [a.container, b.container]) {
+			const panel = c.querySelector('[role="tabpanel"]')!;
+			for (const tab of c.querySelectorAll('[role="tab"]')) {
+				expect(tab.getAttribute('aria-controls')).toBe(panel.id);
+			}
+			expect(c.querySelector(`#${CSS.escape(panel.getAttribute('aria-labelledby')!)}`)).not.toBeNull();
+		}
+	});
+
+	it('takes its ids from $props.id, so server and client renders agree', () => {
+		expect(tabViewSource).toMatch(/const uid = \$props\.id\(\);/);
+		expect(tabViewSource).not.toMatch(/randomUUID|Math\.random|let \w+ = 0;/);
+	});
+});
+
+describe('TabView panel focus ring', () => {
+	const rules = componentRules(tabViewSource);
+
+	it('draws the shared two tone ring inside the panel', () => {
+		const ring = declarationsOf(rules, ':where(.tab-content:focus-visible)')!;
+		expect(ring.outline).toContain('--glass-focus-ring-color');
+		expect(ring.outline).toContain('--glass-focus-ring-color-default');
+		expect(ring['outline-offset']).toMatch(/^calc\(-1 \* var\(--glass-focus-ring-width/);
+		expect(ring['box-shadow']).toMatch(/^inset /);
+		expect(ring['box-shadow']).toContain('--glass-focus-ring-halo-color');
 	});
 });

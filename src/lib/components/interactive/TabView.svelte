@@ -268,6 +268,17 @@
 		outline-offset: calc(-2 * var(--glass-focus-ring-width, 2px));
 	}
 
+	/* The panel's focus ring, for the panel's own Tab stop. Drawn inside its
+	   edge: the panel scrolls, and an outline outside it would be clipped by
+	   the page around it. The same two tones as the shared ring, the halo inside
+	   the outline. :where keeps it at zero specificity, so a page's own focus
+	   rules win. */
+	:where(.tab-content:focus-visible) {
+		outline: var(--glass-focus-ring-width, 2px) solid var(--glass-focus-ring-color, var(--glass-focus-ring-color-default, #9ecbff));
+		outline-offset: calc(-1 * var(--glass-focus-ring-width, 2px));
+		box-shadow: inset 0 0 0 calc(2 * var(--glass-focus-ring-width, 2px)) var(--glass-focus-ring-halo-color, var(--glass-focus-ring-halo-color-default, #000000));
+	}
+
 	.tab-item:not(.active):hover {
 		color: var(--color-text);
 	}

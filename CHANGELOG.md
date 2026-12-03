@@ -17,7 +17,8 @@
 - **Keyboard change:** the `TabView` content panel takes `tabindex="0"`, so the
   keyboard can reach it straight after the tab list, as the tabs pattern
   recommends. The tabs other than the selected one leave the Tab order: use the
-  arrow keys to move between them.
+  arrow keys to move between them. The panel shows the shared focus ring, drawn
+  inside its edge.
 
 ## 1.9.1
 
