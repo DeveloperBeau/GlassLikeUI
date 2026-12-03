@@ -68,10 +68,9 @@ export function placeAnchored(
 ): AnchorPlacement {
 	const below = viewport.height - (anchor.top + anchor.height) - ANCHOR_GAP - VIEWPORT_MARGIN;
 	const above = anchor.top - ANCHOR_GAP - VIEWPORT_MARGIN;
-	let side: AnchorSide;
-	if (panel.height <= below) side = 'bottom';
-	else if (panel.height <= above) side = 'top';
-	else side = above > below ? 'top' : 'bottom';
+	// Below when it fits there. Otherwise the roomier side, which is above
+	// whenever the panel fits above, and below on a tie.
+	const side: AnchorSide = panel.height <= below || below >= above ? 'bottom' : 'top';
 
 	const rawTop =
 		side === 'bottom'

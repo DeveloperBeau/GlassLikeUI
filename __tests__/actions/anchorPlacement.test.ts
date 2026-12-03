@@ -69,10 +69,21 @@ describe('anchorPlacement', () => {
 			expect(p.originY).toBe(100);
 		});
 
-		it('fits exactly below when the room equals the height', () => {
-			// below = 800 - (100 + 584) - 8 - 8 = 100
-			const p = placeAnchored({ top: 100, left: 0, width: 10, height: 584 }, PANEL, VIEWPORT);
-			expect(p.side).toBe('bottom');
+		it('fits exactly below when the room equals the height, even with more room above', () => {
+			// below = 800 - (400 + 284) - 8 - 8 = 100, above = 400 - 8 - 8 = 384
+			const anchor = { top: 400, left: 0, width: 10, height: 284 };
+			expect(placeAnchored(anchor, PANEL, VIEWPORT).side).toBe('bottom');
+			expect(placeAnchored(anchor, { width: 200, height: 101 }, VIEWPORT).side).toBe('top');
+		});
+
+		it('prefers below when neither side fits and the room is equal', () => {
+			// above = 395 - 16 = 379, below = 800 - 405 - 16 = 379
+			const anchor = { top: 395, left: 0, width: 10, height: 10 };
+			expect(placeAnchored(anchor, { width: 100, height: 500 }, VIEWPORT).side).toBe('bottom');
+			const higher = { top: 394, left: 0, width: 10, height: 10 };
+			expect(placeAnchored(higher, { width: 100, height: 500 }, VIEWPORT).side).toBe('bottom');
+			const lower = { top: 396, left: 0, width: 10, height: 10 };
+			expect(placeAnchored(lower, { width: 100, height: 500 }, VIEWPORT).side).toBe('top');
 		});
 
 		it('fits exactly above when the room equals the height', () => {

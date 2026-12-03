@@ -17,9 +17,9 @@ export function menuKeyTarget(key: string, index: number, count: number): number
 	if (count <= 0) return null;
 	switch (key) {
 		case 'ArrowDown':
-			return index < 0 ? 0 : (index + 1) % count;
+			return (index + 1) % count;
 		case 'ArrowUp':
-			return index < 0 ? count - 1 : (index - 1 + count) % count;
+			return index <= 0 ? count - 1 : index - 1;
 		case 'Home':
 			return 0;
 		case 'End':
@@ -75,7 +75,7 @@ export const MENU_SECTION_SIZES: readonly MenuSectionSize[] = ['small', 'medium'
 
 /** The size in use: the given one when it is known, else `large`, the list layout. */
 export function menuSectionSize(size: string | undefined): MenuSectionSize {
-	return (MENU_SECTION_SIZES as readonly string[]).includes(size ?? '')
+	return (MENU_SECTION_SIZES as readonly (string | undefined)[]).includes(size)
 		? (size as MenuSectionSize)
 		: 'large';
 }
