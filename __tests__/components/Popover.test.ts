@@ -90,7 +90,8 @@ describe('Popover', () => {
 
 		it('closes on Escape, calls onClose once and returns focus to the trigger', async () => {
 			const { onClose } = await openPopover();
-			await fireEvent.keyDown(window, { key: 'Escape' });
+			await waitFor(() => expect(focused()).toHaveAccessibleName('Inner action'));
+			await fireEvent.keyDown(focused(), { key: 'Escape' });
 			expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 			expect(onClose).toHaveBeenCalledTimes(1);
 			expect(focused()).toBe(trigger());
@@ -101,7 +102,10 @@ describe('Popover', () => {
 			const own = screen.getByRole('button', { name: 'Own anchor' });
 			await fireEvent.click(own);
 			await tick();
-			await fireEvent.keyDown(window, { key: 'Escape' });
+			await tick();
+			await waitFor(() => expect(focused()).toBe(screen.getByRole('dialog')));
+			await fireEvent.keyDown(focused(), { key: 'Escape' });
+			expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 			expect(focused()).toBe(own);
 		});
 
