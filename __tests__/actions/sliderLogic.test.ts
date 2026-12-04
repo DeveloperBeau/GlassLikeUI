@@ -79,6 +79,17 @@ describe('sliderValue', () => {
 		expect(sliderValue(0.7000001, sliderRange(0, 1, 0.1))).toBe(0.7);
 	});
 
+	it('reaches a max that is a whole number of decimal steps from min', () => {
+		expect(sliderValue(0.3, sliderRange(0, 0.3, 0.1))).toBe(0.3);
+		expect(sliderValue(0.7, sliderRange(0, 0.7, 0.1))).toBe(0.7);
+		expect(sliderValue(0.6, sliderRange(0, 0.6, 0.2))).toBe(0.6);
+		expect(sliderValue(5, sliderRange(0, 0.3, 0.1))).toBe(0.3);
+	});
+
+	it('still stops a step short of a max that is off the decimal steps', () => {
+		expect(sliderValue(0.35, sliderRange(0, 0.35, 0.1))).toBe(0.3);
+	});
+
 	it('keeps the decimals of a fractional min', () => {
 		expect(sliderValue(1, sliderRange(0.25, 3, 1))).toBe(1.25);
 	});
@@ -135,6 +146,23 @@ describe(`fuzz (fast-check seed ${FUZZ_SEED})`, () => {
 					sliderFraction(settled, range) <= 1
 				);
 			}),
+			{ seed: FUZZ_SEED, numRuns: 2000 }
+		);
+	});
+
+	it('always reaches max when max is a whole number of steps from min (no false negative)', () => {
+		fc.assert(
+			fc.property(
+				fc.integer({ min: -1000, max: 1000 }),
+				fc.constantFrom(1, 2, 5, 10, 20, 25, 50, 100, 500),
+				fc.integer({ min: 0, max: 60 }),
+				(minCents, stepCents, k) => {
+					// Built in whole hundredths, so the expected max is exact by hand.
+					const maxCents = minCents + k * stepCents;
+					const range = sliderRange(minCents / 100, maxCents / 100, stepCents / 100);
+					return sliderValue(maxCents / 100, range) === maxCents / 100 && sliderValue(1e9, range) === maxCents / 100;
+				}
+			),
 			{ seed: FUZZ_SEED, numRuns: 2000 }
 		);
 	});

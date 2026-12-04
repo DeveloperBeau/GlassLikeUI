@@ -44,11 +44,14 @@ export function sliderValue(value: number, range: SliderRange): number {
 	const { min, max, step } = range;
 	const start = Number.isFinite(value) ? value : min + (max - min) / 2;
 	const clamped = Math.min(max, Math.max(min, start));
-	let snapped = min + Math.round((clamped - min) / step) * step;
-	if (snapped > max) snapped -= step;
 	const decimals = Math.min(20, Math.max(stepDecimals(step), stepDecimals(min)));
+	// Float noise is removed before comparing with max: 0.1 * 3 is 0.30000000000000004,
+	// which would otherwise count as past a max of 0.3.
+	const tidy = (n: number) => Number(n.toFixed(decimals));
+	let snapped = tidy(min + Math.round((clamped - min) / step) * step);
+	if (snapped > max) snapped = tidy(snapped - step);
 	// Rounding to the decimals can cross a bound that has more of them than toFixed keeps.
-	return Math.min(max, Math.max(min, Number(snapped.toFixed(decimals))));
+	return Math.min(max, Math.max(min, snapped));
 }
 
 /** How far along the track `value` sits, from 0 at min to 1 at max. 0 when the bounds meet. */
