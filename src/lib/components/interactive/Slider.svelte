@@ -274,6 +274,11 @@
 		.slider.is-disabled {
 			opacity: 1;
 		}
+		/* The knob opts out of forced colours, so its ring must use a system
+		   colour itself. The library's pale ring would be about 1.7:1 on Canvas. */
+		:where(.slider-input:focus-visible ~ .slider-knob) {
+			outline-color: Highlight;
+		}
 	}
 
 	/* Reduced transparency: the pressed knob grows but stays solid. */

@@ -398,6 +398,12 @@ describe('Slider', () => {
 				expect(declarationsOf(rules, '.slider.is-disabled', FC)!['opacity']).toBe('1');
 			});
 
+			it('draws the knob focus ring in Highlight, as the knob opts out of forced colours', () => {
+				expect(declarationsOf(rules, ':where(.slider-input:focus-visible ~ .slider-knob)', FC)!['outline-color']).toBe(
+					'Highlight'
+				);
+			});
+
 			it('leaves the normal colours alone outside forced colours', () => {
 				expect(declarationsOf(rules, '.slider-fill')!['background']).toBe('var(--glass-slider-fill, var(--color-accent))');
 				expect(declarationsOf(rules, '.slider-knob')!['border']).toBeUndefined();
