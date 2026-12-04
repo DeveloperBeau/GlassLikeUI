@@ -179,14 +179,14 @@ How it works:
   gradient is read at each point; other gradients are read as their stops.
   Colours in any CSS colour space (`oklch()`, `lab()` and the rest) are
   converted to sRGB. The tone is the one whose text holds 4.5:1 over the result.
-- The glass `saturate()` backdrop filter is modelled. Chromium applies it to
-  the fill and the page under it together, which clips channels and changes
-  how light a colour is (the dark glass over orange gets lighter, over green
-  darker). Firefox and WebKit show the page without it. Both paintings are
-  measured, and where one tone holds 4.5:1 over both it is used. Where none
-  does, the Firefox and WebKit painting decides, and the secondary and accent
-  steps still go as far toward the primary colour as both need. Over a vivid
-  red or magenta under dark glass this can leave Chromium near 4:1.
+- The glass `saturate()` backdrop filter is modelled. Chromium saturates the
+  fill and the page under it together, which clips channels and changes how
+  light a colour is: dark glass over red shows pure red, and over green a
+  darker green. This is checked by pixel in Chromium. Safari and Firefox,
+  which also paint `backdrop-filter`, are taken to paint it the same way. Where `CSS.supports()` reports `backdrop-filter` or
+  `-webkit-backdrop-filter`, the tone is measured over that saturated painting.
+  Where neither is supported, the page shows through with the fill over it,
+  and that is what is measured.
 - Accent text is measured over the glass and over the glass under the
   selection fill (`--glass-active-bg`), as the selected tab sits on it. Where
   no accent holds, the selected label is black or white and the selection
@@ -228,8 +228,11 @@ What it cannot see, and what to do:
   a section that holds them, with `data-glass-backdrop="light"` or `"dark"`. A
   point over an unmarked one is skipped, and a surface with nothing readable
   keeps the theme colours. A hint covers a range: `dark` is anything from black
-  to a dark grey (`#5a5a5a`), and `light` anything from white to a light grey
+  to a dark grey (`#444444`), and `light` anything from white to a light grey
   (`#aaaaaa`), so lighter patches in a dark photo still get readable text.
+  Text holds 4.5:1 over images inside those ranges. An image between
+  `#444444` and `#aaaaaa` fits neither hint: leave it unmarked, and the
+  surface keeps the theme colours.
 - Elements with `pointer-events: none` are invisible to hit testing, so an
   overlay like that (a scrim, a decorative layer) is not seen. Put
   `data-glass-backdrop` on the element under it that the hit test does reach,
