@@ -74,6 +74,38 @@
   with one tab stop and arrow key, Home and End movement between its controls,
   in either orientation and under right to left. `ToolbarSpacer` is flexible
   by default, or fixed.
+- `Sheet` detents can be custom sizes next to the named ones: `{ fraction }`,
+  a share of the viewport height (SwiftUI's `.fraction`), or `{ height }`, a
+  height in CSS pixels (`.height`), capped at the viewport and kept in step
+  with it on resize. The sheet sorts the detents smallest first and counts
+  detents that come to the same size once (the first one given), again on
+  every resize. `initialDetent` matches a custom detent by value, and
+  `onDetentChange` reports the detent as you passed it. New types:
+  `SheetDetent`, `SheetFractionDetent` and `SheetHeightDetent`.
+- The `Sheet` grabber works from the keyboard. With more than one detent and
+  dragging on, it is a vertical `slider` named "Sheet size", with the detent
+  read out as its value ("Medium", "30%", "320 pixels"). Up and Right (and
+  Page Up) grow the sheet one detent, Down and Left (and Page Down) shrink it,
+  and Home and End go to the smallest and largest. Each change calls
+  `onDetentChange`, and it moves without animation under reduced motion. The
+  grabber draws the shared focus ring on its pill. `labels` translates what
+  the grabber reads out (`size`, the detent names and `pixels(n)`); new type
+  `SheetLabels`. A resize that reorders height detents keeps the sheet on the
+  detent picked, and a new `initialDetent` object with the same value does
+  not reset it. When `detents` stops offering the picked size, the sheet moves
+  to the nearest one and calls `onDetentChange` with it.
+- `Sheet` accepts `modal` (default `true`). `modal={false}` shows a
+  non-modal sheet: a `dialog` without `aria-modal`, with no dimmed or blurred
+  backdrop, and the page behind stays usable, scrollable and out of `inert`.
+  Tab is not trapped, Escape closes it only while focus is inside it, and on
+  close focus goes back to the opener only if it was still in the sheet. The
+  close button and drag to dismiss still close it.
+- `Sheet` accepts `inset` (default `false`): below full height the sheet
+  floats `--glass-sheet-inset` (8px) in from the sides and bottom of the
+  screen with rounded lower corners (`--glass-sheet-inset-radius`, default
+  `--glass-radius-xl`), as iOS 26 shows sheets. At a full height detent
+  (`large` or taller) it grows to the edges and its background turns more
+  opaque (alpha at least `--glass-sheet-full-height-alpha`, default 0.94).
 
 ### Changed
 
@@ -103,6 +135,9 @@
   tree.
 - **Visible change:** disabled `Button`s (without `href`) render at 50%
   opacity (see Fixed).
+- **Keyboard change:** a `Sheet` with more than one detent and dragging on has
+  a new first Tab stop, the grabber, ahead of the close button. A sheet with
+  one detent, `draggable={false}` or `showHandle={false}` is unchanged.
 
 ### Fixed
 

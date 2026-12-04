@@ -36,7 +36,9 @@ const PARTS: [string, string, string, string | undefined][] = [
 	['ListRow', listRowSource, ':where(.list-row:focus-visible)', undefined],
 	['Menu trigger', menuSource, ':where(.glass-menu-trigger:focus-visible)', OUTSET],
 	['MenuItem', menuItemSource, ':where(.menu-item:focus-visible)', undefined],
-	['NavigationLink', navLinkSource, ':where(.navigation-link:focus-visible)', OUTSET]
+	['NavigationLink', navLinkSource, ':where(.navigation-link:focus-visible)', OUTSET],
+	// The Sheet grabber: the ring goes on the pill, the row it sits in is clipped.
+	['Sheet grabber', sheetSource, ':where(.sheet-handle-container:focus-visible .sheet-handle)', OUTSET]
 ];
 
 describe.each(PARTS)('%s focus ring', (_name, source, selector, offset) => {
