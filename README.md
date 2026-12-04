@@ -60,8 +60,8 @@ attributes on non-Safari browsers:
 
 ## Variants and intensity
 
-`Glass` (and its consumers: `GlassCard`, `GlassSection`, `List`,
-`TabView`) takes two orthogonal props:
+`Glass` (and its consumers: `GlassCard`, `GlassSection`, `TabView`) takes
+two orthogonal props:
 
 - `variant` -- `regular` (default) or `clear`. Clear requires a
   `<GlassDimLayer />` companion for legibility.
@@ -83,7 +83,7 @@ attributes on non-Safari browsers:
 | `Popover`                | Panel anchored to its source; a sheet on compact widths. |
 | `Alert`                  | Centred alert with roles and an optional field.  |
 | `ActionSheet`            | Confirmation dialog that grows from its source.  |
-| `NavigationBar`          | Top chrome; supports `largeTitle` collapse.      |
+| `NavigationBar`          | Top bar with no fill of its own; a scroll edge effect under it once content scrolls beneath. Supports `largeTitle` collapse. |
 | `NavigationLink`         | Pill-style link.                                 |
 | `TabView`                | Floating tab bar with badges, a search tab, a bottom accessory and minimise on scroll. |
 | `SegmentedControl`       | iOS-style segmented picker with a sliding thumb. |
@@ -96,7 +96,7 @@ attributes on non-Safari browsers:
 | `Slider`                 | iOS-style slider over a native range input.      |
 | `Text`                   | Dynamic-Type-aware text.                         |
 | `Label`                  | Icon + title pair with SwiftUI label styles.     |
-| `List` / `ListRow`       | Grouped list with insets and swipe actions.      |
+| `List` / `ListRow`       | `plain`, `inset`, `grouped` or `insetGrouped` list on an opaque card, with swipe actions on either edge. |
 | `Menu` / `MenuItem` / `MenuSection` / `MenuSubmenu` | Pull-down menu with sections, submenus, checkable and disabled items. |
 | `HStack` / `VStack` / `ZStack` / `Grid` / `Spacer` / `Divider` / `ScrollView` | Layout primitives. |
 | `SymbolImage`            | SVG icon renderer.                               |
@@ -198,19 +198,66 @@ restyle the track with `--glass-progress-track` and the spinner with
 `--progress-spinner-color`. Text follows `--color-text` and `--color-text-secondary`,
 falling back to `--glass-text-color-default` when the page sets neither.
 
+## List
+
+`List` mirrors SwiftUI's list styles. Rows are content, so every style but
+`plain` draws them on an opaque card, the iOS grouped background
+(`#1c1c1e` dark, `#ffffff` light), not on Liquid Glass: the HIG keeps glass for
+the controls and navigation that float above the content.
+
+- `insetGrouped` (the default): a card inset 16px from each side, with 26px
+  corners.
+- `inset`: the same inset card with smaller corners (`--glass-radius-sm`).
+- `grouped`: a card that runs edge to edge, with square corners.
+- `plain`: no card. The rows sit on the page.
+
+A `ListRow` is 44px tall, or 52px with a `subtitle`, with the title at 17px and
+the subtitle at 13px. Its separator starts where the text starts, after any
+`leading` icon, and runs to the trailing edge. The last row has none. A pressed
+interactive row fills with the iOS cell highlight. Set your page background
+(`#000000` dark, `#f2f2f7` light in iOS) yourself.
+
 ## Swipe actions and pull to refresh
 
-`ListRow` accepts a `swipeActions` snippet, mirroring SwiftUI's
-`.swipeActions(edge:allowsFullSwipe:)`:
+`ListRow` takes swipe actions on either edge or both, mirroring SwiftUI's
+`.swipeActions(edge: .leading)` and `.swipeActions(edge: .trailing)` on one
+row. Dragging right reveals the leading actions and dragging left the trailing
+ones (the other way round under `dir="rtl"`). Dragging back past the resting
+point closes one side and opens the other. Only one row is open at a time.
 
 ```svelte
-<ListRow allowsFullSwipe onFullSwipe={() => remove(item)}>
+<ListRow>
   {#snippet children()}{item.title}{/snippet}
-  {#snippet swipeActions()}
-    <button onclick={() => remove(item)}>Delete</button>
+  {#snippet leadingSwipeActions()}
+    <button style="background: #0a84ff" onclick={() => pin(item)}>Pin</button>
+  {/snippet}
+  {#snippet trailingSwipeActions()}
+    <button onclick={() => more(item)}>More</button>
+    <button style="background: #d70015" onclick={() => remove(item)}>Delete</button>
   {/snippet}
 </ListRow>
 ```
+
+As in iOS 26, each action is its own capsule, inset from the row with a gap
+between them. The default capsule is grey (`#636366`) with a white 15px
+semibold label. The capsule rules use `:where()`, so your own colours and
+shapes on the buttons win. Give each a colour that holds 4.5:1 with its label.
+
+A full swipe, past half the row, runs the edge-most action: the first leading
+action or the last trailing one, which is the first in SwiftUI's order. Its
+capsule stretches across the row as you drag. It is on for both edges by
+default, as in SwiftUI. Turn it off with `leadingAllowsFullSwipe={false}` or
+`trailingAllowsFullSwipe={false}`, or pass `onLeadingFullSwipe` or
+`onTrailingFullSwipe` to run something else instead.
+
+The actions need no swipe. They follow the row in the reading order (leading
+first, then the row, then trailing), so a screen reader reads them and Tab
+reaches them. Focus on an action opens its edge, so it is on screen, and the
+edge closes when focus leaves.
+
+`swipeActions` with `swipeEdge` and `allowsFullSwipe` still works and is
+deprecated. It fills its edge when that edge has no snippet of its own. Its full
+swipe stays off by default and runs only `onFullSwipe`.
 
 `ScrollView` accepts an `onRefresh` handler, mirroring
 `.refreshable`. The indicator stays up until the returned promise
@@ -225,16 +272,43 @@ settles -- including when it rejects:
 Dragging past the width of the action strip is damped by a rubber band
 and never travels further than the row is wide. The strip grows to fill
 exactly the space the row has uncovered, so it stays attached to the row
-and the edge-most action (the last for trailing, the first for leading)
-keeps its label centred as it stretches. Both rules use `:where()`, so
-your own styles on the buttons still win.
+and the edge-most action keeps its label centred as it stretches. Only the
+uncovered part of a strip shows, so it never shows through the row at rest.
 
 Both are also available as standalone actions for your own markup.
 They drive `--swipe-x` / `--refresh-pull` and `data-swipe-state` /
 `data-refresh-phase`. Style off those. `swipeActions` also writes the
-unsigned distance travelled to `--swipe-reveal` and sets
+unsigned distance travelled to `--swipe-reveal`, the same distance for the
+open edge to `--swipe-reveal-leading` or `--swipe-reveal-trailing` (the
+other is `0px`), the open edge to `data-swipe-open-edge`, and sets
 `data-swipe-dragging` while a drag is in progress. Pass `stateElement`
-to mirror all of these onto an ancestor that your strip can read.
+to mirror all of these onto an ancestor that your strip can read. Pass
+`leading` and `trailing` (each with `actionsElement` or `actionsWidth`,
+`allowsFullSwipe` and `onFullSwipe`) for both edges, and `direction` to
+override the `dir` attribute it reads.
+
+## Navigation bar
+
+As in iOS 26, `NavigationBar` has no background and no divider of its own:
+the title and the glass buttons float over the content. Once content scrolls
+under the bar, a scroll edge effect fades in behind it, a blur and a tint
+(`--glass-nav-bg`) that fade out over 24px below the bar, so the title stays
+readable over busy content without a hard edge.
+
+The bar watches the window's scroll position. If your content scrolls in a
+container of its own, pass `scrolled` while it is scrolled. With `largeTitle`,
+the effect also shows once the large title collapses.
+
+`transparent` is kept for compatibility. It used to hide the bar until
+`scrolled` was set. The default now does that, so `transparent` changes
+nothing but the `transparent` class.
+
+The titles use `--glass-fg` when it is set, then `--color-text`, then
+`--glass-text-color-default`, so they follow the adaptive glass text colour.
+
+Under reduced transparency the effect becomes a solid bar with no blur and no
+fade. With more contrast it is solid with a divider. With forced colours it is
+`Canvas` with a `CanvasText` divider.
 
 ## Sheet
 
@@ -845,7 +919,7 @@ parts, in both themes):
 - `Sheet` turns its blur off, including the backdrop blur
   (`--glass-backdrop-blur`), and its background becomes near opaque
   (`--glass-sheet-bg` at 0.98 alpha). `Menu` goes opaque with it.
-- `NavigationBar` becomes near opaque too (`--glass-nav-bg` at 0.98 alpha).
+- The `NavigationBar` scroll edge effect becomes a solid bar, near opaque (`--glass-nav-bg` at 0.98 alpha), with no blur or fade.
 
 The empty `::before` layer is removed from `Glass` and glass `Button`s, so a
 `::before` rule of your own for the fill cannot cover the solid one, and
@@ -986,6 +1060,12 @@ These are unset by default, so you can set them on `:root` or on any ancestor.
 | `--glass-button-fill`     | The resting fill of the plain `glass` `Button`. You own its contrast. | see below |
 | `--glass-button-fill-hover` | Its hover fill.                                 | `--glass-button-fill`, else the library hover fill |
 | `--glass-button-fill-active` | Its pressed fill.                              | `--glass-button-fill`, else the library pressed fill |
+| `--glass-list-background` | The `List` card. You own the row text contrast on it. | `#1c1c1e` dark, `#ffffff` light |
+| `--glass-list-separator`  | `ListRow` separators.                             | `rgba(84, 84, 88, 0.65)` dark, `rgba(60, 60, 67, 0.29)` light |
+| `--glass-list-row-highlight` | A pressed interactive `ListRow`.               | `#3a3a3c` dark, `#d1d1d6` light |
+| `--glass-list-inset`      | Side margin of an `inset` or `insetGrouped` `List`. | `16px`              |
+| `--glass-list-radius`     | Corner radius of an `insetGrouped` `List`.        | `26px`                |
+| `--glass-nav-edge-fade`   | How far the `NavigationBar` scroll edge effect fades below the bar. | `24px` |
 
 ```css
 .my-sheet {
