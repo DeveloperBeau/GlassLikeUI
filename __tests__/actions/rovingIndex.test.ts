@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import fc from 'fast-check';
 import { rovingTarget, isInRightToLeft, type RovingOptions } from '../../src/lib/actions/rovingIndex';
 
@@ -166,5 +166,29 @@ describe('isInRightToLeft', () => {
 	it('reads the element itself', () => {
 		document.body.innerHTML = '<span id="a" dir="rtl"></span>';
 		expect(isInRightToLeft(document.getElementById('a')!)).toBe(true);
+	});
+
+	it('reads a CSS direction with no dir attribute', () => {
+		document.body.innerHTML = '<div style="direction: rtl"><span id="a"></span></div>';
+		expect(isInRightToLeft(document.getElementById('a')!)).toBe(true);
+	});
+
+	it('lets a CSS ltr direction win over an outer rtl dir', () => {
+		document.body.innerHTML = '<div dir="rtl"><p style="direction: ltr"><span id="a"></span></p></div>';
+		expect(isInRightToLeft(document.getElementById('a')!)).toBe(false);
+	});
+
+	it('follows the computed direction the engine reports, as for dir="auto"', () => {
+		document.body.innerHTML = '<p id="a" dir="auto">abc</p>';
+		const a = document.getElementById('a')!;
+		const real = window.getComputedStyle.bind(window);
+		const spy = vi.spyOn(window, 'getComputedStyle').mockImplementation((el) =>
+			el === a ? ({ direction: 'rtl' } as CSSStyleDeclaration) : real(el)
+		);
+		try {
+			expect(isInRightToLeft(a)).toBe(true);
+		} finally {
+			spy.mockRestore();
+		}
 	});
 });

@@ -55,8 +55,10 @@ export function rovingTarget(
 	return next;
 }
 
-/** Whether `element` sits in a right to left layout, read from the nearest `dir`. */
+/**
+ * Whether `element` lays out right to left. Read from the computed style, so a
+ * `dir` attribute, `dir="auto"` and a CSS `direction` all count.
+ */
 export function isInRightToLeft(element: Element): boolean {
-	const dir = element.closest('[dir]')?.getAttribute('dir');
-	return dir?.toLowerCase() === 'rtl';
+	return getComputedStyle(element).direction === 'rtl';
 }
