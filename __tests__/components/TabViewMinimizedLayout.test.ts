@@ -117,10 +117,13 @@ describe('TabView minimise height animation', () => {
 
 	/** Tabs are 59px expanded and 44px minimised; hidden tabs are 1px. */
 	function mockTabHeights() {
-		vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) {
-			if (!this.classList.contains('tab-item')) return 0;
-			if (this.classList.contains('collapsed-away')) return 1;
-			return this.closest('.tab-view')?.getAttribute('data-minimized') === 'true' ? 44 : 59;
+		const heightOf = (el: HTMLElement) => {
+			if (!el.classList.contains('tab-item')) return 0;
+			if (el.classList.contains('collapsed-away')) return 1;
+			return el.closest('.tab-view')?.getAttribute('data-minimized') === 'true' ? 44 : 59;
+		};
+		vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+			return { top: 0, left: 0, right: 0, bottom: heightOf(this), width: 0, height: heightOf(this), x: 0, y: 0 } as DOMRect;
 		});
 	}
 
@@ -146,7 +149,8 @@ describe('TabView minimise height animation', () => {
 		expect(animated.map((el) => el.id.split('-').pop())).toEqual(['home', 'search']);
 		expect(animate).toHaveBeenCalledWith([{ height: '59px' }, { height: '44px' }], {
 			duration: 400,
-			easing: 'cubic-bezier(0.32, 0.72, 0, 1)'
+			easing: 'cubic-bezier(0.32, 0.72, 0, 1)',
+			fill: 'backwards'
 		});
 	});
 

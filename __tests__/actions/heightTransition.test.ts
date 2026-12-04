@@ -3,6 +3,7 @@ import {
 	HEIGHT_TRANSITION_EASING,
 	HEIGHT_TRANSITION_MS,
 	captureHeights,
+	heightOf,
 	playHeightTransition,
 	shouldAnimateHeight
 } from '../../src/lib/actions/heightTransition';
@@ -11,7 +12,9 @@ function box(height: number, connected = true) {
 	const el = document.createElement('div');
 	if (connected) document.body.appendChild(el);
 	let h = height;
-	Object.defineProperty(el, 'offsetHeight', { configurable: true, get: () => h });
+	// offsetHeight rounds; the fractional height is the one read.
+	Object.defineProperty(el, 'offsetHeight', { configurable: true, get: () => Math.round(h) });
+	el.getBoundingClientRect = () => ({ height: h }) as DOMRect;
 	const animate = vi.fn(() => ({}) as Animation);
 	(el as unknown as { animate: unknown }).animate = animate;
 	return { el, animate, setHeight: (v: number) => (h = v) };
@@ -40,7 +43,8 @@ describe('heightTransition', () => {
 			expect(shouldAnimateHeight(1, 59)).toBe(false);
 			expect(shouldAnimateHeight(59, 1)).toBe(false);
 			expect(shouldAnimateHeight(0, 59)).toBe(false);
-			expect(shouldAnimateHeight(1.5, 59)).toBe(true);
+			expect(shouldAnimateHeight(1.01, 59)).toBe(true);
+			expect(shouldAnimateHeight(59, 1.01)).toBe(true);
 		});
 	});
 
@@ -61,9 +65,36 @@ describe('heightTransition', () => {
 		expect(played).toHaveLength(1);
 		expect(a.animate).toHaveBeenCalledWith([{ height: '59px' }, { height: '44px' }], {
 			duration: 400,
-			easing: 'cubic-bezier(0.32, 0.72, 0, 1)'
+			easing: 'cubic-bezier(0.32, 0.72, 0, 1)',
+			fill: 'backwards'
 		});
 		expect(b.animate).not.toHaveBeenCalled();
+	});
+
+	it('fills backwards, so the frame before the animation starts (WebKit) shows the old height', () => {
+		const a = box(59);
+		const before = captureHeights([a.el]);
+		a.setHeight(44);
+		playHeightTransition(before, false);
+		const options = (a.animate.mock.calls[0] as unknown[])[1] as KeyframeAnimationOptions;
+		expect(options.fill).toBe('backwards');
+	});
+
+	it('reads fractional heights, not the rounded offsetHeight', () => {
+		const a = box(61.5);
+		expect(heightOf(a.el)).toBe(61.5);
+		const before = captureHeights([a.el]);
+		expect(before.get(a.el)).toBe(61.5);
+		a.setHeight(46.5);
+		playHeightTransition(before, false);
+		expect(a.animate).toHaveBeenCalledWith([{ height: '61.5px' }, { height: '46.5px' }], expect.anything());
+	});
+
+	it('animates a half pixel change that offsetHeight would round away', () => {
+		const a = box(44.4);
+		const before = captureHeights([a.el]);
+		a.setHeight(44.9);
+		expect(playHeightTransition(before, false)).toHaveLength(1);
 	});
 
 	it('plays nothing under reduced motion', () => {
