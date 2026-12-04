@@ -22,14 +22,22 @@
   (`'expanded'` or `'inline'`).
 - `TabView` accepts `minimizeBehavior` (`'never'`, the default,
   `'onScrollDown'` or `'onScrollUp'`). The bar minimises to the selected tab as
-  the window or the tab content scrolls, and expands on the way back, on a
-  click on the collapsed tab, or when focus moves into it. The root carries
-  `data-minimized`.
+  the page, the tab content or any other scroll container scrolls, and expands
+  on the way back, on a click on the collapsed tab, on an arrow key, or when
+  focus moves into it. The root carries `data-minimized`.
 - `Badge` accepts `count` (with `max`, default 99) and `dot` for the compact
   count and dot forms, and a `notification` variant. With either form, `label`
   is the text read aloud.
 
 ### Changed
+
+- **Layout change:** with a search tab, a `bottomAccessory` or a
+  `minimizeBehavior` other than `'never'`, the `TabView` bar is placed by a new
+  `.tab-dock` wrapper. Page CSS that repositions `.tab-bar-container` no longer
+  applies then: position `.tab-dock` instead. Without those options nothing
+  changes.
+- The `TabView` panel takes its name from the selected tab's label text, so a
+  badge on the tab is not part of the panel's name.
 
 - **Keyboard change:** the `TabView` content panel takes `tabindex="0"`, so
   the keyboard can reach it, as the tabs pattern recommends. The panel sits

@@ -249,15 +249,19 @@ the single floating glass capsule it has always been.
   minimised and the accessory sits between the collapsed tab and the search
   tab. It is outside the tab list, so its controls keep their own Tab stops.
 - `minimizeBehavior`: `'never'` (default), `'onScrollDown'` or `'onScrollUp'`.
-  The bar follows the window and the tab content. A run of 24px one way
+  The bar follows every scroll on the page: the window, the tab content and
+  any scroll container of your own, each on its own run. A run of 24px one way
   changes it, so small jitter does not, and it is always expanded within 8px of
   the top. Minimised, it shows only the selected tab's icon (the first tab's
   when the search tab is selected). Clicking that tab or moving focus into the
-  bar expands it. The root carries `data-minimized="true"` or `"false"`.
+  bar expands it, and so do the arrow keys, which move to the next tab as
+  usual. The other tabs are hidden from sight only, so screen readers still
+  list them. The root carries `data-minimized="true"` or `"false"`.
 
 Any of these options lays the bar out as a dock: one fixed (or, with `inline`,
 static) wrapper, `.tab-dock`, holding the glass groups. The main capsule keeps
-its `.tab-bar-container` class but is placed by the dock.
+its `.tab-bar-container` class but is placed by the dock, so page CSS that
+moves `.tab-bar-container` no longer applies. Position `.tab-dock` instead.
 
 `Badge` takes the same forms on its own:
 
