@@ -3,7 +3,7 @@
 
 	interface Props {
 		icon?: string;
-		variant?: 'plain' | 'filled';
+		variant?: 'plain' | 'filled' | 'glass' | 'glassProminent';
 		size?: 'sm' | 'md' | 'lg';
 		label?: string;
 		onclick?: (e: MouseEvent) => void;
