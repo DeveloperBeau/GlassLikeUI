@@ -34,7 +34,9 @@ const PARTS: [string, string, string, string | undefined][] = [
 	['ListRow', listRowSource, ':where(.list-row:focus-visible)', undefined],
 	['Menu trigger', menuSource, ':where(.glass-menu-trigger:focus-visible)', OUTSET],
 	['MenuItem', menuItemSource, ':where(.menu-item:focus-visible)', undefined],
-	['NavigationLink', navLinkSource, ':where(.navigation-link:focus-visible)', OUTSET]
+	['NavigationLink', navLinkSource, ':where(.navigation-link:focus-visible)', OUTSET],
+	// The Sheet grabber: the ring goes on the pill, the row it sits in is clipped.
+	['Sheet grabber', sheetSource, ':where(.sheet-handle-container:focus-visible .sheet-handle)', OUTSET]
 ];
 
 describe.each(PARTS)('%s focus ring', (_name, source, selector, offset) => {
@@ -51,7 +53,13 @@ describe.each(PARTS)('%s focus ring', (_name, source, selector, offset) => {
 	});
 
 	it('has no other rule that hides or repaints the outline', () => {
-		const others = rules.filter((r) => r !== ring && 'outline' in r.declarations);
+		// Rules for the element the ring is drawn on (the last class) only: one
+		// component can hold several parts' rings.
+		const part = [...selector.matchAll(/\.[\w-]+/g)].at(-1)![0];
+		const onPart = new RegExp(`\\${part}(?![\\w-])`);
+		const others = rules.filter(
+			(r) => r !== ring && 'outline' in r.declarations && onPart.test(unscoped(r.selector))
+		);
 		expect(others).toEqual([]);
 	});
 });

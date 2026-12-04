@@ -488,7 +488,7 @@
 		outline: none;
 	}
 
-	:where(.sheet-handle-container:focus-visible) .sheet-handle {
+	:where(.sheet-handle-container:focus-visible .sheet-handle) {
 		outline: var(--glass-focus-ring-width, 2px) solid var(--glass-focus-ring-color, var(--glass-focus-ring-color-default, #9ecbff));
 		outline-offset: var(--glass-focus-ring-offset, 2px);
 		box-shadow: 0 0 0 var(--glass-focus-ring-offset, 2px) var(--glass-focus-ring-halo-color, var(--glass-focus-ring-halo-color-default, #000000));

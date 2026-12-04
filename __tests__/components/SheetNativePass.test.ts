@@ -135,9 +135,15 @@ describe('Grabber from the keyboard', () => {
 
 	it('draws the shared focus ring on the pill', () => {
 		const rules = componentRules(sheetSource);
-		const ring = declarationsOf(rules, ':where(.sheet-handle-container:focus-visible) .sheet-handle');
+		const ring = declarationsOf(rules, ':where(.sheet-handle-container:focus-visible .sheet-handle)');
 		expect(ring?.outline).toContain('--glass-focus-ring-color');
 		expect(ring?.['box-shadow']).toContain('--glass-focus-ring-halo-color');
+
+		// The row around the pill only drops its own outline: the sheet clips it.
+		const onRow = rules.filter(
+			(r) => 'outline' in r.declarations && /\.sheet-handle-container(?![\w-])/.test(r.selector) && !/\.sheet-handle(?![\w-])/.test(r.selector)
+		);
+		expect(onRow.map((r) => r.declarations.outline)).toEqual(['none']);
 	});
 });
 
