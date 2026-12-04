@@ -204,3 +204,154 @@ export type SheetDetentName = keyof typeof DEFAULT_DETENT_FRACTIONS;
 export function detentFractions(names: readonly SheetDetentName[]): number[] {
 	return names.map((n) => DEFAULT_DETENT_FRACTIONS[n]);
 }
+
+/** A custom detent: a share of the viewport height, mirroring SwiftUI's `.fraction`. */
+export interface SheetFractionDetent {
+	/** The visible share of the viewport height, from 0 to 1. */
+	fraction: number;
+}
+
+/** A custom detent: a fixed visible height in CSS pixels, mirroring SwiftUI's `.height`. */
+export interface SheetHeightDetent {
+	/** The visible height in CSS pixels. Capped at the viewport height. */
+	height: number;
+}
+
+/** A sheet detent: one of the named sizes, a fraction of the viewport, or a height. */
+export type SheetDetent = SheetDetentName | SheetFractionDetent | SheetHeightDetent;
+
+/** Clamp a fraction into 0..1, treating anything that is not a finite number as 0. */
+function clampFraction(fraction: number): number {
+	return Number.isFinite(fraction) ? Math.min(1, Math.max(0, fraction)) : 0;
+}
+
+/**
+ * The visible share of the viewport for a detent. A height detent is divided by
+ * `viewportHeight`, and is 0 while that is unknown (no window yet).
+ */
+export function resolveDetentFraction(detent: SheetDetent, viewportHeight: number): number {
+	if (typeof detent === 'string') return DEFAULT_DETENT_FRACTIONS[detent] ?? 0;
+	if ('fraction' in detent) return clampFraction(detent.fraction);
+	// An unknown (0) or invalid viewport height divides to Infinity, NaN or a
+	// negative number, all of which clampFraction turns into 0.
+	return clampFraction(detent.height / viewportHeight);
+}
+
+/** The words the sheet's grabber reads out. Pass some or all to `Sheet`'s `labels` to translate them. */
+export interface SheetLabels {
+	/** The grabber slider's name. */
+	size: string;
+	small: string;
+	medium: string;
+	large: string;
+	fullscreen: string;
+	/** A height detent, given its whole number of CSS pixels. */
+	pixels: (height: number) => string;
+}
+
+/** The English defaults. */
+export const DEFAULT_SHEET_LABELS: Readonly<SheetLabels> = {
+	size: 'Sheet size',
+	small: 'Small',
+	medium: 'Medium',
+	large: 'Large',
+	fullscreen: 'Full screen',
+	pixels: (height) => `${height} pixels`
+};
+
+/** The defaults with any given labels laid over them. */
+export function sheetLabels(overrides: Partial<SheetLabels> = {}): SheetLabels {
+	return { ...DEFAULT_SHEET_LABELS, ...overrides };
+}
+
+/** How a detent is read out: its name, a percentage of the screen, or a height in pixels. */
+export function detentLabel(detent: SheetDetent, labels: SheetLabels = DEFAULT_SHEET_LABELS): string {
+	if (typeof detent === 'string') return labels[detent] ?? detent;
+	if ('fraction' in detent) return `${Math.round(clampFraction(detent.fraction) * 100)}%`;
+	return labels.pixels(Math.round(detent.height));
+}
+
+/**
+ * Whether a sheet at this fraction counts as full height: at or above the large
+ * detent. An inset sheet meets the screen edges there, as on iOS 26.
+ */
+export function isFullHeightFraction(fraction: number): boolean {
+	return fraction >= DEFAULT_DETENT_FRACTIONS.large;
+}
+
+/** A detent as the sheet uses it: the value the consumer passed and its resolved fraction. */
+export interface DetentLevel<D extends SheetDetent = SheetDetent> {
+	detent: D;
+	fraction: number;
+}
+
+/**
+ * The detents the sheet moves between: each resolved against the viewport,
+ * sorted smallest first, with detents that resolve to the same fraction
+ * collapsed into the first one given. So a list passed out of order, a height
+ * capped at the viewport next to `fullscreen`, or `{ fraction: 0.5 }` next to
+ * `medium` still gives one ordered set of distinct sizes. The sort is stable.
+ */
+export function normalizeDetents<D extends SheetDetent>(
+	detents: readonly D[],
+	viewportHeight: number
+): DetentLevel<D>[] {
+	const sorted = detents
+		.map((detent) => ({ detent, fraction: resolveDetentFraction(detent, viewportHeight) }))
+		.sort((a, b) => a.fraction - b.fraction);
+	const levels: DetentLevel<D>[] = [];
+	for (const level of sorted) {
+		if (levels.at(-1)?.fraction === level.fraction) continue;
+		levels.push(level);
+	}
+	return levels;
+}
+
+/**
+ * The index in `levels` of a detent: the level with its fraction, which is the
+ * detent itself or the one it collapsed into (levels have distinct fractions),
+ * else the level nearest in size (the smaller on a tie). 0 for no levels.
+ */
+export function levelIndexOf(
+	levels: readonly DetentLevel[],
+	detent: SheetDetent,
+	viewportHeight: number
+): number {
+	return nearestDetentIndex(
+		resolveDetentFraction(detent, viewportHeight),
+		levels.map((level) => level.fraction)
+	);
+}
+
+/** Whether `levels` offers a detent's size: the detent itself, or one it collapsed into. */
+export function isDetentOffered(
+	levels: readonly DetentLevel[],
+	detent: SheetDetent,
+	viewportHeight: number
+): boolean {
+	const fraction = resolveDetentFraction(detent, viewportHeight);
+	return levels.some((level) => level.fraction === fraction);
+}
+
+/**
+ * The detent a sheet opens at: `initial` when its size is offered, else the
+ * smallest level, else `initial` itself when there are no levels.
+ */
+export function openingDetent<D extends SheetDetent>(
+	levels: readonly DetentLevel<D>[],
+	initial: D,
+	viewportHeight: number
+): D {
+	if (isDetentOffered(levels, initial, viewportHeight)) return initial;
+	return levels[0]?.detent ?? initial;
+}
+
+/**
+ * A detent's value as a string: its name, `f:<fraction>` or `h:<height>`. Two
+ * detent objects with the same value give the same key.
+ */
+export function detentKey(detent: SheetDetent): string {
+	if (typeof detent === 'string') return detent;
+	if ('fraction' in detent) return `f:${detent.fraction}`;
+	return `h:${detent.height}`;
+}

@@ -6,6 +6,7 @@
 		label?: string;
 		initial?: boolean;
 		disabled?: boolean;
+		knob?: 'solid' | 'glass';
 		onchange?: (checked: boolean) => void;
 		class?: string;
 	}
@@ -14,13 +15,17 @@
 		label = 'Wi-Fi',
 		initial = false,
 		disabled = false,
+		knob,
 		onchange,
 		class: className = ''
 	}: Props = $props();
 
 	// Held here so the test can observe the two-way binding, not just the DOM.
 	let checked = $state(untrack(() => initial));
+
+	// Spread conditionally so an omitted prop stays omitted.
+	const rest = $derived(knob === undefined ? {} : { knob });
 </script>
 
-<Toggle bind:checked {label} {disabled} {onchange} class={className} />
+<Toggle bind:checked {label} {disabled} {onchange} {...rest} class={className} />
 <span data-testid="bound-value">{String(checked)}</span>

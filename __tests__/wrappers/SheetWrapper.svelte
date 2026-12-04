@@ -1,19 +1,22 @@
 <script lang="ts">
 	import { Sheet } from '$lib';
-	import type { SheetDetentName } from '$lib';
+	import type { SheetDetent, SheetLabels } from '$lib';
 
 	interface Props {
 		isOpen?: boolean;
 		title?: string;
 		content?: string;
-		detents?: readonly SheetDetentName[];
-		initialDetent?: SheetDetentName;
+		detents?: readonly SheetDetent[];
+		initialDetent?: SheetDetent;
 		showHandle?: boolean;
 		draggable?: boolean;
 		interactiveDismissDisabled?: boolean;
 		closePlacement?: 'leading' | 'trailing';
 		onClose?: () => void;
-		onDetentChange?: (name: SheetDetentName) => void;
+		onDetentChange?: (detent: SheetDetent) => void;
+		modal?: boolean;
+		inset?: boolean;
+		labels?: Partial<SheetLabels>;
 		controls?: boolean;
 		onContentClick?: () => void;
 		class?: string;
@@ -31,6 +34,9 @@
 		closePlacement,
 		onClose,
 		onDetentChange,
+		modal,
+		inset,
+		labels,
 		controls = false,
 		onContentClick,
 		class: className = ''
@@ -39,7 +45,10 @@
 	const rest = $derived({
 		...(onClose === undefined ? {} : { onClose }),
 		...(onDetentChange === undefined ? {} : { onDetentChange }),
-		...(closePlacement === undefined ? {} : { closePlacement })
+		...(closePlacement === undefined ? {} : { closePlacement }),
+		...(modal === undefined ? {} : { modal }),
+		...(inset === undefined ? {} : { inset }),
+		...(labels === undefined ? {} : { labels })
 	});
 </script>
 
