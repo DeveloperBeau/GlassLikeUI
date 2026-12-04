@@ -4,6 +4,7 @@
 	import { fitFocusRing } from '../../actions/focusRingFit';
 	import { FOCUSABLE_SELECTOR, isTabbable, trapTab } from '../../actions/focusTrap';
 	import { inertSiblings } from '../../actions/inertSiblings';
+	import { showInTopLayer } from '../../actions/topLayer';
 	import { prefersReducedMotion } from '../../actions/reducedMotion';
 	import {
 		placeAnchored,
@@ -101,13 +102,6 @@
 			layerEl.style.left = `${next.left}px`;
 			layerEl.style.visibility = '';
 		}
-	}
-
-	/** Puts the layer in the browser's top layer where it can, so no ancestor clips it. */
-	function showInTopLayer(layer: HTMLElement) {
-		if (typeof layer.showPopover !== 'function') return;
-		layer.setAttribute('popover', 'manual');
-		layer.showPopover();
 	}
 
 	/**
