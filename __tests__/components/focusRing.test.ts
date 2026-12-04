@@ -53,10 +53,12 @@ describe.each(PARTS)('%s focus ring', (_name, source, selector, offset) => {
 	});
 
 	it('has no other rule that hides or repaints the outline', () => {
-		// Rules for this part only: one component can hold several parts' rings.
-		const part = /\.[\w-]+/.exec(selector)![0];
+		// Rules for the element the ring is drawn on (the last class) only: one
+		// component can hold several parts' rings.
+		const part = [...selector.matchAll(/\.[\w-]+/g)].at(-1)![0];
+		const onPart = new RegExp(`\\${part}(?![\\w-])`);
 		const others = rules.filter(
-			(r) => r !== ring && 'outline' in r.declarations && unscoped(r.selector).includes(part)
+			(r) => r !== ring && 'outline' in r.declarations && onPart.test(unscoped(r.selector))
 		);
 		expect(others).toEqual([]);
 	});
