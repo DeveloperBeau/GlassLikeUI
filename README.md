@@ -403,9 +403,10 @@ moves `.tab-bar-container` no longer applies. Position `.tab-dock` instead.
 
 Without them the bar is fixed to the bottom of the viewport (the top with
 `position="top"`), clear of the safe area. The tab content is padded by the
-bar's height, so its end scrolls clear of the bar. A fixed element is placed
-against its nearest ancestor with a `transform`, `filter` or `contain`, not
-against the viewport, so keep those off the elements around a `TabView`.
+bar's height, so its end scrolls clear of the bar. The dock does not pad the
+content yet, so give the end of your content room for it. A fixed element is
+placed against its nearest ancestor with a `transform`, `filter` or `contain`,
+not against the viewport, so keep those off the elements around a `TabView`.
 
 `Badge` takes the same forms on its own:
 
