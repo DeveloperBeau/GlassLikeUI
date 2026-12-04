@@ -5,12 +5,14 @@ import type { LayerViolation } from '../../scripts/architecture/LayerViolation';
 import type { SourceFile } from '../../scripts/architecture/SourceFile';
 
 // Composition root of the architecture check: all file reading lives here, the rules stay
-// pure. svelte-package ships every file in src/lib, so every file is scanned, dotfiles too.
-// The glob is expanded on every run, so a new file or folder is always scanned.
+// pure. svelte-package ships every file in src/lib, so every file is scanned, dotfiles and
+// dot-folders too, which only an exhaustive glob enters. The glob is expanded on every run, so
+// a new file or folder is always scanned.
 const RAW_SOURCES: Record<string, string> = import.meta.glob(['/src/lib/**/*', '/src/lib/**/.*'], {
 	query: '?raw',
 	import: 'default',
-	eager: true
+	eager: true,
+	exhaustive: true
 });
 
 function readSourceFiles(): SourceFile[] {
@@ -68,6 +70,8 @@ describe('architecture rings on the real source tree', () => {
 		['src/lib/styles/glass.scss', 'unknown-extension'],
 		['src/lib/icons/README.md', 'unknown-extension'],
 		['src/lib/actions/.DS_Store', 'unknown-extension'],
+		['src/lib/actions/.cache/x.json', 'unknown-extension'],
+		['src/lib/.hiddendir/h.ts', 'unclassified-file'],
 		['src/lib/actions/a.test.ts', 'test-file'],
 		['src/lib/components/__tests__/x.ts', 'test-file']
 	])('fails a copy of the tree with %s planted in it', (path, kind) => {

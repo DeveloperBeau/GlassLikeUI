@@ -50,6 +50,8 @@ describe('findLayerViolations', () => {
 			'src/lib/components/menu/Menu.svelte',
 			'src/lib/components/navigation/NavigationBar.svelte',
 			'src/lib/components/typography/Text.svelte',
+			'src/lib/components/toolbar/Toolbar.svelte',
+			'src/lib/components/dialog/Dialog.svelte',
 			'src/lib/components/index.ts',
 			'src/lib/index.ts',
 			'src/lib/test-setup.ts'

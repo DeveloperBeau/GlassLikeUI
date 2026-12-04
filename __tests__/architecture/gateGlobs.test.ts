@@ -4,11 +4,14 @@ import strykerConfig from '../../stryker.config.json';
 import mutationConfigSource from '../../vitest.mutation.config.ts?raw';
 import { matchGlobs } from '../helpers/globMatch';
 
-// Keys only: the globs are never loaded, they list the real tree on every run.
-const tree = [
-	...Object.keys(import.meta.glob(['/src/lib/**/*', '/scripts/**/*', '/__tests__/**/*'])),
-	...Object.keys(import.meta.glob(['/src/lib/**/.*', '/scripts/**/.*', '/__tests__/**/.*']))
-].map((path) => path.replace(/^\//, ''));
+// Keys only: the globs are never loaded, they list the real tree on every run. Exhaustive, so
+// dotfiles and dot-folders are listed too.
+const tree = Object.keys(
+	import.meta.glob(
+		['/src/lib/**/*', '/scripts/**/*', '/__tests__/**/*', '/src/lib/**/.*', '/scripts/**/.*', '/__tests__/**/.*'],
+		{ exhaustive: true }
+	)
+).map((path) => path.replace(/^\//, ''));
 
 const RAW_TESTS: Record<string, string> = import.meta.glob('/__tests__/**/*.test.ts', {
 	query: '?raw',

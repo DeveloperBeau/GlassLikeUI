@@ -1,3 +1,4 @@
+// Supports only `*`, `**` and `!`: no braces, `?` or `[...]`, which the configs do not use.
 /** Turns one glob (`*` within a folder, `**` across folders) into an anchored pattern. */
 function globToRegExp(glob: string): RegExp {
 	let source = '';
