@@ -496,3 +496,30 @@ describe('swipeActions two edge bookkeeping', () => {
 		expect(remove.mock.calls.map(([t]) => t).sort()).toEqual(['focusin', 'focusout']);
 	});
 });
+
+describe('swipeActions reads the direction when it needs it', () => {
+	it('picks up a dir change made after it was attached', () => {
+		const host = document.createElement('div');
+		document.body.appendChild(host);
+		const { node } = row({}, host);
+		host.dir = 'rtl';
+		drag(node, 100, 220);
+		expect(node).toHaveAttribute('data-swipe-open-edge', 'trailing');
+	});
+
+	it('opens a focused leading strip on the right under dir="rtl"', () => {
+		const host = document.createElement('div');
+		host.dir = 'rtl';
+		document.body.appendChild(host);
+		const { node, leading } = row({}, host);
+		leading.querySelector('button')!.focus();
+		expect(x(node)).toBe(-STRIP);
+	});
+
+	it('moves an open row to the new side when an update changes the direction', () => {
+		const { node, leading, handle } = row();
+		drag(node, 100, 220);
+		handle.update({ rowWidth: ROW, direction: 'rtl', leading: { actionsWidth: STRIP, actionsElement: leading } });
+		expect(x(node)).toBe(-STRIP);
+	});
+});

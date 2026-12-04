@@ -442,8 +442,8 @@ export function swipeActions(node: HTMLElement, initialOptions: SwipeActionsOpti
 	node.addEventListener('pointerup', onPointerUp);
 	node.addEventListener('pointercancel', onPointerCancel);
 	watchStrips();
-	refreshDirection();
 
+	// Closed needs no direction: every gesture and focus reads it first.
 	settle('closed', null);
 
 	return {
