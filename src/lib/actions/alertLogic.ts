@@ -58,8 +58,10 @@ export function escapeActionIndex(actions: readonly AlertAction[]): number | nul
  * destructive, else the first that is enabled. With `cancelHidden` (an
  * anchored action sheet, whose Cancel is kept for assistive technology but
  * not drawn) the choice is made among the visible actions, so focus never
- * lands where it cannot be seen. The cancel action is still the fallback when
- * it is the only enabled one.
+ * lands where it cannot be seen. When no visible action is safe (every one is
+ * destructive, the usual "Delete Photo, Cancel" sheet), focus goes to the
+ * hidden cancel action instead, which shows itself on focus, so one Return
+ * never runs a destructive action.
  */
 export function initialFocusIndex(
 	actions: readonly AlertAction[],
@@ -70,7 +72,7 @@ export function initialFocusIndex(
 	const pick =
 		shown.find(({ action }) => action.role === 'cancel') ??
 		shown.find(({ action }) => action.role !== 'destructive') ??
-		shown[0] ??
+		enabled.find(({ action }) => action.role === 'cancel') ??
 		enabled[0];
 	return pick ? pick.i : null;
 }

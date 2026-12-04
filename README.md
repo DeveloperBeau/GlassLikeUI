@@ -353,7 +353,9 @@ interface AlertAction {
   outside or Escape cancels instead. The button is still there for screen
   readers (touch VoiceOver has no Escape key) and the keyboard, hidden from
   sight until it has focus. Focus starts on the least destructive visible
-  action. Without an anchor, or on a compact width, it rises from the bottom
+  action. When every visible action is destructive (a "Delete Photo, Cancel"
+  sheet), it starts on the hidden Cancel, which then shows, so one Return
+  never deletes. The sheet is placed again when Cancel shows or hides. Without an anchor, or on a compact width, it rises from the bottom
   edge with the cancel action in a group of its own.
 - Escape and a click outside run the cancel action. With no cancel action they
   just close the sheet. While the cancel action is disabled they do nothing.

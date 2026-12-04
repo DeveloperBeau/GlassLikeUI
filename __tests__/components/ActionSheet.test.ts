@@ -130,6 +130,48 @@ describe('ActionSheet', () => {
 			expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Save Draft' }));
 		});
 
+		it('focuses the hidden Cancel, not Delete, when every visible action is destructive', async () => {
+			await openWith({
+				anchored: true,
+				actions: [{ label: 'Delete Photo', role: 'destructive' }, { label: 'Cancel', role: 'cancel' }]
+			});
+			expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Cancel' }));
+		});
+
+		it('places the sheet again when focus shows or hides the cancel group', async () => {
+			setViewport(1280, 800);
+			vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+				return this.id === 'opener'
+					? ({ top: 700, left: 500, width: 80, height: 40, right: 580, bottom: 740, x: 500, y: 700 } as DOMRect)
+					: ({ top: 0, left: 0, width: 0, height: 0, right: 0, bottom: 0, x: 0, y: 0 } as DOMRect);
+			});
+			// The sheet is 200px tall, and 62px taller while the cancel group has focus.
+			vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) {
+				if (!this.classList.contains('glass-action-sheet')) return 0;
+				const group = this.querySelector('.cancel-group');
+				return group?.contains(document.activeElement) ? 262 : 200;
+			});
+			vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(280);
+			await openWith({ anchored: true });
+			// Above the anchor, which sits near the bottom: 700 - 8 - 200.
+			expect(sheet().style.top).toBe('492px');
+			screen.getByRole('button', { name: 'Cancel' }).focus();
+			await Promise.resolve();
+			// Taller now, so it moves up to stay clear of the anchor: 700 - 8 - 262.
+			expect(sheet().style.top).toBe('430px');
+			screen.getByRole('button', { name: 'Save Draft' }).focus();
+			await Promise.resolve();
+			expect(sheet().style.top).toBe('492px');
+		});
+
+		it('does not re-place a bottom sheet when its cancel button takes focus', async () => {
+			await openWith({});
+			screen.getByRole('button', { name: 'Save Draft' }).focus();
+			screen.getByRole('button', { name: 'Cancel' }).focus();
+			await Promise.resolve();
+			expect(sheet().style.top).toBe('');
+		});
+
 		it('focuses Cancel first in the bottom form, where it is drawn', async () => {
 			await openWith({});
 			expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Cancel' }));

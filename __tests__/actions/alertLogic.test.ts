@@ -126,8 +126,14 @@ describe('alertLogic', () => {
 			expect(initialFocusIndex([cancel, save, del], true)).toBe(1);
 		});
 
-		it('takes a destructive visible action over a hidden cancel', () => {
-			expect(initialFocusIndex([cancel, del], true)).toBe(1);
+		it('focuses the hidden cancel, not a destructive action, when no visible action is safe', () => {
+			// The common "Delete Photo, Cancel" sheet: one Return must not delete.
+			expect(initialFocusIndex([del, cancel], true)).toBe(1);
+			expect(initialFocusIndex([cancel, del, { ...del, label: 'Delete All' }], true)).toBe(0);
+		});
+
+		it('takes a destructive action only when nothing else, hidden cancel included, is enabled', () => {
+			expect(initialFocusIndex([{ ...cancel, disabled: true }, del], true)).toBe(1);
 		});
 
 		it('falls back to a hidden cancel when it is the only enabled action', () => {

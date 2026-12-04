@@ -107,6 +107,11 @@
 		dialogEl.style.left = `${p.left}px`;
 	}
 
+	/** Places the sheet again after focus moves in or out of the hidden cancel group. */
+	function remeasure() {
+		if (anchored) queueMicrotask(measure);
+	}
+
 	$effect(() => {
 		const dialog = dialogEl;
 		if (!dialog) return;
@@ -182,7 +187,15 @@
 			     users (touch VoiceOver has no Escape) can still cancel, and it
 			     shows while it has keyboard focus. -->
 			{#if groups.cancel !== null}
-				<div class="glass-action-sheet-group cancel-group" class:concealed={anchored}>
+				<!-- Showing or hiding the cancel group changes the sheet's height, so
+				     an anchored sheet is placed again once focus has settled, and
+				     stays clear of its anchor and inside the viewport. -->
+				<div
+					class="glass-action-sheet-group cancel-group"
+					class:concealed={anchored}
+					onfocusin={remeasure}
+					onfocusout={remeasure}
+				>
 					{@render actionButton(groups.cancel)}
 				</div>
 			{/if}
