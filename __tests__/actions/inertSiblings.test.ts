@@ -193,6 +193,15 @@ describe('inertSiblings', () => {
 			expect(inertIds()).toEqual(['host']);
 		});
 
+		it('lets go only once when a release runs twice, so the other surface keeps its hold', () => {
+			twoModals();
+			const releaseA = inertSiblings(q('#a'));
+			inertSiblings(q('#b'));
+			releaseA();
+			releaseA();
+			expect(q('#main')).toHaveAttribute('inert');
+		});
+
 		it('counts a third surface as well', () => {
 			twoModals();
 			const releases = [inertSiblings(q('#a')), inertSiblings(q('#b')), inertSiblings(q('#a'))];
