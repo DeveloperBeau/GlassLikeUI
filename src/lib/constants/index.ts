@@ -5,3 +5,4 @@ export * from './shapes';
 export * from './label';
 export * from './progress';
 export * from './buttons';
+export * from './alertAction';

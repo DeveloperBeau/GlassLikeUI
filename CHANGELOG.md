@@ -120,6 +120,24 @@
   `disabled` (dimmed, focusable, does nothing).
 - `Menu` accepts `morph`, which grows the panel out of the trigger instead of
   the scale and fade. It only fades under reduced motion.
+- `Alert`, a centred modal `alertdialog` mirroring the iOS 26 alert: title,
+  message, an optional text field bound through `value`, and actions with
+  `cancel` and `destructive` roles, a `preferred` default action and a
+  `disabled` state. Two short actions sit in a row with cancel leading; more
+  stack with cancel last. Focus starts on the field or the least destructive
+  action, Tab stays inside, the page is inert, and focus returns to the opener.
+  Escape runs the cancel action, or the only action of a one button alert.
+- `ActionSheet`, a confirmation dialog with the same actions. Given an
+  `anchor`, it grows out of that control on a regular width, as iOS 26 does;
+  otherwise it rises from the bottom edge with Cancel in its own group. Anchored,
+  Cancel is not drawn but stays for screen readers and the keyboard, shown
+  beside the sheet while it has focus, away from the anchor, so the sheet's
+  rows never move. The sheet keeps the side of its anchor it opened on. When
+  no visible action is safe, focus starts on the sheet itself. Escape and a
+  click outside cancel.
+- `Alert` and `ActionSheet` show in the top layer where the browser supports
+  the `popover` attribute, so one opened from a `Popover` is drawn above it.
+- The `AlertAction` type.
 
 ### Changed
 
@@ -166,6 +184,9 @@
   `defaultPrevented` is set), such as a menu or a popover closing, and marks
   the Escape it handles itself. Before, Escape in a menu inside a sheet closed
   the sheet too.
+- Two modal surfaces open at once (a `Sheet` and an `Alert`, say) no longer
+  leave the page usable behind the second when the first closes first. Each
+  element made inert is now counted per surface and freed by the last one.
 
 ## 1.9.1
 

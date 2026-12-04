@@ -20,4 +20,11 @@ describe('public surface', () => {
 		expect(typeof dragSnap).toBe('function');
 		expect(options.detents).toEqual([0.5]);
 	});
+
+	it('keeps the alert and modal dialog internals off the barrel', () => {
+		const surface: Record<string, unknown> = lib;
+		for (const name of ['alertLayout', 'escapeActionIndex', 'initialFocusIndex', 'actionSheetDismissal', 'openModalDialog', 'warnAlertActions']) {
+			expect(surface[name], name).toBeUndefined();
+		}
+	});
 });

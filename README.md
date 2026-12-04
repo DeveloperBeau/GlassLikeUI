@@ -81,6 +81,8 @@ attributes on non-Safari browsers:
 | `LensFilters`            | SVG filter defs (mount once).                    |
 | `Sheet`                  | Bottom sheet with detents + drag-to-snap.        |
 | `Popover`                | Panel anchored to its source; a sheet on compact widths. |
+| `Alert`                  | Centred alert with roles and an optional field.  |
+| `ActionSheet`            | Confirmation dialog that grows from its source.  |
 | `NavigationBar`          | Top chrome; supports `largeTitle` collapse.      |
 | `NavigationLink`         | Pill-style link.                                 |
 | `TabView`                | Floating tab bar with badges, a search tab, a bottom accessory and minimise on scroll. |
@@ -638,6 +640,99 @@ and pass the element as `anchor`, then open it with `bind:isOpen`.
   under `dir="rtl"`. Up and Down move within the menu that has focus.
 - `morph` grows the panel out of the trigger instead of the default scale and
   fade. Under reduced motion it only fades.
+
+## Alert and ActionSheet
+
+Both take a list of `AlertAction`s, mirroring SwiftUI's `.alert` and
+`.confirmationDialog` with button roles:
+
+```ts
+interface AlertAction {
+  label: string;
+  role?: 'cancel' | 'destructive';
+  preferred?: boolean; // drawn filled; Return in the text field runs it
+  disabled?: boolean;
+  onclick?: () => void;
+}
+```
+
+```svelte
+<Alert
+  bind:isOpen
+  title="Delete photo?"
+  message="This photo will be deleted from all your devices."
+  actions={[
+    { label: 'Cancel', role: 'cancel' },
+    { label: 'Delete', role: 'destructive', onclick: remove }
+  ]}
+/>
+```
+
+- `Alert` is a modal `alertdialog`, named by its title and described by its
+  message. The page behind is inert, Tab stays inside, and focus returns to
+  the element that had it when the alert closes.
+- One or two short buttons sit in a row, the cancel button leading. Three or
+  more, or a label longer than 14 characters, stack, with the cancel button
+  last. With no actions the alert shows a single OK button.
+- Focus starts on the text field if there is one, else on the cancel button,
+  else on the first button that is not destructive (the least destructive
+  choice, as the WAI-ARIA alertdialog pattern asks).
+- Escape runs the cancel action. An alert with one button and no cancel, such
+  as an OK alert, runs that button. An alert with two or more actions and no
+  cancel ignores Escape by design: the WAI-ARIA alertdialog pattern lets an
+  alert that needs a decision stay open, and iOS does the same. Give it a
+  `cancel` action if Escape should dismiss it. A click outside never closes an
+  alert: the choice has to be made.
+- `textField` (`{ label, placeholder?, type? }`) adds a field above the
+  buttons, its text bound through `bind:value`. Return in the field runs the
+  `preferred` action.
+- Choosing an action sets `isOpen` to `false`, runs its `onclick`, then calls
+  `onClose`. A disabled action does nothing.
+
+```svelte
+<button bind:this={source} onclick={() => (isOpen = true)}>Discard</button>
+<ActionSheet
+  bind:isOpen
+  anchor={source}
+  title="Discard this draft?"
+  actions={[
+    { label: 'Discard Draft', role: 'destructive', onclick: discard },
+    { label: 'Save Draft', onclick: save },
+    { label: 'Cancel', role: 'cancel' }
+  ]}
+/>
+```
+
+- `ActionSheet` is a modal `alertdialog`, named by its `title`, or by `label`
+  (`'Actions'` by default) when there is none.
+- With an `anchor` on a regular width (600px and up) it grows out of that
+  control, as iOS 26 does, and does not draw its Cancel button: a click
+  outside or Escape cancels instead. The button is still there for screen
+  readers (touch VoiceOver has no Escape key) and the keyboard, hidden from
+  sight until it has focus. Focus starts on the least destructive visible
+  action. When every visible action is destructive (a "Delete Photo, Cancel"
+  sheet), focus starts on the sheet itself, so one Return never deletes and
+  the sheet opens without Cancel, as on iOS. Tab still reaches Cancel.
+  Cancel shows beside the sheet, on the side away from the anchor, without
+  pushing the sheet's rows. The side the sheet takes is chosen when it opens,
+  with room for Cancel on the far side where the window allows, and kept
+  until it closes, so nothing moves under the pointer. Without an
+  anchor, or on a compact width, it rises from the bottom edge with the
+  cancel action in a group of its own.
+- Escape and a click outside run the cancel action. With no cancel action they
+  just close the sheet. While the cancel action is disabled they do nothing.
+- Under `prefers-reduced-motion` or `data-reduced-motion="true"` the alert and
+  the action sheet fade in, with no scale, slide or grow. Under reduced
+  transparency their panels turn opaque, like the sheet.
+- Text uses `--color-text` when the page sets it, else
+  `--glass-text-color-default`. Destructive labels use the danger text colour.
+  `--glass-alert-radius` (34px) and `--glass-action-sheet-radius` (28px) set
+  the corners.
+- A list with two cancel actions or an empty label logs a console warning.
+- Where the browser supports the `popover` attribute, the alert and the
+  action sheet are shown in the top layer, so one opened from a `Popover` is
+  drawn above it and is not clipped by it. Elsewhere they sit at `z-index`
+  1100.
 
 ## Actions
 
