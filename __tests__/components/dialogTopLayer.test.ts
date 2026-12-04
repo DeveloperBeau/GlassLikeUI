@@ -1,5 +1,5 @@
 /// <reference types="vite/client" />
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import PopoverAlertWrapper from '../wrappers/PopoverAlertWrapper.svelte';
