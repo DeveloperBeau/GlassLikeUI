@@ -41,6 +41,19 @@
 - `Badge` accepts `count` (with `max`, default 99) and `dot` for the compact
   count and dot forms, and a `notification` variant. With either form, `label`
   is the text read aloud.
+- `Button` `size="xl"`, the iOS 26 extra large control size.
+- `Button` `shape` (`'capsule' | 'circle' | 'roundedRect'`, default
+  `'capsule'`), as SwiftUI's `buttonBorderShape`.
+- `Button` `buttonRole` (`'cancel' | 'destructive' | 'confirm'`, with
+  `'primary'` as an alias of `'confirm'`), as SwiftUI's `ButtonRole`.
+  `destructive` swaps the accent for the danger colour within the variant;
+  `confirm` sets the label in semibold.
+- `Button` `loading` and `loadingLabel`: a spinner over the label,
+  `aria-busy`, and activation blocked while focus is kept.
+- `IconButton` `variant="glass"` and `variant="glassProminent"`, the iOS 26
+  toolbar glass buttons.
+- Contrast tests for every `Button` variant and `buttonRole="destructive"` under
+  the default accent and a custom one (`#1e73be`), in both themes.
 
 ### Changed
 
@@ -51,7 +64,6 @@
   changes.
 - The `TabView` panel takes its name from the selected tab's label text, so a
   badge on the tab is not part of the panel's name.
-
 - **Keyboard change:** the `TabView` content panel takes `tabindex="0"`, so
   the keyboard can reach it, as the tabs pattern recommends. The panel sits
   before the bar in the markup, matching what is on screen and the iOS reading
@@ -69,6 +81,13 @@
 - Mutation testing now covers every TypeScript file in `src/lib` and runs every
   test that needs no Svelte compiler. A test checks those globs against the
   tree.
+
+### Fixed
+
+- A `glass` `Button` on a page that sets no `--color-text` now labels itself
+  with `--glass-text-color-default` (`#f5f5f7` dark, `#1d1d1f` light) instead
+  of the inherited page colour, which could be black on the dark glass. Pages
+  that set `--color-text` see no change.
 
 ## 1.9.1
 
