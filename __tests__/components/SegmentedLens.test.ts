@@ -18,12 +18,19 @@ const thumb = () => document.querySelector('.segmented-thumb')!;
 const radio = (name: string) => screen.getByRole('radio', { name });
 const bound = () => screen.getByTestId('bound-value').textContent;
 
-/** Lays the three default segments out 100px apart from x = 0, as jsdom does not. */
+/** Lays the segments out 100px apart from x = 0, as jsdom does not. */
 function layOut() {
 	screen.getAllByRole('radio').forEach((el, i) => {
 		el.getBoundingClientRect = () =>
 			({ left: i * 100, right: i * 100 + 100, top: 0, bottom: 32, width: 100, height: 32, x: i * 100, y: 0 }) as DOMRect;
+		Object.defineProperty(el, 'offsetLeft', { configurable: true, value: i * 100 });
+		Object.defineProperty(el, 'offsetWidth', { configurable: true, value: 100 });
 	});
+}
+
+/** Waits, bounded, for the thumb to sit over the segment that starts at `x`. */
+async function thumbAt(x: number) {
+	await vi.waitFor(() => expect(thumb().getAttribute('style')).toContain(`translateX(${x}px)`), { timeout: 1000 });
 }
 
 describe('SegmentedControl lens', () => {
@@ -83,8 +90,12 @@ describe('SegmentedControl lens', () => {
 		layOut();
 		await fireEvent.pointerDown(radio('Day'), { button: 0, clientX: 50 });
 		await fireEvent.pointerMove(window, { clientX: 150 });
-		await fireEvent.pointerUp(window, { clientX: 150 });
-		expect(bound()).toBe('day');
+		expect(thumb()).toHaveClass('is-lens');
+		await thumbAt(0);
+		await fireEvent.pointerMove(window, { clientX: 250 });
+		await thumbAt(200);
+		await fireEvent.pointerUp(window, { clientX: 250 });
+		expect(bound()).toBe('month');
 	});
 
 	it('puts the selection back when the drag is cancelled', async () => {
@@ -93,10 +104,122 @@ describe('SegmentedControl lens', () => {
 		layOut();
 		await fireEvent.pointerDown(radio('Day'), { button: 0, clientX: 50 });
 		await fireEvent.pointerMove(window, { clientX: 250 });
+		expect(thumb()).toHaveClass('is-lens');
+		await thumbAt(200);
 		await fireEvent.pointerCancel(window);
 		expect(thumb()).not.toHaveClass('is-lens');
+		await thumbAt(0);
 		expect(bound()).toBe('day');
 		expect(onchange).not.toHaveBeenCalled();
+	});
+
+	it('captures the pointer, so a release outside the window still ends the drag', async () => {
+		render(SegmentedControlWrapper);
+		const capture = vi.fn();
+		radio('Day').setPointerCapture = capture;
+		await fireEvent.pointerDown(radio('Day'), { button: 0, clientX: 50, pointerId: 7 });
+		expect(capture).toHaveBeenCalledWith(7);
+	});
+
+	it('ends the drag without a change when the capture is lost', async () => {
+		const onchange = vi.fn();
+		render(SegmentedControlWrapper, { props: { onchange } });
+		layOut();
+		await fireEvent.pointerDown(radio('Day'), { button: 0, clientX: 50, pointerId: 7 });
+		await fireEvent.pointerMove(window, { clientX: 250, pointerId: 7 });
+		await fireEvent(radio('Day'), Object.assign(new Event('lostpointercapture'), { pointerId: 7 }));
+		expect(thumb()).not.toHaveClass('is-lens');
+		// A later hover and release do nothing.
+		await fireEvent.pointerMove(window, { clientX: 150, pointerId: 7 });
+		await fireEvent.pointerUp(window, { clientX: 150, pointerId: 7 });
+		expect(bound()).toBe('day');
+		expect(onchange).not.toHaveBeenCalled();
+	});
+
+	it('ends the drag, changing nothing, when a mouse moves with no button down', async () => {
+		const onchange = vi.fn();
+		render(SegmentedControlWrapper, { props: { onchange } });
+		layOut();
+		await fireEvent.pointerDown(radio('Day'), { button: 0, clientX: 50, pointerId: 1, pointerType: 'mouse', buttons: 1 });
+		await fireEvent.pointerMove(window, { clientX: 250, pointerId: 1, pointerType: 'mouse', buttons: 1 });
+		expect(thumb()).toHaveClass('is-lens');
+		// The release happened outside the window and never reached the page.
+		await fireEvent.pointerMove(window, { clientX: 150, pointerId: 1, pointerType: 'mouse', buttons: 0 });
+		expect(thumb()).not.toHaveClass('is-lens');
+		await fireEvent.pointerUp(window, { clientX: 150, pointerId: 1, pointerType: 'mouse' });
+		expect(bound()).toBe('day');
+		expect(onchange).not.toHaveBeenCalled();
+	});
+
+	it('keeps dragging when a finger moves, whatever its buttons say', async () => {
+		render(SegmentedControlWrapper);
+		layOut();
+		await fireEvent.pointerDown(radio('Day'), { button: 0, clientX: 50, pointerId: 3, pointerType: 'touch' });
+		await fireEvent.pointerMove(window, { clientX: 250, pointerId: 3, pointerType: 'touch', buttons: 0 });
+		await fireEvent.pointerUp(window, { clientX: 250, pointerId: 3, pointerType: 'touch' });
+		expect(bound()).toBe('month');
+	});
+
+	it('starts over when the dragging pointer presses again after a missed release', async () => {
+		render(SegmentedControlWrapper);
+		layOut();
+		await fireEvent.pointerDown(radio('Day'), { button: 0, clientX: 50, pointerId: 1 });
+		await fireEvent.pointerMove(window, { clientX: 250, pointerId: 1 });
+		// Pressed again on Day with no release in between: a fresh press, not a drop.
+		await fireEvent.pointerDown(radio('Day'), { button: 0, clientX: 50, pointerId: 1 });
+		await fireEvent.pointerUp(window, { clientX: 50, pointerId: 1 });
+		expect(bound()).toBe('day');
+		expect(thumb()).not.toHaveClass('is-lens');
+	});
+
+	it('keeps the drag when another pointer loses its capture', async () => {
+		render(SegmentedControlWrapper);
+		await fireEvent.pointerDown(radio('Day'), { button: 0, clientX: 50, pointerId: 7 });
+		await fireEvent(radio('Day'), Object.assign(new Event('lostpointercapture'), { pointerId: 8 }));
+		expect(thumb()).toHaveClass('is-lens');
+	});
+
+	it('follows only the pointer that started the drag', async () => {
+		const onchange = vi.fn();
+		render(SegmentedControlWrapper, { props: { onchange } });
+		layOut();
+		await fireEvent.pointerDown(radio('Day'), { button: 0, clientX: 50, pointerId: 1 });
+		// A second finger presses and drags: it neither starts nor steers a drag.
+		await fireEvent.pointerDown(radio('Day'), { button: 0, clientX: 60, pointerId: 2 });
+		await fireEvent.pointerMove(window, { clientX: 250, pointerId: 2 });
+		await thumbAt(0);
+		await fireEvent.pointerUp(window, { clientX: 250, pointerId: 2 });
+		expect(thumb()).toHaveClass('is-lens');
+		expect(onchange).not.toHaveBeenCalled();
+		// The first finger still drives it.
+		await fireEvent.pointerMove(window, { clientX: 150, pointerId: 1 });
+		await thumbAt(100);
+		await fireEvent.pointerUp(window, { clientX: 150, pointerId: 1 });
+		expect(bound()).toBe('week');
+		expect(onchange).toHaveBeenCalledTimes(1);
+	});
+
+	it('does not let the click that ends a drag undo the drop', async () => {
+		render(SegmentedControlWrapper);
+		layOut();
+		await fireEvent.pointerDown(radio('Day'), { button: 0, clientX: 50 });
+		await fireEvent.pointerMove(window, { clientX: 250 });
+		await fireEvent.pointerUp(window, { clientX: 250 });
+		// With the capture, the click lands on the segment the drag started on.
+		await fireEvent.click(radio('Day'));
+		expect(bound()).toBe('month');
+		// The next task's click is a real one.
+		await new Promise((resolve) => setTimeout(resolve, 0));
+		await fireEvent.click(radio('Day'));
+		expect(bound()).toBe('day');
+	});
+
+	it('lets a plain click on the held segment through', async () => {
+		render(SegmentedControlWrapper);
+		await fireEvent.pointerDown(radio('Day'), { button: 0, clientX: 50 });
+		await fireEvent.pointerUp(window, { clientX: 50 });
+		await fireEvent.click(radio('Week'));
+		expect(bound()).toBe('week');
 	});
 
 	it('ignores pointer moves when nothing is held', async () => {

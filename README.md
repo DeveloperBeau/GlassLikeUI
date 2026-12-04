@@ -311,8 +311,9 @@ when there is none).
 - `inset` (default `true`) floats the sheet in from the sides and bottom of
   the screen with rounded lower corners below full height, as on iOS 26. At
   `large` or taller it meets the edges and turns more opaque. Pass
-  `inset={false}` for an edge to edge sheet, the default before this release. Tune it with `--glass-sheet-inset`
-  (8px), `--glass-sheet-inset-radius` (`--glass-radius-xl`) and
+  `inset={false}` for an edge to edge sheet, the default before this
+  release. Tune it with `--glass-sheet-inset` (8px),
+  `--glass-sheet-inset-radius` (`--glass-radius-xl`) and
   `--glass-sheet-full-height-alpha` (0.94).
 
 ```svelte
@@ -461,7 +462,9 @@ one value. To switch between views with their own content, use `TabView`.
   cancelled drag puts the thumb back. The thumb keeps 90% of its colour so the
   label holds 4.5:1. It does not grow under reduced motion and stays solid
   under reduced transparency. The control sets `touch-action: pan-y`, so a
-  sideways drag moves the thumb instead of the page.
+  sideways drag moves the thumb instead of the page. The drag captures its
+  pointer, so a release outside the window still ends it, and only the
+  pointer that started it moves the thumb.
 - Restyle with `--glass-segmented-track` and `--glass-segmented-thumb`. The
   defaults are `#636366` (dark) and `#ffffff` (light) for the thumb, where the
   default labels hold at least 4.5:1.

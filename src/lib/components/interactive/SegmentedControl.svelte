@@ -4,6 +4,7 @@
 	import { fitFocusRing } from '../../actions/focusRingFit';
 	import { isInRightToLeft } from '../../actions/rovingIndex';
 	import { isSegmentSelectable, segmentAtPoint, segmentKeyTarget, segmentTabStop } from '../../actions/segmentedLogic';
+	import { isPressPointer } from '../../actions/toggleKnobLogic';
 
 	interface Props {
 		/** The choices, in order. */
@@ -37,13 +38,27 @@
 	// it would slide in from the start edge on every load.
 	let thumbAnimates = $state(false);
 
-	// The segment a held thumb is over, while the selected segment is held. The
-	// thumb follows it and turns into a lens; the selection moves on release.
-	let dragIndex = $state<number | null>(null);
+	// The held thumb, while the selected segment is held: the pointer holding
+	// it, the segment it started on and the segment it is over. The thumb
+	// follows it and turns into a lens; the selection moves on release.
+	let drag = $state<{ pointerId: number; from: number; over: number } | null>(null);
+	const dragIndex = $derived(drag?.over ?? null);
+	// The click that ends a drag lands on the segment the drag started on,
+	// which holds the pointer capture. It must not undo the drop. It comes in
+	// the same task as the pointerup, so the flag only lasts until the next.
+	let swallowClick = false;
 
 	const tabStop = $derived(segmentTabStop(segments, value, disabled));
 	const selectedIndex = $derived(segments.findIndex((s) => s.value === value));
 	const thumbIndex = $derived(dragIndex ?? selectedIndex);
+
+	function handleClick(index: number) {
+		if (swallowClick) {
+			swallowClick = false;
+			return;
+		}
+		select(index);
+	}
 
 	function select(index: number) {
 		const segment = segments[index];
@@ -65,29 +80,47 @@
 	}
 
 	function handlePointerDown(event: PointerEvent, index: number) {
-		if (event.button !== 0 || index !== selectedIndex) return;
+		// A press from the pointer already dragging means its release was missed:
+		// start over.
+		if (drag !== null && isPressPointer(drag.pointerId, event)) drag = null;
+		// One pointer drives the thumb. A second finger is ignored until it lets go.
+		if (drag !== null || event.button !== 0 || index !== selectedIndex) return;
 		if (!isSegmentSelectable(segments[index], disabled)) return;
-		dragIndex = index;
+		drag = { pointerId: event.pointerId, from: index, over: index };
+		// Capture keeps the move and the release coming here even outside the
+		// window; losing it ends the drag (see handleLostCapture).
+		const button = event.currentTarget as HTMLElement;
+		button.setPointerCapture?.(event.pointerId);
 	}
 
 	function handlePointerMove(event: PointerEvent) {
-		if (dragIndex === null) return;
+		if (drag === null || !isPressPointer(drag.pointerId, event)) return;
+		// A mouse moving with no button down let go where no release reached the
+		// page, such as outside the window: end the drag, changing nothing.
+		if (event.pointerType === 'mouse' && event.buttons === 0) {
+			drag = null;
+			return;
+		}
 		const spans = buttonEls.map((el) => {
 			const rect = el?.getBoundingClientRect();
 			return { left: rect?.left ?? 0, right: rect?.right ?? 0 };
 		});
-		dragIndex = segmentAtPoint(event.clientX, spans, segments, disabled) ?? dragIndex;
+		drag.over = segmentAtPoint(event.clientX, spans, segments, disabled) ?? drag.over;
 	}
 
-	function handlePointerUp() {
-		if (dragIndex === null) return;
-		const target = dragIndex;
-		dragIndex = null;
-		select(target);
+	function handlePointerUp(event: PointerEvent) {
+		if (drag === null || !isPressPointer(drag.pointerId, event)) return;
+		const { from, over } = drag;
+		drag = null;
+		if (over === from) return;
+		swallowClick = true;
+		setTimeout(() => (swallowClick = false), 0);
+		select(over);
 	}
 
-	function handlePointerCancel() {
-		dragIndex = null;
+	function handlePointerCancel(event: PointerEvent) {
+		if (drag === null || !isPressPointer(drag.pointerId, event)) return;
+		drag = null;
 	}
 
 	function measure() {
@@ -164,8 +197,9 @@
 			aria-label={segment.hidesLabel ? segment.label : undefined}
 			disabled={disabled || segment.disabled === true}
 			tabindex={index === tabStop ? 0 : -1}
-			onclick={() => select(index)}
+			onclick={() => handleClick(index)}
 			onpointerdown={(event) => handlePointerDown(event, index)}
+			onlostpointercapture={handlePointerCancel}
 			bind:this={buttonEls[index]}
 			{@attach fitFocusRing}
 		>
