@@ -1,0 +1,490 @@
+import { describe, it, expect } from 'vitest';
+import fc from 'fast-check';
+import {
+	backdropCandidates,
+	chooseTone,
+	contrastRatio,
+	flattenFill,
+	GLYPH_CONTRAST,
+	gradientColours,
+	MAX_CANDIDATES,
+	paintOver,
+	parseCssColor,
+	readBackdropHint,
+	relativeLuminance,
+	resolveGlassTone,
+	samplePoints,
+	secondaryStep,
+	SECONDARY_STEPS,
+	SWITCH_MARGIN,
+	TEXT_CONTRAST,
+	TONE_FOREGROUND,
+	toneContrast,
+	type BackdropTone,
+	type Rgb,
+	type Rgba
+} from '../../src/lib/actions/glassToneLogic';
+import { contrast as referenceContrast, luminance as referenceLuminance } from '../helpers/contrast';
+
+const WHITE: Rgb = [255, 255, 255];
+const BLACK: Rgb = [0, 0, 0];
+const grey = (v: number): Rgb => [v, v, v];
+const rgba = (rgb: Rgb, alpha: number): Rgba => ({ rgb, alpha });
+
+/** The theme glass fills, as glasslikeui.css sets --glass-surface-bg. */
+const THEME_FILLS = {
+	dark: rgba([28, 28, 30], 0.3),
+	light: rgba([255, 255, 255], 0.22)
+} as const;
+
+/** Text colour of a tone at a percentage of its colour, painted over a surface. */
+const textOver = (tone: BackdropTone, surface: Rgb, percent = 100): Rgb => {
+	const a = percent / 100;
+	const fg = TONE_FOREGROUND[tone];
+	return [0, 1, 2].map((i) => a * fg[i]! + (1 - a) * surface[i]!) as unknown as Rgb;
+};
+
+const asTuple = (c: Rgb) => [c[0], c[1], c[2]] as [number, number, number];
+
+describe('parseCssColor', () => {
+	it.each<[string, Rgba]>([
+		['rgb(10, 20, 30)', rgba([10, 20, 30], 1)],
+		['rgba(10, 20, 30, 0.5)', rgba([10, 20, 30], 0.5)],
+		['rgb(10 20 30 / 0.25)', rgba([10, 20, 30], 0.25)],
+		['rgb(100% 0% 50%)', rgba([255, 0, 127.5], 1)],
+		['rgba(0, 0, 0, 50%)', rgba([0, 0, 0], 0.5)],
+		['color(srgb 1 0.5 0 / 0.4)', rgba([255, 127.5, 0], 0.4)],
+		['color(srgb 0 0 1)', rgba([0, 0, 255], 1)],
+		['  RGB(1, 2, 3)  ', rgba([1, 2, 3], 1)],
+		['transparent', rgba([0, 0, 0], 0)],
+		['rgb(300, -5, 10)', rgba([255, 0, 10], 1)],
+		['rgba(1, 2, 3, 2)', rgba([1, 2, 3], 1)],
+		['rgba(1, 2, 3, -1)', rgba([1, 2, 3], 0)],
+		['rgb( 1 , 2 , 3 )', rgba([1, 2, 3], 1)],
+		['rgb(1  2   3)', rgba([1, 2, 3], 1)],
+		['color(srgb 0.5 0.5 0.5 / 50%)', rgba([127.5, 127.5, 127.5], 0.5)],
+		['color(srgb 50% 0% 100%)', rgba([127.5, 0, 255], 1)]
+	])('reads %s', (text, expected) => {
+		expect(parseCssColor(text)).toEqual(expected);
+	});
+
+	it.each([
+		'oklch(0.5 0.1 200)',
+		'color(display-p3 1 0 0)',
+		'red',
+		'',
+		'rgb(1, 2)',
+		'rgb(1, 2, 3, 4, 5)',
+		'rgb(a, b, c)',
+		'rgb(1, b, 3)',
+		'xrgb(1, 2, 3)',
+		'rgb(1, 2, 3)x',
+		'xcolor(srgb 1 0 0)',
+		'color(srgb 1 0 0)x',
+		'color(xsrgb 1 0 0)',
+		'color(srgb 1 0)',
+		'rgb()',
+		'rgba(1, 2, 3, x)',
+		'hsl(0 0% 0%)',
+		'rgb(1, 2, 3'
+	])('returns null for %j', (text) => {
+		expect(parseCssColor(text)).toBeNull();
+	});
+});
+
+describe('relativeLuminance and contrastRatio', () => {
+	it('matches the WCAG reference maths', () => {
+		for (const c of [BLACK, WHITE, grey(119), [0, 113, 227] as Rgb, [210, 60, 60] as Rgb, [10, 10, 10] as Rgb]) {
+			expect(relativeLuminance(c)).toBeCloseTo(referenceLuminance(asTuple(c)), 4);
+		}
+		expect(contrastRatio(BLACK, WHITE)).toBeCloseTo(21, 6);
+		expect(contrastRatio(WHITE, BLACK)).toBeCloseTo(21, 6);
+		expect(contrastRatio(grey(119), grey(119))).toBe(1);
+	});
+
+	it('uses the sRGB knee at 0.04045, not a straight line past it', () => {
+		// 10/255 sits under the knee and 11/255 over it.
+		expect(relativeLuminance(grey(10))).toBeCloseTo(10 / 255 / 12.92, 8);
+		expect(relativeLuminance(grey(11))).toBeCloseTo(((11 / 255 + 0.055) / 1.055) ** 2.4, 8);
+		expect(relativeLuminance([255, 0, 0])).toBeCloseTo(0.2126, 6);
+		expect(relativeLuminance([0, 255, 0])).toBeCloseTo(0.7152, 6);
+		expect(relativeLuminance([0, 0, 255])).toBeCloseTo(0.0722, 6);
+	});
+});
+
+describe('paintOver and flattenFill', () => {
+	it('paints with alpha in sRGB, as the browser does', () => {
+		expect(paintOver(rgba(WHITE, 0.25), BLACK)).toEqual([63.75, 63.75, 63.75]);
+		expect(paintOver(rgba([200, 100, 0], 0), [1, 2, 3])).toEqual([1, 2, 3]);
+		expect(paintOver(rgba([200, 100, 0], 1), [1, 2, 3])).toEqual([200, 100, 0]);
+	});
+
+	it('flattens layers bottom first into the fill they paint together', () => {
+		const flat = flattenFill([rgba(BLACK, 0.5), rgba(WHITE, 0.5)]);
+		expect(flat.alpha).toBeCloseTo(0.75, 10);
+		// Over any backdrop the flat fill paints what the two layers paint.
+		for (const backdrop of [BLACK, WHITE, grey(90)]) {
+			const twoLayers = paintOver(rgba(WHITE, 0.5), paintOver(rgba(BLACK, 0.5), backdrop));
+			const flatPaint = paintOver(flat, backdrop);
+			twoLayers.forEach((c, i) => expect(flatPaint[i]).toBeCloseTo(c, 8));
+		}
+	});
+
+	it('is transparent with no layers or only clear ones, and an opaque top wins', () => {
+		expect(flattenFill([]).alpha).toBe(0);
+		expect(flattenFill([rgba(WHITE, 0), rgba(BLACK, 0)]).alpha).toBe(0);
+		expect(flattenFill([rgba(WHITE, 0.4), rgba([1, 2, 3], 1)])).toEqual(rgba([1, 2, 3], 1));
+		expect(flattenFill([rgba([9, 9, 9], 0.3)])).toEqual(rgba([9, 9, 9], 0.3));
+		expect(flattenFill([rgba([9, 9, 9], 0.3), rgba(WHITE, 0)])).toEqual(rgba([9, 9, 9], 0.3));
+	});
+});
+
+describe('backdropCandidates', () => {
+	const solid = (rgb: Rgb, alpha = 1) => [rgba(rgb, alpha)];
+
+	it('uses the first opaque colour and ignores what is under it', () => {
+		expect(backdropCandidates([solid([10, 20, 30]), null], WHITE)).toEqual([[10, 20, 30]]);
+	});
+
+	it('paints see-through layers front first over the canvas', () => {
+		const [only] = backdropCandidates([solid(BLACK, 0.5), solid(WHITE, 0.5)], BLACK)!;
+		// Black 50% over (white 50% over black) is 63.75.
+		only!.forEach((c) => expect(c).toBeCloseTo(63.75, 8));
+	});
+
+	it('shows the canvas where nothing is painted', () => {
+		expect(backdropCandidates([], [18, 18, 18])).toEqual([[18, 18, 18]]);
+		expect(backdropCandidates([solid(BLACK, 0)], WHITE)).toEqual([WHITE]);
+	});
+
+	it('stops at a layer that is all but opaque', () => {
+		const [first] = backdropCandidates([solid(BLACK, 0.999), null], WHITE)!;
+		first!.forEach((c) => expect(c).toBeCloseTo(0.255, 6));
+		expect(backdropCandidates([solid(BLACK, 0.998), null], WHITE)).toBeNull();
+	});
+
+	it('takes a hint as solid and stops there', () => {
+		expect(backdropCandidates(['dark', null], WHITE)).toEqual([BLACK]);
+		expect(backdropCandidates(['light'], BLACK)).toEqual([WHITE]);
+		const [half] = backdropCandidates([solid(BLACK, 0.5), 'light'], BLACK)!;
+		half!.forEach((c) => expect(c).toBeCloseTo(127.5, 8));
+	});
+
+	it('gives up on a point where an unknown layer shows through', () => {
+		expect(backdropCandidates([null], WHITE)).toBeNull();
+		expect(backdropCandidates([solid(BLACK, 0.5), null], WHITE)).toBeNull();
+	});
+
+	it('gives one candidate per gradient stop', () => {
+		expect(backdropCandidates([[rgba(BLACK, 1), rgba(WHITE, 1)], null], grey(50))).toEqual([BLACK, WHITE]);
+	});
+
+	it('paints see-through stops over the layer below', () => {
+		expect(backdropCandidates([[rgba(BLACK, 0), rgba(BLACK, 1)], solid(WHITE)], grey(50))).toEqual([WHITE, BLACK]);
+	});
+
+	it('keeps going while any stop is see-through', () => {
+		expect(backdropCandidates([[rgba(BLACK, 1), rgba(BLACK, 0.5)], null], grey(50))).toBeNull();
+	});
+
+	it(`caps the candidates at ${MAX_CANDIDATES}`, () => {
+		const stops = Array.from({ length: 6 }, (_, i) => rgba(grey(i * 10), 0.5));
+		const result = backdropCandidates([stops, stops, stops], WHITE)!;
+		expect(result).toHaveLength(MAX_CANDIDATES);
+		// The first candidates kept are the first stops, in order.
+		expect(result[0]).toEqual(backdropCandidates([[stops[0]!], [stops[0]!], [stops[0]!]], WHITE)![0]);
+	});
+});
+
+describe('toneContrast', () => {
+	it('is the lowest contrast over the surfaces', () => {
+		expect(toneContrast('light', [WHITE, grey(119)])).toBeCloseTo(referenceContrast(BLACK as never, grey(119) as never), 6);
+		expect(toneContrast('dark', [BLACK, grey(200)])).toBeCloseTo(referenceContrast(WHITE as never, grey(200) as never), 6);
+		expect(toneContrast('dark', [])).toBe(Infinity);
+	});
+
+	it('dims the text toward the surface for secondary text', () => {
+		const expected = referenceContrast(asTuple(textOver('light', WHITE, 60)), [255, 255, 255]);
+		expect(toneContrast('light', [WHITE], 60)).toBeCloseTo(expected, 6);
+	});
+});
+
+describe('chooseTone', () => {
+	it('returns null with nothing to go on, so the theme colours stay', () => {
+		expect(chooseTone([], null)).toBeNull();
+		expect(chooseTone([], 'dark')).toBeNull();
+	});
+
+	it('picks dark text over white and light text over black', () => {
+		expect(chooseTone([WHITE], null)).toBe('light');
+		expect(chooseTone([BLACK], null)).toBe('dark');
+		expect(chooseTone([WHITE], 'dark')).toBe('light');
+		expect(chooseTone([BLACK], 'light')).toBe('dark');
+	});
+
+	it('breaks an exact tie toward light', () => {
+		// No grey gives exactly equal scores, so a surface set does: one where
+		// each tone's worst case mirrors the other's.
+		expect(chooseTone([WHITE, BLACK], null)).toBe('light');
+	});
+
+	it('holds the current tone while its text keeps 4.5:1, which is the hysteresis', () => {
+		// Grey 117 and 118 sit in the band where both black and white pass.
+		for (const level of [117, 118]) {
+			expect(referenceContrast([0, 0, 0], grey(level) as never)).toBeGreaterThanOrEqual(TEXT_CONTRAST);
+			expect(referenceContrast([255, 255, 255], grey(level) as never)).toBeGreaterThanOrEqual(TEXT_CONTRAST);
+			expect(chooseTone([grey(level)], 'light')).toBe('light');
+			expect(chooseTone([grey(level)], 'dark')).toBe('dark');
+		}
+	});
+
+	it('switches as soon as the current tone would fail', () => {
+		expect(chooseTone([grey(125)], 'dark')).toBe('light');
+		expect(chooseTone([grey(112)], 'light')).toBe('dark');
+	});
+
+	it('does not flip on a backdrop where neither tone passes unless the other is clearly better', () => {
+		// Half white, half black: both tones fail, and the scores are close.
+		const split = [WHITE, BLACK];
+		expect(chooseTone(split, 'dark')).toBe('dark');
+		expect(chooseTone(split, 'light')).toBe('light');
+	});
+
+	it(`switches between two failing tones when the other beats the current by ${SWITCH_MARGIN}x`, () => {
+		// White text fails badly over light grey and nearly passes over black.
+		const surfaces = [grey(160), BLACK];
+		const light = toneContrast('light', surfaces);
+		const dark = toneContrast('dark', surfaces);
+		expect(light).toBeLessThan(TEXT_CONTRAST);
+		expect(dark).toBeLessThan(TEXT_CONTRAST);
+		const better: BackdropTone = light > dark ? 'light' : 'dark';
+		const worse: BackdropTone = better === 'light' ? 'dark' : 'light';
+		expect(Math.max(light, dark)).toBeGreaterThan(Math.min(light, dark) * SWITCH_MARGIN);
+		expect(chooseTone(surfaces, worse)).toBe(better);
+	});
+
+	it('keeps a failing tone when the other is better but by less than the margin', () => {
+		// Chosen so both fail and the gap is inside the margin.
+		const surfaces = [grey(190), grey(50)];
+		const light = toneContrast('light', surfaces);
+		const dark = toneContrast('dark', surfaces);
+		expect(Math.max(light, dark)).toBeLessThan(TEXT_CONTRAST);
+		expect(Math.max(light, dark)).toBeLessThanOrEqual(Math.min(light, dark) * SWITCH_MARGIN);
+		const worse: BackdropTone = light > dark ? 'dark' : 'light';
+		expect(chooseTone(surfaces, worse)).toBe(worse);
+	});
+});
+
+describe('secondaryStep', () => {
+	it('dims secondary text to 60% where there is room', () => {
+		expect(secondaryStep('light', [WHITE])).toBe(60);
+		expect(secondaryStep('dark', [BLACK])).toBe(60);
+	});
+
+	it('brightens it as the backdrop nears the middle, up to the primary colour', () => {
+		const steps = [WHITE, grey(200), grey(170), grey(150), grey(125)].map((s) => secondaryStep('light', [s]));
+		expect(steps[0]).toBe(60);
+		expect(steps.at(-1)).toBe(100);
+		for (let i = 1; i < steps.length; i++) expect(steps[i]!).toBeGreaterThanOrEqual(steps[i - 1]!);
+		expect(steps).toContain(80);
+	});
+
+	it('falls back to the primary colour when nothing passes', () => {
+		expect(secondaryStep('light', [BLACK])).toBe(100);
+	});
+
+	it('lists its steps dimmest first', () => {
+		expect([...SECONDARY_STEPS]).toEqual([60, 80, 100]);
+	});
+});
+
+describe('samplePoints', () => {
+	it('samples three points across the middle of a short surface', () => {
+		expect(samplePoints({ left: 0, top: 0, width: 100, height: 40 }, 1000, 1000)).toEqual([
+			[15, 20],
+			[50, 20],
+			[85, 20]
+		]);
+	});
+
+	it('samples two rows on a surface taller than 56px', () => {
+		const points = samplePoints({ left: 10, top: 100, width: 200, height: 80 }, 1000, 1000);
+		expect(points).toEqual([
+			[40, 120],
+			[110, 120],
+			[180, 120],
+			[40, 160],
+			[110, 160],
+			[180, 160]
+		]);
+		expect(samplePoints({ left: 0, top: 0, width: 10, height: 56 }, 99, 99)).toHaveLength(3);
+	});
+
+	it('drops points outside the viewport', () => {
+		expect(samplePoints({ left: -50, top: 0, width: 100, height: 40 }, 1000, 1000)).toEqual([[0, 20], [35, 20]]);
+		expect(samplePoints({ left: 0, top: 0, width: 100, height: 40 }, 50, 1000)).toEqual([[15, 20]]);
+		expect(samplePoints({ left: 0, top: 0, width: 100, height: 40 }, 1000, 20)).toEqual([]);
+		expect(samplePoints({ left: 0, top: -20, width: 100, height: 40 }, 1000, 1000)).toEqual([[15, 0], [50, 0], [85, 0]]);
+		expect(samplePoints({ left: 0, top: -21, width: 100, height: 40 }, 1000, 1000)).toEqual([]);
+		expect(samplePoints({ left: 0, top: 0, width: 100, height: 40 }, 85, 1000)).toEqual([[15, 20], [50, 20]]);
+	});
+
+	it('returns nothing for a surface with no size', () => {
+		expect(samplePoints({ left: 0, top: 0, width: 0, height: 40 }, 1000, 1000)).toEqual([]);
+		expect(samplePoints({ left: 0, top: 0, width: 40, height: 0 }, 1000, 1000)).toEqual([]);
+	});
+});
+
+describe('readBackdropHint and resolveGlassTone', () => {
+	it('reads only light and dark as hints', () => {
+		expect(readBackdropHint('light')).toBe('light');
+		expect(readBackdropHint('dark')).toBe('dark');
+		for (const value of [null, '', 'Light', 'auto', 'theme']) expect(readBackdropHint(value)).toBeNull();
+	});
+
+	it('reads the tone prop, with auto for anything unknown', () => {
+		for (const value of ['auto', 'light', 'dark', 'theme'] as const) expect(resolveGlassTone(value)).toBe(value);
+		for (const value of [undefined, null, '', 'Light', 3, 'off']) expect(resolveGlassTone(value)).toBe('auto');
+	});
+});
+
+describe('gradientColours', () => {
+	it('reads the stops of a computed gradient', () => {
+		expect(gradientColours('linear-gradient(rgb(0, 0, 0), rgba(255, 255, 255, 0.5))')).toEqual([
+			rgba(BLACK, 1),
+			rgba(WHITE, 0.5)
+		]);
+		expect(gradientColours('radial-gradient(color(srgb 1 0 0) 10%, transparent 90%)')).toEqual([
+			rgba([255, 0, 0], 1),
+			rgba(BLACK, 0)
+		]);
+	});
+
+	it('returns an empty list for none', () => {
+		expect(gradientColours('none')).toEqual([]);
+		expect(gradientColours('')).toEqual([]);
+		expect(gradientColours(' NONE ')).toEqual([]);
+	});
+
+	it.each([
+		'url("photo.jpg")',
+		'linear-gradient(rgb(0, 0, 0), rgb(1, 1, 1)), url(a.png)',
+		'image-set("a.png" 1x)',
+		'-webkit-image-set(url(a.png) 1x)',
+		'linear-gradient(oklch(0.5 0.1 20), rgb(0, 0, 0))',
+		'linear-gradient(lab(50 0 0), rgb(0, 0, 0))',
+		'linear-gradient(color(display-p3 1 0 0), rgb(0, 0, 0))',
+		'linear-gradient(hsl(0 0% 0%), rgb(0, 0, 0))',
+		'linear-gradient(90deg)',
+		'cross-fade(url(a.png), url(b.png))',
+		'linear-gradient(color(xsrgb 1 0 0), rgb(0, 0, 0))',
+		'linear-gradient(rgb(0, 0, 0), rgb(1 2))',
+		'linear-gradient(rgb(1 2), rgb(0, 0, 0))',
+		'paint(foo)',
+		'element(#a)'
+	])('returns null for %s', (value) => {
+		expect(gradientColours(value)).toBeNull();
+	});
+});
+
+/**
+ * The accessibility contract. Over any plain backdrop, in either theme, with
+ * any tone the surface already had, the chosen text holds 4.5:1 and so its
+ * glyphs hold 3:1, both measured against the backdrop with the glass fill
+ * painted over it, by the reference WCAG maths in the test helpers.
+ */
+describe.each(Object.entries(THEME_FILLS))('glass text in the %s theme', (_theme, fill) => {
+	const BACKDROPS: Array<[string, Rgb]> = [
+		['white', WHITE],
+		['black', BLACK],
+		['mid grey', grey(119)],
+		['accent blue', [0, 113, 227]],
+		['yellow', [255, 214, 10]],
+		['deep red', [120, 10, 20]]
+	];
+
+	it.each(BACKDROPS)('holds 4.5:1 for text and 3:1 for glyphs over %s', (_name, backdrop) => {
+		const surface = paintOver(fill, backdrop);
+		for (const current of [null, 'light', 'dark'] as const) {
+			const tone = chooseTone([surface], current)!;
+			const primary = referenceContrast(asTuple(textOver(tone, surface)), asTuple(surface));
+			const step = secondaryStep(tone, [surface]);
+			const secondary = referenceContrast(asTuple(textOver(tone, surface, step)), asTuple(surface));
+			expect(primary).toBeGreaterThanOrEqual(TEXT_CONTRAST);
+			expect(primary).toBeGreaterThanOrEqual(GLYPH_CONTRAST);
+			expect(secondary).toBeGreaterThanOrEqual(TEXT_CONTRAST);
+		}
+	});
+
+	it('uses both tones: dark text over white and light text over black', () => {
+		expect(chooseTone([paintOver(fill, WHITE)], null)).toBe('light');
+		expect(chooseTone([paintOver(fill, BLACK)], null)).toBe('dark');
+	});
+});
+
+describe('glass tone properties (seed 20261204)', () => {
+	const seed = 20261204;
+	const byte = fc.integer({ min: 0, max: 255 });
+	const colour = fc.tuple(byte, byte, byte) as fc.Arbitrary<Rgb>;
+	const alpha = fc.double({ min: 0, max: 1, noNaN: true });
+	const current = fc.constantFrom<BackdropTone | null>(null, 'light', 'dark');
+
+	it('never accepts a tone that fails 4.5:1 over a plain backdrop', () => {
+		fc.assert(
+			fc.property(colour, colour, alpha, current, (backdrop, fillRgb, fillAlpha, now) => {
+				const surface = paintOver(rgba(fillRgb, fillAlpha), backdrop);
+				const tone = chooseTone([surface], now)!;
+				const step = secondaryStep(tone, [surface]);
+				return (
+					referenceContrast(asTuple(textOver(tone, surface)), asTuple(surface)) >= TEXT_CONTRAST &&
+					referenceContrast(asTuple(textOver(tone, surface, step)), asTuple(surface)) >= TEXT_CONTRAST
+				);
+			}),
+			{ seed, numRuns: 500 }
+		);
+	});
+
+	it('never rejects the current tone while it still passes', () => {
+		fc.assert(
+			fc.property(fc.array(colour, { minLength: 1, maxLength: 6 }), fc.constantFrom<BackdropTone>('light', 'dark'), (surfaces, now) => {
+				const passes = surfaces.every(
+					(s) => referenceContrast(asTuple(TONE_FOREGROUND[now]), asTuple(s)) >= TEXT_CONTRAST
+				);
+				return !passes || chooseTone(surfaces, now) === now;
+			}),
+			{ seed, numRuns: 500 }
+		);
+	});
+
+	it('is stable: choosing again from its own answer gives the same answer', () => {
+		fc.assert(
+			fc.property(fc.array(colour, { minLength: 1, maxLength: 6 }), current, (surfaces, now) => {
+				const first = chooseTone(surfaces, now);
+				return chooseTone(surfaces, first) === first;
+			}),
+			{ seed, numRuns: 500 }
+		);
+	});
+
+	it('never picks a secondary step dimmer than one that fails', () => {
+		fc.assert(
+			fc.property(colour, fc.constantFrom<BackdropTone>('light', 'dark'), (surface, tone) => {
+				const step = secondaryStep(tone, [surface]);
+				const passes = (s: number) => referenceContrast(asTuple(textOver(tone, surface, s)), asTuple(surface)) >= TEXT_CONTRAST;
+				const dimmerPasses = SECONDARY_STEPS.filter((s) => s < step).some(passes);
+				return !dimmerPasses && (step === 100 || passes(step));
+			}),
+			{ seed, numRuns: 500 }
+		);
+	});
+
+	it('round-trips any rgba() string', () => {
+		fc.assert(
+			fc.property(colour, fc.integer({ min: 0, max: 100 }), (c, a) => {
+				const parsed = parseCssColor(`rgba(${c[0]}, ${c[1]}, ${c[2]}, ${a / 100})`);
+				return parsed !== null && parsed.rgb.every((v, i) => v === c[i]) && Math.abs(parsed.alpha - a / 100) < 1e-9;
+			}),
+			{ seed, numRuns: 300 }
+		);
+	});
+});

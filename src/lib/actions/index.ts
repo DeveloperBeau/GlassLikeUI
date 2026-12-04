@@ -8,3 +8,4 @@ export * from './swipeActions';
 export * from './refreshable';
 export * from './inertSiblings';
 export * from './focusTrap';
+export * from './adaptiveTone';

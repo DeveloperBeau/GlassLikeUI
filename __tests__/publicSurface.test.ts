@@ -27,4 +27,12 @@ describe('public surface', () => {
 			expect(surface[name], name).toBeUndefined();
 		}
 	});
+
+	it('exports adaptiveTone and keeps its colour maths off the barrel', () => {
+		const surface: Record<string, unknown> = lib;
+		expect(typeof lib.adaptiveTone).toBe('function');
+		for (const name of ['chooseTone', 'secondaryStep', 'backdropCandidates', 'parseCssColor', 'samplePoints', 'gradientColours', 'resolveGlassTone']) {
+			expect(surface[name], name).toBeUndefined();
+		}
+	});
 });
