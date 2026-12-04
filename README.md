@@ -526,6 +526,8 @@ accent fill when on, and a knob that slides across with the spring
   Under reduced motion the knob moves and changes shape without animating.
   Under reduced transparency the pressed knob widens but stays solid white.
   Under forced colours the track, knob and focus ring use system colours.
+- The label is coloured `var(--glass-fg, var(--color-text))`, so on glass it
+  follows the glass tone and elsewhere keeps the page text colour.
 
 ## Toolbar
 

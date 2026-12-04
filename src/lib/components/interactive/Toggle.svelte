@@ -187,7 +187,9 @@
 		gap: var(--spacing-sm);
 		font-family: var(--font-system);
 		font-size: 1rem;
-		color: var(--color-text);
+		/* A toggle row can sit on glass. --glass-fg flips the label with the
+		   backdrop there, and is unset elsewhere, so the theme text stays. */
+		color: var(--glass-fg, var(--color-text));
 		cursor: pointer;
 	}
 

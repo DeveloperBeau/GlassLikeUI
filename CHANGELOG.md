@@ -74,6 +74,8 @@
   label carries `data-appearance`.
 - `Toggle` follows `prefers-contrast: more` and `data-contrast="more"` with a
   darker off track, and forced colours with system colours.
+- The `Toggle` label reads `--glass-fg` before `--color-text`, so it can follow
+  the tone of glass behind it. With `--glass-fg` unset nothing changes.
 - `Toolbar`, `ToolbarItemGroup` and `ToolbarSpacer`, a toolbar of grouped
   glass capsules mirroring iOS 26 toolbars. `Toolbar` is a WAI-ARIA toolbar
   with one tab stop and arrow key, Home and End movement between its controls,

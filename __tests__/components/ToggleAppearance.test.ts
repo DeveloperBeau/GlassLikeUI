@@ -212,6 +212,11 @@ describe('Toggle appearance', () => {
 			);
 		});
 
+		it('colours the label with the glass tone, falling back to the theme text', () => {
+			// Unset until the adaptive tone lands, so the label keeps --color-text.
+			expect(decl('.toggle')!['color']).toBe('var(--glass-fg, var(--color-text))');
+		});
+
 		it('keeps the accent on fill a page can change', () => {
 			expect(decl('.toggle-input:checked ~ .toggle-track')!['background']).toBe(
 				'var(--glass-track-checked, var(--color-accent))'
