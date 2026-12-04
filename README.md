@@ -161,6 +161,11 @@ the shared intensity tokens rather than duplicating them.
 iOS 26 toolbar glass buttons. It is already a circle at every size, and its
 glass layers are the same rules as the glass `Button`.
 
+Pressed, a `glass` or `glassProminent` `Button` or `IconButton`, and the
+`Sheet` close button, grows by 4% and settles back with a small overshoot on
+release, as iOS 26 glass does. The fill still deepens as before. Under
+`prefers-reduced-motion` or `data-reduced-motion="true"` it does not grow.
+
 ## Progress
 
 `ProgressView` mirrors SwiftUI's `ProgressView`. Leave `value` unset for an

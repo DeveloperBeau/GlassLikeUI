@@ -195,6 +195,10 @@
   and message lead from the inline start instead of the centre, as on iOS 26
   (WWDC25 356). The text field is a capsule, like the buttons. Button labels
   stay centred.
+- **Visible change:** a pressed `glass` or `glassProminent` `Button` or
+  `IconButton` grows by 4% and bounces back on release, as iOS 26 glass scales
+  and bounces under a touch (WWDC25 323). It used to only darken. Not under
+  reduced motion.
 - **Keyboard change:** a `Sheet` with more than one detent and dragging on has
   a new first Tab stop, the grabber, ahead of the close button. A sheet with
   one detent, `draggable={false}` or `showHandle={false}` is unchanged.

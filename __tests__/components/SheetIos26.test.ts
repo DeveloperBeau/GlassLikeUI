@@ -67,7 +67,10 @@ describe('Sheet close button glass', () => {
 		(_at, selector, rule) => {
 			const own = declarationsOf(sheetRules, selector, rule.at);
 			expect(own, selector).toBeDefined();
-			expect(own).toMatchObject(rule.declarations);
+			// The sheet names its transitions rather than using all (see
+			// SheetDismiss.test.ts). glassPressBounce.test.ts checks its timing.
+			const { transition: _transition, ...rest } = rule.declarations;
+			expect(own).toMatchObject(rest);
 		}
 	);
 

@@ -595,7 +595,11 @@
 		color: var(--glass-fg, var(--color-text, var(--glass-text-color-default, #f5f5f7)));
 		isolation: isolate;
 		cursor: pointer;
-		transition: background var(--transition-fast), opacity var(--transition-fast);
+		/* Named properties rather than all, which the sheet never animates. */
+		transition:
+			background var(--transition-fast),
+			opacity var(--transition-fast),
+			scale 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
 	}
 
 	.sheet-close-btn::before {
@@ -632,6 +636,21 @@
 
 	.sheet-close-btn:active::before {
 		background: var(--glass-button-fill-active, var(--glass-button-fill, rgba(38, 38, 40, 0.75)));
+	}
+
+	/* Pressed, glass grows a little and settles back with a small overshoot, as
+	   iOS 26 glass scales and bounces (WWDC25 323). Not under reduced motion. */
+	.sheet-close-btn:active {
+		scale: 1.04;
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.sheet-close-btn:active {
+			scale: none;
+		}
+	}
+	:global(:where([data-reduced-motion='true'])) .sheet-close-btn:active {
+		scale: none;
 	}
 
 	:global(:where(:root[data-theme='light'])) .sheet-close-btn::before {
