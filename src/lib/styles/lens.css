@@ -1,7 +1,8 @@
 /* Glass lens layer.
- * Pseudo-element strategy: ::before captures backdrop via backdrop-filter,
- * then an SVG filter displaces those pixels to produce edge refraction.
- * Requires <LensFilters /> mounted once for the SVG defs.
+ * Pseudo-element strategy: ::before blurs the backdrop with backdrop-filter,
+ * and ::after draws the lens rim and sheen. Nothing displaces the shape.
+ * Keep opacity, filter, clip-path, mask and non-normal blends off the
+ * surface: any of them stops the blur reaching the page.
  */
 
 .glass-surface {
@@ -138,6 +139,7 @@
 	.glass-surface::after {
 		background: none;
 		mix-blend-mode: normal;
+		box-shadow: inset 0 0 0 0.5px var(--glass-highlight);
 	}
 }
 :where([data-reduced-transparency='true']) .glass-surface::before {
@@ -150,6 +152,7 @@
 :where([data-reduced-transparency='true']) .glass-surface::after {
 	background: none;
 	mix-blend-mode: normal;
+	box-shadow: inset 0 0 0 0.5px var(--glass-highlight);
 }
 
 .glass-dim-layer {

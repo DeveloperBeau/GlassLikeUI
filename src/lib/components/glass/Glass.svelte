@@ -245,6 +245,7 @@
 		.glass-surface::after {
 			background: none;
 			mix-blend-mode: normal;
+			box-shadow: inset 0 0 0 0.5px var(--glass-highlight);
 		}
 		.glass-surface:where(.has-tint) {
 			background: rgb(var(--glass-surface-color, 28, 28, 30));
@@ -263,6 +264,7 @@
 	:global(:where([data-reduced-transparency='true'])) .glass-surface::after {
 		background: none;
 		mix-blend-mode: normal;
+		box-shadow: inset 0 0 0 0.5px var(--glass-highlight);
 	}
 	:global(:where([data-reduced-transparency='true'])) .glass-surface:where(.has-tint) {
 		background: rgb(var(--glass-surface-color, 28, 28, 30));

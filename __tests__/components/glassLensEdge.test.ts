@@ -1,6 +1,7 @@
 /// <reference types="vite/client" />
 import { describe, it, expect } from 'vitest';
 import lensCss from '../../src/lib/styles/lens.css?raw';
+import squircleCss from '../../src/lib/styles/squircle.css?raw';
 import glassSource from '../../src/lib/components/glass/Glass.svelte?raw';
 import { parseRules, type CssRule } from '../helpers/cssCascade';
 import { componentRules, unscoped } from '../helpers/componentCss';
@@ -19,6 +20,12 @@ import { componentRules, unscoped } from '../helpers/componentCss';
  * backdrop layer blurred only the surface's fill: the page under the glass
  * was not blurred at all, and the fill was painted a second time, about 1.7
  * times as opaque as declared. The sheen now blends normally.
+ *
+ * The same happens for anything else that makes the surface a backdrop root:
+ * opacity below 1, a filter, a clip-path or a mask on the surface, or any
+ * non-normal blend inside it. The squircle fallback clipped the surface, so a
+ * squircle surface in Firefox lost its blur. The invariant below covers every
+ * sheet that styles the surface, at-rules included.
  */
 
 const SHEETS: [string, CssRule[]][] = [
@@ -55,16 +62,95 @@ describe.each(SHEETS)('%s glass edge', (_name, rules) => {
 		for (const inset of insets) expect(inset, inset).toMatch(/^inset 0 0 /);
 	});
 
-	it('blends the sheen normally, so the surface is not its own backdrop root', () => {
-		for (const rule of surfaceRules.filter((r) => r.at === null)) {
-			const blend = rule.declarations['mix-blend-mode'];
-			if (blend !== undefined) expect(blend, unscoped(rule.selector)).toBe('normal');
-		}
-	});
-
 	it('keeps a specular rim in the highlight colour', () => {
 		const after = surfaceRules.filter((r) => r.at === null && unscoped(r.selector) === '.glass-surface::after');
 		const shadow = Object.assign({}, ...after.map((r) => r.declarations))['box-shadow'] as string;
 		expect(insetShadows(shadow)).toContain('inset 0 0 0 0.5px var(--glass-highlight)');
+	});
+});
+
+/** A value that leaves the surface free to share the page's backdrop. */
+const harmless: Record<string, (value: string) => boolean> = {
+	opacity: (value) => Number(value) >= 1,
+	filter: (value) => value === 'none',
+	'-webkit-filter': (value) => value === 'none',
+	'clip-path': (value) => value === 'none',
+	mask: (value) => value === 'none',
+	'-webkit-mask': (value) => value === 'none',
+	'mask-image': (value) => value === 'none',
+	'-webkit-mask-image': (value) => value === 'none',
+	'mix-blend-mode': (value) => value === 'normal'
+};
+
+describe('the glass surface is never a backdrop root', () => {
+	const sheets: [string, CssRule[]][] = [...SHEETS, ['squircle.css', parseRules(squircleCss)]];
+	const all = sheets.flatMap(([name, rules]) =>
+		rules
+			.map((rule) => ({ name, rule, selector: unscoped(rule.selector) }))
+			.filter(({ selector }) => /\.glass-(surface|squircle)\b/.test(selector))
+			// A rule written only for elements that are not glass surfaces.
+			.filter(({ selector }) => !selector.includes(':not(.glass-surface)'))
+	);
+	const surface = all.filter(({ selector }) => !selector.includes('::'));
+
+	it('checks the rules of every sheet, at-rules included', () => {
+		for (const [name] of sheets) expect(all.filter((r) => r.name === name).length, name).toBeGreaterThan(0);
+		expect(all.some(({ rule }) => rule.at !== null)).toBe(true);
+		expect(surface.length).toBeGreaterThan(10);
+	});
+
+	it('sets no opacity, filter, clip-path, mask or blend on the surface itself', () => {
+		for (const { name, rule, selector } of surface) {
+			for (const [property, ok] of Object.entries(harmless)) {
+				const value = rule.declarations[property];
+				if (value !== undefined) expect(ok(value), `${name} ${rule.at ?? ''} ${selector} ${property}: ${value}`).toBe(true);
+			}
+		}
+	});
+
+	it('blends every layer inside the surface normally', () => {
+		const blends = all.filter(({ rule }) => rule.declarations['mix-blend-mode'] !== undefined);
+		expect(blends.length).toBeGreaterThan(0);
+		for (const { name, rule, selector } of blends) {
+			expect(rule.declarations['mix-blend-mode'], `${name} ${selector}`).toBe('normal');
+		}
+	});
+
+	it('uses no SVG backdrop filter, which some engines only apply inside a backdrop root', () => {
+		for (const { name, rule, selector } of all) {
+			for (const property of ['backdrop-filter', '-webkit-backdrop-filter']) {
+				expect(rule.declarations[property] ?? '', `${name} ${selector}`).not.toMatch(/url\(/);
+			}
+		}
+	});
+});
+
+describe('squircle glass', () => {
+	const rules = parseRules(squircleCss);
+	const supported = rules.filter((r) => r.at === '@supports (corner-shape: superellipse(2))');
+
+	it('carries the superellipse to the backdrop and rim layers, so they follow the surface', () => {
+		for (const layer of ['.glass-squircle::before', '.glass-squircle::after']) {
+			expect(supported.find((r) => r.selector === layer)?.declarations['corner-shape'], layer).toBe('inherit');
+		}
+	});
+
+	it('clips only elements that are not glass surfaces where corner-shape is missing', () => {
+		const clipped = rules.filter((r) => r.declarations['clip-path']?.startsWith('url('));
+		expect(clipped.map((r) => [r.at, r.selector])).toEqual([
+			['@supports not (corner-shape: superellipse(2))', '.glass-squircle:where(:not(.glass-surface))']
+		]);
+	});
+});
+
+describe.each(SHEETS)('%s reduced transparency rim', (_name, rules) => {
+	it('drops the soft glow and keeps the thin rim, on both the media and attribute paths', () => {
+		const after = rules.filter(
+			(r) =>
+				unscoped(r.selector).endsWith('.glass-surface::after') &&
+				(r.at?.includes('prefers-reduced-transparency') || unscoped(r.selector).includes('data-reduced-transparency'))
+		);
+		expect(after.length).toBe(2);
+		for (const rule of after) expect(rule.declarations['box-shadow']).toBe('inset 0 0 0 0.5px var(--glass-highlight)');
 	});
 });
