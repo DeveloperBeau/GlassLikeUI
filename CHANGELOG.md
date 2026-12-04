@@ -69,6 +69,11 @@
 - `Toggle` accepts `knob` (`'solid' | 'glass'`, default `'solid'`). With
   `'glass'` the knob widens into clear glass while pressed and can be dragged
   across the track, as on iOS 26. The default knob is unchanged.
+- `Toolbar`, `ToolbarItemGroup` and `ToolbarSpacer`, a toolbar of grouped
+  glass capsules mirroring iOS 26 toolbars. `Toolbar` is a WAI-ARIA toolbar
+  with one tab stop and arrow key, Home and End movement between its controls,
+  in either orientation and under right to left. `ToolbarSpacer` is flexible
+  by default, or fixed.
 
 ### Changed
 

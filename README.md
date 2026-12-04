@@ -84,6 +84,7 @@ attributes on non-Safari browsers:
 | `NavigationLink`         | Pill-style link.                                 |
 | `TabView`                | Floating tab bar with badges, a search tab, a bottom accessory and minimise on scroll. |
 | `SegmentedControl`       | iOS-style segmented picker with a sliding thumb. |
+| `Toolbar` / `ToolbarItemGroup` / `ToolbarSpacer` | Toolbar of grouped glass capsules with roving focus. |
 | `Button`                 | `filled` / `outlined` / `plain` / `tinted` / `destructive` / `glass` / `glassProminent`. |
 | `IconButton`             | `plain` / `filled` / `glass` / `glassProminent`. |
 | `Toggle`                 | iOS-style switch over a native checkbox.         |
@@ -456,6 +457,71 @@ A switch over a native checkbox with `role="switch"`. `knob` picks the knob:
   so a sideways touch drag is not taken for a pan. Keyboard use is unchanged.
   Under reduced motion the knob changes shape without animating. Under
   reduced transparency it widens but stays solid white.
+
+## Toolbar
+
+```svelte
+<script lang="ts">
+  import { Toolbar, ToolbarItemGroup, ToolbarSpacer, IconButton, SymbolImage } from 'glasslikeui';
+</script>
+
+<Toolbar label="Editing">
+  <ToolbarItemGroup label="Markup">
+    <IconButton label="Draw"><SymbolImage name="pencil" /></IconButton>
+    <IconButton label="Tag"><SymbolImage name="tag" /></IconButton>
+  </ToolbarItemGroup>
+  <ToolbarSpacer sizing="fixed" />
+  <ToolbarItemGroup>
+    <IconButton label="Share"><SymbolImage name="square.and.arrow.up" /></IconButton>
+  </ToolbarItemGroup>
+  <ToolbarSpacer />
+  <ToolbarItemGroup>
+    <IconButton label="Delete"><SymbolImage name="trash" /></IconButton>
+  </ToolbarItemGroup>
+</Toolbar>
+```
+
+A row of controls grouped on glass, like an iOS 26 toolbar. The toolbar has
+no fill of its own. Each `ToolbarItemGroup` is one glass capsule shared by
+its controls, and `ToolbarSpacer` splits the groups apart.
+
+- `Toolbar` takes `label`, its accessible name, and `orientation`
+  (`'horizontal'`, the default, or `'vertical'`). Place it yourself, for
+  example fixed to the bottom of the screen.
+- `ToolbarItemGroup` takes an optional `label`. With one, it is announced as
+  a `group`. `variant` picks `regular` (default) or `clear` glass.
+- `ToolbarSpacer` takes `sizing`: `'flexible'` (the default, as in SwiftUI)
+  takes all the free room and pushes what follows to the far end. `'fixed'`
+  is a set gap between two groups, `--toolbar-spacer-fixed` (default
+  `--spacing-xs`). Spacers are hidden from assistive technology.
+- It is a WAI-ARIA `toolbar`: one tab stop, on the last control used (the
+  first at the start). Left and Right move between the controls across every
+  group, swapped under `dir="rtl"`, Up and Down in a vertical toolbar. Focus
+  wraps at the ends. Home and End jump to them. Disabled controls (on their
+  own or in a disabled `fieldset`) and hidden ones (`hidden`, `inert`,
+  `display: none`, `visibility: hidden`) are skipped. `aria-disabled` ones stay
+  reachable. A text field, slider or select keeps the arrow keys and a tab stop
+  of its own, so Tab always moves on to the rest of the toolbar. Controls added
+  later join the roving order. If the focused control is removed or disabled,
+  focus moves to a new control put in its place (a Play button swapped for
+  Pause), else the nearest remaining one. The controls whose tab index the
+  toolbar sets carry `data-toolbar-roving`. A control that stops being one
+  (disabled, hidden, or a link that lost its `href`) gives that tab index up.
+  Right to left is read from the computed `direction`, so `dir`, `dir="auto"`
+  and CSS `direction` all count.
+- The toolbar watches changes to its controls and to the elements that hold
+  them. It does not see a change elsewhere that hides a control through CSS,
+  such as a class on a sibling that matches `.x ~ .group button`. Hide
+  controls with `hidden`, or a class or style on the control or on an element
+  that holds it.
+- Spacing tokens: `--toolbar-gap` between items, `--toolbar-group-gap` and
+  `--toolbar-group-padding` inside a capsule.
+- The toolbar does not wrap, scroll or collapse items into a menu. A flexible
+  spacer shrinks first. Past that, the last items run past the toolbar's end.
+  Six icon buttons in three groups fit a 390px wide phone with 24px margins,
+  with about 50px to spare. Keep a phone toolbar to what fits, or place it in
+  a `ScrollView`. A scrolling container clips focus rings and glass shadows,
+  so give it padding on every side if you do.
 
 ## Actions
 
