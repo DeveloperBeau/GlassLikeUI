@@ -66,6 +66,9 @@
   has a bindable `value`, `min`, `max`, `step`, `valueText`, `oninput` and
   `onchange`, and follows reduced motion, reduced transparency and forced
   colours.
+- `Toggle` accepts `knob` (`'solid' | 'glass'`, default `'solid'`). With
+  `'glass'` the knob widens into clear glass while pressed and can be dragged
+  across the track, as on iOS 26. The default knob is unchanged.
 
 ### Changed
 

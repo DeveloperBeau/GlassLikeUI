@@ -437,6 +437,26 @@ While it is pressed or dragged, the knob grows into a clear glass lens.
 - Restyle with `--glass-slider-track`, `--glass-slider-fill` (default
   `--color-accent`) and `--glass-slider-knob` (default `#ffffff`).
 
+## Toggle
+
+```svelte
+<Toggle label="Wi-Fi" bind:checked={wifi} knob="glass" />
+```
+
+A switch over a native checkbox with `role="switch"`. `knob` picks the knob:
+
+- `'solid'` (the default) is the white knob, unchanged.
+- `'glass'` mirrors iOS 26. While pressed, the knob widens into a clear glass
+  lens. It can be dragged along the track and is let go on the side it was
+  dragged to: past the middle turns the switch over, short of it leaves it as
+  it was. A drag fires `onchange` once, and only when the value changed. A
+  move of 4px or less is a tap, which flips the switch as before. Only the
+  primary pointer presses the knob, and only that pointer moves it and lets
+  it go: a second finger is ignored. The switch sets `touch-action: pan-y`,
+  so a sideways touch drag is not taken for a pan. Keyboard use is unchanged.
+  Under reduced motion the knob changes shape without animating. Under
+  reduced transparency it widens but stays solid white.
+
 ## Actions
 
 | Export                           | Purpose                                                |
