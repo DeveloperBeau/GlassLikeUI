@@ -89,6 +89,7 @@ attributes on non-Safari browsers:
 | `Toggle`                 | iOS-style switch over a native checkbox.         |
 | `ProgressView`           | Spinner, bar or ring; determinate or not.        |
 | `Badge`                  | `default` / `accent` / `notification`; text, count or dot. |
+| `Slider`                 | iOS-style slider over a native range input.      |
 | `Text`                   | Dynamic-Type-aware text.                         |
 | `Label`                  | Icon + title pair with SwiftUI label styles.     |
 | `List` / `ListRow`       | Grouped list with insets and swipe actions.      |
@@ -398,6 +399,44 @@ one value. To switch between views with their own content, use `TabView`.
   defaults are `#636366` (dark) and `#ffffff` (light) for the thumb, where the
   default labels hold at least 4.5:1.
 
+## Slider
+
+```svelte
+<script lang="ts">
+  import { Slider } from 'glasslikeui';
+  let volume = $state(40);
+</script>
+
+<Slider label="Volume" bind:value={volume} min={0} max={100} step={5}
+  valueText={(v) => `${v} percent`} />
+```
+
+A track with an accent fill and a white capsule knob, like the iOS 26 slider.
+While it is pressed or dragged, the knob grows into a clear glass lens.
+
+- `value` is bindable. `min`, `max` and `step` default to 0, 100 and 1.
+  Unset, the value starts at the midpoint. Bad bounds follow the native
+  rules: a max below min becomes min, and a step that is not a positive
+  number becomes 1. A value outside the bounds or off a step is shown where
+  the slider settles; the binding changes only when the user moves it.
+- `oninput` fires with each new value during a drag. `onchange` fires once
+  the user lets go, or after a key press. Neither fires on render.
+- `label` is the accessible name. `valueText` turns the value into the text
+  assistive technology reads (`aria-valuetext`).
+- A native `<input type="range">` sits invisibly over the drawn track and
+  takes the pointer, the keys and the semantics: role `slider` with its
+  `aria-value*`, arrow keys, Page Up and Page Down, and Home and End. Its thumb is sized to the drawn knob, so the value under the
+  pointer is the value under the knob. The track runs right to left under
+  `dir="rtl"`.
+- The shared focus ring is drawn on the knob. Under reduced motion the knob
+  grows without animating. Under reduced transparency it grows but stays
+  solid.
+- Under forced colours (Windows High Contrast) the track is outlined in
+  `CanvasText`, the fill is `Highlight` and the knob is `ButtonText` with a
+  border. A disabled slider turns `GrayText`.
+- Restyle with `--glass-slider-track`, `--glass-slider-fill` (default
+  `--color-accent`) and `--glass-slider-knob` (default `#ffffff`).
+
 ## Actions
 
 | Export                           | Purpose                                                |
@@ -637,6 +676,9 @@ These are unset by default, so you can set them on `:root` or on any ancestor.
 | `--glass-track-checked`   | The checked `Toggle` track.                       | `--color-accent`      |
 | `--glass-segmented-track` | The `SegmentedControl` track.                   | `rgba(118, 118, 128, 0.24)` dark, `0.12` alpha light |
 | `--glass-segmented-thumb` | The chosen `SegmentedControl` segment's thumb.  | `#636366` dark, `#ffffff` light |
+| `--glass-slider-track`    | The unfilled `Slider` track.                      | `rgba(120, 120, 128, 0.24)` |
+| `--glass-slider-fill`     | The filled part of the `Slider` track.            | `--color-accent`      |
+| `--glass-slider-knob`     | The resting `Slider` knob.                        | `#ffffff`             |
 | `--color-on-accent`       | Labels on accent fills: filled `Button`, filled `IconButton` and `glassProminent`. | `white` |
 | `--color-on-danger`       | The `destructive` `Button` label.                 | `white`               |
 | `--glass-sheet-max-width` | `Sheet` width cap on viewports from 769px.        | `900px`               |

@@ -60,6 +60,12 @@
   segments, per segment `disabled`, icon-only segments and the shared focus
   ring. The thumb follows reduced motion and the track follows reduced
   transparency. The `Segment` type is exported with it.
+- `Slider`, mirroring the iOS 26 slider: an accent fill and a knob that grows
+  into clear glass while pressed or dragged. A native range input underneath
+  provides the slider role, its `aria-value*`, the keys and pointer drag. It
+  has a bindable `value`, `min`, `max`, `step`, `valueText`, `oninput` and
+  `onchange`, and follows reduced motion, reduced transparency and forced
+  colours.
 
 ### Changed
 
