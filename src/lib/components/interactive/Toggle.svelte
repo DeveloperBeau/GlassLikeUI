@@ -168,7 +168,6 @@
 	</span>
 </label>
 
-
 <style>
 	/* The glass switch is the iOS 26 UISwitch: a 63 by 28 track and a 37 by 24
 	   capsule knob, 2px in. actions/toggleKnobLogic.ts holds the same numbers
@@ -179,7 +178,10 @@
 		--_knob-width: 37px;
 		--_knob-height: 24px;
 		--_inset: 2px;
-		--_lens-scale: 1.35;
+		/* UIKit's pressed knob is 58 by 38.33, about 5px past each track edge. */
+		--_lens-scale: 1.57 1.6;
+		--_slide: var(--transition-spring);
+		--_knob-shadow: 0 3px 8px rgba(0, 0, 0, 0.15), 0 0.5px 1px rgba(0, 0, 0, 0.1);
 		--_track-off: var(--glass-track, rgba(235, 235, 245, 0.3));
 		display: inline-flex;
 		align-items: center;
@@ -205,6 +207,8 @@
 		--_knob-width: 27px;
 		--_knob-height: 27px;
 		--_lens-scale: 1.4 1.2;
+		--_slide: var(--transition-fast);
+		--_knob-shadow: 0 3px 8px rgba(0, 0, 0, 0.15);
 		--_track-off: var(--glass-track, rgba(120, 120, 128, 0.32));
 	}
 
@@ -244,10 +248,8 @@
 		height: var(--_knob-height);
 		border-radius: var(--glass-radius-full);
 		background: #ffffff;
-		box-shadow:
-			0 3px 8px rgba(0, 0, 0, 0.15),
-			0 0.5px 1px rgba(0, 0, 0, 0.1);
-		transition: inset-inline-start var(--transition-spring);
+		box-shadow: var(--_knob-shadow);
+		transition: inset-inline-start var(--_slide);
 	}
 
 	.toggle-input:checked ~ .toggle-track {
@@ -275,7 +277,7 @@
 
 	.toggle.is-glass-knob .toggle-thumb {
 		transition:
-			inset-inline-start var(--transition-spring),
+			inset-inline-start var(--_slide),
 			scale var(--transition-fast),
 			background-color var(--transition-fast),
 			box-shadow var(--transition-fast);
