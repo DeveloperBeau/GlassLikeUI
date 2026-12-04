@@ -1,6 +1,7 @@
 /// <reference types="vite/client" />
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render } from '@testing-library/svelte';
+import { tick } from 'svelte';
 import tabViewSource from '../../src/lib/components/interactive/TabView.svelte?raw';
 import TabViewWrapper from '../wrappers/TabViewWrapper.svelte';
 import TabViewNativeWrapper from '../wrappers/TabViewNativeWrapper.svelte';
@@ -78,7 +79,68 @@ describe('TabView fixed bar layout', () => {
 	});
 });
 
+describe('TabView fixed bar measuring', () => {
+	it('watches the bar itself, border box included, and follows its height', async () => {
+		let height = 70;
+		vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) {
+			return this.classList.contains('tab-bar-container') ? height : 0;
+		});
+		const observed: { el: Element; options: ResizeObserverOptions | undefined }[] = [];
+		let notify = () => {};
+		vi.stubGlobal(
+			'ResizeObserver',
+			class {
+				constructor(callback: () => void) {
+					notify = callback;
+				}
+				observe(el: Element, options?: ResizeObserverOptions) {
+					observed.push({ el, options });
+				}
+				disconnect() {}
+			}
+		);
+		const { container } = render(TabViewWrapper);
+		const root = container.querySelector<HTMLElement>('.tab-view')!;
+		const bar = container.querySelector('.tab-bar-container')!;
+		expect(observed).toContainEqual({ el: bar, options: { box: 'border-box' } });
+		expect(root.style.getPropertyValue('--_tab-bar-height')).toBe('70px');
+		// Page CSS pads the bar: the wrapper inside keeps its size.
+		height = 86;
+		notify();
+		await tick();
+		expect(root.style.getPropertyValue('--_tab-bar-height')).toBe('86px');
+		vi.unstubAllGlobals();
+	});
+
+	it('does not watch a bar for an inline TabView', () => {
+		const observed: Element[] = [];
+		vi.stubGlobal(
+			'ResizeObserver',
+			class {
+				observe(el: Element) {
+					observed.push(el);
+				}
+				disconnect() {}
+			}
+		);
+		const { container } = render(TabViewWrapper, { props: { inline: true } });
+		expect(observed.some((el) => el.classList.contains('tab-bar-container-inline'))).toBe(false);
+		expect(container.querySelector('.tab-bar-wrapper')).not.toBeNull();
+		vi.unstubAllGlobals();
+	});
+});
+
 describe('TabView fixed bar CSS', () => {
+	it('falls back to the default bar height before the bar is measured, at both positions', () => {
+		const fallback = (selector: string) =>
+			/var\(--_tab-bar-height, ([^)]+)\)/.exec(Object.values(declarationsOf(rules, selector) ?? {})[0] ?? '')?.[1];
+		// 77px at a 16px root: the default bar, an icon over a label, as measured
+		// in Chromium, Firefox and WebKit.
+		expect(fallback('.tab-view.fixed-bar.position-bottom > .tab-content')).toBe('4.8125rem');
+		expect(fallback('.tab-view.fixed-bar.position-top > .tab-content')).toBe('4.8125rem');
+	});
+
+
 	it('keeps the bar above the bottom safe area', () => {
 		expect(declarationsOf(rules, '.tab-bar-container')).toMatchObject({
 			position: 'fixed',
@@ -97,13 +159,13 @@ describe('TabView fixed bar CSS', () => {
 
 	it('pads the content of a bottom bar by the bar, its gap and the safe area', () => {
 		expect(declarationsOf(rules, '.tab-view.fixed-bar.position-bottom > .tab-content')).toEqual({
-			'padding-bottom': 'calc(var(--_tab-bar-height, 0px) + var(--spacing-md) + env(safe-area-inset-bottom, 0px))'
+			'padding-bottom': 'calc(var(--_tab-bar-height, 4.8125rem) + var(--spacing-md) + env(safe-area-inset-bottom, 0px))'
 		});
 	});
 
 	it('pads the content of a top bar at the top instead', () => {
 		expect(declarationsOf(rules, '.tab-view.fixed-bar.position-top > .tab-content')).toEqual({
-			'padding-top': 'calc(var(--_tab-bar-height, 0px) + var(--spacing-md) + env(safe-area-inset-top, 0px))'
+			'padding-top': 'calc(var(--_tab-bar-height, 4.8125rem) + var(--spacing-md) + env(safe-area-inset-top, 0px))'
 		});
 	});
 

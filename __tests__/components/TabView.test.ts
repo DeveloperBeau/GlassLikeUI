@@ -172,8 +172,12 @@ describe('TabView', () => {
 				unobserve = vi.fn();
 			};
 			try {
-				const { unmount } = render(TabViewWrapper, { props: {} });
-				expect(observe).toHaveBeenCalledTimes(1);
+				const { container, unmount } = render(TabViewWrapper, { props: {} });
+				// The wrapper for the indicator, and the fixed bar for its height.
+				expect(observe.mock.calls.map((c) => c[0])).toEqual([
+					container.querySelector('.tab-bar-wrapper'),
+					container.querySelector('.tab-bar-container')
+				]);
 
 				unmount();
 				expect(disconnect).toHaveBeenCalledTimes(1);
