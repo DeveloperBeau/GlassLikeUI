@@ -1593,7 +1593,9 @@ describe('adaptiveTone: round 3', () => {
 
 	/** Says which backdrop-filter properties the engine paints. */
 	function paints(...properties: string[]) {
-		vi.stubGlobal('CSS', { supports: (property: string) => properties.includes(property) });
+		vi.stubGlobal('CSS', {
+			supports: (property: string, value: string) => properties.includes(property) && /^saturate\(/.test(value)
+		});
 	}
 
 	it('measures the saturated painting where the engine paints backdrop-filter', () => {
