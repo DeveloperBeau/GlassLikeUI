@@ -248,6 +248,37 @@ describe('Detent order and duplicates', () => {
 		expect(sheetY()).toBe('0vh');
 	});
 
+	it('stays on the picked detent when a resize reorders heights against fractions', async () => {
+		const onDetentChange = vi.fn();
+		render(SheetWrapper, {
+			props: { detents: [{ height: 300 }, 'medium'], initialDetent: 'medium', onDetentChange }
+		});
+		await settle();
+		await press('ArrowDown');
+		expect(onDetentChange).toHaveBeenLastCalledWith({ height: 300 });
+		expect(sheetY()).toBe('70vh');
+		expect(values()).toEqual(['1', '2', '300 pixels']);
+		// At 500px the 300px detent is 60% of the screen, now taller than medium.
+		Object.defineProperty(window, 'innerHeight', { value: 500, configurable: true });
+		window.dispatchEvent(new Event('resize'));
+		await settle();
+		expect(values()).toEqual(['2', '2', '300 pixels']);
+		expect(sheetY()).toBe(sheetYForFraction(0.6));
+		expect(onDetentChange).toHaveBeenCalledTimes(1);
+	});
+
+	it('keeps the picked detent when the resize does not reorder anything', async () => {
+		render(SheetWrapper, {
+			props: { detents: ['small', { height: 300 }, 'large'], initialDetent: 'small' }
+		});
+		await settle();
+		await press('ArrowUp');
+		Object.defineProperty(window, 'innerHeight', { value: 800, configurable: true });
+		window.dispatchEvent(new Event('resize'));
+		await settle();
+		expect(values()).toEqual(['2', '3', '300 pixels']);
+	});
+
 	it('clamps the detent when the list shrinks while the sheet is open', async () => {
 		const { rerender } = render(SheetWrapper, {
 			props: { detents: ['small', 'medium', 'large'], initialDetent: 'small' }

@@ -115,12 +115,16 @@
 	// consumer passed, which is what onDetentChange reports.
 	const levels = $derived(normalizeDetents(detents, viewportHeight));
 	const fractions = $derived(levels.map((level) => level.fraction));
-	const initialIndex = $derived(levelIndexOf(levels, initialDetent, viewportHeight));
-
-	let selectedIndex = $derived(initialIndex);
-	// Clamped, so a detent list that shrinks while the sheet is open never
-	// leaves the index past its end.
-	const currentIndex = $derived(clampIndex(selectedIndex, levels.length));
+	// The selection is the detent itself, not its place in the list: a resize
+	// can reorder height detents against fraction ones, and the sheet must stay
+	// on the size the user picked. It starts at initialDetent, and starts over
+	// only when that prop changes.
+	let selectedDetent = $derived<SheetDetent>(initialDetent);
+	// The level with the selected detent's size; the smallest when that size is
+	// no longer offered. Clamped, so an empty list never yields an index past it.
+	const currentIndex = $derived(
+		clampIndex(levelIndexOf(levels, selectedDetent, viewportHeight), levels.length)
+	);
 	let sheetEl = $state<HTMLElement | undefined>();
 
 	// The grabber is a vertical slider over the detents when there is more than
@@ -207,9 +211,10 @@
 	}
 
 	function handleSnap(index: number) {
-		selectedIndex = index;
 		const detent = levels[index]?.detent;
-		if (detent !== undefined) onDetentChange?.(detent);
+		if (detent === undefined) return;
+		selectedDetent = detent;
+		onDetentChange?.(detent);
 	}
 
 	/** Arrow keys, Page Up and Down, Home and End on the grabber change the detent. */
