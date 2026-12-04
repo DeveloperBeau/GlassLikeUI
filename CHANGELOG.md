@@ -148,6 +148,10 @@
   changes.
 - The `TabView` panel takes its name from the selected tab's label text, so a
   badge on the tab is not part of the panel's name.
+- **Visible change:** the default `TabView` bar floats over the page at the
+  bottom of the viewport, and the tab content is padded so its end scrolls
+  clear of the bar. With `position="top"` the bar floats at the top instead
+  (see Fixed).
 - **Keyboard change:** the `TabView` content panel takes `tabindex="0"`, so
   the keyboard can reach it, as the tabs pattern recommends. The panel sits
   before the bar in the markup, matching what is on screen and the iOS reading
@@ -167,10 +171,6 @@
   tree.
 - **Visible change:** disabled `Button`s (without `href`) render at 50%
   opacity (see Fixed).
-- **Visible change:** the default `TabView` bar floats over the page at the
-  bottom of the viewport, and the tab content is padded so its end scrolls
-  clear of the bar. With `position="top"` the bar floats at the top instead
-  (see Fixed).
 - **Keyboard change:** a `Sheet` with more than one detent and dragging on has
   a new first Tab stop, the grabber, ahead of the close button. A sheet with
   one detent, `draggable={false}` or `showHandle={false}` is unchanged.
