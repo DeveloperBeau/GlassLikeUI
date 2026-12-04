@@ -114,7 +114,7 @@
 		border-radius: calc(var(--glass-radius-xl) - 8px);
 		font: inherit;
 		font-size: 17px;
-		text-align: left;
+		text-align: start;
 		text-decoration: none;
 		color: var(--glass-fg, var(--color-text));
 		cursor: pointer;

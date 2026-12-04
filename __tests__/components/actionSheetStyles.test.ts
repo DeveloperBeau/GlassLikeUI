@@ -76,6 +76,8 @@ describe('ActionSheet iOS 26 styles', () => {
 
 		it('scales in and fades, and only fades under reduced motion', () => {
 			expect(decl('.glass-action-sheet').animation).toContain('glass-action-sheet-pop');
+			// Anchored, playGrow runs the grow, so the keyframes must not fight it.
+			expect(decl('.glass-action-sheet.anchored').animation).toBe('none');
 			expect(actionSheetSource).not.toContain('glass-action-sheet-rise');
 			expect(actionSheetSource).toMatch(/@keyframes glass-action-sheet-pop \{\s*from \{\s*opacity: 0;\s*transform: scale\(1\.12\);/);
 			expect(actionSheetSource).toMatch(/@media \(prefers-reduced-motion: reduce\) \{\s*\.glass-action-sheet:not\(\.anchored\) \{\s*animation-name: glass-action-sheet-fade;/);
@@ -149,8 +151,9 @@ describe('ActionSheet iOS 26 styles', () => {
 			expect(decl('.glass-action-sheet').color).toBe(
 				'var(--glass-fg, var(--color-text, var(--glass-text-color-default, #f5f5f7)))'
 			);
+			// Secondary, grey as on iOS when the page sets --color-text-secondary.
 			expect(decl('.glass-action-sheet-message').color).toBe(
-				'var(--glass-fg-secondary, var(--color-text, var(--glass-text-color-default, #f5f5f7)))'
+				'var(--glass-fg-secondary, var(--color-text-secondary, var(--color-text, var(--glass-text-color-default, #f5f5f7))))'
 			);
 		});
 	});

@@ -139,6 +139,13 @@ describe('Menu CSS', () => {
 			expect(declarationsOf(rules, selector)!.color).toBe(expected);
 		});
 
+		it.each([
+			['.menu-item', item],
+			['.menu-submenu-trigger', submenu]
+		])('aligns %s labels to the start, so wrapped lines follow the reading direction', (selector, rules) => {
+			expect(declarationsOf(rules, selector)!['text-align']).toBe('start');
+		});
+
 		it('keeps destructive items on the danger text colour', () => {
 			expect(declarationsOf(item, '.menu-item.destructive')!.color).toBe('var(--_danger-text)');
 		});

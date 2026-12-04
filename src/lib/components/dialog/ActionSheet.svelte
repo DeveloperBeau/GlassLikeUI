@@ -364,7 +364,8 @@
 		margin: 0;
 		font-size: 15px;
 		line-height: 1.35;
-		color: var(--glass-fg-secondary, var(--color-text, var(--glass-text-color-default, #f5f5f7)));
+		/* Secondary, grey as on iOS, where the page or the glass tone sets it. */
+		color: var(--glass-fg-secondary, var(--color-text-secondary, var(--color-text, var(--glass-text-color-default, #f5f5f7))));
 	}
 
 	/* Each action is a full width capsule on the glass highlight, as in Alert.

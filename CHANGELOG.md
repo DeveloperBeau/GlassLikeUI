@@ -187,7 +187,9 @@
   Cancel is a glass capsule of its own. Cancel is set in the regular weight.
   The default `--glass-action-sheet-radius` is now 40px (was 28px), concentric
   with the capsules. The title is 17px and the message 15px. Every keyboard
-  focus ring follows its capsule. No props changed.
+  focus ring follows its capsule. No props changed. The sheet's
+  `data-placement` changes from `bottom` to `centered`, so page CSS or tests
+  that select `[data-placement='bottom']` stop matching.
 - Text in `Menu` and `ActionSheet` reads `--glass-fg` (and
   `--glass-fg-secondary` for section titles, disabled items and the sheet
   message) first, so it follows the tone of the backdrop when that token is
