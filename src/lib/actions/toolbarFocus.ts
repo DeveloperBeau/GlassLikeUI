@@ -7,18 +7,23 @@
 
 import { isInRightToLeft, rovingTarget } from './rovingIndex';
 
-/** The elements that count as toolbar controls, before disabled ones are dropped. */
+/**
+ * The elements that can be toolbar controls, before disabled, hidden and
+ * field-like ones are dropped. Selects and text areas are always fields, so
+ * they are not listed.
+ */
 const ITEM_SELECTOR = [
 	'button',
 	'a[href]',
 	'input:not([type="hidden"])',
-	'select',
-	'textarea',
 	'[role="button"]',
 	'[role="link"]',
 	'[role="checkbox"]',
 	'[role="switch"]'
 ].join(', ');
+
+/** Marks a control whose tab index the toolbar set. */
+const MANAGED = 'data-toolbar-roving';
 
 /** Input types whose arrow keys do not move a caret or change a value. */
 const KEYLESS_INPUT_TYPES = new Set(['button', 'checkbox', 'radio', 'submit', 'reset', 'image', 'color', 'file']);
@@ -74,47 +79,45 @@ export function ownsArrowKeys(element: Element): boolean {
  */
 export function toolbarFocus(toolbar: HTMLElement, orientation: 'horizontal' | 'vertical'): () => void {
 	let active: HTMLElement | null = null;
+	// The controls as of the last sync, to find the one nearest a removed control.
 	let lastItems: HTMLElement[] = [];
-	// Whether focus is on a control in the toolbar, so that focus can follow
-	// when that control is removed or disabled.
+	// Whether focus is in the toolbar, so that focus can follow when the focused
+	// control is removed or disabled.
 	let focusInside = false;
-	const managed = new Set<HTMLElement>();
 
-	/** The control nearest to `gone` in the old order that is still there: the next one, else the one before. */
-	function nearest(gone: HTMLElement, items: HTMLElement[]): HTMLElement | null {
-		const at = lastItems.indexOf(gone);
-		const after = lastItems.slice(at + 1).find((item) => items.includes(item));
-		const before = lastItems
-			.slice(0, Math.max(0, at))
-			.reverse()
-			.find((item) => items.includes(item));
-		return after ?? before ?? items[0] ?? null;
+	/**
+	 * The control to move to when `gone` leaves: the next one in the old order
+	 * that is still there, else the nearest one before it, else the first.
+	 */
+	function nearest(gone: HTMLElement | null, items: HTMLElement[]): HTMLElement | null {
+		// gone is always in lastItems, or null before there were any controls.
+		const at = lastItems.indexOf(gone as HTMLElement);
+		const order = [...lastItems.slice(at + 1), ...lastItems.slice(0, at).reverse()];
+		return order.find((item) => items.includes(item)) ?? items[0] ?? null;
 	}
 
 	function sync() {
 		const items = toolbarItems(toolbar);
 		const previous = active;
-		const lost = previous !== null && !items.includes(previous);
+		const lost = !items.includes(previous as HTMLElement);
 		const focusLost =
 			lost &&
 			focusInside &&
-			(document.activeElement === previous ||
-				document.activeElement === null ||
-				document.activeElement === document.body);
+			(document.activeElement === previous || document.activeElement === document.body);
 		// Keep the tab stop where it was while that control is still there.
-		active = lost ? nearest(previous, items) : (previous ?? items[0] ?? null);
+		active = lost ? nearest(previous, items) : previous;
 		for (const item of items) {
 			item.tabIndex = item === active ? 0 : -1;
-			managed.add(item);
+			item.setAttribute(MANAGED, '');
 		}
-		// A control that became a field keeps its own tab stop again.
-		for (const element of managed) {
-			if (items.includes(element) || !toolbar.contains(element) || !ownsArrowKeys(element)) continue;
+		// A control that turned into a field gets its own tab stop back.
+		for (const element of toolbar.querySelectorAll<HTMLElement>(`[${MANAGED}]`)) {
+			if (!ownsArrowKeys(element)) continue;
 			element.removeAttribute('tabindex');
-			managed.delete(element);
+			element.removeAttribute(MANAGED);
 		}
 		lastItems = items;
-		if (focusLost && active !== null) active.focus();
+		if (focusLost) active?.focus();
 	}
 
 	function onFocusIn(event: FocusEvent) {
@@ -126,13 +129,16 @@ export function toolbarFocus(toolbar: HTMLElement, orientation: 'horizontal' | '
 	}
 
 	function onFocusOut(event: FocusEvent) {
-		const target = event.target as HTMLElement;
 		const next = event.relatedTarget as Node | null;
-		if (next !== null && toolbar.contains(next)) return;
-		// A control removed or disabled while focused loses focus to nothing.
-		// That is not the user leaving, so sync can still bring focus back.
-		if (next === null && (!target.isConnected || !isFocusable(target))) return;
-		focusInside = false;
+		if (next !== null) {
+			if (!toolbar.contains(next)) focusInside = false;
+			return;
+		}
+		// Focus going nowhere from a control that is still there is the user
+		// leaving. From one being removed or disabled it is not, and sync brings
+		// focus back.
+		const target = event.target as Element;
+		if (target.isConnected && isFocusable(target)) focusInside = false;
 	}
 
 	function onKeyDown(event: KeyboardEvent) {

@@ -184,8 +184,50 @@ describe('toolbarFocus', () => {
 			await Promise.resolve();
 
 			expect(byId('a').hasAttribute('tabindex')).toBe(false);
+			expect(byId('a').hasAttribute('data-toolbar-roving')).toBe(false);
 			expect(byId('a').tabIndex).toBe(0);
 			expect(byId('b').tabIndex).toBe(0);
+		});
+
+		it('marks the controls whose tab index it manages', () => {
+			mount(THREE);
+
+			expect(byId('a').getAttribute('data-toolbar-roving')).toBe('');
+		});
+
+		it('keeps the tab index on a control that is disabled, which is not a field', async () => {
+			mount(THREE);
+
+			(byId('c') as HTMLButtonElement).disabled = true;
+			await Promise.resolve();
+
+			expect(byId('c').getAttribute('tabindex')).toBe('-1');
+		});
+
+		it.each([
+			['an inline style', (el: HTMLElement) => (el.style.display = 'none')],
+			['a class', (el: HTMLElement) => el.classList.add('gone')]
+		])('drops a control hidden through %s', async (_how, hide) => {
+			mount(THREE);
+			const a = byId('a');
+			Object.defineProperty(a, 'checkVisibility', {
+				value: () => a.style.display !== 'none' && !a.classList.contains('gone')
+			});
+
+			hide(a);
+			await Promise.resolve();
+
+			expect(byId('b').tabIndex).toBe(0);
+		});
+
+		it('asks the engine to count visibility: hidden as hidden', () => {
+			document.body.innerHTML = '<div id="bar"><button id="a"></button></div>';
+			// Shown unless the CSS visibility check is asked for.
+			Object.defineProperty(byId('a'), 'checkVisibility', {
+				value: (options?: { checkVisibilityCSS?: boolean }) => options?.checkVisibilityCSS !== true
+			});
+
+			expect(toolbarItems(byId('bar'))).toEqual([]);
 		});
 
 		it('drops a control that turns hidden', async () => {
@@ -451,6 +493,97 @@ describe('toolbarFocus', () => {
 			expect(document.body).toHaveFocus();
 		});
 
+		it('follows focus moved between controls, then recovers it when that control goes', async () => {
+			mount(THREE);
+			byId('a').focus();
+			byId('b').focus();
+
+			byId('b').remove();
+			await Promise.resolve();
+
+			expect(byId('c')).toHaveFocus();
+		});
+
+		it('recovers focus when the browser blurs a control as it is disabled', async () => {
+			mount(THREE);
+			byId('b').focus();
+
+			(byId('b') as HTMLButtonElement).disabled = true;
+			byId('b').dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: null }));
+			await Promise.resolve();
+
+			expect(byId('c')).toHaveFocus();
+		});
+
+		it('does not take focus when a control is removed and focus was never in the toolbar', async () => {
+			mount(THREE);
+
+			byId('a').remove();
+			await Promise.resolve();
+
+			expect(document.body).toHaveFocus();
+			expect(byId('b').tabIndex).toBe(0);
+		});
+
+		it('leaves focus in a field when the tab stop control is removed', async () => {
+			mount('<button id="a">A</button><input id="f"><button id="c">C</button>');
+			byId('f').focus();
+
+			byId('a').remove();
+			await Promise.resolve();
+
+			expect(byId('f')).toHaveFocus();
+			expect(byId('c').tabIndex).toBe(0);
+		});
+
+		it('leaves focus on the page when the only focused control is removed', async () => {
+			mount('<button id="a">A</button>');
+			byId('a').focus();
+
+			expect(() => byId('a').remove()).not.toThrow();
+			await Promise.resolve();
+
+			expect(document.body).toHaveFocus();
+		});
+
+		it('moves focus to the first new control when every control is replaced', async () => {
+			const bar = mount(THREE);
+			byId('b').focus();
+
+			bar.innerHTML = '<button id="x">X</button><button id="y">Y</button>';
+			await Promise.resolve();
+
+			expect(byId('x')).toHaveFocus();
+			expect(byId('x').tabIndex).toBe(0);
+		});
+
+		// jsdom leaves relatedTarget empty on its own focus moves, so these send the
+		// focusout a browser sends.
+		const focusOut = (from: string, to: Element | null) =>
+			byId(from).dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: to }));
+
+		it('still recovers focus after focus moved to another control in the toolbar', async () => {
+			mount(THREE);
+			byId('b').focus();
+			focusOut('b', byId('c'));
+
+			byId('b').remove();
+			await Promise.resolve();
+
+			expect(byId('c')).toHaveFocus();
+		});
+
+		it('stops recovering focus once focus moved to something outside the toolbar', async () => {
+			mount(THREE);
+			byId('b').focus();
+			focusOut('b', byId('after'));
+
+			byId('b').remove();
+			await Promise.resolve();
+
+			expect(byId('c')).not.toHaveFocus();
+		});
+
 		it('keeps focus where it is when another control is removed', async () => {
 			mount(THREE);
 			byId('a').focus();
@@ -483,6 +616,16 @@ describe('toolbarFocus', () => {
 			await Promise.resolve();
 
 			expect(added.hasAttribute('tabindex')).toBe(false);
+		});
+
+		it('removes every listener it added', () => {
+			const bar = mount(THREE);
+			const remove = vi.spyOn(bar, 'removeEventListener');
+
+			teardown!();
+			teardown = undefined;
+
+			expect(remove.mock.calls.map(([type]) => type).sort()).toEqual(['focusin', 'focusout', 'keydown']);
 		});
 
 		it('stops following focus after teardown', () => {
