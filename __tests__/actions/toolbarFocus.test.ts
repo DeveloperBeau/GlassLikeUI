@@ -1,6 +1,6 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import fc from 'fast-check';
-import { isToolbarItem, ownsArrowKeys, toolbarFocus, toolbarItems } from '../../src/lib/actions/toolbarFocus';
+import { isToolbarItem, ownsArrowKeys, toolbarFocus, toolbarItems, touchesControls } from '../../src/lib/actions/toolbarFocus';
 
 const FUZZ_SEED = 20261203;
 
@@ -81,6 +81,25 @@ describe('isToolbarItem', () => {
 		off.disabled = true;
 		expect(isToolbarItem(on)).toBe(true);
 		expect(isToolbarItem(off)).toBe(false);
+	});
+});
+
+describe('touchesControls', () => {
+	it('counts any change to the children', () => {
+		expect(touchesControls({ type: 'childList', target: document.createElement('span') })).toBe(true);
+	});
+
+	it('counts an attribute change on a control or on something holding one', () => {
+		const wrap = document.createElement('div');
+		const button = wrap.appendChild(document.createElement('button'));
+		expect(touchesControls({ type: 'attributes', target: button })).toBe(true);
+		expect(touchesControls({ type: 'attributes', target: wrap })).toBe(true);
+	});
+
+	it('skips an attribute change on a part with no control in it', () => {
+		const knob = document.createElement('span');
+		knob.appendChild(document.createElement('i'));
+		expect(touchesControls({ type: 'attributes', target: knob })).toBe(false);
 	});
 });
 
@@ -193,6 +212,29 @@ describe('toolbarFocus', () => {
 			mount(THREE);
 
 			expect(byId('a').getAttribute('data-toolbar-roving')).toBe('');
+		});
+
+		it('re-syncs when a batch mixes a skipped change with one that counts', async () => {
+			mount(`${THREE}<span id="knob"></span>`);
+
+			byId('knob').style.transform = 'translateX(4px)';
+			(byId('a') as HTMLButtonElement).disabled = true;
+			await Promise.resolve();
+
+			expect(byId('b').tabIndex).toBe(0);
+		});
+
+		it('does not re-sync for a style change on a part with no control in it', async () => {
+			const bar = mount(`${THREE}<span id="knob"></span>`);
+			const query = vi.spyOn(bar, 'querySelectorAll');
+
+			byId('knob').style.transform = 'translateX(4px)';
+			await Promise.resolve();
+			expect(query).not.toHaveBeenCalled();
+
+			byId('a').style.color = 'red';
+			await Promise.resolve();
+			expect(query).toHaveBeenCalled();
 		});
 
 		it('keeps the tab index on a control that is disabled, which is not a field', async () => {
@@ -486,6 +528,8 @@ describe('toolbarFocus', () => {
 			mount(THREE);
 			byId('b').focus();
 			byId('b').blur();
+			// The leave is decided a microtask after focusout.
+			await Promise.resolve();
 
 			byId('b').remove();
 			await Promise.resolve();
@@ -546,15 +590,77 @@ describe('toolbarFocus', () => {
 			expect(document.body).toHaveFocus();
 		});
 
-		it('moves focus to the first new control when every control is replaced', async () => {
+		it('moves focus to the new control in the old one\'s place when every control is replaced', async () => {
 			const bar = mount(THREE);
 			byId('b').focus();
 
 			bar.innerHTML = '<button id="x">X</button><button id="y">Y</button>';
 			await Promise.resolve();
 
+			expect(byId('y')).toHaveFocus();
+			expect(byId('y').tabIndex).toBe(0);
+		});
+
+		it('moves focus to the first control when every control is replaced by fewer', async () => {
+			const bar = mount(THREE);
+			byId('c').focus();
+
+			bar.innerHTML = '<button id="x">X</button>';
+			await Promise.resolve();
+
 			expect(byId('x')).toHaveFocus();
-			expect(byId('x').tabIndex).toBe(0);
+		});
+
+		it('moves focus to a Pause button swapped in for the focused Play button', async () => {
+			mount('<button id="back">Back</button><button id="play">Play</button><button id="next">Next</button>');
+			byId('play').focus();
+
+			const pause = document.createElement('button');
+			pause.id = 'pause';
+			byId('play').replaceWith(pause);
+			await Promise.resolve();
+
+			expect(byId('pause')).toHaveFocus();
+			expect(byId('pause').tabIndex).toBe(0);
+		});
+
+		it('settles a focusout to nowhere on its own a microtask later', async () => {
+			mount(THREE);
+			byId('b').focus();
+			byId('b').blur();
+			await Promise.resolve();
+
+			// Focus left, so a later change in the toolbar must not pull it back.
+			(byId('b') as HTMLButtonElement).disabled = true;
+			await Promise.resolve();
+
+			expect(document.body).toHaveFocus();
+		});
+
+		it('forgets a pending focusout when focus comes back into the toolbar', async () => {
+			mount(THREE);
+			byId('b').focus();
+			byId('b').dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: null }));
+			byId('c').focus();
+			await Promise.resolve();
+
+			byId('c').remove();
+			await Promise.resolve();
+
+			expect(byId('b')).toHaveFocus();
+		});
+
+		it('recovers focus when the browser sends focusout while the control is still connected, then removes it', async () => {
+			mount(THREE);
+			byId('b').focus();
+
+			// What Chromium does on remove(): focusout first, still connected.
+			byId('b').dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: null }));
+			byId('b').remove();
+			await Promise.resolve();
+			await Promise.resolve();
+
+			expect(byId('c')).toHaveFocus();
 		});
 
 		// jsdom leaves relatedTarget empty on its own focus moves, so these send the

@@ -257,16 +257,18 @@ its controls, and `ToolbarSpacer` splits the groups apart.
   reachable. A text field, slider or select keeps the arrow keys and a tab stop
   of its own, so Tab always moves on to the rest of the toolbar. Controls added
   later join the roving order. If the focused control is removed or disabled,
-  focus moves to the nearest remaining one. The controls whose tab index the
+  focus moves to a new control put in its place (a Play button swapped for
+  Pause), else the nearest remaining one. The controls whose tab index the
   toolbar sets carry `data-toolbar-roving`. Right to left is read from the
   computed `direction`, so `dir`, `dir="auto"` and CSS `direction` all count.
 - Spacing tokens: `--toolbar-gap` between items, `--toolbar-group-gap` and
   `--toolbar-group-padding` inside a capsule.
 - The toolbar does not wrap, scroll or collapse items into a menu. A flexible
-  spacer shrinks to nothing first. Past that, the last items run past the
-  toolbar's end. Six icon buttons in three groups just fit a 390px
-  wide phone with 24px margins. Keep a phone toolbar to what fits, or place it
-  in a `ScrollView`.
+  spacer shrinks first. Past that, the last items run past the toolbar's end.
+  Six icon buttons in three groups fit a 390px wide phone with 24px margins,
+  with about 50px to spare. Keep a phone toolbar to what fits, or place it in
+  a `ScrollView`. A scrolling container clips focus rings and glass shadows,
+  so give it padding on every side if you do.
 
 ## Actions
 

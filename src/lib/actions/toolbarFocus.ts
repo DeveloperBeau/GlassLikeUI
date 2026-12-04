@@ -70,6 +70,18 @@ export function ownsArrowKeys(element: Element): boolean {
 }
 
 /**
+ * Whether a DOM change can change the toolbar's controls: nodes added or
+ * removed, or an attribute changed on a control or on something holding one.
+ * A style change on a part with no control in it, such as a knob being
+ * dragged, is skipped.
+ */
+export function touchesControls(record: Pick<MutationRecord, 'type' | 'target'>): boolean {
+	if (record.type === 'childList') return true;
+	const target = record.target as Element;
+	return target.matches(ITEM_SELECTOR) || target.querySelector(ITEM_SELECTOR) !== null;
+}
+
+/**
  * Makes `toolbar` a single tab stop with arrow key movement between its
  * controls. Text fields, sliders and selects in it keep their own tab stop. `orientation` picks the arrow keys: Left and Right (swapped under
  * `dir="rtl"`) or Up and Down. Movement wraps at the ends, Home and End jump to
@@ -84,14 +96,28 @@ export function toolbarFocus(toolbar: HTMLElement, orientation: 'horizontal' | '
 	// Whether focus is in the toolbar, so that focus can follow when the focused
 	// control is removed or disabled.
 	let focusInside = false;
+	// A control that lost focus to nothing, until it is known whether the user
+	// left or the control is going away.
+	let leaving: Element | null = null;
+
+	/** Decides a pending focusout: the user left if the control is still there and focusable. */
+	function settleLeave() {
+		if (leaving === null) return;
+		if (leaving.isConnected && isFocusable(leaving)) focusInside = false;
+		leaving = null;
+	}
 
 	/**
-	 * The control to move to when `gone` leaves: the next one in the old order
-	 * that is still there, else the nearest one before it, else the first.
+	 * The control to move to when `gone` leaves. A new control in its place
+	 * comes first, as when a Play button is swapped for a Pause button. Then the
+	 * next old control that is still there, the nearest one before it, and last
+	 * the first control.
 	 */
 	function nearest(gone: HTMLElement | null, items: HTMLElement[]): HTMLElement | null {
 		// gone is always in lastItems, or null before there were any controls.
 		const at = lastItems.indexOf(gone as HTMLElement);
+		const inPlace = items[at];
+		if (inPlace !== undefined && !lastItems.includes(inPlace)) return inPlace;
 		const order = [...lastItems.slice(at + 1), ...lastItems.slice(0, at).reverse()];
 		return order.find((item) => items.includes(item)) ?? items[0] ?? null;
 	}
@@ -122,6 +148,7 @@ export function toolbarFocus(toolbar: HTMLElement, orientation: 'horizontal' | '
 
 	function onFocusIn(event: FocusEvent) {
 		focusInside = true;
+		leaving = null;
 		const item = toolbarItems(toolbar).find((candidate) => candidate === event.target);
 		if (item === undefined) return;
 		active = item;
@@ -136,9 +163,12 @@ export function toolbarFocus(toolbar: HTMLElement, orientation: 'horizontal' | '
 		}
 		// Focus going nowhere from a control that is still there is the user
 		// leaving. From one being removed or disabled it is not, and sync brings
-		// focus back.
-		const target = event.target as Element;
-		if (target.isConnected && isFocusable(target)) focusInside = false;
+		// focus back. Chromium sends this focusout while the control is still
+		// connected, just before removing it, so the decision waits a microtask.
+		// A sync before then still sees focus as inside, which is right for a
+		// control being removed and harmless for one that stays.
+		leaving = event.target as Element;
+		queueMicrotask(settleLeave);
 	}
 
 	function onKeyDown(event: KeyboardEvent) {
@@ -164,7 +194,10 @@ export function toolbarFocus(toolbar: HTMLElement, orientation: 'horizontal' | '
 	toolbar.addEventListener('focusin', onFocusIn);
 	toolbar.addEventListener('focusout', onFocusOut);
 	toolbar.addEventListener('keydown', onKeyDown);
-	const observer = typeof MutationObserver === 'undefined' ? null : new MutationObserver(sync);
+	const observer =
+		typeof MutationObserver === 'undefined' ? null : new MutationObserver((records) => {
+			if (records.some(touchesControls)) sync();
+		});
 	observer?.observe(toolbar, {
 		childList: true,
 		subtree: true,
