@@ -63,7 +63,8 @@
 	const vcfg = $derived(VARIANT_CONFIG[variant] ?? VARIANT_CONFIG[DEFAULT_VARIANT]);
 	const shapeStyle = $derived(glassShapeStyle(shape, cornerRadius));
 	// Marks a surface that shows the tint, not a background of the page's own.
-	// A forced tone is in the markup, so it is there before any script runs.
+	// A forced tone is in the markup, so it is there before any script runs,
+	// ready, as nothing will measure it.
 	const forcedTone = $derived(tone === 'light' || tone === 'dark' ? tone : undefined);
 	const hasTint = $derived(
 		!!tint && !/(^|;)\s*background(-color|-image)?\s*:/i.test(customStyle)
@@ -75,6 +76,7 @@
 		class="glass-surface {variant} {className}"
 		data-glass-shape={shape}
 		data-glass-tone={forcedTone}
+		data-glass-tone-ready={forcedTone ? '' : undefined}
 		class:has-lensing={cfg.displacementScale > 0}
 		class:has-tint={hasTint}
 		class:has-shadow={shadow}
@@ -102,6 +104,7 @@
 		class="glass-surface {variant} {className}"
 		data-glass-shape={shape}
 		data-glass-tone={forcedTone}
+		data-glass-tone-ready={forcedTone ? '' : undefined}
 		class:has-lensing={cfg.displacementScale > 0}
 		class:has-tint={hasTint}
 		class:has-shadow={shadow}

@@ -5,7 +5,9 @@ import {
 	accentStep,
 	ACCENT_STEPS,
 	backdropCandidates,
-	fillVariants,
+	chooseToneAcross,
+	readSaturation,
+	saturate,
 	linearGradientAt,
 	parseLinearGradient,
 	chooseTone,
@@ -169,11 +171,21 @@ describe('backdropCandidates', () => {
 		expect(backdropCandidates([solid(BLACK, 0.998), null], WHITE)).toBeNull();
 	});
 
-	it('takes a hint as solid and stops there', () => {
-		expect(backdropCandidates(['dark', null], WHITE)).toEqual([BLACK]);
-		expect(backdropCandidates(['light'], BLACK)).toEqual([WHITE]);
-		const [half] = backdropCandidates([solid(BLACK, 0.5), 'light'], BLACK)!;
+	it('takes a hint as solid, from its end colour to a grey, and stops there', () => {
+		expect(backdropCandidates(['dark', null], WHITE)).toEqual([BLACK, grey(90)]);
+		expect(backdropCandidates(['light'], BLACK)).toEqual([WHITE, grey(170)]);
+		const [half, lower] = backdropCandidates([solid(BLACK, 0.5), 'light'], BLACK)!;
 		half!.forEach((c) => expect(c).toBeCloseTo(127.5, 8));
+		lower!.forEach((c) => expect(c).toBeCloseTo(85, 8));
+	});
+
+	it('gives text that holds over the whole range of a hint', () => {
+		for (const hint of ['light', 'dark'] as const) {
+			const surfaces = backdropCandidates([hint], WHITE)!;
+			const tone = chooseTone(surfaces, null)!;
+			expect(tone).toBe(hint);
+			expect(toneContrast(tone, surfaces, secondaryStep(tone, surfaces))).toBeGreaterThanOrEqual(TEXT_CONTRAST);
+		}
 	});
 
 	it('gives up on a point where an unknown layer shows through', () => {
@@ -624,6 +636,19 @@ describe('parseLinearGradient and linearGradientAt, edge cases', () => {
 		expect(mid.rgb[0]).toBeCloseTo(100, 6);
 	});
 
+	it('repeats from a first stop that is not at the start', () => {
+		const g = 'repeating-linear-gradient(90deg, rgb(0, 0, 0) 10px, rgb(200, 200, 200) 30px)';
+		expect(at(g, 15).rgb[0]).toBeCloseTo(50, 6);
+		expect(at(g, 35).rgb[0]).toBeCloseTo(50, 6);
+		expect(at(g, 5).rgb[0]).toBeCloseTo(150, 6);
+	});
+
+	it('repeats from the first stop, not from twice its offset', () => {
+		const g = 'repeating-linear-gradient(90deg, rgb(0, 0, 0) 10px, rgb(255, 255, 255) 40px)';
+		// 45px is 5px into the second period, so a sixth of the way to white.
+		expect(at(g, 45).rgb[0]).toBeCloseTo(42.5, 6);
+	});
+
 	it('repeats before the first stop too', () => {
 		const g = 'repeating-linear-gradient(90deg, rgb(0, 0, 0) 40px, rgb(200, 200, 200) 60px)';
 		// 15px is 25px before the first stop: three quarters of the way through the period before it.
@@ -631,14 +656,63 @@ describe('parseLinearGradient and linearGradientAt, edge cases', () => {
 	});
 });
 
-describe('fillVariants', () => {
-	it('adds the fill as painted twice, for a see-through fill', () => {
-		expect(fillVariants(rgba(BLACK, 0.3))).toEqual([rgba(BLACK, 0.3), rgba(BLACK, 1 - 0.7 * 0.7)]);
+describe('saturate and readSaturation', () => {
+	it('leaves a colour as it is at 1, and a grey at any amount', () => {
+		expect(saturate([255, 149, 0], 1)).toEqual([255, 149, 0]);
+		for (const amount of [0, 0.5, 1.8, 3]) {
+			saturate(grey(119), amount).forEach((c) => expect(c).toBeCloseTo(119, 6));
+		}
 	});
 
-	it('keeps a solid or clear fill as it is', () => {
-		expect(fillVariants(rgba(BLACK, 1))).toEqual([rgba(BLACK, 1)]);
-		expect(fillVariants(rgba(BLACK, 0))).toEqual([rgba(BLACK, 0)]);
+	it('matches what Chromium paints for the dark glass over orange and green', () => {
+		// Measured in Chromium with the glass fill over #ff9500 and #34c759.
+		const orange = saturate([186.9, 112.7, 9], 1.8).map(Math.round);
+		expect(orange).toEqual([240, 106, 0]);
+		const green = saturate([44.8, 147.7, 71.3], 1.8).map(Math.round);
+		expect(green).toEqual([0, 170, 32]);
+	});
+
+	it('greys a colour out at 0, keeping its weighted brightness', () => {
+		const [r, g, b] = saturate([200, 100, 50], 0);
+		const expected = 0.213 * 200 + 0.715 * 100 + 0.072 * 50;
+		for (const c of [r, g, b]) expect(c).toBeCloseTo(expected, 6);
+	});
+
+	it('reads saturate() from a computed backdrop-filter', () => {
+		expect(readSaturation('blur(20px) saturate(1.8)')).toBeCloseTo(1.8, 6);
+		expect(readSaturation('saturate(180%)')).toBeCloseTo(1.8, 6);
+		expect(readSaturation('saturate( 2 ) blur(2px) saturate(0.5)')).toBeCloseTo(1, 6);
+		expect(readSaturation('blur(20px)')).toBe(1);
+		expect(readSaturation('none')).toBe(1);
+		expect(readSaturation('')).toBe(1);
+	});
+});
+
+describe('chooseToneAcross', () => {
+	it('uses every surface when one tone holds over all of them', () => {
+		// Over the plain grey alone white is kept (4.54:1), but black holds over
+		// the grey and the white together (4.62:1), so black wins.
+		expect(chooseTone([grey(118)], 'dark')).toBe('dark');
+		expect(chooseToneAcross([grey(118)], [WHITE], 'dark')).toBe('light');
+	});
+
+	it('falls back to the plain surfaces when no tone holds over all', () => {
+		expect(chooseToneAcross([WHITE], [BLACK], 'light')).toBe('light');
+		expect(chooseToneAcross([grey(100)], [BLACK], 'light')).toBe('dark');
+	});
+
+	it('lets the plain surfaces decide when no tone holds over all', () => {
+		// Plain wants black text (5.4:1). Saturated, Chromium shows a colour where black gives 3.9:1.
+		const plain: Rgb = [44, 147, 71];
+		const saturated: Rgb = [0, 110, 20];
+		expect(toneContrast('light', [plain])).toBeGreaterThanOrEqual(TEXT_CONTRAST);
+		expect(chooseToneAcross([plain], [saturated], 'dark')).toBe('light');
+		// Over all of them, white would have been kept.
+		expect(chooseTone([plain, saturated], 'dark')).toBe('dark');
+	});
+
+	it('returns no tone without surfaces', () => {
+		expect(chooseToneAcross([], [], 'dark')).toBeNull();
 	});
 });
 

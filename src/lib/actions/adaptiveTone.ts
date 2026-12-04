@@ -35,8 +35,7 @@
 import {
 	accentStep,
 	backdropCandidates,
-	chooseTone,
-	fillVariants,
+	chooseToneAcross,
 	flattenFill,
 	gradientColours,
 	linearGradientAt,
@@ -44,7 +43,9 @@ import {
 	parseCssColor,
 	parseLinearGradient,
 	readBackdropHint,
+	readSaturation,
 	resolveGlassTone,
+	saturate,
 	samplePoints,
 	secondaryStep,
 	type BackdropLayer,
@@ -99,6 +100,8 @@ interface Entry {
 	tone: BackdropTone | null;
 	/** Fixed or sticky, or inside such an element, so it moves against the page. */
 	floating: boolean;
+	/** On screen, but no sample point was yet, as when it has only just scrolled in. */
+	pending: boolean;
 }
 
 interface Decision {
@@ -126,8 +129,16 @@ function scheduleAll() {
 	for (const node of entries.keys()) schedule(node);
 }
 
-function scheduleFloating() {
-	for (const [node, entry] of entries) if (entry.floating) schedule(node);
+/**
+ * On scroll: floating surfaces, which the page moves under; surfaces that came
+ * on screen before any sample point did; and, for a scroll inside an element,
+ * every surface outside it, which may float over it.
+ */
+function onScroll(event: Event) {
+	const scroller = event.target instanceof Element ? event.target : null;
+	for (const [node, entry] of entries) {
+		if (entry.floating || (entry.visible && entry.pending) || (scroller && !scroller.contains(node))) schedule(node);
+	}
 }
 
 /**
@@ -241,6 +252,11 @@ function readStyle(element: Element): ElementStyle {
 	if (gradient) return { gradient, colour, opacity, box: element.getBoundingClientRect() };
 	const stops = gradientColours(style.backgroundImage, readColour);
 	if (stops === null) return { layers: [hintAbove(element)] };
+	// A custom element with no open shadow root and nothing painted of its own
+	// may paint in a closed root, which cannot be read: unknown unless hinted.
+	if (element.tagName.includes('-') && !element.shadowRoot && stops.length === 0 && !colour?.alpha) {
+		return { layers: [hintAbove(element)] };
+	}
 	const layers: BackdropLayer[] = stops.length > 0 ? [stops.map((s) => faded(s, opacity))] : [];
 	layers.push(colour && [faded(colour, opacity)]);
 	return { layers };
@@ -263,14 +279,20 @@ function layersAt(element: Element, x: number, y: number): BackdropLayer[] {
 	return [[faded(at, style.opacity)], style.colour && [faded(style.colour, style.opacity)]];
 }
 
-/** The surface's own fill: its background, then its ::before and ::after. */
-function fillOf(node: HTMLElement): Rgba {
+/**
+ * The surface's own fill (its background, then its ::before and ::after), and
+ * the saturation its backdrop-filter gives the fill and the page under it.
+ */
+function surfaceOf(node: HTMLElement): { fill: Rgba; saturation: number } {
 	const layers: Rgba[] = [];
+	let saturation = 1;
 	for (const pseudo of [null, '::before', '::after']) {
-		const colour = readColour(getComputedStyle(node, pseudo).backgroundColor);
+		const style = getComputedStyle(node, pseudo);
+		const colour = readColour(style.backgroundColor);
 		if (colour) layers.push(colour);
+		saturation *= readSaturation(style.backdropFilter || style.getPropertyValue('-webkit-backdrop-filter'));
 	}
-	return flattenFill(layers);
+	return { fill: flattenFill(layers), saturation };
 }
 
 /** Whether nothing under this layer can show through it. */
@@ -333,16 +355,21 @@ function measure(node: HTMLElement, entry: Entry): Decision | null {
 	const box = node.getBoundingClientRect();
 	const points = samplePoints(box, window.innerWidth, window.innerHeight);
 	// Off screen or not laid out: keep what it has until it can be measured.
-	if (points.length === 0) return null;
-	const fills = fillVariants(fillOf(node));
+	entry.pending = points.length === 0;
+	if (entry.pending) return null;
+	const { fill, saturation } = surfaceOf(node);
 	const canvas = canvasColour();
-	const surfaces: Rgb[] = [];
+	const plain: Rgb[] = [];
+	const saturated: Rgb[] = [];
 	for (const [x, y] of points) {
 		for (const colour of backdropAt(node, x, y, canvas) ?? []) {
-			for (const variant of fills) surfaces.push(paintOver(variant, colour));
+			const painted = paintOver(fill, colour);
+			plain.push(painted);
+			if (saturation !== 1) saturated.push(saturate(painted, saturation));
 		}
 	}
-	const tone = chooseTone(surfaces, entry.tone);
+	const tone = chooseToneAcross(plain, saturated, entry.tone);
+	const surfaces = [...plain, ...saturated];
 	if (tone === null) return { tone: null, secondary: null, accent: null };
 	const accent = tokenColour(node, '--color-accent');
 	return {
@@ -383,8 +410,20 @@ function listen(target: EventTarget, type: string, handler: (event: Event) => vo
 }
 
 function onPoll() {
-	if (document.visibilityState === 'hidden') return;
 	for (const [node, entry] of entries) if (entry.floating && entry.visible) schedule(node);
+}
+
+/** Runs the 500ms check only while a floating surface is on screen and the page is shown. */
+function updatePoll() {
+	let needed = false;
+	if (document.visibilityState !== 'hidden') {
+		for (const entry of entries.values()) if (entry.floating && entry.visible) needed = true;
+	}
+	if (needed && poll === undefined) poll = setInterval(onPoll, POLL_INTERVAL);
+	if (!needed && poll !== undefined) {
+		clearInterval(poll);
+		poll = undefined;
+	}
 }
 
 function start() {
@@ -396,7 +435,8 @@ function start() {
 				entry.visible = record.isIntersecting;
 				schedule(record.target as HTMLElement);
 			}
-		});
+			updatePoll();
+		}, { threshold: [0, 0.25, 0.5, 0.75, 1] });
 		intersection = observer;
 		teardown.push(() => observer.disconnect());
 	}
@@ -409,6 +449,7 @@ function start() {
 				entry.floating = isFloating(node);
 				schedule(node);
 			}
+			updatePoll();
 		});
 		resize = observer;
 		teardown.push(() => observer.disconnect());
@@ -424,12 +465,12 @@ function start() {
 		for (const query of MEDIA_QUERIES) listen(matchMedia(query), 'change', onThemeChange);
 	}
 	// Capture, so a scroll in any scroller reaches it. Passive: it never blocks.
-	listen(window, 'scroll', scheduleFloating, { capture: true, passive: true });
+	listen(window, 'scroll', onScroll, { capture: true, passive: true });
 	listen(window, 'resize', scheduleAll, { passive: true });
 	listen(window, 'popstate', scheduleAll);
 	listen(window, 'hashchange', scheduleAll);
 	for (const type of CHANGE_EVENTS) listen(document, type, onChangeEvent, { capture: true, passive: true });
-	poll = setInterval(onPoll, POLL_INTERVAL);
+	listen(document, 'visibilitychange', updatePoll);
 }
 
 function stop() {
@@ -440,13 +481,14 @@ function stop() {
 	frame = 0;
 	clearTimeout(settle);
 	clearInterval(poll);
+	poll = undefined;
 }
 
 function watch(node: HTMLElement) {
 	if (entries.has(node)) return;
 	if (entries.size === 0) start();
 	// Visible until the observer says otherwise, so the first frame measures it.
-	const entry: Entry = { visible: true, tone: null, floating: isFloating(node) };
+	const entry: Entry = { visible: true, tone: null, floating: isFloating(node), pending: false };
 	entries.set(node, entry);
 	intersection?.observe(node);
 	resize?.observe(node);
@@ -455,6 +497,7 @@ function watch(node: HTMLElement) {
 	const decision = measure(node, entry);
 	styleCache.clear();
 	if (decision) commit(node, entry, decision);
+	updatePoll();
 }
 
 function unwatch(node: HTMLElement) {
@@ -463,6 +506,7 @@ function unwatch(node: HTMLElement) {
 	intersection?.unobserve(node);
 	resize?.unobserve(node);
 	if (entries.size === 0) stop();
+	else updatePoll();
 }
 
 function supported(): boolean {
@@ -497,6 +541,9 @@ export function adaptiveTone(node: HTMLElement, options: AdaptiveToneOptions = {
 			if (resolved === tone) return;
 			tone = resolved;
 			apply(node, tone);
+			// The framework may drop a ready mark it wrote for a forced tone.
+			if (typeof requestAnimationFrame === 'function') requestAnimationFrame(ready);
+			else ready();
 			// A forced tone was in the markup, which the framework may clear after
 			// this runs, so check again on the next frame.
 			if (entries.has(node)) schedule(node);

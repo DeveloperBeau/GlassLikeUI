@@ -17,6 +17,8 @@ interface FakeStyle {
 	accent?: string;
 	/** The --glass-active-bg custom property. */
 	selection?: string;
+	backdropFilter?: string;
+	webkitBackdropFilter?: string;
 }
 
 let styles: Map<Element, FakeStyle>;
@@ -75,10 +77,12 @@ function styleFor(el: Element, pseudo?: string | null): CSSStyleDeclaration {
 		opacity: own?.opacity ?? '1',
 		colorScheme: own?.colorScheme ?? 'normal',
 		position: own?.position ?? 'static',
+		backdropFilter: own?.backdropFilter ?? '',
 		getPropertyValue: (name: string) =>
 			({
 				'--color-accent': own?.accent,
-				'--glass-active-bg': own?.selection
+				'--glass-active-bg': own?.selection,
+				'-webkit-backdrop-filter': own?.webkitBackdropFilter
 			})[name] ?? ''
 	} as unknown as CSSStyleDeclaration;
 }
@@ -168,10 +172,8 @@ afterEach(() => {
 
 describe('adaptiveTone: detection', () => {
 	it('gives dark text over a white section, in either theme fill', () => {
-		// The dark fill, painted twice as Chromium may, greys white to 139, so
-		// secondary text steps up to 80%.
 		for (const [fill, step] of [
-			['rgba(28, 28, 30, 0.3)', '80'],
+			['rgba(28, 28, 30, 0.3)', '60'],
 			['rgba(255, 255, 255, 0.22)', '60']
 		] as const) {
 			const section = el('section', { backgroundColor: 'rgb(255, 255, 255)' });
@@ -1051,6 +1053,18 @@ describe('adaptiveTone: floating surfaces and stale backdrops', () => {
 		Reflect.deleteProperty(document, 'visibilityState');
 	});
 
+	it('stops polling when the last floating surface goes, though others stay', () => {
+		vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+		Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true });
+		const floating = adaptiveTone(glass());
+		attach(inlineGlass());
+		runFrames();
+		expect(vi.getTimerCount()).toBe(1);
+		floating.destroy();
+		expect(vi.getTimerCount()).toBe(0);
+		Reflect.deleteProperty(document, 'visibilityState');
+	});
+
 	it('does not poll while the page is hidden, nor after the last surface goes', () => {
 		vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
 		Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true });
@@ -1141,7 +1155,8 @@ describe('adaptiveTone: floating surfaces and stale backdrops', () => {
 		const node = inlineGlass();
 		const action = attach(node);
 		action.update({ tone: 'dark' });
-		expect(frames).toHaveLength(0);
+		// Only the frame that marks it ready again: no check.
+		expect(frames.map((f) => f.name)).toEqual(['ready']);
 	});
 });
 
@@ -1505,5 +1520,183 @@ describe('adaptiveTone: details of reading', () => {
 		expect(vi.getTimerCount()).toBe(1);
 		action.destroy();
 		expect(vi.getTimerCount()).toBe(0);
+	});
+});
+
+describe('adaptiveTone: round 3', () => {
+	function surface(own: FakeStyle = {}, parent: Element = document.body): HTMLElement {
+		const node = el('div', { backgroundColor: 'rgba(0, 0, 0, 0)', ...own }, parent);
+		node.id = `r3${Math.random().toString(36).slice(2)}`;
+		node.getBoundingClientRect = () => ({ left: 0, top: 0, width: 200, height: 44 }) as DOMRect;
+		return node;
+	}
+
+	it('measures an in-flow surface that came on screen before any sample point did, on the next scroll', () => {
+		const black = el('section', { backgroundColor: 'rgb(0, 0, 0)' });
+		const node = surface();
+		let top = 820;
+		node.getBoundingClientRect = () => ({ left: 0, top, width: 200, height: 100 }) as DOMRect;
+		stack = () => [node, black];
+		attach(node);
+		expect(tone(node)).toBeNull();
+		// The first pixel crossed the viewport edge: every point is still below it.
+		intersections[0]!.callback([{ target: node, isIntersecting: true }]);
+		runFrames();
+		expect(tone(node)).toBeNull();
+		top = 600;
+		window.dispatchEvent(new Event('scroll'));
+		runFrames();
+		expect(tone(node)).toBe('dark');
+		// Measured now, so a further scroll leaves it alone.
+		window.dispatchEvent(new Event('scroll'));
+		expect(frames).toHaveLength(0);
+	});
+
+	it('does not chase a pending surface that is off screen', () => {
+		const node = surface();
+		node.getBoundingClientRect = () => ({ left: 0, top: 2000, width: 200, height: 44 }) as DOMRect;
+		attach(node);
+		intersections[0]!.callback([{ target: node, isIntersecting: false }]);
+		runFrames();
+		window.dispatchEvent(new Event('scroll'));
+		expect(frames).toHaveLength(0);
+	});
+
+	it('watches several visibility thresholds, so a surface is checked as more of it shows', () => {
+		const seen: unknown[] = [];
+		class Recording extends FakeIntersectionObserver {
+			constructor(cb: (records: Array<{ target: Element; isIntersecting: boolean }>) => void, options?: unknown) {
+				super(cb);
+				seen.push(options);
+			}
+		}
+		vi.stubGlobal('IntersectionObserver', Recording);
+		attach(surface());
+		expect(seen).toEqual([{ threshold: [0, 0.25, 0.5, 0.75, 1] }]);
+	});
+
+	it('re-checks glass over an inner scroller when it scrolls, but not glass inside it', () => {
+		const scroller = el('div');
+		const inside = surface({}, scroller);
+		const over = surface();
+		const white = el('section', { backgroundColor: 'rgb(255, 255, 255)' });
+		stack = () => [white];
+		attach(inside);
+		attach(over);
+		const black = el('section', { backgroundColor: 'rgb(0, 0, 0)' });
+		stack = () => [black];
+		scroller.dispatchEvent(new Event('scroll'));
+		runFrames();
+		expect(tone(over)).toBe('dark');
+		expect(tone(inside)).toBe('light');
+	});
+
+	it('measures Chromium saturation as well as the plain painting, from the backdrop-filter', () => {
+		const navy = el('section', { backgroundColor: 'rgb(0, 0, 120)' });
+		const plain = surface();
+		stack = () => [plain, navy];
+		attach(plain);
+		expect(secondary(plain)).toBe('60');
+		const saturated = surface();
+		pseudoStyles.set(`${saturated.id}::before`, { backdropFilter: 'blur(20px) saturate(1.8)' });
+		stack = () => [saturated, navy];
+		attach(saturated);
+		// Saturated, the navy is rgb(0, 0, 209), where 60% white fails.
+		expect(tone(saturated)).toBe('dark');
+		expect(secondary(saturated)).toBe('80');
+		const webkit = surface();
+		pseudoStyles.set(`${webkit.id}::before`, { webkitBackdropFilter: 'saturate(180%)' });
+		stack = () => [webkit, navy];
+		attach(webkit);
+		expect(secondary(webkit)).toBe('80');
+	});
+
+	it('runs the 500ms check only while a floating surface is on screen and the page is shown', () => {
+		vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+		Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true });
+		const inline = surface();
+		attach(inline);
+		expect(vi.getTimerCount()).toBe(0);
+		const floating = surface({ position: 'fixed' });
+		attach(floating);
+		expect(vi.getTimerCount()).toBe(1);
+		intersections[0]!.callback([{ target: floating, isIntersecting: false }]);
+		expect(vi.getTimerCount()).toBe(0);
+		intersections[0]!.callback([{ target: floating, isIntersecting: true }]);
+		expect(vi.getTimerCount()).toBe(1);
+		Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true });
+		document.dispatchEvent(new Event('visibilitychange'));
+		expect(vi.getTimerCount()).toBe(0);
+		Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true });
+		document.dispatchEvent(new Event('visibilitychange'));
+		expect(vi.getTimerCount()).toBe(1);
+		// A resize that makes it static stops the check too.
+		styles.set(floating, { backgroundColor: 'rgba(0, 0, 0, 0)' });
+		resizes[0]!.callback([{ target: floating }]);
+		expect(vi.getTimerCount()).toBe(0);
+		Reflect.deleteProperty(document, 'visibilityState');
+	});
+
+	it('keeps the check while another floating surface stays, and stops it with the last', () => {
+		vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+		Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true });
+		const a = adaptiveTone(surface({ position: 'fixed' }));
+		const b = adaptiveTone(surface({ position: 'fixed' }));
+		a.destroy();
+		expect(vi.getTimerCount()).toBe(1);
+		b.destroy();
+		expect(vi.getTimerCount()).toBe(0);
+		Reflect.deleteProperty(document, 'visibilityState');
+	});
+
+	it('reads through a clear plain element, which is not a custom element', () => {
+		const white = el('section', { backgroundColor: 'rgb(255, 255, 255)' });
+		const node = surface();
+		stack = () => [node, el('div'), white];
+		attach(node);
+		expect(tone(node)).toBe('light');
+	});
+
+	it('treats a custom element with no open shadow root and no paint of its own as unknown', () => {
+		const white = el('section', { backgroundColor: 'rgb(255, 255, 255)' });
+		const host = el('x-card');
+		const node = surface();
+		stack = () => [node, host, white];
+		attach(node);
+		expect(tone(node)).toBeNull();
+		host.setAttribute('data-glass-backdrop', 'dark');
+		refreshAdaptiveTone();
+		runFrames();
+		expect(tone(node)).toBe('dark');
+	});
+
+	it('reads a custom element that paints a background, or has an open root', () => {
+		const white = el('section', { backgroundColor: 'rgb(255, 255, 255)' });
+		const painted = el('x-panel', { backgroundColor: 'rgb(0, 0, 0)' });
+		const a = surface();
+		stack = () => [a, painted, white];
+		attach(a);
+		expect(tone(a)).toBe('dark');
+		const open = el('x-open');
+		open.attachShadow({ mode: 'open' });
+		Object.defineProperty(open.shadowRoot!, 'elementsFromPoint', { value: () => [], configurable: true });
+		const b = surface();
+		stack = () => [b, open, white];
+		attach(b);
+		expect(tone(b)).toBe('light');
+		const gradient = el('x-grad', { backgroundImage: 'radial-gradient(rgb(0, 0, 0), rgb(0, 0, 0))' });
+		const c = surface();
+		stack = () => [c, gradient, white];
+		attach(c);
+		expect(tone(c)).toBe('dark');
+	});
+
+	it('marks the surface ready again after a tone change', () => {
+		const node = surface();
+		const action = attach(node, 'dark');
+		node.removeAttribute('data-glass-tone-ready');
+		action.update({ tone: 'auto' });
+		runFrames();
+		expect(node.getAttribute('data-glass-tone-ready')).toBe('');
 	});
 });

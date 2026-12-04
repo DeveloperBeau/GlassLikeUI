@@ -55,10 +55,21 @@ export const SECONDARY_STEPS = [60, 80, 100] as const;
 
 export type SecondaryStep = (typeof SECONDARY_STEPS)[number];
 
-/** Where a hinted backdrop is treated as this solid colour. */
-export const HINT_COLOUR: Readonly<Record<BackdropTone, Rgb>> = {
-	light: [255, 255, 255],
-	dark: [0, 0, 0]
+/**
+ * The colours a hinted backdrop may be. A hint says light or dark, not how
+ * light: a dark photo has lighter patches, so a dark hint is anything from
+ * black to a dark grey, and a light hint anything from white to a light grey.
+ * The tone and its steps must hold over both ends.
+ */
+export const HINT_COLOURS: Readonly<Record<BackdropTone, readonly Rgb[]>> = {
+	light: [
+		[255, 255, 255],
+		[170, 170, 170]
+	],
+	dark: [
+		[0, 0, 0],
+		[90, 90, 90]
+	]
 };
 
 const TRANSPARENT: Rgba = { rgb: [0, 0, 0], alpha: 0 };
@@ -178,7 +189,7 @@ export function backdropCandidates(layers: readonly BackdropLayer[], canvas: Rgb
 	let partials: Coverage[] = [{ sum: [0, 0, 0], cover: 0 }];
 	for (const layer of layers) {
 		if (layer === null) return null;
-		const colours = typeof layer === 'string' ? [{ rgb: HINT_COLOUR[layer], alpha: 1 }] : layer;
+		const colours = typeof layer === 'string' ? HINT_COLOURS[layer].map((rgb) => ({ rgb, alpha: 1 })) : layer;
 		const next: Coverage[] = [];
 		for (const partial of partials) {
 			for (const colour of colours) next.push(under(partial, colour));
@@ -483,14 +494,49 @@ export function linearGradientAt(gradient: LinearGradient, box: Box, x: number, 
 }
 
 /**
- * The fills to measure for a see-through surface. Chromium paints a glass
- * fill twice when a backdrop-filter layer sits on it (the layer samples the
- * fill and repaints it), so a fill of alpha a can look like 1 - (1 - a)^2.
- * Measuring both keeps the text readable whichever the browser paints.
+ * The CSS saturate() filter on sRGB values, with each channel clipped, using
+ * the matrix in the Filter Effects spec. Chromium applies the glass
+ * backdrop-filter to the fill and the page under it together. Saturating clips
+ * channels, which changes how light a colour is: orange gets lighter and green
+ * darker. Firefox and WebKit show the page without it.
  */
-export function fillVariants(fill: Rgba): Rgba[] {
-	if (fill.alpha <= 0 || fill.alpha >= 1) return [fill];
-	return [fill, { rgb: fill.rgb, alpha: 1 - (1 - fill.alpha) ** 2 }];
+export function saturate(rgb: Rgb, amount: number): Rgb {
+	const [r, g, b] = rgb;
+	const s = amount;
+	const clip = (v: number) => Math.min(255, Math.max(0, v));
+	return [
+		clip((0.213 + 0.787 * s) * r + (0.715 - 0.715 * s) * g + (0.072 - 0.072 * s) * b),
+		clip((0.213 - 0.213 * s) * r + (0.715 + 0.285 * s) * g + (0.072 - 0.072 * s) * b),
+		clip((0.213 - 0.213 * s) * r + (0.715 - 0.715 * s) * g + (0.072 + 0.928 * s) * b)
+	];
+}
+
+/** The saturation a computed backdrop-filter applies, 1 for none. Several multiply. */
+export function readSaturation(backdropFilter: string): number {
+	let amount = 1;
+	for (const m of backdropFilter.matchAll(/saturate\(\s*([\d.]+)(%?)\s*\)/g)) {
+		amount *= Number(m[1]) / (m[2] ? 100 : 1);
+	}
+	return amount;
+}
+
+/**
+ * Picks a tone over the surfaces every engine may show (`plain`, as Firefox
+ * and WebKit paint glass) and the ones some may (`extra`, as Chromium paints
+ * it, saturated). Where one tone holds TEXT_CONTRAST over both it wins. Where
+ * none does, the plain surfaces decide, so a stale tone is not kept because of
+ * one engine. Secondary and accent steps are then measured over both, so they
+ * go as far as they can toward the primary colour where the engines differ.
+ */
+export function chooseToneAcross(
+	plain: readonly Rgb[],
+	extra: readonly Rgb[],
+	current: BackdropTone | null
+): BackdropTone | null {
+	const all = [...plain, ...extra];
+	const tone = chooseTone(all, current);
+	if (tone === null || toneContrast(tone, all) >= TEXT_CONTRAST) return tone;
+	return chooseTone(plain, current);
 }
 
 /**
