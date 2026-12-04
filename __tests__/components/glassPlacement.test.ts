@@ -99,7 +99,7 @@ describe('components that place a Glass surface with a class', () => {
 		});
 	});
 
-	it.each(placements.map((p) => [`${p.file} ${p.selector}`, p] as const))('%s beats every Glass position rule', (_label, p) => {
+	it.each(placements.map((p) => [`${p.file} ${unscoped(p.selector)}`, p] as const))('%s beats every Glass position rule', (_label, p) => {
 		const strongest = Math.max(
 			...[...SURFACE_RULES['Glass.svelte'], ...SURFACE_RULES['lens.css']].map((r) => specificity(r.selector))
 		);

@@ -4,8 +4,12 @@
  * Requires <LensFilters /> mounted once for the SVG defs.
  */
 
-.glass-surface {
+/* Zero specificity, so a class on the surface can place it. */
+:where(.glass-surface) {
 	position: relative;
+}
+
+.glass-surface {
 	isolation: isolate;
 	background: var(--glass-surface-bg);
 	border-radius: var(--glass-radius, var(--glass-radius-lg));

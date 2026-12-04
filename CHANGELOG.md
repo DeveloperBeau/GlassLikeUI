@@ -180,6 +180,12 @@
 - A disabled `Button` rendered as a `<button>` is now dimmed to 50% opacity
   and ignores the pointer, as a disabled `Button` link and a disabled
   `IconButton` already were. It used to look exactly like an enabled one.
+- The default `TabView` bar is fixed to the bottom of the viewport,
+  centred, and stays there as the page scrolls. Glass's own
+  `position: relative` outranked the bar's `position: fixed`, so the bar sat
+  in the page flow and scrolled away. `Glass` and `lens.css` now set
+  `position: relative` inside `:where()`, so any class passed to `Glass`, by a
+  component or by your own CSS, can set its position.
 - `Sheet` leaves an Escape that something inside it already handled (its
   `defaultPrevented` is set), such as a menu or a popover closing, and marks
   the Escape it handles itself. Before, Escape in a menu inside a sheet closed
