@@ -9,9 +9,11 @@ Every file under `src/lib` sits in one of six rings. A file may import only file
 | 0 | tokens | `src/lib/constants/`, `src/lib/icons/`, `src/lib/styles/` | Design tokens as TypeScript constants, the icon registry, and the shipped CSS files. Plain data with no behaviour. |
 | 1 | behaviour | `src/lib/actions/` | Svelte actions and the pure TypeScript logic behind them, such as `dragSnapMath.ts` and `sheetLogic.ts`. No markup. |
 | 2 | primitives | `src/lib/components/glass/`, `src/lib/components/layout/`, `src/lib/components/media/` | The glass material, the stacks and grids, and `SymbolImage`. The parts every control is built from. |
-| 3 | controls | `src/lib/components/interactive/`, `src/lib/components/list/`, `src/lib/components/menu/`, `src/lib/components/navigation/`, `src/lib/components/typography/` | The controls a consumer places on a page: buttons, toggles, tab views, lists, menus, navigation bars, text and labels. |
+| 3 | controls | `src/lib/components/interactive/`, `src/lib/components/list/`, `src/lib/components/menu/`, `src/lib/components/navigation/`, `src/lib/components/typography/`, `src/lib/components/toolbar/`, `src/lib/components/dialog/` | The controls a consumer places on a page: buttons, toggles, tab views, lists, menus, navigation bars, text and labels. |
 | 4 | surface | `src/lib/index.ts`, `src/lib/components/index.ts` | The public barrels. They import every ring and nothing imports them. |
 | 5 | test-support | `src/lib/test-setup.ts` | The global Vitest setup. Outermost, so no library file may import it. |
+
+`components/toolbar/` and `components/dialog/` are placed in controls before any component lives there. A ring may own a folder that does not exist yet, so the components that will fill them pass whichever order they land in.
 
 A folder's own `index.ts` barrel sits in that folder's ring. `src/lib/components/index.ts` is the exception: it re-exports every component group, so it sits in surface with the root barrel.
 

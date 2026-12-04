@@ -25,7 +25,9 @@ function ringTable(): readonly RingDefinition[] {
 				'src/lib/components/list/',
 				'src/lib/components/menu/',
 				'src/lib/components/navigation/',
-				'src/lib/components/typography/'
+				'src/lib/components/typography/',
+				'src/lib/components/toolbar/',
+				'src/lib/components/dialog/'
 			]
 		},
 		{ ring: 'surface', owns: ['src/lib/index.ts', 'src/lib/components/index.ts'] },
