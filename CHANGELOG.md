@@ -14,6 +14,33 @@
   `--color-text`. It honours reduced motion and reduced
   transparency. The logic helpers (`progressAria`, `progressFraction`,
   `resolveProgressStyle` and friends) are exported too.
+- `TabView` follows the WAI-ARIA tabs pattern. The bar is a `tablist` and
+  each item a `tab` with `aria-selected`, and the content is a `tabpanel`
+  labelled by the selected tab, which the tabs point at with `aria-controls`.
+  Only the selected tab is in the Tab order (roving tabindex). Left and Right
+  move to the previous and next tab and select it, wrapping at either end and
+  swapping under `dir="rtl"`; Home and End go to the first and last tab.
+- `TabView` accepts `label`, the accessible name of the tab list.
+- `TabView` tabs accept `badge`: a count (hidden below 1, `99+` above 99), a
+  short text, or `true` for a dot, in the notification red. The badge is part
+  of the tab's accessible name; `badgeLabel` sets the words read.
+- `TabView` tabs accept `role: 'search'`, which sets the tab apart at the
+  trailing end of the bar in its own glass circle. It stays in the same tab
+  list, last in the arrow key order.
+- `TabView` accepts `bottomAccessory`, a snippet in its own glass capsule above
+  the bar that moves inline when the bar minimises. It receives `placement`
+  (`'expanded'` or `'inline'`).
+- `TabView` accepts `minimizeBehavior` (`'never'`, the default,
+  `'onScrollDown'` or `'onScrollUp'`). The bar minimises to the selected tab as
+  the page, the tab content or any other scroll container scrolls (not text
+  areas or content in a dialog or popover), and expands
+  on the way back, on a click on the collapsed tab, on an arrow key, or when
+  focus moves into it. Minimised, the labels leave the layout and the bar
+  shrinks to its icons, centred, with the height change animated (not under
+  reduced motion). The root carries `data-minimized`.
+- `Badge` accepts `count` (with `max`, default 99) and `dot` for the compact
+  count and dot forms, and a `notification` variant. With either form, `label`
+  is the text read aloud.
 - `Button` `size="xl"`, the iOS 26 extra large control size.
 - `Button` `shape` (`'capsule' | 'circle' | 'roundedRect'`, default
   `'capsule'`), as SwiftUI's `buttonBorderShape`.
@@ -27,6 +54,33 @@
   toolbar glass buttons.
 - Contrast tests for every `Button` variant and `buttonRole="destructive"` under
   the default accent and a custom one (`#1e73be`), in both themes.
+
+### Changed
+
+- **Layout change:** with a search tab, a `bottomAccessory` or a
+  `minimizeBehavior` other than `'never'`, the `TabView` bar is placed by a new
+  `.tab-dock` wrapper. Page CSS that repositions `.tab-bar-container` no longer
+  applies then: position `.tab-dock` instead. Without those options nothing
+  changes.
+- The `TabView` panel takes its name from the selected tab's label text, so a
+  badge on the tab is not part of the panel's name.
+- **Keyboard change:** the `TabView` content panel takes `tabindex="0"`, so
+  the keyboard can reach it, as the tabs pattern recommends. The panel sits
+  before the bar in the markup, matching what is on screen and the iOS reading
+  order (content, then the tab bar), so it is the first of the two Tab stops.
+  The tabs other than the selected one leave the Tab order: use the arrow keys
+  to move between them. The panel shows the shared focus ring, drawn inside
+  its edge.
+- Added `standards.md` and `Documentation/Architecture/`, which set out what
+  belongs in the library, the API, accessibility and testing bar, the release
+  flow, and the dependency rings of `src/lib`.
+- An architecture test now fails on any import from an inner ring into an outer
+  one, on a file or import that sits in no ring, on a test file or a file other
+  than `.ts`, `.svelte` or `.css` inside `src/lib`, and on an empty scan. The
+  package contents and behaviour are unchanged.
+- Mutation testing now covers every TypeScript file in `src/lib` and runs every
+  test that needs no Svelte compiler. A test checks those globs against the
+  tree.
 
 ### Fixed
 
