@@ -1,5 +1,11 @@
 import { describe, it, expect } from 'vitest';
-import { rovingTabIndex, tabKeyTarget } from '../../src/lib/actions/tabViewLogic';
+import {
+	collapsedTabId,
+	needsTabDock,
+	rovingTabIndex,
+	tabGroups,
+	tabKeyTarget
+} from '../../src/lib/actions/tabViewLogic';
 
 describe('tabKeyTarget', () => {
 	it('steps forward with ArrowRight and wraps from the last tab to the first', () => {
@@ -56,5 +62,52 @@ describe('rovingTabIndex', () => {
 	it('falls back to the first tab when none is selected', () => {
 		expect(rovingTabIndex(['a', 'b', 'c'], 'nope')).toBe(0);
 		expect(rovingTabIndex([], '')).toBe(0);
+	});
+});
+
+describe('tabGroups', () => {
+	it('splits search tabs from the rest, keeping the given order in each', () => {
+		const tabs = [
+			{ id: 'a' },
+			{ id: 's1', role: 'search' as const },
+			{ id: 'b' },
+			{ id: 's2', role: 'search' as const }
+		];
+		const { main, search } = tabGroups(tabs);
+		expect(main.map((t) => t.id)).toEqual(['a', 'b']);
+		expect(search.map((t) => t.id)).toEqual(['s1', 's2']);
+	});
+
+	it('puts every tab in the main group when none is a search tab', () => {
+		const tabs = [{ id: 'a' }, { id: 'b' }];
+		expect(tabGroups(tabs)).toEqual({ main: tabs, search: [] });
+	});
+
+	it('handles no tabs', () => {
+		expect(tabGroups([])).toEqual({ main: [], search: [] });
+	});
+});
+
+describe('collapsedTabId', () => {
+	it('keeps the selected main tab', () => {
+		expect(collapsedTabId(['a', 'b'], 'b')).toBe('b');
+	});
+
+	it('falls back to the first main tab when a search tab or nothing is selected', () => {
+		expect(collapsedTabId(['a', 'b'], 'search')).toBe('a');
+		expect(collapsedTabId(['a', 'b'], '')).toBe('a');
+	});
+
+	it('is null with no main tabs', () => {
+		expect(collapsedTabId([], 'search')).toBeNull();
+	});
+});
+
+describe('needsTabDock', () => {
+	it('is false only when there is no search tab, accessory or minimise behaviour', () => {
+		expect(needsTabDock(false, false, false)).toBe(false);
+		expect(needsTabDock(true, false, false)).toBe(true);
+		expect(needsTabDock(false, true, false)).toBe(true);
+		expect(needsTabDock(false, false, true)).toBe(true);
 	});
 });

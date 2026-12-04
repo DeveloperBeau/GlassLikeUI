@@ -63,10 +63,14 @@ describe('TabView tabs pattern', () => {
 			const { container } = render(TabViewWrapper, { props: { withContent: true } });
 			const panel = container.querySelector('[role="tabpanel"]')!;
 			const tabs = tabsOf(container);
-			expect(panel).toHaveAttribute('aria-labelledby', tabs[0]!.id);
+			// The panel takes its name from the tab's label text, so a badge on the
+			// tab never becomes part of the panel's name.
+			const labelOf = (tab: Element) => tab.querySelector('.tab-label')!.id;
+			expect(labelOf(tabs[0]!)).not.toBe('');
+			expect(panel).toHaveAttribute('aria-labelledby', labelOf(tabs[0]!));
 			expect(panel).toHaveAttribute('tabindex', '0');
 			await fireEvent.click(tabs[1]!);
-			expect(panel).toHaveAttribute('aria-labelledby', tabs[1]!.id);
+			expect(panel).toHaveAttribute('aria-labelledby', labelOf(tabs[1]!));
 		});
 
 		it('points every tab at the panel with aria-controls', () => {

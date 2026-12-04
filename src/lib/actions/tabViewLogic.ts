@@ -44,3 +44,40 @@ export function tabKeyTarget(
 export function rovingTabIndex(ids: readonly string[], activeId: string): number {
 	return Math.max(0, ids.indexOf(activeId));
 }
+
+/** The part of a tab the grouping reads: its id and whether it is a search tab. */
+export interface GroupedTab {
+	id: string;
+	role?: 'search' | undefined;
+}
+
+/**
+ * The tabs split into the main group and the search group, each in the order
+ * given. Search tabs sit apart at the trailing end of the bar, as on iOS 26, so
+ * they come last in the Tab and arrow key order too.
+ */
+export function tabGroups<T extends GroupedTab>(tabs: readonly T[]): { main: T[]; search: T[] } {
+	return {
+		main: tabs.filter((t) => t.role !== 'search'),
+		search: tabs.filter((t) => t.role === 'search')
+	};
+}
+
+/**
+ * The main tab a minimised bar keeps showing: the selected one, or the first
+ * main tab when a search tab (or nothing) is selected. `null` when there are no
+ * main tabs.
+ */
+export function collapsedTabId(mainIds: readonly string[], activeId: string): string | null {
+	if (mainIds.includes(activeId)) return activeId;
+	return mainIds[0] ?? null;
+}
+
+/**
+ * Whether the tab bar needs the dock layout: a search tab, a bottom accessory
+ * or a minimise behaviour. Without any of them the bar renders exactly as it
+ * did before these features, one glass capsule.
+ */
+export function needsTabDock(hasSearch: boolean, hasAccessory: boolean, minimizes: boolean): boolean {
+	return hasSearch || hasAccessory || minimizes;
+}
