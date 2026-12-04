@@ -203,6 +203,7 @@
 	--glass-fg: initial;
 	--glass-fg-secondary: initial;
 	--glass-fg-accent: initial;
+	--glass-tone-active-bg: initial;
 }
 
 /* The tone. :where keeps it at zero specificity, so a page's own --glass-fg
@@ -256,6 +257,16 @@
 }
 :where([data-glass-tone='dark'][data-glass-tone-accent='0']) {
 	--glass-fg-accent: var(--glass-fg);
+}
+
+/* Where no accent holds 4.5:1, the selected label is black or white, and the
+   selection pill under it leans the other way, so the label stands out from
+   the pill too. Read by the TabView indicator. */
+:where([data-glass-tone='light'][data-glass-tone-accent='0']) {
+	--glass-tone-active-bg: rgba(255, 255, 255, 0.4);
+}
+:where([data-glass-tone='dark'][data-glass-tone-accent='0']) {
+	--glass-tone-active-bg: rgba(0, 0, 0, 0.3);
 }
 
 /* The first tone is written before the first paint, after the theme colours

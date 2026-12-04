@@ -14,7 +14,6 @@ import {
 	accentMix,
 	accentStep,
 	chooseTone,
-	fillVariants,
 	secondaryStep,
 	type BackdropTone
 } from '../../src/lib/actions/glassToneLogic';
@@ -71,8 +70,7 @@ describe('tone tokens in glasslikeui.css', () => {
 		const fill = themeFill(theme);
 		const seen = new Set<BackdropTone>();
 		for (const [, backdrop] of BACKDROPS) {
-			// The fill as painted once, and twice as Chromium may paint it.
-			const surfaces = fillVariants(fill).map((f) => over({ rgb: [...f.rgb], alpha: f.alpha }, backdrop));
+			const surfaces = [over(fill, backdrop)];
 			const tone = chooseTone(surfaces, null)!;
 			seen.add(tone);
 			const step = secondaryStep(tone, surfaces);
@@ -117,7 +115,7 @@ describe('tone tokens in glasslikeui.css', () => {
 		const accentText = resolveToken(tokensCss, '--color-accent', page(theme))!;
 		const accent = colour(accentText).rgb;
 		for (const [, backdrop] of BACKDROPS) {
-			const surfaces = fillVariants(fill).map((f) => over({ rgb: [...f.rgb], alpha: f.alpha }, backdrop));
+			const surfaces = [over(fill, backdrop)];
 			const tone = chooseTone(surfaces, null)!;
 			const step = accentStep(tone, accent, surfaces);
 			const tokens = { ...toneTokens(tone, null, String(step)), '--color-accent': accentText };
@@ -167,6 +165,7 @@ describe('tone tokens in glasslikeui.css', () => {
 			expect(reset.at).toBeNull();
 			expect(reset.declarations['--glass-fg-secondary']).toBe('initial');
 			expect(reset.declarations['--glass-fg-accent']).toBe('initial');
+			expect(reset.declarations['--glass-tone-active-bg']).toBe('initial');
 			expect(rules.indexOf(reset)).toBeLessThan(order(":where([data-glass-tone='light'])"));
 			expect(rules.indexOf(reset)).toBeLessThan(order(":where([data-glass-tone='dark'])"));
 		}
@@ -236,6 +235,23 @@ describe('controls on glass read the tone', () => {
 		expect(declarationsOf(tab, '.tab-item:not(.active):hover')!['color']).toBe('var(--glass-fg, var(--color-text))');
 	});
 
+	it('leans the selection pill away from a black or white selected label', () => {
+		const tab = componentRules(tabViewSource);
+		expect(declarationsOf(tab, '.tab-indicator')!['background']).toBe('var(--glass-tone-active-bg, var(--glass-active-bg))');
+		expect(declarationsOf(tab, '.tab-item.search.active')!['background']).toBe('var(--glass-tone-active-bg, var(--glass-active-bg))');
+		for (const tone of ['light', 'dark'] as const) {
+			expect(toneTokens(tone, null, '75')['--glass-tone-active-bg']).toBeUndefined();
+			const pill = colour('var(--glass-tone-active-bg)', toneTokens(tone, null, '0'));
+			const label = colour('var(--glass-fg-accent)', { ...toneTokens(tone, null, '0'), '--color-accent': '#0071e3' }).rgb;
+			// Over any backdrop where the label holds 4.5:1, it holds over the pill too.
+			for (let v = 0; v <= 255; v += 5) {
+				const surface: Rgb = [v, v, v];
+				if (contrast(label, surface) < 4.5) continue;
+				expect(contrast(label, over(pill, surface))).toBeGreaterThanOrEqual(contrast(label, surface));
+			}
+		}
+	});
+
 	it('a plain IconButton uses the tone of the glass it sits on', () => {
 		const icon = componentRules(iconButtonSource);
 		expect(declarationsOf(icon, '.icon-button')!['color']).toBe('var(--glass-fg-secondary, var(--color-text-secondary))');
@@ -261,6 +277,8 @@ describe('Glass tone prop', () => {
 
 	it.each(['light', 'dark'] as const)('puts a forced %s tone in the markup, so it renders on the server', (tone) => {
 		expect(glassSource.match(/data-glass-tone=\{forcedTone\}/g)).toHaveLength(2);
+		// Ready in the markup too, or transitions would stay off without script.
+		expect(glassSource.match(/data-glass-tone-ready=\{forcedTone \? '' : undefined\}/g)).toHaveLength(2);
 		expect(glassSource).toContain("tone === 'light' || tone === 'dark' ? tone : undefined");
 		const { container } = render(GlassWrapper, { props: { tone } });
 		expect(container.querySelector('.glass-surface')).toHaveAttribute('data-glass-tone', tone);

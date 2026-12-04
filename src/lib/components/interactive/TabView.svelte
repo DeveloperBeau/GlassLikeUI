@@ -465,7 +465,8 @@
 		left: 0;
 		width: 0;
 		border-radius: var(--glass-radius-full);
-		background: var(--glass-active-bg);
+		/* On a toned bar with no accent left, a pill that leans away from the label (see adaptiveTone). */
+		background: var(--glass-tone-active-bg, var(--glass-active-bg));
 		pointer-events: none;
 		opacity: 0;
 		z-index: 0;
@@ -699,7 +700,7 @@
 	}
 
 	.tab-item.search.active {
-		background: var(--glass-active-bg);
+		background: var(--glass-tone-active-bg, var(--glass-active-bg));
 	}
 
 	/* The tab badge: the notification red of iOS, white text at 4.7:1 on the
