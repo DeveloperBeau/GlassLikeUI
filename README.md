@@ -983,6 +983,7 @@ These are unset by default, so you can set them on `:root` or on any ancestor.
 | `--glass-sheet-inset-radius` | Lower corner radius of an `inset` `Sheet`.     | `--glass-radius-xl`   |
 | `--glass-sheet-full-height-alpha` | Least background alpha of an `inset` `Sheet` at full height. | `0.94` |
 | `--color-text`            | Text, including the `Sheet` title and header.     | the page's; the `Sheet` header falls back to `--glass-text-color-default` (`#f5f5f7` dark, `#1d1d1f` light) |
+| `--glass-text-gradient`   | The `GlassSection` title and `Text` with `gradient`. Set in `glasslikeui.css`. | `#ffffff` to `#c7c7cc` dark, `#1d1d1f` to `#48484a` light |
 | `--glass-button-fill`     | The resting fill of the plain `glass` `Button`. You own its contrast. | see below |
 | `--glass-button-fill-hover` | Its hover fill.                                 | `--glass-button-fill`, else the library hover fill |
 | `--glass-button-fill-active` | Its pressed fill.                              | `--glass-button-fill`, else the library pressed fill |

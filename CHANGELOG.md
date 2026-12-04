@@ -187,6 +187,13 @@
 - Two modal surfaces open at once (a `Sheet` and an `Alert`, say) no longer
   leave the page usable behind the second when the first closes first. Each
   element made inert is now counted per surface and freed by the last one.
+- The `GlassSection` title and `Text` with `gradient` were invisible in both
+  themes. They clip a background to the text and make the fill transparent,
+  but the background read `--glass-text-gradient`, which no stylesheet
+  defined. The token is now defined (`#ffffff` to `#c7c7cc` dark, `#1d1d1f` to
+  `#48484a` light, each stop at 4.5:1 or more on the theme's page colours).
+  Without the token the text falls back to its own colour, and under forced
+  colours it is painted plainly.
 
 ## 1.9.1
 

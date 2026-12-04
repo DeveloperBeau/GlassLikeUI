@@ -90,9 +90,17 @@
 	}
 
 	.text.gradient {
-		background: var(--glass-text-gradient);
+		background: var(--glass-text-gradient, linear-gradient(currentColor, currentColor));
 		-webkit-background-clip: text;
 		-webkit-text-fill-color: transparent;
 		background-clip: text;
+	}
+
+	/* Forced colours drop the background image, so paint the text plainly. */
+	@media (forced-colors: active) {
+		.text.gradient {
+			background: none;
+			-webkit-text-fill-color: currentColor;
+		}
 	}
 </style>
