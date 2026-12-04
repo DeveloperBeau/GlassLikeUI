@@ -8,3 +8,5 @@ export { default as Badge } from './Badge.svelte';
 export { default as TabView } from './TabView.svelte';
 export { default as Toggle } from './Toggle.svelte';
 export { default as ProgressView } from './ProgressView.svelte';
+export { default as SegmentedControl } from './SegmentedControl.svelte';
+export type { Segment } from './Segment';

@@ -43,6 +43,7 @@ describe('library smoke test', () => {
 		expect(lib.IconButton).toBeDefined();
 		expect(lib.Badge).toBeDefined();
 		expect(lib.TabView).toBeDefined();
+		expect(lib.SegmentedControl).toBeDefined();
 		expect(lib.NavigationBar).toBeDefined();
 	});
 
