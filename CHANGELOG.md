@@ -31,12 +31,13 @@
 
 ### Changed
 
-- **Keyboard change:** the `TabView` content panel takes `tabindex="0"`, so the
-  keyboard can reach it, as the tabs pattern recommends. The panel sits before
-  the bar in the markup, matching what is on screen and the iOS reading order
-  (content, then the tab bar), so it is the first of the two Tab stops. The tabs other than the selected one leave the Tab order: use the
-  arrow keys to move between them. The panel shows the shared focus ring, drawn
-  inside its edge.
+- **Keyboard change:** the `TabView` content panel takes `tabindex="0"`, so
+  the keyboard can reach it, as the tabs pattern recommends. The panel sits
+  before the bar in the markup, matching what is on screen and the iOS reading
+  order (content, then the tab bar), so it is the first of the two Tab stops.
+  The tabs other than the selected one leave the Tab order: use the arrow keys
+  to move between them. The panel shows the shared focus ring, drawn inside
+  its edge.
 
 ## 1.9.1
 
