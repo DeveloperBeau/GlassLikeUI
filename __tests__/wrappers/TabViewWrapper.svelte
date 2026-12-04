@@ -8,6 +8,7 @@
 		onchange?: (id: string) => void;
 		withContent?: boolean;
 		withIcons?: boolean;
+		label?: string;
 		class?: string;
 	}
 
@@ -18,6 +19,7 @@
 		onchange,
 		withContent = false,
 		withIcons = false,
+		label,
 		class: className = ''
 	}: Props = $props();
 
@@ -31,6 +33,7 @@
 	// `exactOptionalPropertyTypes` distinguishes from an explicit undefined.
 	const rest = $derived({
 		...(onchange === undefined ? {} : { onchange }),
+		...(label === undefined ? {} : { label }),
 		...(withContent ? { children: contentSnippet } : {})
 	});
 </script>

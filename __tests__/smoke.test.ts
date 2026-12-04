@@ -38,9 +38,13 @@ describe('library smoke test', () => {
 	it('exports interactive + nav components', async () => {
 		const lib = await import('../src/lib');
 		expect(lib.Button).toBeDefined();
+		expect(lib.ProgressView).toBeDefined();
+		expect(lib.progressAria).toBeDefined();
 		expect(lib.IconButton).toBeDefined();
 		expect(lib.Badge).toBeDefined();
 		expect(lib.TabView).toBeDefined();
+		expect(lib.SegmentedControl).toBeDefined();
+		expect(lib.Slider).toBeDefined();
 		expect(lib.NavigationBar).toBeDefined();
 	});
 
