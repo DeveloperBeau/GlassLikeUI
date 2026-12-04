@@ -582,6 +582,55 @@ describe('linearGradientAt', () => {
 	});
 });
 
+describe('parseLinearGradient and linearGradientAt, edge cases', () => {
+	const box = { left: 0, top: 0, width: 100, height: 100 };
+	const at = (text: string, x: number) => linearGradientAt(parseLinearGradient(text)!, box, x, 50);
+
+	it.each([
+		'xlinear-gradient(rgb(0, 0, 0), rgb(1, 1, 1))',
+		'linear-gradient(rgb(0, 0, 0), rgb(1, 1, 1))x',
+		'linear-gradient(a90deg, rgb(0, 0, 0), rgb(1, 1, 1))',
+		'linear-gradient(90degx, rgb(0, 0, 0), rgb(1, 1, 1))',
+		'linear-gradient(rgb(0, 0, 0) x10px, rgb(1, 1, 1))',
+		'linear-gradient(rgb(0, 0, 0) 10pxx, rgb(1, 1, 1))',
+		'linear-gradient(rgb(0, 0, 0) 1em, rgb(1, 1, 1))',
+		'linear-gradient(x rgb(0, 0, 0), rgb(1, 1, 1))'
+	])('returns null for %s', (value) => {
+		expect(parseLinearGradient(value)).toBeNull();
+	});
+
+	it('reads around extra spaces', () => {
+		const g = parseLinearGradient(' linear-gradient(to  right  top, rgb(0, 0, 0)  10px, rgb(255, 255, 255)) ')!;
+		expect(g.direction).toEqual({ x: 1, y: 1 });
+		expect(g.stops[0]!.at).toEqual({ px: 10 });
+	});
+
+	it('moves a middle stop that is before an earlier one up to it', () => {
+		const g = 'linear-gradient(90deg, rgb(0, 0, 0) 0%, rgb(0, 0, 0) 60%, rgb(100, 100, 100) 20%, rgb(200, 200, 200) 100%)';
+		// The 20% stop sits at 60%, so 70% is a quarter of the way to 100%.
+		expect(at(g, 70).rgb[0]).toBeCloseTo(125, 6);
+	});
+
+	it('spreads unplaced stops from the stop before them', () => {
+		const g = 'linear-gradient(90deg, rgb(0, 0, 0) 10%, rgb(100, 100, 100), rgb(200, 200, 200), rgb(255, 255, 255) 70%)';
+		expect(at(g, 30).rgb[0]).toBeCloseTo(100, 6);
+		expect(at(g, 50).rgb[0]).toBeCloseTo(200, 6);
+	});
+
+	it('mixes premultiplied by the alpha of both ends', () => {
+		const g = 'linear-gradient(90deg, rgba(0, 0, 0, 0.5), rgba(200, 200, 200, 0.5))';
+		const mid = at(g, 50);
+		expect(mid.alpha).toBeCloseTo(0.5, 6);
+		expect(mid.rgb[0]).toBeCloseTo(100, 6);
+	});
+
+	it('repeats before the first stop too', () => {
+		const g = 'repeating-linear-gradient(90deg, rgb(0, 0, 0) 40px, rgb(200, 200, 200) 60px)';
+		// 15px is 25px before the first stop: three quarters of the way through the period before it.
+		expect(at(g, 15).rgb[0]).toBeCloseTo(150, 6);
+	});
+});
+
 describe('fillVariants', () => {
 	it('adds the fill as painted twice, for a see-through fill', () => {
 		expect(fillVariants(rgba(BLACK, 0.3))).toEqual([rgba(BLACK, 0.3), rgba(BLACK, 1 - 0.7 * 0.7)]);

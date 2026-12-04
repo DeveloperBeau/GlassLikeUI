@@ -147,8 +147,7 @@ function onThemeChange() {
 
 /** A transition or animation ended: re-check, unless it was on glass itself. */
 function onChangeEvent(event: Event) {
-	const target = event.target;
-	if (!(target instanceof Node)) return;
+	const target = event.target as Node | null;
 	for (const node of entries.keys()) if (node.contains(target)) return;
 	scheduleAll();
 }
@@ -157,7 +156,6 @@ function flush() {
 	frame = 0;
 	const batch = [...dirty];
 	dirty.clear();
-	styleCache.clear();
 	// Every read first, then every write, so the writes force no layout between reads.
 	const decisions: Array<[HTMLElement, Entry, Decision]> = [];
 	for (const node of batch) {
@@ -199,10 +197,14 @@ function readColour(value: string): Rgba | null {
 	}
 	let colour: Rgba | null = null;
 	if (painter) {
-		// A value the canvas cannot read leaves fillStyle as it was.
-		painter.fillStyle = '#010203';
+		// A value the canvas cannot read leaves fillStyle as it was, so it
+		// reads back as each of two different colours set before it.
+		painter.fillStyle = '#000000';
 		painter.fillStyle = value;
-		if (painter.fillStyle !== '#010203' || value.trim().toLowerCase() === '#010203') {
+		const first = painter.fillStyle;
+		painter.fillStyle = '#ffffff';
+		painter.fillStyle = value;
+		if (painter.fillStyle === first) {
 			painter.clearRect(0, 0, 1, 1);
 			painter.fillRect(0, 0, 1, 1);
 			const [r, g, b, a] = painter.getImageData(0, 0, 1, 1).data;
@@ -213,14 +215,10 @@ function readColour(value: string): Rgba | null {
 	return colour;
 }
 
-interface ElementStyle {
-	/** The layers the element paints, or null to work them out per point (a linear gradient). */
-	layers: BackdropLayer[] | null;
-	gradient: LinearGradient | null;
-	colour: Rgba | null;
-	opacity: number;
-	box: DOMRect | null;
-}
+/** What an element paints: fixed layers, or a linear gradient worked out per point. */
+type ElementStyle =
+	| { layers: BackdropLayer[] }
+	| { gradient: LinearGradient; colour: Rgba | null; opacity: number; box: DOMRect };
 
 /** Styles read this frame, so an element under several points is read once. */
 const styleCache = new Map<Element, ElementStyle>();
@@ -231,41 +229,37 @@ function hintAbove(element: Element): BackdropLayer {
 	return readBackdropHint(element.closest('[data-glass-backdrop]')?.getAttribute('data-glass-backdrop') ?? null);
 }
 
-function styleOf(element: Element): ElementStyle {
-	const cached = styleCache.get(element);
-	if (cached) return cached;
-	const result: ElementStyle = { layers: null, gradient: null, colour: null, opacity: 1, box: null };
+function readStyle(element: Element): ElementStyle {
 	const own = readBackdropHint(element.getAttribute('data-glass-backdrop'));
-	if (own) {
-		result.layers = [own];
-	} else if (MEDIA_TAGS.has(element.tagName) || element instanceof SVGElement) {
-		result.layers = [hintAbove(element)];
-	} else {
-		const style = getComputedStyle(element);
-		const opacity = Number.parseFloat(style.opacity);
-		result.opacity = Number.isFinite(opacity) ? opacity : 1;
-		result.colour = readColour(style.backgroundColor);
-		result.gradient = parseLinearGradient(style.backgroundImage, readColour);
-		if (result.gradient) {
-			result.box = element.getBoundingClientRect();
-		} else {
-			const stops = gradientColours(style.backgroundImage, readColour);
-			if (stops === null) result.layers = [hintAbove(element)];
-			else {
-				result.layers = stops.length > 0 ? [stops.map((s) => faded(s, result.opacity))] : [];
-				result.layers.push(result.colour && [faded(result.colour, result.opacity)]);
-			}
-		}
+	if (own) return { layers: [own] };
+	if (MEDIA_TAGS.has(element.tagName) || element instanceof SVGElement) return { layers: [hintAbove(element)] };
+	const style = getComputedStyle(element);
+	const parsed = Number.parseFloat(style.opacity);
+	const opacity = Number.isFinite(parsed) ? parsed : 1;
+	const colour = readColour(style.backgroundColor);
+	const gradient = parseLinearGradient(style.backgroundImage, readColour);
+	if (gradient) return { gradient, colour, opacity, box: element.getBoundingClientRect() };
+	const stops = gradientColours(style.backgroundImage, readColour);
+	if (stops === null) return { layers: [hintAbove(element)] };
+	const layers: BackdropLayer[] = stops.length > 0 ? [stops.map((s) => faded(s, opacity))] : [];
+	layers.push(colour && [faded(colour, opacity)]);
+	return { layers };
+}
+
+function styleOf(element: Element): ElementStyle {
+	let style = styleCache.get(element);
+	if (!style) {
+		style = readStyle(element);
+		styleCache.set(element, style);
 	}
-	styleCache.set(element, result);
-	return result;
+	return style;
 }
 
 /** The layers one element paints behind a glass surface at a point, front first. */
 function layersAt(element: Element, x: number, y: number): BackdropLayer[] {
 	const style = styleOf(element);
-	if (style.layers) return style.layers;
-	const at = linearGradientAt(style.gradient!, style.box!, x, y);
+	if ('layers' in style) return style.layers;
+	const at = linearGradientAt(style.gradient, style.box, x, y);
 	return [[faded(at, style.opacity)], style.colour && [faded(style.colour, style.opacity)]];
 }
 
@@ -317,8 +311,7 @@ function backdropAt(node: HTMLElement, x: number, y: number, canvas: Rgb): Rgb[]
 
 /** A colour custom property set on the surface, if it reads as a colour. */
 function tokenColour(node: HTMLElement, name: string): Rgba | null {
-	const value = getComputedStyle(node).getPropertyValue(name).trim();
-	return value === '' ? null : readColour(value);
+	return readColour(getComputedStyle(node).getPropertyValue(name));
 }
 
 /**
@@ -327,7 +320,7 @@ function tokenColour(node: HTMLElement, name: string): Rgba | null {
  */
 function accentSurfaces(node: HTMLElement, surfaces: readonly Rgb[]): Rgb[] {
 	const selection = tokenColour(node, '--glass-active-bg');
-	if (!selection || selection.alpha === 0) return [...surfaces];
+	if (!selection) return [...surfaces];
 	return [...surfaces, ...surfaces.map((surface) => paintOver(selection, surface))];
 }
 

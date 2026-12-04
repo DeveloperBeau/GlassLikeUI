@@ -1160,11 +1160,18 @@ describe('adaptiveTone: first paint', () => {
 	});
 
 	it('does not mark a surface that was destroyed before the frame', () => {
+		attach(glass());
 		const node = glass();
 		const action = adaptiveTone(node);
 		action.destroy();
 		runFrames();
 		expect(node.hasAttribute('data-glass-tone-ready')).toBe(false);
+	});
+
+	it('writes the ready mark empty, as a plain flag', () => {
+		const node = glass();
+		attach(node);
+		expect(node.getAttribute('data-glass-tone-ready')).toBe('');
 	});
 
 	it.each(['light', 'dark', 'theme'] as const)('marks a %s surface ready too, so its transitions run', (forced) => {
@@ -1352,7 +1359,7 @@ describe('adaptiveTone: colours beyond sRGB', () => {
 				return style;
 			},
 			set fillStyle(value: string) {
-				if (value === '#010203' || value in paint) style = value;
+				if (value === '#000000' || value === '#ffffff' || value in paint) style = value;
 			},
 			clearRect: vi.fn(),
 			fillRect: vi.fn(() => {
@@ -1383,15 +1390,21 @@ describe('adaptiveTone: colours beyond sRGB', () => {
 		getContext.mockRestore();
 	});
 
-	it('reads the colour #010203 itself, which it uses to spot a value the canvas refused', async () => {
+	it('reads a colour the canvas takes, and asks for a context it can read from often', async () => {
 		const adapt = await fresh();
-		const ctx = fakeContext({});
-		vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(ctx as unknown as CanvasRenderingContext2D);
-		const section = el('section', { backgroundColor: '#010203' });
+		const ctx = fakeContext({ 'lab(5 0 0)': [10, 10, 10, 255] });
+		const getContext = vi
+			.spyOn(HTMLCanvasElement.prototype, 'getContext')
+			.mockReturnValue(ctx as unknown as CanvasRenderingContext2D);
+		const section = el('section', { backgroundColor: 'lab(5 0 0)' });
 		const node = glass();
 		stack = () => [node, section];
 		const action = adapt(node);
 		expect(tone(node)).toBe('dark');
+		expect(getContext).toHaveBeenCalledWith('2d', { willReadFrequently: true });
+		// Cleared first, so a see-through colour is not painted over the last one.
+		expect(ctx.clearRect).toHaveBeenCalledWith(0, 0, 1, 1);
+		expect(ctx.clearRect.mock.invocationCallOrder[0]!).toBeLessThan(ctx.fillRect.mock.invocationCallOrder[0]!);
 		action.destroy();
 	});
 
@@ -1450,5 +1463,47 @@ describe('adaptiveTone: selection fills', () => {
 		expect(accent(over('rgb(255, 255, 255)', { accent: 'rgb(0, 113, 227)' }))).toBe('100');
 		expect(accent(over('rgb(255, 255, 255)', { accent: 'rgb(0, 113, 227)', selection: 'rgba(0, 0, 0, 0.08)' }))).toBe('75');
 		expect(accent(over('rgb(255, 255, 255)', { accent: 'rgb(0, 113, 227)', selection: 'rgba(0, 0, 0, 0)' }))).toBe('100');
+	});
+});
+
+describe('adaptiveTone: details of reading', () => {
+	it('reads styles afresh on each frame', () => {
+		const section = el('section', { backgroundColor: 'rgb(0, 0, 0)' });
+		const node = glass();
+		stack = () => [node, section];
+		attach(node);
+		expect(tone(node)).toBe('dark');
+		styles.set(section, { backgroundColor: 'rgb(255, 255, 255)' });
+		refreshAdaptiveTone();
+		runFrames();
+		expect(tone(node)).toBe('light');
+		styles.set(section, { backgroundColor: 'rgb(0, 0, 0)' });
+		refreshAdaptiveTone();
+		runFrames();
+		expect(tone(node)).toBe('dark');
+	});
+
+	it('reads the stops of a radial gradient', () => {
+		const hero = el('section', { backgroundImage: 'radial-gradient(rgb(0, 0, 0), rgb(10, 10, 10))' });
+		const node = glass('rgba(0, 0, 0, 0)');
+		stack = () => [node, hero];
+		attach(node);
+		expect(tone(node)).toBe('dark');
+	});
+
+	it('listens for the change events in the capture phase, passively', () => {
+		const added = vi.spyOn(document, 'addEventListener');
+		attach(glass());
+		for (const type of ['transitionend', 'animationend', 'animationiteration']) {
+			expect(added).toHaveBeenCalledWith(type, expect.any(Function), { capture: true, passive: true });
+		}
+	});
+
+	it('stops the 500ms check when the last surface goes', () => {
+		vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+		const action = adaptiveTone(glass());
+		expect(vi.getTimerCount()).toBe(1);
+		action.destroy();
+		expect(vi.getTimerCount()).toBe(0);
 	});
 });

@@ -288,7 +288,10 @@ export function resolveGlassTone(value: unknown): GlassTone {
 const UNREADABLE_IMAGE = /url\(|image-set\(|element\(|cross-fade\(|paint\(|-webkit-/;
 
 /** A colour inside a computed gradient: any colour function, or a keyword. */
-const GRADIENT_COLOUR = /\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\([^)]*\)|\b(?:transparent|currentcolor)\b/g;
+const COLOUR = String.raw`\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\([^)]*\)|\b(?:transparent|currentcolor)\b`;
+const GRADIENT_COLOUR = new RegExp(COLOUR, 'g');
+/** A colour at the start of a gradient stop. */
+const STOP_COLOUR = new RegExp(`^(?:${COLOUR})`);
 
 /** Reads one CSS colour, or returns null. */
 export type ColourReader = (value: string) => Rgba | null;
@@ -377,7 +380,7 @@ export function parseLinearGradient(backgroundImage: string, read: ColourReader 
 		direction = angle;
 		args.shift();
 	} else if (first.startsWith('to ')) {
-		const words = first.slice(3).split(/\s+/);
+		const words = first.slice(3).trim().split(/\s+/);
 		let x = 0;
 		let y = 0;
 		for (const word of words) {
@@ -391,8 +394,9 @@ export function parseLinearGradient(backgroundImage: string, read: ColourReader 
 	}
 	const stops: GradientStop[] = [];
 	for (const arg of args) {
-		const colourText = (arg.match(GRADIENT_COLOUR) ?? [])[0];
-		if (colourText === undefined || !arg.startsWith(colourText)) return null;
+		const found = STOP_COLOUR.exec(arg);
+		if (!found) return null;
+		const colourText = found[0];
 		const colour = read(colourText);
 		if (!colour) return null;
 		const rest = arg.slice(colourText.length).trim();
@@ -434,7 +438,6 @@ function stopFractions(stops: readonly GradientStop[], length: number): number[]
 	}
 	// Unpositioned stops spread evenly between their positioned neighbours.
 	for (let i = 0; i < raw.length; i++) {
-		if (raw[i] !== null) continue;
 		let j = i;
 		while (raw[j] === null) j++;
 		const from = raw[i - 1]!;
@@ -472,8 +475,8 @@ export function linearGradientAt(gradient: LinearGradient, box: Box, x: number, 
 	if (t <= at[0]!) return colours[0]!;
 	for (let i = 1; i < at.length; i++) {
 		if (t <= at[i]!) {
-			const span = at[i]! - at[i - 1]!;
-			return span === 0 ? colours[i]! : mixPremultiplied(colours[i - 1]!, colours[i]!, (t - at[i - 1]!) / span);
+			// t is past the previous stop, so the span is never zero here.
+			return mixPremultiplied(colours[i - 1]!, colours[i]!, (t - at[i - 1]!) / (at[i]! - at[i - 1]!));
 		}
 	}
 	return colours[colours.length - 1]!;
