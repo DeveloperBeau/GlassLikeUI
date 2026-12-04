@@ -28,10 +28,10 @@
 		leadingAllowsFullSwipe?: boolean;
 		/** Whether a full swipe from the trailing edge triggers its edge-most action. Defaults to true, as in SwiftUI. */
 		trailingAllowsFullSwipe?: boolean;
-		/** Runs on a full leading swipe in place of clicking the edge-most leading action. */
-		onLeadingFullSwipe?: () => void;
-		/** Runs on a full trailing swipe in place of clicking the edge-most trailing action. */
-		onTrailingFullSwipe?: () => void;
+		/** Runs on a full leading swipe in place of clicking the edge-most leading action. Return `true` to keep the row swiped away instead of springing back. */
+		onLeadingFullSwipe?: () => boolean | void;
+		/** Runs on a full trailing swipe in place of clicking the edge-most trailing action. Return `true` to keep the row swiped away instead of springing back. */
+		onTrailingFullSwipe?: () => boolean | void;
 		/** Deprecated: use `leadingSwipeActions` or `trailingSwipeActions`. Actions on the `swipeEdge` edge. */
 		swipeActions?: Snippet;
 		/** Deprecated: the edge `swipeActions` belongs to. */
@@ -352,11 +352,13 @@
 		clip-path: inset(0 0 0 calc(100% - var(--swipe-reveal-trailing, 0px)));
 	}
 
-	:global(:where([dir='rtl'])) .swipe-actions[data-swipe-edge='leading'] {
+	/* Keyed on the direction the gesture read, which follows CSS direction as
+	   well as dir, so the clips and the gesture always agree. */
+	.swipe-row:global([data-swipe-direction='rtl']) .swipe-actions[data-swipe-edge='leading'] {
 		clip-path: inset(0 0 0 calc(100% - var(--swipe-reveal-leading, 0px)));
 	}
 
-	:global(:where([dir='rtl'])) .swipe-actions[data-swipe-edge='trailing'] {
+	.swipe-row:global([data-swipe-direction='rtl']) .swipe-actions[data-swipe-edge='trailing'] {
 		clip-path: inset(0 calc(100% - var(--swipe-reveal-trailing, 0px)) 0 0);
 	}
 
@@ -379,6 +381,13 @@
 		cursor: pointer;
 	}
 
+	/* The capsule fill is dropped when colours are forced, so outline it. */
+	@media (forced-colors: active) {
+		:where(.swipe-actions > :global(*)) {
+			border: 1px solid ButtonText;
+		}
+	}
+
 	/* The edge-most action absorbs the extra width and keeps its label centred,
 	   so on a full swipe its capsule stretches across the row. */
 	:where(.swipe-actions[data-swipe-edge='trailing'] > :global(:last-child)),
@@ -390,9 +399,11 @@
 		text-align: center;
 	}
 
+	/* Inside a List card the row takes the card's colour, which a page's own
+	   --color-bg must not cover. Elsewhere it takes the page's. */
 	.swipe-content {
 		position: relative;
-		background: var(--color-bg, transparent);
+		background: var(--_row-bg, var(--color-bg, transparent));
 		transform: translateX(var(--swipe-x, 0));
 		touch-action: pan-y;
 		/* A mouse drag slides the row, so it must not select the row's text. */

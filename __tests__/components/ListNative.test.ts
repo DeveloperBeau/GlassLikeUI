@@ -229,7 +229,7 @@ describe('ListRow text contrast (4.5:1)', () => {
 });
 
 describe('ListRow swipe strip at rest', () => {
-	const RTL = ":where([dir='rtl'])";
+	const RTL = ".swipe-row[data-swipe-direction='rtl']";
 	// REGRESSION: the strip sat behind a see-through row and showed at rest.
 	it('clips a trailing strip to the distance revealed on its own edge', () => {
 		expect(at(row, ".swipe-actions[data-swipe-edge='trailing']")['clip-path']).toBe(
@@ -243,13 +243,16 @@ describe('ListRow swipe strip at rest', () => {
 		);
 	});
 
-	it('mirrors both clips under dir="rtl"', () => {
+	// Keyed on the direction the gesture read, so a page that sets CSS
+	// direction (and no dir) gets clips that match the gesture.
+	it('mirrors both clips when the gesture reads RTL', () => {
 		expect(at(row, `${RTL} .swipe-actions[data-swipe-edge='leading']`)['clip-path']).toBe(
 			'inset(0 0 0 calc(100% - var(--swipe-reveal-leading, 0px)))'
 		);
 		expect(at(row, `${RTL} .swipe-actions[data-swipe-edge='trailing']`)['clip-path']).toBe(
 			'inset(0 calc(100% - var(--swipe-reveal-trailing, 0px)) 0 0)'
 		);
+		expect(row.some((r) => r.selector.includes("[dir='rtl']"))).toBe(false);
 	});
 
 	it('pins each strip to its edge in reading order, so RTL swaps them', () => {
@@ -286,6 +289,12 @@ describe('ListRow swipe action capsules (iOS 26)', () => {
 		for (const p of parts) expect(p.startsWith(':where(')).toBe(true);
 	});
 
+	it('outlines each capsule when colours are forced', () => {
+		expect(at(row, ':where(.swipe-actions > *)', '@media (forced-colors: active)').border).toBe(
+			'1px solid ButtonText'
+		);
+	});
+
 	it('gives the default capsule a label that holds 4.5:1', () => {
 		const fill = colour(capsule().background!);
 		const ink = colour(capsule().color!);
@@ -298,5 +307,38 @@ describe('ListRow swipe drag', () => {
 		const content = at(row, '.swipe-content');
 		expect(content['user-select']).toBe('none');
 		expect(content['-webkit-user-select']).toBe('none');
+	});
+});
+
+describe('ListRow swipe background', () => {
+	// REGRESSION: a page that sets --color-bg (as many do, to the page colour)
+	// painted it over the card on every swipeable row.
+	it('slides on the card colour inside a List, ahead of the page --color-bg', () => {
+		expect(at(row, '.swipe-content').background).toBe('var(--_row-bg, var(--color-bg, transparent))');
+		expect(at(list, '.list-card')['--_row-bg']).toBe('var(--_list-bg)');
+	});
+
+	it('falls back to the page --color-bg in a plain list', () => {
+		expect(at(list, '.list-plain')['--_row-bg']).toBe('initial');
+	});
+
+	it('resolves to the card, not the page, with --color-bg set on the page', () => {
+		const { container } = render(ListWrapper, { props: { style: 'insetGrouped' } });
+		const card = container.querySelector<HTMLElement>('.list')!;
+		document.documentElement.style.setProperty('--color-bg', '#f2f2f7');
+		try {
+			// Work the swipe row's background out the way the browser does: the
+			// card's --_row-bg wins over the page colour.
+			const background = at(row, '.swipe-content').background!;
+			const tokens: Record<string, string> = {
+				'--color-bg': document.documentElement.style.getPropertyValue('--color-bg'),
+				'--_row-bg': at(list, '.list-card')['--_row-bg']!,
+				'--_list-bg': at(list, `${LIGHT} .list`)['--_list-bg']!
+			};
+			expect(card).toHaveClass('list-card');
+			expect(colour(background, tokens).rgb).toEqual([255, 255, 255]);
+		} finally {
+			document.documentElement.style.removeProperty('--color-bg');
+		}
 	});
 });

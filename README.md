@@ -83,7 +83,7 @@ two orthogonal props:
 | `Popover`                | Panel anchored to its source; a sheet on compact widths. |
 | `Alert`                  | Centred alert with roles and an optional field.  |
 | `ActionSheet`            | Confirmation dialog that grows from its source.  |
-| `NavigationBar`          | Top bar with no fill of its own; a scroll edge effect under it once content scrolls beneath. Supports `largeTitle` collapse. |
+| `NavigationBar`          | Top bar with no fill of its own, and a scroll edge effect under it once content scrolls beneath. Supports `largeTitle` collapse. |
 | `NavigationLink`         | Pill-style link.                                 |
 | `TabView`                | Floating tab bar with badges, a search tab, a bottom accessory and minimise on scroll. |
 | `SegmentedControl`       | iOS-style segmented picker with a sliding thumb. |
@@ -217,13 +217,26 @@ the subtitle at 13px. Its separator starts where the text starts, after any
 interactive row fills with the iOS cell highlight. Set your page background
 (`#000000` dark, `#f2f2f7` light in iOS) yourself.
 
+The title and the library's subtitle colour hold 4.5:1 on the card and on the
+pressed highlight, in both themes. The subtitle uses `--color-text-secondary`
+when your page sets it, and then its contrast is yours to check: a typical
+secondary grey holds 4.5:1 on the card but can fall to about 3.3:1 on the
+pressed highlight.
+
+A swipeable row slides on the card colour inside a `List`, even when your page
+sets `--color-bg`. Outside a card, or in a `plain` list, it slides on
+`--color-bg`.
+
 ## Swipe actions and pull to refresh
 
 `ListRow` takes swipe actions on either edge or both, mirroring SwiftUI's
 `.swipeActions(edge: .leading)` and `.swipeActions(edge: .trailing)` on one
 row. Dragging right reveals the leading actions and dragging left the trailing
-ones (the other way round under `dir="rtl"`). Dragging back past the resting
-point closes one side and opens the other. Only one row is open at a time.
+ones (the other way round in a right to left layout, from `dir="rtl"` or CSS
+`direction: rtl`). Dragging back past the resting point closes one side and
+opens the other. Only one row is open at a time. A tap on an open row closes
+it and does nothing else, and the click a browser sends after a swipe never
+reaches the row.
 
 ```svelte
 <ListRow>
@@ -242,13 +255,16 @@ As in iOS 26, each action is its own capsule, inset from the row with a gap
 between them. The default capsule is grey (`#636366`) with a white 15px
 semibold label. The capsule rules use `:where()`, so your own colours and
 shapes on the buttons win. Give each a colour that holds 4.5:1 with its label.
+With forced colours each capsule gets a `ButtonText` outline.
 
 A full swipe, past half the row, runs the edge-most action: the first leading
 action or the last trailing one, which is the first in SwiftUI's order. Its
 capsule stretches across the row as you drag. It is on for both edges by
 default, as in SwiftUI. Turn it off with `leadingAllowsFullSwipe={false}` or
 `trailingAllowsFullSwipe={false}`, or pass `onLeadingFullSwipe` or
-`onTrailingFullSwipe` to run something else instead.
+`onTrailingFullSwipe` to run something else instead. After the action the row
+springs back closed, as in iOS. For a row the action removes, return `true`
+from the callback to leave it swiped away until it goes.
 
 The actions need no swipe. They follow the row in the reading order (leading
 first, then the row, then trailing), so a screen reader reads them and Tab
@@ -257,7 +273,9 @@ edge closes when focus leaves.
 
 `swipeActions` with `swipeEdge` and `allowsFullSwipe` still works and is
 deprecated. It fills its edge when that edge has no snippet of its own. Its full
-swipe stays off by default and runs only `onFullSwipe`.
+swipe stays off by default, runs only `onFullSwipe` and leaves the row swiped
+away, as before. Unlike before, it follows a right to left layout: a leading
+strip sits on the right there.
 
 `ScrollView` accepts an `onRefresh` handler, mirroring
 `.refreshable`. The indicator stays up until the returned promise
@@ -280,12 +298,14 @@ They drive `--swipe-x` / `--refresh-pull` and `data-swipe-state` /
 `data-refresh-phase`. Style off those. `swipeActions` also writes the
 unsigned distance travelled to `--swipe-reveal`, the same distance for the
 open edge to `--swipe-reveal-leading` or `--swipe-reveal-trailing` (the
-other is `0px`), the open edge to `data-swipe-open-edge`, and sets
-`data-swipe-dragging` while a drag is in progress. Pass `stateElement`
-to mirror all of these onto an ancestor that your strip can read. Pass
-`leading` and `trailing` (each with `actionsElement` or `actionsWidth`,
-`allowsFullSwipe` and `onFullSwipe`) for both edges, and `direction` to
-override the `dir` attribute it reads.
+other is `0px`), the open edge to `data-swipe-open-edge`, the direction it
+read to `data-swipe-direction`, and sets `data-swipe-dragging` while a drag is
+in progress. Pass `stateElement` to mirror all of these onto an ancestor that
+your strip can read. Pass `leading` and `trailing` (each with
+`actionsElement` or `actionsWidth`, `allowsFullSwipe` and `onFullSwipe`) for
+both edges, and `direction` to override the computed CSS direction it reads at
+the start of each gesture. In that form a full swipe springs back after
+`onFullSwipe` unless it returns `true`.
 
 ## Navigation bar
 
@@ -307,8 +327,9 @@ The titles use `--glass-fg` when it is set, then `--color-text`, then
 `--glass-text-color-default`, so they follow the adaptive glass text colour.
 
 Under reduced transparency the effect becomes a solid bar with no blur and no
-fade. With more contrast it is solid with a divider. With forced colours it is
-`Canvas` with a `CanvasText` divider.
+fade. With more contrast it is a 98% opaque bar (black or white) with no blur
+and a `#8e8e93` divider. With forced colours it is `Canvas` with a
+`CanvasText` divider.
 
 ## Sheet
 

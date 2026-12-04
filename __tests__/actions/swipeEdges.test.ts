@@ -248,10 +248,9 @@ describe('swipeActions with two edges', () => {
 	it('runs only the swiped edge on a full swipe', () => {
 		const { node, full } = row();
 		drag(node, 10, 300);
-		expect(node).toHaveAttribute('data-swipe-state', 'fullSwipe');
 		expect(full.leading).toHaveBeenCalledTimes(1);
 		expect(full.trailing).not.toHaveBeenCalled();
-		drag(node, 300, 300 - ROW - 300);
+		drag(node, 300, 300 - ROW);
 		expect(full.trailing).toHaveBeenCalledTimes(1);
 	});
 
@@ -292,6 +291,7 @@ describe('one row open at a time', () => {
 		const a = row();
 		const b = row();
 		drag(a.node, 300, 180);
+		expect(a.node).toHaveAttribute('data-swipe-state', 'open');
 		fire(b.node, 'pointerdown', 100);
 		fire(b.node, 'pointermove', 140);
 		expect(a.node).toHaveAttribute('data-swipe-state', 'closed');
@@ -347,6 +347,7 @@ describe('keyboard and screen reader access', () => {
 		const outside = document.createElement('button');
 		document.body.appendChild(outside);
 		trailing.querySelector('button')!.focus();
+		expect(node).toHaveAttribute('data-swipe-state', 'open');
 		outside.focus();
 		expect(node).toHaveAttribute('data-swipe-state', 'closed');
 	});
@@ -354,6 +355,7 @@ describe('keyboard and screen reader access', () => {
 	it('closes when focus leaves the page', () => {
 		const { node, trailing } = row();
 		trailing.querySelector('button')!.focus();
+		expect(node).toHaveAttribute('data-swipe-state', 'open');
 		(document.activeElement as HTMLElement).blur();
 		expect(node).toHaveAttribute('data-swipe-state', 'closed');
 	});
@@ -391,6 +393,7 @@ describe('keyboard and screen reader access', () => {
 	it('closes an open edge whose actions an update removes', () => {
 		const { node, handle } = row();
 		drag(node, 100, 220);
+		expect(node).toHaveAttribute('data-swipe-open-edge', 'leading');
 		handle.update({ rowWidth: ROW, trailing: { actionsWidth: STRIP, actionsElement: strip() } });
 		expect(node).toHaveAttribute('data-swipe-state', 'closed');
 		expect(x(node)).toBe(0);
@@ -445,6 +448,7 @@ describe('swipeActions two edge bookkeeping', () => {
 		const a = row({ onStateChange: undefined });
 		const b = row();
 		drag(a.node, 300, 180);
+		expect(a.node).toHaveAttribute('data-swipe-state', 'open');
 		expect(() => drag(b.node, 100, 220)).not.toThrow();
 		expect(a.node).toHaveAttribute('data-swipe-state', 'closed');
 	});
@@ -473,6 +477,7 @@ describe('swipeActions two edge bookkeeping', () => {
 		const a = row();
 		const b = row();
 		drag(a.node, 300, 180);
+		expect(a.node).toHaveAttribute('data-swipe-state', 'open');
 		b.trailing.querySelector('button')!.focus();
 		expect(a.node).toHaveAttribute('data-swipe-state', 'closed');
 	});
@@ -521,5 +526,216 @@ describe('swipeActions reads the direction when it needs it', () => {
 		drag(node, 100, 220);
 		handle.update({ rowWidth: ROW, direction: 'rtl', leading: { actionsWidth: STRIP, actionsElement: leading } });
 		expect(x(node)).toBe(-STRIP);
+	});
+});
+
+describe('full swipe on the two edge form', () => {
+	it('springs back closed after the action, as iOS does', () => {
+		const { node, full, onStateChange } = row();
+		drag(node, 10, 300);
+		expect(full.leading).toHaveBeenCalledTimes(1);
+		expect(onStateChange.mock.calls.map(([s]) => s)).toEqual(['fullSwipe', 'closed']);
+		expect(node).toHaveAttribute('data-swipe-state', 'closed');
+		expect(x(node)).toBe(0);
+		expect(reveal(node, 'leading')).toBe('0px');
+	});
+
+	it('runs the action while the row is still swiped away', () => {
+		let seen: string | null = null;
+		const { node } = row({
+			leading: {
+				actionsWidth: STRIP,
+				actionsElement: strip(),
+				allowsFullSwipe: true,
+				onFullSwipe: () => {
+					seen = node.getAttribute('data-swipe-state');
+				}
+			}
+		});
+		drag(node, 10, 300);
+		expect(seen).toBe('fullSwipe');
+	});
+
+	it('stays swiped away when the action returns true, for a row being removed', () => {
+		const { node } = row({
+			trailing: { actionsWidth: STRIP, actionsElement: strip(), allowsFullSwipe: true, onFullSwipe: () => true }
+		});
+		drag(node, 310, 10);
+		expect(node).toHaveAttribute('data-swipe-state', 'fullSwipe');
+		expect(x(node)).toBe(-ROW);
+	});
+
+	it('springs back for any other return value', () => {
+		const { node } = row({
+			trailing: {
+				actionsWidth: STRIP,
+				actionsElement: strip(),
+				allowsFullSwipe: true,
+				onFullSwipe: () => false
+			}
+		});
+		drag(node, 310, 10);
+		expect(node).toHaveAttribute('data-swipe-state', 'closed');
+	});
+
+	it('springs back with no action at all', () => {
+		const { node } = row({ leading: { actionsWidth: STRIP, actionsElement: strip(), allowsFullSwipe: true } });
+		drag(node, 10, 300);
+		expect(node).toHaveAttribute('data-swipe-state', 'closed');
+	});
+
+	it('leaves the single edge form swiped away, as before', () => {
+		const onFullSwipe = vi.fn();
+		const node = document.createElement('div');
+		document.body.appendChild(node);
+		const handle = swipeActions(node, { edge: 'trailing', actionsWidth: 80, rowWidth: ROW, allowsFullSwipe: true, onFullSwipe });
+		cleanups.push(() => handle.destroy());
+		drag(node, 310, 10);
+		expect(onFullSwipe).toHaveBeenCalledTimes(1);
+		expect(node).toHaveAttribute('data-swipe-state', 'fullSwipe');
+	});
+});
+
+describe('clicks after a swipe', () => {
+	function clickable() {
+		const r = row();
+		const inner = document.createElement('button');
+		r.node.appendChild(inner);
+		const onClick = vi.fn();
+		document.body.addEventListener('click', onClick);
+		cleanups.push(() => document.body.removeEventListener('click', onClick));
+		return { ...r, inner, onClick };
+	}
+
+	it('swallows the click that follows a swipe', () => {
+		const { node, inner, onClick } = clickable();
+		drag(node, 300, 180);
+		const ev = new MouseEvent('click', { bubbles: true, cancelable: true });
+		inner.dispatchEvent(ev);
+		expect(onClick).not.toHaveBeenCalled();
+		expect(ev.defaultPrevented).toBe(true);
+	});
+
+	it('swallows only that one click', () => {
+		const { node, inner, onClick } = clickable();
+		drag(node, 300, 180);
+		inner.click();
+		inner.click();
+		expect(onClick).toHaveBeenCalledTimes(1);
+	});
+
+	it('lets a later click through when the browser sends none after the swipe', async () => {
+		const { node, inner, onClick } = clickable();
+		drag(node, 300, 180);
+		await new Promise((r) => setTimeout(r, 5));
+		inner.click();
+		expect(onClick).toHaveBeenCalledTimes(1);
+	});
+
+	it('leaves a tap on a closed row alone', () => {
+		const { node, inner, onClick, onStateChange } = clickable();
+		fire(node, 'pointerdown', 100);
+		fire(node, 'pointerup', 100);
+		inner.click();
+		expect(onClick).toHaveBeenCalledTimes(1);
+		expect(onStateChange).not.toHaveBeenCalled();
+	});
+
+	it('closes an open row on a tap, and does not activate it', () => {
+		const { node, inner, onClick, onStateChange } = clickable();
+		drag(node, 300, 180);
+		expect(node).toHaveAttribute('data-swipe-state', 'open');
+		inner.click();
+		onClick.mockClear();
+		fire(node, 'pointerdown', 100);
+		fire(node, 'pointerup', 100);
+		inner.click();
+		expect(node).toHaveAttribute('data-swipe-state', 'closed');
+		expect(onStateChange).toHaveBeenLastCalledWith('closed');
+		expect(onClick).not.toHaveBeenCalled();
+	});
+
+	it('captures the pointer once it claims the drag', () => {
+		const { node } = row();
+		const capture = vi.fn();
+		(node as unknown as { setPointerCapture: typeof capture }).setPointerCapture = capture;
+		fire(node, 'pointerdown', 300);
+		fire(node, 'pointermove', 302);
+		expect(capture).not.toHaveBeenCalled();
+		fire(node, 'pointermove', 250);
+		expect(capture).toHaveBeenCalledWith(1);
+	});
+
+	it('keeps going when the pointer cannot be captured', () => {
+		const { node } = row();
+		(node as unknown as { setPointerCapture: () => void }).setPointerCapture = () => {
+			throw new DOMException('gone', 'NotFoundError');
+		};
+		expect(() => drag(node, 300, 180)).not.toThrow();
+		expect(node).toHaveAttribute('data-swipe-state', 'open');
+	});
+});
+
+describe('direction from CSS', () => {
+	it('reads a stylesheet direction with no dir attribute', () => {
+		const el = document.createElement('div');
+		el.style.direction = 'rtl';
+		document.body.appendChild(el);
+		expect(readDirection(el)).toBe('rtl');
+	});
+
+	it('swipes the RTL way under CSS direction alone, and says so for the clips', () => {
+		const host = document.createElement('div');
+		host.style.direction = 'rtl';
+		document.body.appendChild(host);
+		const stateElement = document.createElement('div');
+		const { node } = row({ stateElement }, host);
+		(node.style as CSSStyleDeclaration).direction = 'rtl';
+		drag(node, 100, 220);
+		expect(node).toHaveAttribute('data-swipe-open-edge', 'trailing');
+		expect(stateElement).toHaveAttribute('data-swipe-direction', 'rtl');
+	});
+
+	it('publishes LTR by default and clears it on destroy', () => {
+		const stateElement = document.createElement('div');
+		const { handle } = row({ stateElement });
+		expect(stateElement).toHaveAttribute('data-swipe-direction', 'ltr');
+		handle.destroy();
+		expect(stateElement).not.toHaveAttribute('data-swipe-direction');
+	});
+});
+
+describe('pointer bookkeeping', () => {
+	it('stays with the scroller when a drag starts vertical and then turns sideways', () => {
+		const { node, onStateChange } = row();
+		fire(node, 'pointerdown', 200, 100);
+		fire(node, 'pointermove', 202, 140);
+		fire(node, 'pointermove', 60, 140);
+		fire(node, 'pointerup', 60, 140);
+		expect(x(node)).toBe(0);
+		expect(onStateChange).not.toHaveBeenCalled();
+	});
+
+	it('ignores a release from another pointer', () => {
+		const { node } = row();
+		fire(node, 'pointerdown', 300);
+		fire(node, 'pointermove', 180);
+		const other = new Event('pointerup', { bubbles: true, cancelable: true });
+		Object.assign(other, { pointerId: 2, button: 0, clientX: 180, clientY: 100 });
+		node.dispatchEvent(other);
+		expect(node).toHaveAttribute('data-swipe-dragging', 'true');
+		fire(node, 'pointerup', 180);
+		expect(node).toHaveAttribute('data-swipe-state', 'open');
+	});
+
+	it('ignores a cancel from another pointer', () => {
+		const { node } = row();
+		fire(node, 'pointerdown', 300);
+		fire(node, 'pointermove', 180);
+		const other = new Event('pointercancel', { bubbles: true, cancelable: true });
+		Object.assign(other, { pointerId: 2, button: 0, clientX: 180, clientY: 100 });
+		node.dispatchEvent(other);
+		expect(x(node)).toBe(-120);
+		expect(node).toHaveAttribute('data-swipe-dragging', 'true');
 	});
 });

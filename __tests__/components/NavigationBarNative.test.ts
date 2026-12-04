@@ -89,11 +89,21 @@ describe('NavigationBar compiled CSS', () => {
 	it.each([
 		['@media (prefers-contrast: more)', EDGE],
 		[null, ":where([data-contrast='more']) .navigation-bar::before"]
-	])('turns into a solid bar with a divider under more contrast (%s)', (media, selector) => {
+	])('turns into a near opaque bar with a strong divider under more contrast (%s)', (media, selector) => {
 		const edge = at(selector, media);
 		expect(edge['mask-image']).toBe('none');
+		expect(edge['-webkit-mask-image']).toBe('none');
 		expect(edge.inset).toBe('0');
-		expect(edge['border-bottom']).toBe('1px solid var(--glass-border)');
+		expect(edge.background).toBe('var(--_nav-solid)');
+		expect(edge['backdrop-filter']).toBe('none');
+		expect(edge['border-bottom']).toBe('1px solid #8e8e93');
+	});
+
+	it('makes the more contrast bar 98% opaque in both themes', () => {
+		expect(at('.navigation-bar')['--_nav-solid']).toBe('rgba(0, 0, 0, 0.98)');
+		expect(at(":where(:root[data-theme='light']) .navigation-bar")['--_nav-solid']).toBe(
+			'rgba(255, 255, 255, 0.98)'
+		);
 	});
 
 	it('uses system colours when colours are forced', () => {

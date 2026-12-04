@@ -35,12 +35,15 @@
 		--_list-bg: var(--glass-list-background, #ffffff);
 	}
 
+	/* --_row-bg tells a swipeable ListRow which colour to slide on. */
 	.list-card {
+		--_row-bg: var(--_list-bg);
 		background: var(--_list-bg);
 		overflow: hidden;
 	}
 
 	.list-plain {
+		--_row-bg: initial;
 		background: transparent;
 	}
 

@@ -140,6 +140,60 @@ describe('ListRow full swipe', () => {
 	});
 });
 
+describe('ListRow full swipe springs back', () => {
+	it('closes the row after running the edge-most action', () => {
+		const onPin = vi.fn();
+		const { container } = render(Wrapper, { props: { onPin } });
+		const [r] = rows(container);
+		drag(contentOf(r!), 10, 310);
+		expect(onPin).toHaveBeenCalledTimes(1);
+		expect(r).toHaveAttribute('data-swipe-state', 'closed');
+		expect(r!.style.getPropertyValue('--swipe-x')).toBe('0px');
+	});
+
+	it('stays swiped away when the edge callback returns true', () => {
+		const { container } = render(Wrapper, { props: { onTrailingFullSwipe: () => true } });
+		const [r] = rows(container);
+		drag(contentOf(r!), 310, 10);
+		expect(r).toHaveAttribute('data-swipe-state', 'fullSwipe');
+	});
+
+	it('does not also click the row', () => {
+		const onRow = vi.fn();
+		const onPin = vi.fn();
+		const { container } = render(Wrapper, { props: { onRow, onPin } });
+		const [r] = rows(container);
+		const button = r!.querySelector('.list-row') as HTMLElement;
+		drag(contentOf(r!), 10, 310);
+		// The browser's click after the release.
+		button.click();
+		expect(onPin).toHaveBeenCalledTimes(1);
+		expect(onRow).not.toHaveBeenCalled();
+	});
+
+	it('closes an open row on a tap instead of clicking it', () => {
+		const onRow = vi.fn();
+		const { container } = render(Wrapper, { props: { onRow } });
+		const [r] = rows(container);
+		const button = r!.querySelector('.list-row') as HTMLElement;
+		drag(contentOf(r!), 300, 180);
+		button.click();
+		expect(r).toHaveAttribute('data-swipe-state', 'open');
+		fire(contentOf(r!), 'pointerdown', 100);
+		fire(contentOf(r!), 'pointerup', 100);
+		button.click();
+		expect(r).toHaveAttribute('data-swipe-state', 'closed');
+		expect(onRow).not.toHaveBeenCalled();
+	});
+
+	it('clicks a closed row as usual', () => {
+		const onRow = vi.fn();
+		const { container } = render(Wrapper, { props: { onRow } });
+		(rows(container)[0]!.querySelector('.list-row') as HTMLElement).click();
+		expect(onRow).toHaveBeenCalledTimes(1);
+	});
+});
+
 describe('ListRow swipe actions without a swipe', () => {
 	it('opens an edge when an action takes focus, and closes when focus leaves', async () => {
 		const { container } = render(Wrapper);

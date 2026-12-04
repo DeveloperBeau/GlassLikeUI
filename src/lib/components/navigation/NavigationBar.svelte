@@ -117,6 +117,8 @@
 	/* iOS 26 draws no bar background and no divider. The bar floats over the
 	   content, and only the glass buttons in it have a surface. */
 	.navigation-bar {
+		/* The solid bar more contrast asks for. */
+		--_nav-solid: rgba(0, 0, 0, 0.98);
 		position: fixed;
 		top: 0;
 		left: 0;
@@ -152,6 +154,10 @@
 		opacity: 1;
 	}
 
+	:global(:where(:root[data-theme='light'])) .navigation-bar {
+		--_nav-solid: rgba(255, 255, 255, 0.98);
+	}
+
 	/* Reduced transparency: a solid bar, cut off at its edge. --glass-nav-bg is
 	   near opaque then. */
 	@media (prefers-reduced-transparency: reduce) {
@@ -167,20 +173,27 @@
 		-webkit-mask-image: none;
 	}
 
-	/* More contrast: a solid bar with a divider, so its edge is plain to see. */
+	/* More contrast: a near opaque bar with no blur and a strong divider, so
+	   its edge is plain to see. */
 	@media (prefers-contrast: more) {
 		.navigation-bar::before {
 			inset: 0;
+			background: var(--_nav-solid);
+			backdrop-filter: none;
+			-webkit-backdrop-filter: none;
 			mask-image: none;
 			-webkit-mask-image: none;
-			border-bottom: 1px solid var(--glass-border);
+			border-bottom: 1px solid #8e8e93;
 		}
 	}
 	:global(:where([data-contrast='more'])) .navigation-bar::before {
 		inset: 0;
+		background: var(--_nav-solid);
+		backdrop-filter: none;
+		-webkit-backdrop-filter: none;
 		mask-image: none;
 		-webkit-mask-image: none;
-		border-bottom: 1px solid var(--glass-border);
+		border-bottom: 1px solid #8e8e93;
 	}
 
 	@media (forced-colors: active) {

@@ -52,7 +52,11 @@ export interface SwipeEdgeActions {
 	/** The strip. Focus inside it opens this edge, so the keyboard needs no swipe. */
 	actionsElement?: HTMLElement | null | undefined;
 	allowsFullSwipe?: boolean | undefined;
-	onFullSwipe?: (() => void) | undefined;
+	/**
+	 * Runs on a full swipe. The row then springs back closed, as in iOS, unless
+	 * this returns `true`, for a row that is about to be removed.
+	 */
+	onFullSwipe?: (() => boolean | void) | undefined;
 }
 
 export interface SwipeActionsOptions {
@@ -114,11 +118,13 @@ export function edgeMostAction(strip: HTMLElement | null | undefined, edge: Swip
 }
 
 /**
- * The writing direction an element sits in, from the nearest `dir` attribute,
- * as HTML sets it. The CSS `direction` property alone is not read: it is
- * costly to compute on every gesture and HTML asks for `dir` instead.
+ * The writing direction an element is laid out in: its computed CSS
+ * `direction`, which covers both `dir` and a stylesheet that sets `direction`.
+ * Where styles are not computed (some test DOMs report LTR for everything),
+ * the nearest `dir` attribute still counts. Read once per gesture, not per move.
  */
 export function readDirection(el: Element): SwipeDirection {
+	if (el.ownerDocument.defaultView?.getComputedStyle(el).direction === 'rtl') return 'rtl';
 	return el.closest('[dir]')?.getAttribute('dir')?.trim().toLowerCase() === 'rtl' ? 'rtl' : 'ltr';
 }
 
@@ -212,6 +218,7 @@ const STATE_PROPERTIES = ['--swipe-x', '--swipe-reveal', '--swipe-reveal-leading
 function clearState(el: HTMLElement) {
 	for (const property of STATE_PROPERTIES) el.style.removeProperty(property);
 	el.removeAttribute('data-swipe-state');
+	el.removeAttribute('data-swipe-direction');
 	el.removeAttribute('data-swipe-open-edge');
 	el.removeAttribute('data-swipe-dragging');
 }
@@ -239,7 +246,7 @@ export function swipeActions(node: HTMLElement, initialOptions: SwipeActionsOpti
 
 	/** The actions on an edge, from the two edge form or the single edge one. */
 	function edgeActions(edge: SwipeEdge): SwipeEdgeActions | undefined {
-		if (options.leading || options.trailing) return options[edge];
+		if (usesEdgeForm()) return options[edge];
 		if (edge !== (options.edge ?? 'trailing')) return undefined;
 		return {
 			actionsWidth: options.actionsWidth,
@@ -263,8 +270,11 @@ export function swipeActions(node: HTMLElement, initialOptions: SwipeActionsOpti
 
 	// Read once per gesture: computed style is too slow to read on every move.
 	let currentDirection: SwipeDirection = 'ltr';
+	// The direction is published too, so the strips' clips can follow a
+	// direction set from CSS, which no selector can see.
 	function refreshDirection() {
 		currentDirection = options.direction ?? readDirection(node);
+		for (const el of targets()) el.setAttribute('data-swipe-direction', currentDirection);
 	}
 	function direction(): SwipeDirection {
 		return currentDirection;
@@ -371,6 +381,12 @@ export function swipeActions(node: HTMLElement, initialOptions: SwipeActionsOpti
 			if (Math.abs(dx) < SWIPE_SLOP) return;
 			claimed = true;
 			setDragging(true);
+			// Keep the pointer even if it leaves the row, so the release lands here.
+			try {
+				node.setPointerCapture?.(event.pointerId);
+			} catch {
+				// A synthetic or already released pointer cannot be captured.
+			}
 			claimOpen();
 		}
 
@@ -380,19 +396,49 @@ export function swipeActions(node: HTMLElement, initialOptions: SwipeActionsOpti
 		if (event.cancelable) event.preventDefault();
 	}
 
+	/**
+	 * Swallows the click a browser sends after a pointer is released, so a
+	 * swipe or a tap that closes the row does not also activate the row. Left
+	 * in place for one task at most, in case no click follows.
+	 */
+	function swallowNextClick() {
+		const swallow = (event: Event) => {
+			event.stopPropagation();
+			event.preventDefault();
+		};
+		node.addEventListener('click', swallow, { capture: true, once: true });
+		setTimeout(() => node.removeEventListener('click', swallow, { capture: true }), 0);
+	}
+
 	function onPointerUp(event: PointerEvent) {
 		if (pointerId === null || event.pointerId !== pointerId) return;
 		const wasClaimed = claimed;
 		pointerId = null;
 		claimed = false;
-		if (!wasClaimed || abandoned) return;
+		if (abandoned) return;
+		if (!wasClaimed) {
+			// A tap on an open row closes it, as in iOS, and does nothing else.
+			if (state === 'closed') return;
+			swallowNextClick();
+			close();
+			return;
+		}
+		swallowNextClick();
 
 		const { edge, offset } = travel(restingOffset() + (event.clientX - startX));
 		const next = edge ? resolveSwipeState(offset, computeVelocity(samples), geometry(edge)) : 'closed';
 
 		settle(next, edge);
 		options.onStateChange?.(next);
-		if (next === 'fullSwipe' && edge) edgeActions(edge)?.onFullSwipe?.();
+		if (next !== 'fullSwipe' || !edge) return;
+		const keep = edgeActions(edge)?.onFullSwipe?.();
+		// The two edge form springs back after the action, as iOS does. The
+		// single edge form stays where it was, as it always has.
+		if (usesEdgeForm() && keep !== true) close();
+	}
+
+	function usesEdgeForm(): boolean {
+		return !!(options.leading || options.trailing);
 	}
 
 	function onPointerCancel(event: PointerEvent) {
@@ -442,8 +488,8 @@ export function swipeActions(node: HTMLElement, initialOptions: SwipeActionsOpti
 	node.addEventListener('pointerup', onPointerUp);
 	node.addEventListener('pointercancel', onPointerCancel);
 	watchStrips();
+	refreshDirection();
 
-	// Closed needs no direction: every gesture and focus reads it first.
 	settle('closed', null);
 
 	return {

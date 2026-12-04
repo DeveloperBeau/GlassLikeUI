@@ -8,8 +8,8 @@
 		withTrailing?: boolean;
 		leadingAllowsFullSwipe?: boolean;
 		trailingAllowsFullSwipe?: boolean;
-		onLeadingFullSwipe?: () => void;
-		onTrailingFullSwipe?: () => void;
+		onLeadingFullSwipe?: () => boolean | void;
+		onTrailingFullSwipe?: () => boolean | void;
 		onPin?: () => void;
 		onUnread?: () => void;
 		onDelete?: () => void;
@@ -17,6 +17,8 @@
 		/** Also pass the deprecated single edge snippet, on this edge. */
 		legacyEdge?: 'leading' | 'trailing';
 		onLegacy?: () => void;
+		/** Makes the row a button with this click handler. */
+		onRow?: () => void;
 	}
 
 	let {
@@ -33,7 +35,8 @@
 		onDelete = () => {},
 		onArchive = () => {},
 		legacyEdge,
-		onLegacy = () => {}
+		onLegacy = () => {},
+		onRow
 	}: Props = $props();
 
 	const rest = $derived({
@@ -43,7 +46,8 @@
 		...(trailingAllowsFullSwipe === undefined ? {} : { trailingAllowsFullSwipe }),
 		...(onLeadingFullSwipe === undefined ? {} : { onLeadingFullSwipe }),
 		...(onTrailingFullSwipe === undefined ? {} : { onTrailingFullSwipe }),
-		...(legacyEdge === undefined ? {} : { swipeActions: legacySnippet, swipeEdge: legacyEdge })
+		...(legacyEdge === undefined ? {} : { swipeActions: legacySnippet, swipeEdge: legacyEdge }),
+		...(onRow === undefined ? {} : { onclick: onRow })
 	});
 </script>
 

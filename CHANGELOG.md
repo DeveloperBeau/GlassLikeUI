@@ -8,12 +8,15 @@
   `.swipeActions(edge:)`: `leadingSwipeActions` and `trailingSwipeActions`,
   with `leadingAllowsFullSwipe` and `trailingAllowsFullSwipe` (both on by
   default, as in SwiftUI) and `onLeadingFullSwipe` and `onTrailingFullSwipe`.
-  The drag direction picks the edge, `dir="rtl"` swaps the sides, and a full
-  swipe runs the edge's edge-most action unless a callback is given. Only one
-  row is open at a time.
+  The drag direction picks the edge, a right to left layout (`dir="rtl"` or
+  CSS `direction: rtl`) swaps the sides, and a full swipe runs the edge's
+  edge-most action unless a callback is given, then springs back closed unless
+  the callback returns `true`. Only one row is open at a time. A tap on an open
+  row closes it, and the click after a swipe never reaches the row.
 - The `swipeActions` action takes `leading` and `trailing` edge options and a
-  `direction`, writes `--swipe-reveal-leading`, `--swipe-reveal-trailing` and
-  `data-swipe-open-edge`, and exports `edgeForOffset`, `edgeMostAction`,
+  `direction`, writes `--swipe-reveal-leading`, `--swipe-reveal-trailing`,
+  `data-swipe-open-edge` and `data-swipe-direction`, captures the pointer once
+  it claims a drag, and exports `edgeForOffset`, `edgeMostAction`,
   `readDirection` and the `SwipeDirection` and `SwipeEdgeActions` types.
   `edgeSign` takes an optional direction and `SwipeGeometry` an optional
   `direction`.
@@ -167,16 +170,28 @@
 - **Visible change:** `ListRow` is 44px tall (52px with a subtitle), with a
   17px title and a 13px subtitle, inset 16px. The separator starts at the text,
   after any leading icon, in the iOS separator colour. A pressed interactive
-  row fills with the iOS cell highlight. Text aligns to the reading start.
+  row fills with the iOS cell highlight. Text aligns to the reading start. The
+  title and the library subtitle colour hold 4.5:1 on the card and the
+  highlight. A page `--color-text-secondary` may not hold it on the highlight.
 - **Visible change:** swipe actions are separate capsules, inset from the row
   with 8px gaps, as in iOS 26, in place of a full height block flush with the
   edge. The edge-most capsule stretches on a full swipe. The capsule rules use
-  `:where()`, so your own button styles win.
+  `:where()`, so your own button styles win. Forced colours outline each
+  capsule.
+- **Visible change:** the deprecated single edge `swipeActions` now follows a
+  right to left layout, so a `swipeEdge="leading"` strip sits on the right and
+  opens with a drag to the left under `dir="rtl"`. Before, it ignored the
+  direction.
+- **Behaviour change:** a mouse swipe on a row with an `onclick` or `href` no
+  longer also activates the row, and a tap on an open row closes it instead of
+  activating it.
 - **Visible change:** `NavigationBar` has no background, blur or bottom border
   of its own, as in iOS 26. A scroll edge effect (a blur and a
   `--glass-nav-bg` tint that fade out below the bar) shows only while content
-  scrolls under it. The bar now watches the window scroll position for this;
-  pass `scrolled` for content that scrolls in its own container. Its titles
+  scrolls under it. The bar now watches the window scroll position for this.
+  Pass `scrolled` for content that scrolls in its own container. With more
+  contrast the effect is a 98% opaque bar with no blur and a `#8e8e93`
+  divider. Its titles
   read `--glass-fg` first, then `--color-text`, then
   `--glass-text-color-default`.
 - **Accessibility change:** swipe actions are no longer `aria-hidden`. They
@@ -230,6 +245,8 @@
 - A swipe action strip no longer shows through its row at rest. Only the part
   the row has uncovered is drawn.
 - A mouse drag on a swipeable row no longer selects the row's text.
+- A swipeable row in a `List` card no longer paints the page's `--color-bg`
+  over the card. It slides on the card colour.
 
 - A `glass` `Button` on a page that sets no `--color-text` now labels itself
   with `--glass-text-color-default` (`#f5f5f7` dark, `#1d1d1f` light) instead
