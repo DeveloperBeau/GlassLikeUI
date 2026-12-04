@@ -81,6 +81,8 @@
 - Mutation testing now covers every TypeScript file in `src/lib` and runs every
   test that needs no Svelte compiler. A test checks those globs against the
   tree.
+- **Visible change:** disabled `Button`s (without `href`) render at 50%
+  opacity (see Fixed).
 
 ### Fixed
 
@@ -88,6 +90,9 @@
   with `--glass-text-color-default` (`#f5f5f7` dark, `#1d1d1f` light) instead
   of the inherited page colour, which could be black on the dark glass. Pages
   that set `--color-text` see no change.
+- A disabled `Button` rendered as a `<button>` is now dimmed to 50% opacity
+  and ignores the pointer, as a disabled `Button` link and a disabled
+  `IconButton` already were. It used to look exactly like an enabled one.
 
 ## 1.9.1
 
