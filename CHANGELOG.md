@@ -5,13 +5,12 @@
 ### Added
 
 - Adaptive text on glass, as on iOS 26. `Glass` flips its text between dark
-  and light to suit the backdrop behind it. The glass fill is measured as
-  painted once and twice, as Chromium can paint it about twice as opaque.
-  Over white, black, greys, oklch colours and sections marked as light or dark
-  its text holds 4.5:1 in Chromium, Firefox and WebKit. Over a saturated mid
-  colour (the system orange or green) the engines want opposite tones, and one
-  of them may show about 3.5:1 to 3.9:1. A gradient or stripes running from
-  dark to light under one surface can fall lower. The surface gets
+  and light to suit the backdrop behind it, estimated from the colours under
+  it, the glass fill and, as Chromium paints it, the glass saturation. Over
+  plain colours it aims for 4.5:1 in every engine. Where the engines paint the
+  glass differently enough that no tone holds in both, and over a backdrop
+  that runs from dark to light under one surface, it can fall short: see
+  "Adaptive text on glass" in the README for the limits. The surface gets
   `data-glass-tone="light|dark"` (with `data-glass-tone-secondary` and
   `data-glass-tone-accent`), and `glasslikeui.css` turns that into the new
   tokens `--glass-fg`, `--glass-fg-secondary` and `--glass-fg-accent`, which

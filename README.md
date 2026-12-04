@@ -179,29 +179,37 @@ How it works:
   gradient is read at each point; other gradients are read as their stops.
   Colours in any CSS colour space (`oklch()`, `lab()` and the rest) are
   converted to sRGB. The tone is the one whose text holds 4.5:1 over the result.
-- The fill is measured as painted once and as painted twice, because
-  Chromium can paint a glass fill about twice as opaque as its alpha says. Over
-  most backdrops the text holds 4.5:1 either way. Over a saturated mid colour,
-  such as the system orange or green, the two paintings want opposite tones:
-  the tone that does best over the worse of the two is used, and one engine
-  may then show about 3.5:1 to 3.9:1.
+- The glass `saturate()` backdrop filter is modelled. Chromium applies it to
+  the fill and the page under it together, which clips channels and changes
+  how light a colour is (the dark glass over orange gets lighter, over green
+  darker). Firefox and WebKit show the page without it. Both paintings are
+  measured, and where one tone holds 4.5:1 over both it is used. Where none
+  does, the Firefox and WebKit painting decides, and the secondary and accent
+  steps still go as far toward the primary colour as both need. Over a vivid
+  red or magenta under dark glass this can leave Chromium near 4:1.
 - Accent text is measured over the glass and over the glass under the
-  selection fill (`--glass-active-bg`), as the selected tab sits on it.
+  selection fill (`--glass-active-bg`), as the selected tab sits on it. Where
+  no accent holds, the selected label is black or white and the selection
+  pill leans the other way (`--glass-tone-active-bg`), so the label stands out
+  from the pill too.
 - `data-glass-tone-secondary` is `80` or `100` when 60% would not hold 4.5:1,
   and `data-glass-tone-accent` holds how much accent the selected `TabView` tab
   keeps (`100`, `75`, `50`, `25` or `0`).
 - It does not flicker. A tone is kept while its text still holds 4.5:1, so a
   backdrop near the middle does not flip it back and forth.
 - It re-checks floating surfaces (fixed or sticky, or inside a fixed or sticky
-  element) on scroll, once per frame at most, and every 500ms while they are on
-  screen and the page is visible, for a backdrop that changes by itself. Every
-  surface is re-checked on resize, on a change to its own size, on a theme or
-  preference change, when a CSS transition or animation on the page ends, on
-  `popstate` and `hashchange`, and when you call `refreshAdaptiveTone()`. Only
-  surfaces on screen do work. Reads for every surface come before any write,
-  so a check forces one layout at most.
+  element) on scroll, once per frame at most, and every 500ms while one of them
+  is on screen and the page is shown. A scroll inside an element also
+  re-checks every surface outside it, such as a bar positioned over an inner
+  scroller. A surface in the page flow is re-checked as more of it comes on
+  screen. Every surface is re-checked on resize, on a change to its own size,
+  on a theme or preference change, when a CSS transition or animation on the
+  page ends, on `popstate` and `hashchange`, and when you call
+  `refreshAdaptiveTone()`. Only surfaces on screen do work. Reads for every
+  surface come before any write, so a check forces one layout at most.
 - The first tone is written before the first paint, and the text does not fade
-  into it. Later flips cross-fade, and switch at once under reduced motion.
+  into it. A forced tone is ready in the markup, so its transitions run
+  without script. Later flips cross-fade, and switch at once under reduced motion.
 - Under reduced transparency or more contrast the fill is solid, so the tone
   follows the fill. Under forced colours the tone is off and the system colours
   win.
@@ -219,12 +227,16 @@ What it cannot see, and what to do:
   not expose their pixels cheaply, and not at all across origins. Mark them, or
   a section that holds them, with `data-glass-backdrop="light"` or `"dark"`. A
   point over an unmarked one is skipped, and a surface with nothing readable
-  keeps the theme colours.
+  keeps the theme colours. A hint covers a range: `dark` is anything from black
+  to a dark grey (`#5a5a5a`), and `light` anything from white to a light grey
+  (`#aaaaaa`), so lighter patches in a dark photo still get readable text.
 - Elements with `pointer-events: none` are invisible to hit testing, so an
   overlay like that (a scrim, a decorative layer) is not seen. Put
   `data-glass-backdrop` on the element under it that the hit test does reach,
   such as its section.
-- A closed shadow root is read as its host's own background.
+- A closed shadow root cannot be read. A custom element with no open shadow
+  root and no background of its own is treated as unknown, so give it, or its
+  section, a `data-glass-backdrop` hint.
 - A backdrop changed by script with nothing scrolling, and no transition or
   animation ending, waits for the next 500ms check on a floating surface. Call
   `refreshAdaptiveTone()` after such a change, such as a route swap.
