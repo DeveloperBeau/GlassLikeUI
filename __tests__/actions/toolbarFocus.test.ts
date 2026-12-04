@@ -10,6 +10,7 @@ afterEach(() => {
 	teardown?.();
 	teardown = undefined;
 	document.body.innerHTML = '';
+	vi.unstubAllGlobals();
 });
 
 function mount(html: string, orientation: 'horizontal' | 'vertical' = 'horizontal', dir = 'ltr') {
@@ -622,6 +623,28 @@ describe('toolbarFocus', () => {
 
 			expect(byId('pause')).toHaveFocus();
 			expect(byId('pause').tabIndex).toBe(0);
+		});
+
+		it('recovers focus when the observer reports the removal after the focusout is decided', async () => {
+			// jsdom runs observer callbacks ahead of microtasks queued earlier.
+			// Browsers queue them in order, so the focusout decision comes first.
+			const Native = MutationObserver;
+			vi.stubGlobal(
+				'MutationObserver',
+				class extends Native {
+					constructor(callback: MutationCallback) {
+						super((records, observer) => queueMicrotask(() => callback(records, observer)));
+					}
+				}
+			);
+			mount(THREE);
+			byId('b').focus();
+
+			byId('b').dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: null }));
+			byId('b').remove();
+			for (let i = 0; i < 4; i++) await Promise.resolve();
+
+			expect(byId('c')).toHaveFocus();
 		});
 
 		it('settles a focusout to nowhere on its own a microtask later', async () => {
