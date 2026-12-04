@@ -6,7 +6,9 @@
 	import { fromAction } from 'svelte/attachments';
 	import {
 		swipeActions as swipeGesture,
-		type SwipeEdge
+		edgeMostAction,
+		type SwipeEdge,
+		type SwipeEdgeActions
 	} from '../../actions/swipeActions';
 
 	interface Props {
@@ -18,10 +20,25 @@
 		interactive?: boolean;
 		href?: string;
 		onclick?: () => void;
-		/** Actions revealed by swiping. Mirrors SwiftUI's .swipeActions. */
+		/** Actions revealed by swiping right in LTR. Mirrors SwiftUI's `.swipeActions(edge: .leading)`. */
+		leadingSwipeActions?: Snippet;
+		/** Actions revealed by swiping left in LTR. Mirrors SwiftUI's `.swipeActions(edge: .trailing)`. */
+		trailingSwipeActions?: Snippet;
+		/** Whether a full swipe from the leading edge triggers its edge-most action. Defaults to true, as in SwiftUI. */
+		leadingAllowsFullSwipe?: boolean;
+		/** Whether a full swipe from the trailing edge triggers its edge-most action. Defaults to true, as in SwiftUI. */
+		trailingAllowsFullSwipe?: boolean;
+		/** Runs on a full leading swipe in place of clicking the edge-most leading action. */
+		onLeadingFullSwipe?: () => void;
+		/** Runs on a full trailing swipe in place of clicking the edge-most trailing action. */
+		onTrailingFullSwipe?: () => void;
+		/** Deprecated: use `leadingSwipeActions` or `trailingSwipeActions`. Actions on the `swipeEdge` edge. */
 		swipeActions?: Snippet;
+		/** Deprecated: the edge `swipeActions` belongs to. */
 		swipeEdge?: SwipeEdge;
+		/** Deprecated: full swipe for `swipeActions`. Off by default. */
 		allowsFullSwipe?: boolean;
+		/** Deprecated: runs on a full swipe of `swipeActions`. */
 		onFullSwipe?: () => void;
 		class?: string;
 	}
@@ -35,6 +52,12 @@
 		interactive = false,
 		href,
 		onclick,
+		leadingSwipeActions,
+		trailingSwipeActions,
+		leadingAllowsFullSwipe = true,
+		trailingAllowsFullSwipe = true,
+		onLeadingFullSwipe,
+		onTrailingFullSwipe,
 		swipeActions,
 		swipeEdge = 'trailing',
 		allowsFullSwipe = false,
@@ -44,8 +67,32 @@
 
 	const isInteractive = $derived(interactive || !!href || !!onclick);
 
-	let actionsElement = $state<HTMLElement | null>(null);
+	// The deprecated single edge snippet fills its edge when the edge's own
+	// snippet is not given.
+	const legacyEdge = $derived(swipeEdge === 'leading' ? 'leading' : 'trailing');
+	const usesLegacy = (edge: SwipeEdge) =>
+		!!swipeActions && legacyEdge === edge && !(edge === 'leading' ? leadingSwipeActions : trailingSwipeActions);
+	const leadingSnippet = $derived(leadingSwipeActions ?? (usesLegacy('leading') ? swipeActions : undefined));
+	const trailingSnippet = $derived(trailingSwipeActions ?? (usesLegacy('trailing') ? swipeActions : undefined));
+	const hasSwipe = $derived(!!leadingSnippet || !!trailingSnippet);
+
+	let leadingStrip = $state<HTMLElement | null>(null);
+	let trailingStrip = $state<HTMLElement | null>(null);
 	let swipeRowElement = $state<HTMLElement | null>(null);
+
+	function edgeOptions(edge: SwipeEdge): SwipeEdgeActions | undefined {
+		const snippet = edge === 'leading' ? leadingSnippet : trailingSnippet;
+		if (!snippet) return undefined;
+		const actionsElement = edge === 'leading' ? leadingStrip : trailingStrip;
+		if (usesLegacy(edge)) return { actionsElement, allowsFullSwipe, onFullSwipe };
+		const callback = edge === 'leading' ? onLeadingFullSwipe : onTrailingFullSwipe;
+		return {
+			actionsElement,
+			allowsFullSwipe: edge === 'leading' ? leadingAllowsFullSwipe : trailingAllowsFullSwipe,
+			// As in SwiftUI, a full swipe runs the edge-most action.
+			onFullSwipe: callback ?? (() => edgeMostAction(actionsElement, edge)?.click())
+		};
+	}
 </script>
 
 {#snippet rowInner()}
@@ -106,29 +153,31 @@
 	{/if}
 {/snippet}
 
-{#if swipeActions}
+{#if hasSwipe}
 	<div class="swipe-row" bind:this={swipeRowElement}>
-		<!-- Behind the row until revealed, so it stays out of the reading order. -->
-		<div
-			class="swipe-actions"
-			data-swipe-edge={swipeEdge}
-			aria-hidden="true"
-			bind:this={actionsElement}
-		>
-			{@render swipeActions()}
-		</div>
+		<!-- The strips sit around the row in reading order, leading actions
+		     first, so the keyboard and screen readers reach them with no swipe.
+		     Focus inside a strip opens it. -->
+		{#if leadingSnippet}
+			<div class="swipe-actions" data-swipe-edge="leading" bind:this={leadingStrip}>
+				{@render leadingSnippet()}
+			</div>
+		{/if}
 		<div
 			class="swipe-content"
 			{@attach fromAction(swipeGesture, () => ({
-				edge: swipeEdge,
-				actionsElement,
-				stateElement: swipeRowElement,
-				allowsFullSwipe,
-				onFullSwipe
+				leading: edgeOptions('leading'),
+				trailing: edgeOptions('trailing'),
+				stateElement: swipeRowElement
 			}))}
 		>
 			{@render row()}
 		</div>
+		{#if trailingSnippet}
+			<div class="swipe-actions" data-swipe-edge="trailing" bind:this={trailingStrip}>
+				{@render trailingSnippet()}
+			</div>
+		{/if}
 	</div>
 {:else}
 	{@render row()}
@@ -207,6 +256,8 @@
 	.list-row :global(.row-content) {
 		padding: 6px 16px;
 		min-height: 44px;
+		/* The 44pt includes the padding. */
+		box-sizing: border-box;
 	}
 
 	.row-leading {
@@ -263,39 +314,73 @@
 		color: var(--color-text-tertiary);
 	}
 
-	/* Swipe actions. The action writes --swipe-x, --swipe-reveal and
-	   data-swipe-state onto .swipe-row, so the content and the strip read the
+	/* Swipe actions. The action writes --swipe-x, the revealed distance of
+	   each edge (--swipe-reveal-leading and --swipe-reveal-trailing) and
+	   data-swipe-state onto .swipe-row, so the content and the strips read the
 	   same numbers and cannot drift apart. */
 	.swipe-row {
 		position: relative;
 		overflow: hidden;
 	}
 
+	/* iOS 26 draws each action as its own capsule, inset from the row with a
+	   gap between them, rather than a full height block flush with the edge. */
 	.swipe-actions {
 		position: absolute;
 		top: 0;
 		bottom: 0;
 		display: flex;
 		align-items: stretch;
-		/* Natural width, or the revealed distance when the row is dragged
-		   further: the strip always reaches the content's edge. */
-		min-width: var(--swipe-reveal, 0px);
+		gap: 8px;
+		padding: 6px 8px;
+		box-sizing: border-box;
 	}
 
-	/* Only the distance the row has uncovered shows, so the strip cannot show
-	   through the row at rest, whatever the row's background. */
-	.swipe-actions[data-swipe-edge='trailing'] {
-		right: 0;
-		clip-path: inset(0 0 0 calc(100% - var(--swipe-reveal, 0px)));
-	}
-
+	/* Natural width, or the revealed distance when the row is dragged further:
+	   the strip always reaches the content's edge. Only the distance the row has
+	   uncovered shows, so a strip never shows through the row at rest. Leading
+	   sits on the left in LTR and on the right in RTL. */
 	.swipe-actions[data-swipe-edge='leading'] {
-		left: 0;
-		clip-path: inset(0 calc(100% - var(--swipe-reveal, 0px)) 0 0);
+		inset-inline-start: 0;
+		min-width: var(--swipe-reveal-leading, 0px);
+		clip-path: inset(0 calc(100% - var(--swipe-reveal-leading, 0px)) 0 0);
 	}
 
-	/* The edge-most action absorbs the extra width and keeps its label centred.
-	   :where() has zero specificity, so a caller's own rules still win. */
+	.swipe-actions[data-swipe-edge='trailing'] {
+		inset-inline-end: 0;
+		min-width: var(--swipe-reveal-trailing, 0px);
+		clip-path: inset(0 0 0 calc(100% - var(--swipe-reveal-trailing, 0px)));
+	}
+
+	:global(:where([dir='rtl'])) .swipe-actions[data-swipe-edge='leading'] {
+		clip-path: inset(0 0 0 calc(100% - var(--swipe-reveal-leading, 0px)));
+	}
+
+	:global(:where([dir='rtl'])) .swipe-actions[data-swipe-edge='trailing'] {
+		clip-path: inset(0 calc(100% - var(--swipe-reveal-trailing, 0px)) 0 0);
+	}
+
+	/* Every action is a capsule. :where() has zero specificity, so a caller's
+	   own colours and shapes still win. */
+	:where(.swipe-actions > :global(*)) {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		gap: 4px;
+		min-width: 52px;
+		padding: 0 16px;
+		box-sizing: border-box;
+		border: 0;
+		border-radius: var(--glass-radius-full);
+		/* systemGray, deep enough for a white label at 4.5:1. */
+		background: #636366;
+		color: #ffffff;
+		font: 600 15px/20px var(--font-system, system-ui);
+		cursor: pointer;
+	}
+
+	/* The edge-most action absorbs the extra width and keeps its label centred,
+	   so on a full swipe its capsule stretches across the row. */
 	:where(.swipe-actions[data-swipe-edge='trailing'] > :global(:last-child)),
 	:where(.swipe-actions[data-swipe-edge='leading'] > :global(:first-child)) {
 		flex: 1 0 auto;
@@ -310,6 +395,9 @@
 		background: var(--color-bg, transparent);
 		transform: translateX(var(--swipe-x, 0));
 		touch-action: pan-y;
+		/* A mouse drag slides the row, so it must not select the row's text. */
+		-webkit-user-select: none;
+		user-select: none;
 	}
 
 	/* Settled positions animate in step: the content slides and the strip

@@ -116,6 +116,8 @@ describe('ListRow metrics', () => {
 		const content = at(row, '.list-row .row-content');
 		expect(content['min-height']).toBe('44px');
 		expect(content.padding).toBe('6px 16px');
+		// REGRESSION: content-box added the padding on top, for 56px rows.
+		expect(content['box-sizing']).toBe('border-box');
 	});
 
 	it('sets the title in the 17pt body size', () => {
@@ -227,21 +229,74 @@ describe('ListRow text contrast (4.5:1)', () => {
 });
 
 describe('ListRow swipe strip at rest', () => {
+	const RTL = ":where([dir='rtl'])";
 	// REGRESSION: the strip sat behind a see-through row and showed at rest.
-	it('clips a trailing strip to the distance revealed', () => {
+	it('clips a trailing strip to the distance revealed on its own edge', () => {
 		expect(at(row, ".swipe-actions[data-swipe-edge='trailing']")['clip-path']).toBe(
-			'inset(0 0 0 calc(100% - var(--swipe-reveal, 0px)))'
+			'inset(0 0 0 calc(100% - var(--swipe-reveal-trailing, 0px)))'
 		);
 	});
 
-	it('clips a leading strip to the distance revealed', () => {
+	it('clips a leading strip to the distance revealed on its own edge', () => {
 		expect(at(row, ".swipe-actions[data-swipe-edge='leading']")['clip-path']).toBe(
-			'inset(0 calc(100% - var(--swipe-reveal, 0px)) 0 0)'
+			'inset(0 calc(100% - var(--swipe-reveal-leading, 0px)) 0 0)'
 		);
+	});
+
+	it('mirrors both clips under dir="rtl"', () => {
+		expect(at(row, `${RTL} .swipe-actions[data-swipe-edge='leading']`)['clip-path']).toBe(
+			'inset(0 0 0 calc(100% - var(--swipe-reveal-leading, 0px)))'
+		);
+		expect(at(row, `${RTL} .swipe-actions[data-swipe-edge='trailing']`)['clip-path']).toBe(
+			'inset(0 calc(100% - var(--swipe-reveal-trailing, 0px)) 0 0)'
+		);
+	});
+
+	it('pins each strip to its edge in reading order, so RTL swaps them', () => {
+		expect(at(row, ".swipe-actions[data-swipe-edge='leading']")['inset-inline-start']).toBe('0');
+		expect(at(row, ".swipe-actions[data-swipe-edge='trailing']")['inset-inline-end']).toBe('0');
 	});
 
 	it('animates the clip with the slide', () => {
 		const settled = row.find((r) => r.declarations.transition?.includes('min-width'));
 		expect(settled!.declarations.transition).toContain('clip-path var(--transition-fast)');
+	});
+});
+
+describe('ListRow swipe action capsules (iOS 26)', () => {
+	const capsule = () => at(row, ':where(.swipe-actions > *)');
+
+	it('insets the actions from the row with a gap between them', () => {
+		const strip = at(row, '.swipe-actions');
+		expect(strip.gap).toBe('8px');
+		expect(strip.padding).toBe('6px 8px');
+		// The padding is inside the measured width, so the row opens just far enough.
+		expect(strip['box-sizing']).toBe('border-box');
+	});
+
+	it('draws each action as a capsule', () => {
+		expect(capsule()['border-radius']).toBe('var(--glass-radius-full)');
+		expect(capsule().border).toBe('0');
+		expect(capsule()['min-width']).toBe('52px');
+	});
+
+	it('keeps the capsule rule at zero specificity, so caller styles win', () => {
+		const parts = row.map((r) => r.selector).filter((x) => /swipe-actions[^,]*> \*/.test(x));
+		expect(parts.length).toBeGreaterThan(0);
+		for (const p of parts) expect(p.startsWith(':where(')).toBe(true);
+	});
+
+	it('gives the default capsule a label that holds 4.5:1', () => {
+		const fill = colour(capsule().background!);
+		const ink = colour(capsule().color!);
+		expect(worstContrast(ink, fill, BACKDROPS)).toBeGreaterThanOrEqual(4.5);
+	});
+});
+
+describe('ListRow swipe drag', () => {
+	it('does not select the row text while a mouse drags it', () => {
+		const content = at(row, '.swipe-content');
+		expect(content['user-select']).toBe('none');
+		expect(content['-webkit-user-select']).toBe('none');
 	});
 });
