@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
-	import { onMount } from 'svelte';
+	import { flushSync, onMount } from 'svelte';
 	import { Glass } from '../glass';
 	import { HStack } from '../layout';
 	import { fitFocusRing } from '../../actions/focusRingFit';
@@ -74,6 +74,7 @@
 	const uid = $props.id();
 	const panelId = `${uid}-panel`;
 	const tabId = (id: string) => `${uid}-tab-${id}`;
+	const tabLabelId = (id: string) => `${uid}-tab-${id}-label`;
 
 	const groups = $derived(tabGroups(tabs));
 	// Search tabs come last in the keyboard order, as they sit last on screen.
@@ -109,13 +110,29 @@
 		event.preventDefault();
 		const tab = ordered[next];
 		if (!tab) return;
+		// A minimised bar hides the other tabs. Expand it first and apply the
+		// change now, so the tab is shown before it takes focus.
+		if (minimized) {
+			expand();
+			flushSync();
+		}
 		buttonEls[tab.id]?.focus();
 		if (tab.id !== activeTab) selectTab(tab.id);
 	}
 
-	// Scroll runs per source (the window and the tab content), so one source's
-	// position is never measured against the other's.
+	// Scroll runs per source (the page, the tab content or any other scroll
+	// container), so one source's position is never measured against another's.
 	const runs = new Map<EventTarget, ScrollRun>();
+
+	/**
+	 * The scroll position of a scroll event's target. An element reports its
+	 * own. Anything else is the page (the window or the document), which is
+	 * tracked as the window.
+	 */
+	function scrollTopOf(target: EventTarget | null): { source: EventTarget; y: number } {
+		if (target instanceof Element) return { source: target, y: target.scrollTop };
+		return { source: window, y: window.scrollY };
+	}
 
 	function trackScroll(source: EventTarget, y: number) {
 		const run = runs.get(source) ?? scrollRunAt(y);
@@ -142,17 +159,17 @@
 		const content = contentEl;
 		runs.clear();
 		runs.set(window, scrollRunAt(window.scrollY));
-		const onWindow = () => trackScroll(window, window.scrollY);
-		window.addEventListener('scroll', onWindow, { passive: true });
-		const onContent = () => content && trackScroll(content, content.scrollTop);
-		if (content) {
-			runs.set(content, scrollRunAt(content.scrollTop));
-			content.addEventListener('scroll', onContent, { passive: true });
-		}
-		return () => {
-			window.removeEventListener('scroll', onWindow);
-			content?.removeEventListener('scroll', onContent);
+		if (content) runs.set(content, scrollRunAt(content.scrollTop));
+		// Scroll events do not bubble, but they do pass the window in the capture
+		// phase, so one listener hears the page, the tab content and any scroll
+		// container the app uses. A container first seen mid scroll starts its
+		// run where that event finds it.
+		const onScroll = (event: Event) => {
+			const at = scrollTopOf(event.target);
+			trackScroll(at.source, at.y);
 		};
+		window.addEventListener('scroll', onScroll, { capture: true, passive: true });
+		return () => window.removeEventListener('scroll', onScroll, { capture: true });
 	});
 
 	let wrapperEl = $state<HTMLDivElement | undefined>();
@@ -242,7 +259,7 @@
 				</svg>
 			</span>
 		{/if}
-		<span class="tab-label">{tab.label}</span>
+		<span class="tab-label" id={tabLabelId(tab.id)}>{tab.label}</span>
 		{#if badge.kind !== 'hidden'}
 			<span
 				class="tab-badge"
@@ -293,7 +310,7 @@
 			class="tab-content"
 			id={panelId}
 			role="tabpanel"
-			aria-labelledby={tabs.some((t) => t.id === activeTab) ? tabId(activeTab) : undefined}
+			aria-labelledby={tabs.some((t) => t.id === activeTab) ? tabLabelId(activeTab) : undefined}
 			tabindex="0"
 			bind:this={contentEl}
 		>
@@ -610,8 +627,19 @@
 		margin-inline-end: calc(var(--tab-dock-trail) + var(--spacing-xs, 8px));
 	}
 
+	/* Hidden from sight only, not with display: none, so the arrow keys can
+	   still focus it (which expands the bar) and its name stays in the
+	   accessibility tree. */
 	.tab-item.collapsed-away {
-		display: none;
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		margin: -1px;
+		padding: 0;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
+		opacity: 0;
 	}
 
 	/* A minimised bar and a search tab show the icon alone. The label keeps its
