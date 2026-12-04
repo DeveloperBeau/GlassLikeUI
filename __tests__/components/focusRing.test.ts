@@ -30,6 +30,8 @@ const PARTS: [string, string, string, string | undefined][] = [
 	['Button', buttonSource, ':where(.button:focus-visible)', OUTSET],
 	['IconButton', iconButtonSource, ':where(.icon-button:focus-visible)', OUTSET],
 	['TabView item', tabViewSource, ':where(.tab-item:focus-visible)', OUTSET],
+	// The panel scrolls, so its ring is drawn inside it, like a row's.
+	['TabView panel', tabViewSource, ':where(.tab-content:focus-visible)', INSET],
 	['Toggle', toggleSource, ':where(.toggle-input:focus-visible ~ .toggle-track)', OUTSET],
 	['ListRow', listRowSource, ':where(.list-row:focus-visible)', undefined],
 	['Menu trigger', menuSource, ':where(.glass-menu-trigger:focus-visible)', OUTSET],
