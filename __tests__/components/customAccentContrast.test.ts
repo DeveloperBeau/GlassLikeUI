@@ -82,7 +82,7 @@ interface Case {
 	glassLayer?: boolean;
 	backdrops: (theme: Theme) => Rgb[];
 	/** A buttonRole whose rule layers over the variant, such as destructive. */
-	role?: string;
+	buttonRole?: string;
 }
 
 const solid = (variant: string): Case => ({
@@ -110,7 +110,7 @@ const CASES: Case[] = [
 function elementDecls(c: Case, pseudo: string, theme: Theme) {
 	const base = {
 		...cascade(() => '.button', '', theme),
-		...(c.role ? (declarationsOf(rules, `.button.role-${c.role}`) ?? {}) : {})
+		...(c.buttonRole ? (declarationsOf(rules, `.button.role-${c.buttonRole}`) ?? {}) : {})
 	};
 	if (c.name.startsWith('glassProminent')) {
 		return { ...base, ...cascade((p) => `.button.is-glass${p}`, pseudo, theme), ...cascade(c.element, pseudo, theme) };
@@ -146,7 +146,7 @@ function labelContrast(c: Case, pseudo: string, theme: Theme, accent: string): n
 const DESTRUCTIVE: Case[] = CASES.filter((c) => c.name !== 'destructive').map((c) => ({
 	...c,
 	name: `${c.name} buttonRole=destructive`,
-	role: 'destructive'
+	buttonRole: 'destructive'
 }));
 
 describe.each(ACCENTS)('with the %s accent', (accent) => {

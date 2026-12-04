@@ -187,17 +187,20 @@ describe('Button loading', () => {
 	});
 
 	it('keeps a focused link focusable, and focused, when it starts loading', async () => {
-		const { rerender } = render(ButtonWrapper, { props: { text: 'Open', href: '/x' } });
+		const onclick = vi.fn();
+		const { rerender } = render(ButtonWrapper, { props: { text: 'Open', href: '/x', onclick } });
 		const link = screen.getByRole('link', { name: 'Open' });
 		link.focus();
 		expect(link).toHaveFocus();
-		await rerender({ text: 'Open', href: '/x', loading: true });
+		await rerender({ text: 'Open', href: '/x', onclick, loading: true });
 		expect(link).not.toHaveAttribute('href');
 		expect(link).toHaveAttribute('tabindex', '0');
 		expect(link).toHaveFocus();
-		// Enter and click alike do nothing while loading.
-		await fireEvent.keyDown(link, { key: 'Enter' });
-		await rerender({ text: 'Open', href: '/x', loading: false });
+		// Activation (Enter on a link fires click) does nothing while loading.
+		await fireEvent.click(link);
+		expect(onclick).not.toHaveBeenCalled();
+		expect(link).toHaveFocus();
+		await rerender({ text: 'Open', href: '/x', onclick, loading: false });
 		expect(link).toHaveAttribute('href', '/x');
 		expect(link).not.toHaveAttribute('tabindex');
 		expect(link).toHaveFocus();
