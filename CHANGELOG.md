@@ -179,10 +179,16 @@
   27px circle) that slides with `--transition-spring`, an off track in the
   iOS tertiary label grey of each theme, and the glass knob (`knob` now
   defaults to `'glass'`), which widens into a clear lens when pressed and can
-  be dragged. The switch takes 12px more width and 3px less height. The props
-  and their types are unchanged apart from the new `appearance`. To keep the
-  old look, pass `appearance="classic"`. Screenshot tests of a `Toggle` need
-  updating.
+  be dragged. The pressed lens is 58 by 38, as UIKit draws it. The switch
+  takes 12px more width and 3px less height. The props and their types are
+  unchanged apart from the new `appearance`. For the old size, colours, shape,
+  shadow and slide, pass `appearance="classic"`. It is close to the old
+  switch, not pixel for pixel: Firefox can round the knob place a subpixel
+  differently, and it mirrors under right to left. Screenshot tests of a
+  `Toggle` need updating.
+- **Visible change under more contrast:** with `prefers-contrast: more` or
+  `data-contrast="more"`, the off track of both appearances, classic included,
+  darkens to hold 3:1 against the page and the knob.
 - **Keyboard change:** a `Sheet` with more than one detent and dragging on has
   a new first Tab stop, the grabber, ahead of the close button. A sheet with
   one detent, `draggable={false}` or `showHandle={false}` is unchanged.
@@ -192,6 +198,10 @@
 - `Toggle` mirrors under `dir="rtl"`: the knob starts at the right and turns
   the switch on when it slides, or is dragged, to the left. It used to stay
   left to right.
+- A pressed `Toggle` glass knob stays centred on the knob. Before, the lens
+  scale also stretched the knob's offset, so on a switch that was on the lens
+  sat 8px past the knob, beyond the end of the track, and a dragged lens drifted
+  ahead of the pointer.
 - A `glass` `Button` on a page that sets no `--color-text` now labels itself
   with `--glass-text-color-default` (`#f5f5f7` dark, `#1d1d1f` light) instead
   of the inherited page colour, which could be black on the dark glass. Pages

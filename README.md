@@ -500,11 +500,18 @@ accent fill when on, and a knob that slides across with the spring
 
 - `appearance` picks the switch. `'glass'` (the default) is the iOS 26 switch
   above. `'classic'` is the switch from before iOS 26: a 51 by 31 track with a
-  round 27px knob and a solid knob. The label carries
-  `data-appearance="glass"` or `"classic"`.
+  round 27px knob and a solid knob. It keeps the old size, colours, shape,
+  shadow and quick slide (`--transition-fast`), but it is not pixel for pixel
+  the old switch. The knob is placed with `inset-inline-start`, so Firefox can
+  round it a subpixel differently. It also mirrors under `dir="rtl"` and takes
+  the more contrast track. The label carries `data-appearance="glass"` or
+  `"classic"`.
 - `knob` picks what the knob does when pressed. `'glass'` (the default, and
   `'solid'` with `appearance="classic"`) mirrors iOS 26. While pressed, the
-  knob widens into a clear glass lens, taller than the track. It can be
+  knob widens into a clear glass lens, centred on the knob. On the glass
+  switch the lens is 58 by 38, the size UIKit draws, so it spills about 5px
+  past each edge of the track. On the classic switch it is 1.4 by 1.2 times
+  the knob. It can be
   dragged along the track and is let go on the side it was dragged to: past
   the middle turns the switch over, short of it leaves it as it was. A drag
   fires `onchange` once, and only when the value changed. A move of 4px or
@@ -521,8 +528,14 @@ accent fill when on, and a knob that slides across with the spring
   `--glass-track` and `--glass-track-checked` to change the off and on fills.
   The on fill is the accent, which keeps the white knob at 3:1 or more. The
   iOS system green (`#34c759`) holds only about 2.2:1 against it.
+- The light off track copies iOS. It is about 1.7:1 against a white page, under
+  the 3:1 for a control's parts, so the state is carried by where the knob
+  sits rather than by the track. Ask for more contrast to get a track that
+  holds 3:1.
 - Under more contrast (`prefers-contrast: more` or `data-contrast="more"`) the
   off track darkens to hold 3:1 against the page and the knob in both themes.
+  A `--glass-track` set by the page replaces that darker track too, so the
+  page then owns the 3:1.
   Under reduced motion the knob moves and changes shape without animating.
   Under reduced transparency the pressed knob widens but stays solid white.
   Under forced colours the track, knob and focus ring use system colours.
