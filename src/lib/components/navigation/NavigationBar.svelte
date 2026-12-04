@@ -1,13 +1,20 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import { HStack } from '../layout';
+	import { watchScrollUnder } from '../../actions/scrollUnder';
 
 	interface Props {
 		title?: string;
 		leading?: Snippet;
 		trailing?: Snippet;
 		largeTitle?: boolean;
+		/**
+		 * Kept for compatibility. The bar is now transparent at rest by default
+		 * and shows the scroll edge effect once content scrolls under it, so
+		 * this changes nothing but the `transparent` class.
+		 */
 		transparent?: boolean;
+		/** Shows the scroll edge effect even at the top, for content that scrolls in its own container. */
 		scrolled?: boolean;
 		class?: string;
 	}
@@ -24,6 +31,18 @@
 
 	let sentinelEl = $state<HTMLElement | undefined>();
 	let collapsed = $state(false);
+	let scrolledUnder = $state(false);
+	const showsEdge = $derived(scrolled || scrolledUnder || collapsed);
+
+	// The bar is fixed to the viewport, so content is under it whenever the
+	// window has scrolled. A page that scrolls an inner container passes
+	// `scrolled` instead.
+	$effect(() => {
+		if (typeof window === 'undefined') return;
+		return watchScrollUnder(window, (under) => {
+			scrolledUnder = under;
+		});
+	});
 
 	$effect(() => {
 		if (!largeTitle || !sentinelEl || typeof IntersectionObserver === 'undefined') return;
@@ -43,7 +62,7 @@
 
 {#if largeTitle}
 	<div class="nav-large {className}" class:is-collapsed={collapsed}>
-		<header class="navigation-bar large" class:transparent class:scrolled={collapsed || scrolled}>
+		<header class="navigation-bar large" class:transparent class:scrolled={showsEdge}>
 			<nav class="nav-content">
 				<HStack spacing="sm" alignment="center" justify="between">
 					<div class="nav-leading">
@@ -71,7 +90,7 @@
 		</div>
 	</div>
 {:else}
-	<header class="navigation-bar {className}" class:transparent class:scrolled>
+	<header class="navigation-bar {className}" class:transparent class:scrolled={showsEdge}>
 		<nav class="nav-content">
 			<HStack spacing="sm" alignment="center" justify="between">
 				<div class="nav-leading">
@@ -95,6 +114,8 @@
 {/if}
 
 <style>
+	/* iOS 26 draws no bar background and no divider. The bar floats over the
+	   content, and only the glass buttons in it have a surface. */
 	.navigation-bar {
 		position: fixed;
 		top: 0;
@@ -104,26 +125,74 @@
 		height: 56px;
 		display: flex;
 		align-items: center;
-		background: var(--glass-nav-bg);
-		backdrop-filter: blur(var(--glass-blur-nav)) saturate(var(--glass-saturation));
-		-webkit-backdrop-filter: blur(var(--glass-blur-nav)) saturate(var(--glass-saturation));
-		border-bottom: 1px solid var(--glass-border);
-		transition: all var(--transition);
 		font-family: var(--font-system);
 	}
 
-	.navigation-bar.transparent {
-		background: transparent;
-		backdrop-filter: none;
-		-webkit-backdrop-filter: none;
-		border-bottom-color: transparent;
-	}
-
-	.navigation-bar.transparent.scrolled {
+	/* The scroll edge effect: a blur and a tint behind the bar that fade out
+	   below it, shown only while content scrolls under the bar, so the title
+	   stays readable over busy content without a hard edge. The header is a
+	   stacking context (fixed, with a z-index), so -1 keeps the layer above the
+	   page and below the bar's own content. */
+	.navigation-bar::before {
+		content: '';
+		position: absolute;
+		inset: 0 0 calc(-1 * var(--glass-nav-edge-fade, 24px)) 0;
+		z-index: -1;
+		pointer-events: none;
 		background: var(--glass-nav-bg);
 		backdrop-filter: blur(var(--glass-blur-nav)) saturate(var(--glass-saturation));
 		-webkit-backdrop-filter: blur(var(--glass-blur-nav)) saturate(var(--glass-saturation));
-		border-bottom-color: var(--glass-border);
+		mask-image: linear-gradient(to bottom, #000 calc(100% - var(--glass-nav-edge-fade, 24px)), transparent);
+		-webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - var(--glass-nav-edge-fade, 24px)), transparent);
+		opacity: 0;
+		transition: opacity var(--transition);
+	}
+
+	.navigation-bar.scrolled::before {
+		opacity: 1;
+	}
+
+	/* Reduced transparency: a solid bar, cut off at its edge. --glass-nav-bg is
+	   near opaque then. */
+	@media (prefers-reduced-transparency: reduce) {
+		.navigation-bar::before {
+			inset: 0;
+			mask-image: none;
+			-webkit-mask-image: none;
+		}
+	}
+	:global(:where([data-reduced-transparency='true'])) .navigation-bar::before {
+		inset: 0;
+		mask-image: none;
+		-webkit-mask-image: none;
+	}
+
+	/* More contrast: a solid bar with a divider, so its edge is plain to see. */
+	@media (prefers-contrast: more) {
+		.navigation-bar::before {
+			inset: 0;
+			mask-image: none;
+			-webkit-mask-image: none;
+			border-bottom: 1px solid var(--glass-border);
+		}
+	}
+	:global(:where([data-contrast='more'])) .navigation-bar::before {
+		inset: 0;
+		mask-image: none;
+		-webkit-mask-image: none;
+		border-bottom: 1px solid var(--glass-border);
+	}
+
+	@media (forced-colors: active) {
+		.navigation-bar::before {
+			inset: 0;
+			background: Canvas;
+			backdrop-filter: none;
+			-webkit-backdrop-filter: none;
+			mask-image: none;
+			-webkit-mask-image: none;
+			border-bottom: 1px solid CanvasText;
+		}
 	}
 
 	.nav-content {
@@ -148,7 +217,7 @@
 	.nav-title-compact {
 		font-size: 17px;
 		font-weight: 600;
-		color: var(--color-text);
+		color: var(--glass-fg, var(--color-text, var(--glass-text-color-default)));
 		text-align: center;
 		flex: 1;
 		white-space: nowrap;
@@ -177,7 +246,7 @@
 	.nav-large-title {
 		font-size: clamp(1.75rem, 5vw, 2.25rem);
 		font-weight: 700;
-		color: var(--color-text);
+		color: var(--glass-fg, var(--color-text, var(--glass-text-color-default)));
 		letter-spacing: -0.02em;
 		margin: 0;
 		font-family: var(--font-system);

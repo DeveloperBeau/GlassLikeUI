@@ -132,7 +132,7 @@ describe('ListRow inset', () => {
 	const stackPadding = stackCss.find((r) => /^\.hstack\.svelte-[\w-]+$/.test(r.selector));
 
 	it('declares an inset for the row content', () => {
-		expect(declaration(rowInset!.body, 'padding')).toBe('var(--spacing-sm) var(--spacing-md)');
+		expect(declaration(rowInset!.body, 'padding')).toBe('6px 16px');
 	});
 
 	it('HStack resets its own padding (the rule the inset has to beat)', () => {

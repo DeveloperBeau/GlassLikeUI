@@ -136,6 +136,10 @@
 
 <style>
 	.list-row {
+		/* iOS separator and cell highlight colours. Text on both holds 4.5:1. */
+		--_separator: var(--glass-list-separator, rgba(84, 84, 88, 0.65));
+		--_highlight: var(--glass-list-row-highlight, #3a3a3c);
+		--_secondary: #aeaeb2;
 		display: block;
 		width: 100%;
 		padding: 0;
@@ -143,9 +147,26 @@
 		border: none;
 		text-decoration: none;
 		color: inherit;
-		text-align: left;
+		text-align: start;
 		font-family: inherit;
 		cursor: default;
+		/* Clips the separator, which runs on past the trailing accessory. */
+		overflow: hidden;
+	}
+
+	:global(:where(:root[data-theme='light'])) .list-row {
+		--_separator: var(--glass-list-separator, rgba(60, 60, 67, 0.29));
+		--_highlight: var(--glass-list-row-highlight, #d1d1d6);
+		--_secondary: #545458;
+	}
+
+	@media (prefers-contrast: more) {
+		.list-row {
+			--_separator: var(--glass-list-separator, #8e8e93);
+		}
+	}
+	:global(:where([data-contrast='more'])) .list-row {
+		--_separator: var(--glass-list-separator, #8e8e93);
 	}
 
 	.list-row.interactive {
@@ -169,23 +190,23 @@
 		background: var(--glass-hover-subtle);
 	}
 
+	/* The iOS cell highlight while the row is held. */
 	.list-row.interactive:active {
-		background: var(--glass-active-subtle);
+		background: var(--_highlight);
+	}
+
+	@media (forced-colors: active) {
+		.list-row {
+			--_separator: CanvasText;
+		}
 	}
 
 	/* Scoped under .list-row so it outranks HStack's own padding reset
-	   (.hstack.svelte-x) instead of depending on stylesheet order. */
+	   (.hstack.svelte-x) instead of depending on stylesheet order. 6px above
+	   and below makes a 44pt row of one line and a 52pt row with a subtitle. */
 	.list-row :global(.row-content) {
-		padding: var(--spacing-sm) var(--spacing-md);
+		padding: 6px 16px;
 		min-height: 44px;
-	}
-
-	.list-row.has-divider {
-		border-bottom: 1px solid var(--glass-divider);
-	}
-
-	.list-row:last-child {
-		border-bottom: none;
 	}
 
 	.row-leading {
@@ -199,15 +220,41 @@
 		min-width: 0;
 	}
 
+	/* The text column fills the row's height, so its bottom edge is the row's
+	   (less the padding) and the separator can start where the text starts. */
+	.list-row :global(.row-main) {
+		position: relative;
+		align-self: stretch;
+		justify-content: center;
+	}
+
+	.list-row.has-divider :global(.row-main)::after {
+		content: '';
+		position: absolute;
+		inset-inline-start: 0;
+		inset-inline-end: -100vw;
+		bottom: -6px;
+		border-bottom: 0.5px solid var(--_separator);
+		pointer-events: none;
+	}
+
+	/* The last row of a list has no separator under it. A swipeable row is the
+	   only child of its own wrapper, so its wrapper is the one to ask. */
+	.list-row:last-child:not(.swipe-content > .list-row) :global(.row-main)::after,
+	.swipe-row:last-child .list-row :global(.row-main)::after {
+		content: none;
+	}
+
 	.row-title {
-		font-size: 1rem;
-		color: var(--color-text);
+		font-size: 17px;
+		line-height: 22px;
+		color: var(--color-text, var(--glass-text-color-default));
 	}
 
 	.row-subtitle {
-		font-size: 0.8125rem;
-		color: var(--color-text-secondary);
-		margin-top: 2px;
+		font-size: 13px;
+		line-height: 18px;
+		color: var(--color-text-secondary, var(--_secondary));
 	}
 
 	.row-trailing {
@@ -235,12 +282,16 @@
 		min-width: var(--swipe-reveal, 0px);
 	}
 
+	/* Only the distance the row has uncovered shows, so the strip cannot show
+	   through the row at rest, whatever the row's background. */
 	.swipe-actions[data-swipe-edge='trailing'] {
 		right: 0;
+		clip-path: inset(0 0 0 calc(100% - var(--swipe-reveal, 0px)));
 	}
 
 	.swipe-actions[data-swipe-edge='leading'] {
 		left: 0;
+		clip-path: inset(0 calc(100% - var(--swipe-reveal, 0px)) 0 0);
 	}
 
 	/* The edge-most action absorbs the extra width and keeps its label centred.
@@ -270,6 +321,7 @@
 	.swipe-row:global([data-swipe-state]):not(:global([data-swipe-dragging])) .swipe-actions {
 		transition:
 			transform var(--transition-fast),
-			min-width var(--transition-fast);
+			min-width var(--transition-fast),
+			clip-path var(--transition-fast);
 	}
 </style>
