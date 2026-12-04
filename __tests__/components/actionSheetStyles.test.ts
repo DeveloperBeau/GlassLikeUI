@@ -111,6 +111,10 @@ describe('ActionSheet iOS 26 styles', () => {
 			expect(rules.filter((r) => /-button:(first|last)-child/.test(r.selector))).toEqual([]);
 		});
 
+		it('outlines each capsule in forced colours, where the fill is dropped', () => {
+			expect(decl('.glass-action-sheet-button', '@media (forced-colors: active)').border).toBe('1px solid ButtonText');
+		});
+
 		it('lays the hover over the capsule fill, as Alert does', () => {
 			expect(decl('.glass-action-sheet-button:hover:not(:disabled)')['background-image']).toBe(
 				'linear-gradient(var(--glass-hover-bg), var(--glass-hover-bg))'

@@ -113,8 +113,9 @@ describe('Menu CSS', () => {
 			for (const selector of selectors) {
 				const line = declarationsOf(section, selector);
 				expect(line, selector).toBeDefined();
-				expect(line!.height).toBe('var(--glass-border-width)');
-				expect(line!.background).toBe('var(--glass-divider)');
+				// A border, not a background, so forced colours keep the line.
+				expect(line!['border-top']).toBe('var(--glass-border-width) solid var(--glass-divider)');
+				expect(line!.background).toBeUndefined();
 				expect(line!.margin).toBe('8px 16px');
 				expect(line!.content).toBe("''");
 			}

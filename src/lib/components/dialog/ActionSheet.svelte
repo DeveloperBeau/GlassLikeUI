@@ -414,6 +414,14 @@
 		box-shadow: inset 0 0 0 calc(2 * var(--glass-focus-ring-width, 2px)) var(--glass-focus-ring-halo-color, var(--glass-focus-ring-halo-color-default, #000000));
 	}
 
+	/* Forced colours drop the capsule fill, so a border keeps each action's
+	   edge. */
+	@media (forced-colors: active) {
+		.glass-action-sheet-button {
+			border: 1px solid ButtonText;
+		}
+	}
+
 	@keyframes glass-action-sheet-pop {
 		from {
 			opacity: 0;

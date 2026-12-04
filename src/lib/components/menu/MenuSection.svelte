@@ -47,9 +47,9 @@
 	.menu-section:has(:global(+ .menu-submenu))::after {
 		content: '';
 		display: block;
-		height: var(--glass-border-width);
 		margin: 8px 16px;
-		background: var(--glass-divider);
+		/* A border, not a background, so forced colours keep the line. */
+		border-top: var(--glass-border-width) solid var(--glass-divider);
 	}
 
 	.menu-section-title {
