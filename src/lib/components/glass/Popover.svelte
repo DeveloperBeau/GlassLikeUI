@@ -85,13 +85,22 @@
 	function position() {
 		if (!panelEl || !source || presentation !== 'popover') return;
 		const rtl = getComputedStyle(source).direction === 'rtl';
-		placement = placeAnchored(
+		const next = placeAnchored(
 			source.getBoundingClientRect(),
 			{ width: panelEl.offsetWidth, height: panelEl.offsetHeight },
 			{ width: window.innerWidth, height: window.innerHeight },
 			align,
 			rtl
 		);
+		placement = next;
+		// Written straight onto the layer as well, so a measure taken right after
+		// (the start of the grow) sees the panel where it will be drawn, not where
+		// the last render left it.
+		if (layerEl) {
+			layerEl.style.top = `${next.top}px`;
+			layerEl.style.left = `${next.left}px`;
+			layerEl.style.visibility = '';
+		}
 	}
 
 	/** Puts the layer in the browser's top layer where it can, so no ancestor clips it. */
@@ -101,14 +110,26 @@
 		layer.showPopover();
 	}
 
-	function handleKeydown(e: KeyboardEvent) {
-		const action = popoverKeyAction(e.key, isOpen, presentation);
+	/**
+	 * Handles a key that reached the panel or the source (`focusWithin`), or the
+	 * window. Keys bubble from the innermost element, so a menu or a nested
+	 * popover inside handles Escape first and marks it handled.
+	 */
+	function handleKey(e: KeyboardEvent, focusWithin: boolean) {
+		const action = popoverKeyAction(e.key, isOpen, presentation, e.defaultPrevented, focusWithin);
 		if (action === 'close') {
 			e.preventDefault();
 			close(true);
 		} else if (action === 'trap' && panelEl) {
 			trapTab(e, panelEl);
 		}
+	}
+
+	const handleOwnKeydown = (e: KeyboardEvent) => handleKey(e, true);
+
+	// The modal sheet also hears keys from wherever focus has strayed to.
+	function handleWindowKeydown(e: KeyboardEvent) {
+		if (presentation === 'sheet') handleKey(e, false);
 	}
 
 	function handleDocumentPointerDown(e: PointerEvent) {
@@ -137,6 +158,14 @@
 		});
 	});
 
+	// A source of your own hears Escape too, while the popover is open.
+	$effect(() => {
+		if (!isOpen || !anchor) return;
+		const target = anchor;
+		target.addEventListener('keydown', handleOwnKeydown);
+		return () => target.removeEventListener('keydown', handleOwnKeydown);
+	});
+
 	// The sheet is modal: the page behind it is inert while it shows.
 	$effect(() => {
 		if (!layerEl || presentation !== 'sheet') return;
@@ -161,7 +190,7 @@
 	});
 </script>
 
-<svelte:window bind:innerWidth={viewportWidth} onkeydown={handleKeydown} />
+<svelte:window bind:innerWidth={viewportWidth} onkeydown={handleWindowKeydown} />
 <svelte:document onpointerdown={handleDocumentPointerDown} />
 
 {#snippet body()}
@@ -184,6 +213,7 @@
 		aria-expanded={isOpen}
 		aria-controls={isOpen ? panelId : undefined}
 		onclick={toggle}
+		onkeydown={handleOwnKeydown}
 	>
 		{@render label()}
 	</button>
@@ -207,6 +237,7 @@
 				aria-label={labelledBy ? undefined : 'Popover'}
 				tabindex="-1"
 				data-presentation="sheet"
+				onkeydown={handleOwnKeydown}
 			>
 				{@render body()}
 			</div>
@@ -229,6 +260,7 @@
 				tabindex="-1"
 				data-presentation="popover"
 				data-side={placement?.side}
+				onkeydown={handleOwnKeydown}
 			>
 				{@render body()}
 			</div>

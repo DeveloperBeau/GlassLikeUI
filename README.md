@@ -234,8 +234,11 @@ and pass the element as `anchor`, then open it with `bind:isOpen`.
   viewport. It grows out of the source, as popovers do on iOS 26. It follows
   the source as the page scrolls or resizes.
 - It is a non-modal `dialog` named by `title`, else by the trigger. Focus moves
-  to its first focusable element (or the panel). Escape closes it and returns
-  focus to the source. A press outside closes it.
+  to its first focusable element (or the panel). Escape, with focus in the
+  panel or on the source, closes it and returns focus to the source. Escape
+  elsewhere on the page is left alone, and so is an Escape that something
+  inside handled first, such as a `Menu` or a nested `Popover`. A press outside
+  closes it.
 - Under 600px wide it becomes a modal sheet inset from the screen edges, as on
   iPhone: the page behind is inert, Tab stays inside, and a tap on the dimmed
   backdrop or Escape closes it. Set `compactAdaptation="popover"` to keep the

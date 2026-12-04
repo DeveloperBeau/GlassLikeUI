@@ -31,6 +31,13 @@
   and a click outside cancel.
 - The `AlertAction` type.
 
+### Fixed
+
+- `Sheet` leaves an Escape that something inside it already handled (its
+  `defaultPrevented` is set), such as a menu or a popover closing, and marks
+  the Escape it handles itself. Before, Escape in a menu inside a sheet closed
+  the sheet too.
+
 ## 1.9.1
 
 ### Fixed

@@ -24,16 +24,24 @@ export function popoverPresentation(
 /**
  * What a key press does while the popover is open: Escape closes it, and Tab
  * is kept inside the sheet, which is modal. An anchored popover is not modal,
- * so Tab moves on as usual. A closed popover ignores every key.
+ * so Tab moves on as usual, and Escape closes it only when focus is in the
+ * panel or on its source (`focusWithin`): Escape elsewhere on the page belongs
+ * to whatever has focus there. A closed popover ignores every key, and so
+ * does an open one when something inside it, such as a menu or a nested
+ * popover, has already handled the key (`handled`, the event's
+ * defaultPrevented).
  */
 export function popoverKeyAction(
 	key: string,
 	open: boolean,
-	presentation: PopoverPresentation
+	presentation: PopoverPresentation,
+	handled = false,
+	focusWithin = true
 ): 'close' | 'trap' | null {
-	if (!open) return null;
-	if (key === 'Escape') return 'close';
-	if (key === 'Tab' && presentation === 'sheet') return 'trap';
+	if (!open || handled) return null;
+	const modal = presentation === 'sheet';
+	if (key === 'Escape') return modal || focusWithin ? 'close' : null;
+	if (key === 'Tab' && modal) return 'trap';
 	return null;
 }
 

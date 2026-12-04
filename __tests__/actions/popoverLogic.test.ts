@@ -38,6 +38,22 @@ describe('popoverLogic', () => {
 			expect(popoverKeyAction('Tab', true, 'popover')).toBeNull();
 		});
 
+		it('ignores a key something inside already handled', () => {
+			expect(popoverKeyAction('Escape', true, 'popover', true)).toBeNull();
+			expect(popoverKeyAction('Escape', true, 'sheet', true)).toBeNull();
+			expect(popoverKeyAction('Tab', true, 'sheet', true)).toBeNull();
+		});
+
+		it('closes an anchored popover on Escape only with focus in the panel or on the source', () => {
+			expect(popoverKeyAction('Escape', true, 'popover', false, true)).toBe('close');
+			expect(popoverKeyAction('Escape', true, 'popover', false, false)).toBeNull();
+		});
+
+		it('closes the modal sheet on Escape wherever focus is', () => {
+			expect(popoverKeyAction('Escape', true, 'sheet', false, false)).toBe('close');
+			expect(popoverKeyAction('Tab', true, 'sheet', false, false)).toBe('trap');
+		});
+
 		it('ignores every key while closed and other keys while open', () => {
 			expect(popoverKeyAction('Escape', false, 'popover')).toBeNull();
 			expect(popoverKeyAction('Tab', false, 'sheet')).toBeNull();
