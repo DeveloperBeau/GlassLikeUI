@@ -7,7 +7,7 @@
 		onSheetClose?: () => void;
 	}
 
-	let { mode, onOuterClose, onSheetClose }: Props = $props();
+	let { mode, onOuterClose, onSheetClose = () => {} }: Props = $props();
 	let outer = $state(false);
 	let sheetOpen = $state(true);
 </script>
