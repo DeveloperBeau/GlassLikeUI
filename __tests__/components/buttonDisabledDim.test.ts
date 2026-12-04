@@ -21,17 +21,21 @@ describe('a disabled Button', () => {
 	});
 
 	it.each(['filled', 'outlined', 'plain', 'tinted', 'destructive', 'glass', 'glassProminent'] as const)(
-		'matches the dimming rule as a %s <button>',
+		'puts a disabled %s <button> under the dimming rule',
 		(variant) => {
 			render(ButtonWrapper, { props: { variant, disabled: true } });
 			const button = screen.getByRole('button');
-			expect(button.matches(':disabled')).toBe(true);
-			expect(button).toBeDisabled();
+			// The rule is .button:disabled, so the element needs both the base class and the state.
+			expect(button).toHaveClass('button', `variant-${variant}`);
+			expect(button.matches('.button:disabled')).toBe(true);
+			expect(declarationsOf(rules, '.button:disabled')?.['opacity']).toBe('0.5');
 		}
 	);
 
 	it('leaves an enabled button undimmed', () => {
 		render(ButtonWrapper, { props: {} });
-		expect(screen.getByRole('button').matches(':disabled')).toBe(false);
+		const button = screen.getByRole('button');
+		expect(button.matches('.button:disabled')).toBe(false);
+		expect(button.matches('.button.disabled')).toBe(false);
 	});
 });
