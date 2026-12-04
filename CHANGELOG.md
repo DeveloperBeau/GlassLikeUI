@@ -152,7 +152,10 @@
   `IconButton` labels and the `SegmentedControl` labels. Unset, nothing
   changes. It lets them follow the tone of the backdrop behind the glass, as
   on iOS 26, once that token is set.
-
+- **Behaviour change:** `SegmentedControl` sets `touch-action: pan-y`, so a
+  sideways drag can move its thumb. A horizontal swipe that starts on the
+  control no longer scrolls a carousel or other horizontal scroller around
+  it. Vertical scrolling is unchanged.
 - **Layout change:** with a search tab, a `bottomAccessory` or a
   `minimizeBehavior` other than `'never'`, the `TabView` bar is placed by a new
   `.tab-dock` wrapper. Page CSS that repositions `.tab-bar-container` no longer
@@ -196,9 +199,9 @@
   (WWDC25 356). The text field is a capsule, like the buttons. Button labels
   stay centred.
 - **Visible change:** a pressed `glass` or `glassProminent` `Button` or
-  `IconButton` grows by 4% and bounces back on release, as iOS 26 glass scales
-  and bounces under a touch (WWDC25 323). It used to only darken. Not under
-  reduced motion.
+  `IconButton`, and the `Sheet` close button, grows by 4% and bounces back on
+  release, as iOS 26 glass scales and bounces under a touch (WWDC25 323). It
+  used to only darken. Not under reduced motion.
 - **Keyboard change:** a `Sheet` with more than one detent and dragging on has
   a new first Tab stop, the grabber, ahead of the close button. A sheet with
   one detent, `draggable={false}` or `showHandle={false}` is unchanged.

@@ -9,6 +9,7 @@ import tokensCss from '../../src/lib/styles/glasslikeui.css?raw';
 import { componentRules, declarationsOf, unscoped } from '../helpers/componentCss';
 import { resolveToken } from '../helpers/cssCascade';
 import { colour, worstContrast } from '../helpers/colourMath';
+import { glassButtonVars } from '../../src/lib/constants/variants';
 import type { Rgb } from '../helpers/contrast';
 
 /**
@@ -76,9 +77,10 @@ describe('Sheet close button glass', () => {
 
 	it('sets the glass variant blur, saturation and opacity the IconButton gets inline', () => {
 		const base = declarationsOf(sheetRules, '.sheet-close-btn')!;
-		expect(base['--btn-glass-blur']).toBe('10px');
-		expect(base['--btn-glass-saturation']).toBe('1.4');
-		expect(base['--btn-glass-opacity']).toBe('0.3');
+		const glass = glassButtonVars('glass')!;
+		expect(base['--btn-glass-blur']).toBe(`${glass.blur}px`);
+		expect(base['--btn-glass-saturation']).toBe(String(glass.saturation));
+		expect(base['--btn-glass-opacity']).toBe(String(glass.opacity));
 	});
 
 	it('drops the old flat tint', () => {

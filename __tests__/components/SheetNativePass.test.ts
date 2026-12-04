@@ -475,7 +475,7 @@ describe('Non-modal sheet', () => {
 describe('Inset sheet', () => {
 	const frame = () => document.querySelector<HTMLElement>('.sheet-inset-frame');
 
-	it('is on by default, and inset={false} sits the sheet in the backdrop as before', () => {
+	it('sits the sheet in the backdrop, with no frame, under inset={false}', () => {
 		render(SheetWrapper, { props: { inset: false } });
 		expect(frame()).toBeNull();
 		expect(sheet().parentElement).toHaveClass('sheet-backdrop');
