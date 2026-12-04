@@ -69,6 +69,19 @@ describe.each(SHEETS)('%s glass edge', (_name, rules) => {
 	});
 });
 
+/** The last compound selector, the element a rule styles, read outside any parentheses. */
+function subject(selector: string): string {
+	let depth = 0;
+	let start = 0;
+	for (let i = 0; i < selector.length; i++) {
+		const c = selector[i]!;
+		if (c === '(') depth++;
+		else if (c === ')') depth--;
+		else if (depth === 0 && /[\s>+~]/.test(c)) start = i + 1;
+	}
+	return selector.slice(start);
+}
+
 /** A value that leaves the surface free to share the page's backdrop. */
 const harmless: Record<string, (value: string) => boolean> = {
 	opacity: (value) => Number(value) >= 1,
@@ -108,8 +121,15 @@ describe('the glass surface is never a backdrop root', () => {
 		}
 	});
 
-	it('blends every layer inside the surface normally', () => {
-		const blends = all.filter(({ rule }) => rule.declarations['mix-blend-mode'] !== undefined);
+	it('blends the surface, its layers and .glass-content normally', () => {
+		// The surface's own children and pseudo-elements count: a blend on any of
+		// them makes the surface a backdrop root. A blend further down, inside
+		// .glass-content, is isolated by .glass-content's stacking context
+		// (z-index 2) and is safe, so only the rule's subject is checked.
+		const blends = sheets
+			.flatMap(([name, rules]) => rules.map((rule) => ({ name, rule, selector: unscoped(rule.selector) })))
+			.filter(({ selector }) => /\.glass-(surface|squircle|content)\b/.test(subject(selector)))
+			.filter(({ rule }) => rule.declarations['mix-blend-mode'] !== undefined);
 		expect(blends.length).toBeGreaterThan(0);
 		for (const { name, rule, selector } of blends) {
 			expect(rule.declarations['mix-blend-mode'], `${name} ${selector}`).toBe('normal');

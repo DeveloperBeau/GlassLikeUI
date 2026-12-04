@@ -70,10 +70,11 @@ has a smooth lens rim: a thin specular line and a soft glow inside every
 side. Nothing displaces the surface's shape, so the edge stays crisp and the
 same on all four sides.
 
-Avoid opacity, filter, clip-path or mask on a glass surface: any of them
-stops the blur reaching the page. For the same reason, where `corner-shape`
-is missing (Firefox), a `.glass-squircle` glass surface keeps rounded corners
-instead of being clipped.
+Avoid opacity, filter, clip-path or mask on a glass surface, or a blend mode
+on `.glass-content`: any of them stops the blur reaching the page. For the
+same reason, where `corner-shape` is missing (such as Firefox), a
+`.glass-squircle` glass surface keeps rounded corners instead of being
+clipped.
 
 `Glass` takes two orthogonal props:
 
