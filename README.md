@@ -32,6 +32,10 @@ stylesheets you want:
 <!-- rest of app -->
 ```
 
+`LensFilters` supplies the squircle clip path used by `.glass-squircle`, and
+the `#glass-lens-refract` SVG filter for pages that apply it themselves.
+`Glass` no longer applies that filter.
+
 Optional: wire browser accessibility prefs into the library's fallback
 attributes on non-Safari browsers:
 
@@ -66,7 +70,9 @@ attributes on non-Safari browsers:
 - `variant` -- `regular` (default) or `clear`. Clear requires a
   `<GlassDimLayer />` companion for legibility.
 - `intensity` -- `subtle`, `standard` (default), or `prominent`.
-  Controls blur, edge displacement, and saturation together.
+  Controls blur and saturation together. The edge has a smooth lens rim, a
+  thin specular line and a soft glow inside every side. Nothing displaces
+  the surface's shape, so the edge stays crisp and the same on all four sides.
 
 ## Components
 
@@ -830,7 +836,7 @@ Under reduced transparency (the media query, or
 `data-reduced-transparency="true"` on `:root` or on any element around the
 parts, in both themes):
 
-- `Glass`, and everything built on it, loses its blur, lens filter and blended
+- `Glass`, and everything built on it, loses its blur and blended
   highlight. `--glass-opacity` becomes 1, so the default background is solid
   `--glass-surface-color`, and a `tint` is painted over a solid base of that
   colour. A background of your own that works normally works here too, and so

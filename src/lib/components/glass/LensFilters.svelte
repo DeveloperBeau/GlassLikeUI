@@ -1,6 +1,7 @@
 <!--
-  Mount once at app root. Provides SVG filter defs used by .glass-surface.has-lensing
-  for edge refraction on the frosted backdrop layer.
+  Mount once at app root. Provides the squircle clip path used by .glass-squircle,
+  and the #glass-lens-refract filter for pages that apply it themselves. Glass
+  no longer applies the filter: its noise displacement warped the surface edge.
 -->
 <script lang="ts"></script>
 

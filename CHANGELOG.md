@@ -173,6 +173,18 @@
 
 ### Fixed
 
+- **Visible change:** glass surfaces no longer show a wobbly dark band inside
+  their right and bottom edges. The backdrop layer of `Glass` (and everything
+  built on it: `GlassCard`, `GlassSection`, `TabView`, `Toolbar` and the
+  rest) carried `filter: url(#glass-lens-refract)`, a fractal noise
+  displacement. In Chromium it warped the layer's rounded edge into an uneven
+  band, darkest on the dark theme. Firefox and WebKit drew no displacement.
+  The filter is no longer applied. The rim is now a thin
+  `--glass-highlight` line and a soft white glow inside every edge, the same
+  on all four sides. It replaces the top highlight and bottom inner shadow,
+  so `--glass-shadow-inner` is no longer used by the library. The
+  `#glass-lens-refract` filter and the `has-lensing` class are kept for pages
+  that use them.
 - A `glass` `Button` on a page that sets no `--color-text` now labels itself
   with `--glass-text-color-default` (`#f5f5f7` dark, `#1d1d1f` light) instead
   of the inherited page colour, which could be black on the dark glass. Pages

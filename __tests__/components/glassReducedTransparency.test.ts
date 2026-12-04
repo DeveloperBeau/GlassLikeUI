@@ -58,11 +58,12 @@ const SHEETS: [string, CssRule[]][] = [
 const BACKDROP = ['.glass-surface::before', '.glass-surface.has-lensing::before'];
 
 describe.each(SHEETS)('%s surfaces', (_name, rules) => {
-	it('keeps the blur and the lens when nothing asks otherwise', () => {
+	it('keeps the blur when nothing asks otherwise', () => {
 		expect(winning(rules, BACKDROP, 'backdrop-filter', null)).toBe(
 			'blur(var(--glass-blur)) saturate(var(--glass-saturation))'
 		);
-		expect(winning(rules, BACKDROP, 'filter', null)).toBe('url(#glass-lens-refract)');
+		// No filter on the backdrop layer: see glassLensEdge.test.ts.
+		expect(winning(rules, BACKDROP, 'filter', null)).toBeUndefined();
 		expect(winning(rules, ['.glass-surface'], 'background', null)).toBe('var(--glass-surface-bg)');
 		expect(winning(rules, ['.glass-surface::before'], 'background', null)).toBeUndefined();
 		expect(winning(rules, ['.glass-surface::after'], 'mix-blend-mode', null)).toBe('overlay');
@@ -72,10 +73,6 @@ describe.each(SHEETS)('%s surfaces', (_name, rules) => {
 		it('drops the blur', () => {
 			expect(winning(rules, BACKDROP, 'backdrop-filter', path)).toBe('none');
 			expect(winning(rules, BACKDROP, '-webkit-backdrop-filter', path)).toBe('none');
-		});
-
-		it('drops the lens filter', () => {
-			expect(winning(rules, BACKDROP, 'filter', path)).toBe('none');
 		});
 
 		it('leaves the background to the token, so a background of the page still wins', () => {
