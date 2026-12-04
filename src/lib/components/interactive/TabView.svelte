@@ -500,7 +500,7 @@
 		font-weight: 500;
 		cursor: pointer;
 		transition: color var(--transition-fast);
-		--_accent-text: var(--color-accent-text, color-mix(in srgb, var(--color-accent) var(--glass-tone-accent-strength, var(--glass-accent-text-strength, 33%)), var(--glass-tone-text-toward, var(--glass-text-toward, white))));
+		--_accent-text: var(--color-accent-text, color-mix(in srgb, var(--color-accent) var(--glass-accent-text-strength, 33%), var(--glass-text-toward, white)));
 	}
 
 	/* Shared focus ring. :where keeps it at zero specificity, so a page's own
@@ -538,8 +538,10 @@
 		color: var(--glass-fg, var(--color-text));
 	}
 
+	/* On a toned bar, the accent that still holds 4.5:1 over the backdrop
+	   (see adaptiveTone). */
 	.tab-item.active {
-		color: var(--_accent-text);
+		color: var(--glass-fg-accent, var(--_accent-text));
 	}
 
 	.tab-icon,

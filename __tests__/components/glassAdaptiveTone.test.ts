@@ -10,7 +10,15 @@ import { parseRules, resolveToken, type PageState } from '../helpers/cssCascade'
 import { componentRules, declarationsOf } from '../helpers/componentCss';
 import { colour, over } from '../helpers/colourMath';
 import { contrast, type Rgb } from '../helpers/contrast';
-import { chooseTone, secondaryStep, type BackdropTone } from '../../src/lib/actions/glassToneLogic';
+import {
+	accentMix,
+	accentStep,
+	chooseTone,
+	fillVariants,
+	secondaryStep,
+	type BackdropTone
+} from '../../src/lib/actions/glassToneLogic';
+import ToneIconWrapper from '../wrappers/ToneIconWrapper.svelte';
 
 /**
  * The tone tokens in glasslikeui.css and the components that read them. The
@@ -27,10 +35,11 @@ const at = (selector: string, media: string | null = null) => {
 const order = (selector: string) => rules.findIndex((r) => r.selector === selector);
 
 /** The custom properties a toned surface ends up with, by source order. */
-function toneTokens(tone: BackdropTone, step: string | null): Record<string, string> {
+function toneTokens(tone: BackdropTone, step: string | null, accent: string | null = null): Record<string, string> {
 	const tokens: Record<string, string> = { ...at(`:where([data-glass-tone='${tone}'])`) };
 	if (step) Object.assign(tokens, at(`:where([data-glass-tone='${tone}'][data-glass-tone-secondary='${step}'])`));
 	if (step) Object.assign(tokens, at(`:where([data-glass-tone][data-glass-tone-secondary='${step}'])`));
+	if (accent) Object.assign(tokens, at(`:where([data-glass-tone='${tone}'][data-glass-tone-accent='${accent}'])`));
 	return tokens;
 }
 
@@ -62,16 +71,18 @@ describe('tone tokens in glasslikeui.css', () => {
 		const fill = themeFill(theme);
 		const seen = new Set<BackdropTone>();
 		for (const [, backdrop] of BACKDROPS) {
-			const surface = over(fill, backdrop);
-			const tone = chooseTone([surface], null)!;
+			// The fill as painted once, and twice as Chromium may paint it.
+			const surfaces = fillVariants(fill).map((f) => over({ rgb: [...f.rgb], alpha: f.alpha }, backdrop));
+			const tone = chooseTone(surfaces, null)!;
 			seen.add(tone);
-			const step = secondaryStep(tone, [surface]);
+			const step = secondaryStep(tone, surfaces);
 			const tokens = toneTokens(tone, step === 60 ? null : String(step));
 			const primary = colour('var(--glass-fg)', tokens);
 			const secondary = colour('var(--glass-fg-secondary)', tokens);
-			expect(contrast(over(primary, surface), surface)).toBeGreaterThanOrEqual(4.5);
-			expect(contrast(over(primary, surface), surface)).toBeGreaterThanOrEqual(3);
-			expect(contrast(over(secondary, surface), surface)).toBeGreaterThanOrEqual(4.5);
+			for (const surface of surfaces) {
+				expect(contrast(over(primary, surface), surface)).toBeGreaterThanOrEqual(4.5);
+				expect(contrast(over(secondary, surface), surface)).toBeGreaterThanOrEqual(4.5);
+			}
 		}
 		expect([...seen].sort()).toEqual(['dark', 'light']);
 	});
@@ -101,31 +112,79 @@ describe('tone tokens in glasslikeui.css', () => {
 		}
 	});
 
-	it('mixes accent text toward the tone, as each theme does', () => {
-		expect(toneTokens('light', null)['--glass-tone-text-toward']).toBe('black');
-		expect(toneTokens('dark', null)['--glass-tone-text-toward']).toBe('white');
-		expect(toneTokens('light', null)['--glass-tone-accent-strength']).toBe(
-			resolveToken(tokensCss, '--glass-accent-text-strength', page('light'))
-		);
-		expect(toneTokens('dark', null)['--glass-tone-accent-strength']).toBe(
-			resolveToken(tokensCss, '--glass-accent-text-strength', page('dark'))
-		);
+	it.each(['dark', 'light'] as const)('keeps as much accent as holds 4.5:1 in the %s theme', (theme) => {
+		const fill = themeFill(theme);
+		const accentText = resolveToken(tokensCss, '--color-accent', page(theme))!;
+		const accent = colour(accentText).rgb;
+		for (const [, backdrop] of BACKDROPS) {
+			const surfaces = fillVariants(fill).map((f) => over({ rgb: [...f.rgb], alpha: f.alpha }, backdrop));
+			const tone = chooseTone(surfaces, null)!;
+			const step = accentStep(tone, accent, surfaces);
+			const tokens = { ...toneTokens(tone, null, String(step)), '--color-accent': accentText };
+			const painted = colour('var(--glass-fg-accent)', tokens);
+			expect(painted.rgb.map(Math.round)).toEqual(accentMix(tone, accent, step).map(Math.round));
+			for (const surface of surfaces) expect(contrast(painted.rgb, surface)).toBeGreaterThanOrEqual(4.5);
+		}
 	});
 
-	it('starts untoned glass, menus, popovers and dialogs afresh, before the tone rules', () => {
+	it('maps every accent step, with a default for a tone set by hand', () => {
+		const accent = '#0071e3';
+		for (const tone of ['light', 'dark'] as const) {
+			for (const step of [100, 75, 50, 25, 0]) {
+				const tokens = { ...toneTokens(tone, null, String(step)), '--color-accent': accent };
+				const painted = colour('var(--glass-fg-accent)', tokens).rgb.map(Math.round);
+				expect(painted).toEqual(accentMix(tone, colour(accent).rgb, step).map(Math.round));
+			}
+			const fallback = colour('var(--glass-fg-accent)', { ...toneTokens(tone, null), '--color-accent': accent });
+			expect(fallback.rgb.map(Math.round)).toEqual(accentMix(tone, colour(accent).rgb, tone === 'light' ? 75 : 25).map(Math.round));
+		}
+	});
+
+	const RESET = [
+		'.glass-surface',
+		'.button.is-glass',
+		'.button.variant-filled',
+		'.button.variant-destructive',
+		'.icon-button.is-glass',
+		'.icon-button.variant-filled',
+		'[popover]',
+		"[role='dialog']",
+		"[role='alertdialog']",
+		"[role='menu']",
+		"[role='listbox']",
+		"[role='tooltip']"
+	];
+	const resets = () => rules.filter((r) => r.declarations['--glass-fg'] === 'initial');
+
+	it('starts untoned glass, filled buttons and floating layers afresh, before the tone rules', () => {
 		// parseRules splits a selector list at its commas, so join it back.
-		const resets = rules.filter((r) => r.declarations['--glass-fg'] === 'initial');
-		expect(resets.map((r) => r.selector).join(', ')).toBe(
-			":where(.glass-surface, [popover], [role='dialog'], [role='alertdialog'], [role='menu'])"
-		);
-		for (const reset of resets) {
+		const selector = resets()
+			.map((r) => r.selector)
+			.join(',')
+			.replace(/\s+/g, '');
+		expect(selector).toBe(`:where(${RESET.join(',')})`.replace(/\s+/g, ''));
+		for (const reset of resets()) {
 			expect(reset.at).toBeNull();
 			expect(reset.declarations['--glass-fg-secondary']).toBe('initial');
-			expect(reset.declarations['--glass-tone-text-toward']).toBe('initial');
-			expect(reset.declarations['--glass-tone-accent-strength']).toBe('initial');
+			expect(reset.declarations['--glass-fg-accent']).toBe('initial');
 			expect(rules.indexOf(reset)).toBeLessThan(order(":where([data-glass-tone='light'])"));
 			expect(rules.indexOf(reset)).toBeLessThan(order(":where([data-glass-tone='dark'])"));
 		}
+	});
+
+	it('resets a glass IconButton inside toned glass, so its symbol keeps the theme label', () => {
+		const { container } = render(ToneIconWrapper);
+		const bar = container.querySelector('.glass-surface')!;
+		expect(bar).toHaveAttribute('data-glass-tone', 'light');
+		const selector = `:where(${RESET.join(', ')})`;
+		const glassButton = container.querySelector('.icon-button.is-glass')!;
+		const plainButton = container.querySelector('.icon-button.variant-plain')!;
+		// The glass button starts afresh; the plain one takes the bar's tone.
+		expect(glassButton.matches(selector)).toBe(true);
+		expect(plainButton.matches(selector)).toBe(false);
+		const symbol = glassButton.querySelector('svg')!;
+		expect(symbol.closest(selector)).toBe(glassButton);
+		expect(symbol.getAttribute('stroke') ?? (symbol as SVGElement).style.color).toMatch(/--glass-fg|currentColor/);
 	});
 
 	it('keeps every tone rule at zero specificity, so a page can override it', () => {
@@ -138,6 +197,13 @@ describe('tone tokens in glasslikeui.css', () => {
 		const forced = at(':where([data-glass-tone])', '@media (forced-colors: active)')!;
 		expect(forced['--glass-fg']).toBe('CanvasText');
 		expect(forced['--glass-fg-secondary']).toBe('CanvasText');
+		expect(forced['--glass-fg-accent']).toBe('LinkText');
+	});
+
+	it('holds every transition until the surface is ready, so the first tone does not fade in', () => {
+		const held = rules.filter((r) => r.selector.includes(':not([data-glass-tone-ready])'));
+		expect(held.length).toBeGreaterThanOrEqual(1);
+		for (const rule of held) expect(rule.declarations['transition']).toBe('none !important');
 	});
 });
 
@@ -148,9 +214,13 @@ describe('Glass reads the tone', () => {
 		expect(declarationsOf(glass, '.glass-surface')!['color']).toBe('var(--glass-fg, currentColor)');
 	});
 
-	it('cross-fades the text, at once under reduced motion', () => {
-		expect(declarationsOf(glass, '.glass-surface')!['transition']).toBe('color var(--transition)');
-		expect(declarationsOf(glass, '.glass-surface.is-interactive')!['transition']).toContain('color var(--transition)');
+	it('cross-fades the text once ready, at once under reduced motion', () => {
+		expect(declarationsOf(glass, '.glass-surface')!['transition']).toBeUndefined();
+		expect(declarationsOf(glass, '.glass-surface[data-glass-tone-ready]')!['transition']).toBe('color var(--transition)');
+		expect(declarationsOf(glass, '.glass-surface.is-interactive')!['transition']).not.toContain('color');
+		expect(
+			declarationsOf(glass, '.glass-surface.is-interactive[data-glass-tone-ready]')!['transition']
+		).toContain('color var(--transition)');
 		// --transition is 0s under reduced motion, by media query and by attribute.
 		expect(at(':root', '@media (prefers-reduced-motion: reduce)')!['--transition']).toBe('0s');
 		expect(at(":root[data-reduced-motion='true']")!['--transition']).toBe('0s');
@@ -162,8 +232,7 @@ describe('controls on glass read the tone', () => {
 		const tab = componentRules(tabViewSource);
 		const item = declarationsOf(tab, '.tab-item')!;
 		expect(item['color']).toBe('var(--glass-fg-secondary, var(--color-text-secondary))');
-		expect(item['--_accent-text']).toContain('var(--glass-tone-accent-strength, var(--glass-accent-text-strength, 33%))');
-		expect(item['--_accent-text']).toContain('var(--glass-tone-text-toward, var(--glass-text-toward, white))');
+		expect(declarationsOf(tab, '.tab-item.active')!['color']).toBe('var(--glass-fg-accent, var(--_accent-text))');
 		expect(declarationsOf(tab, '.tab-item:not(.active):hover')!['color']).toBe('var(--glass-fg, var(--color-text))');
 	});
 
@@ -188,6 +257,34 @@ describe('Glass tone prop', () => {
 	it.each(['light', 'dark'] as const)('forces %s', (tone) => {
 		const { container } = render(GlassWrapper, { props: { tone } });
 		expect(container.querySelector('.glass-surface')).toHaveAttribute('data-glass-tone', tone);
+	});
+
+	it.each(['light', 'dark'] as const)('puts a forced %s tone in the markup, so it renders on the server', (tone) => {
+		expect(glassSource.match(/data-glass-tone=\{forcedTone\}/g)).toHaveLength(2);
+		expect(glassSource).toContain("tone === 'light' || tone === 'dark' ? tone : undefined");
+		const { container } = render(GlassWrapper, { props: { tone } });
+		expect(container.querySelector('.glass-surface')).toHaveAttribute('data-glass-tone', tone);
+	});
+
+	it('measures again when a forced tone goes back to auto', async () => {
+		const black = document.createElement('section');
+		document.body.appendChild(black);
+		Object.defineProperty(document, 'elementsFromPoint', {
+			configurable: true,
+			value: () => [document.querySelector('.glass-surface'), black]
+		});
+		const real = window.getComputedStyle.bind(window);
+		vi.stubGlobal('getComputedStyle', (node: Element, pseudo?: string | null) => {
+			if (node === black && !pseudo) return { backgroundColor: 'rgb(0, 0, 0)', backgroundImage: 'none', opacity: '1' };
+			return real(node, pseudo);
+		});
+		const { container, rerender } = render(GlassWrapper, { props: { tone: 'light' } });
+		const surface = container.querySelector('.glass-surface') as HTMLElement;
+		surface.getBoundingClientRect = () => ({ left: 0, top: 0, width: 200, height: 40 }) as DOMRect;
+		await rerender({ tone: 'auto' });
+		await new Promise((resolve) => requestAnimationFrame(resolve));
+		expect(surface).toHaveAttribute('data-glass-tone', 'dark');
+		black.remove();
 	});
 
 	it('writes no tone for theme', () => {

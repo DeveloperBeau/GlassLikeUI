@@ -63,6 +63,8 @@
 	const vcfg = $derived(VARIANT_CONFIG[variant] ?? VARIANT_CONFIG[DEFAULT_VARIANT]);
 	const shapeStyle = $derived(glassShapeStyle(shape, cornerRadius));
 	// Marks a surface that shows the tint, not a background of the page's own.
+	// A forced tone is in the markup, so it is there before any script runs.
+	const forcedTone = $derived(tone === 'light' || tone === 'dark' ? tone : undefined);
 	const hasTint = $derived(
 		!!tint && !/(^|;)\s*background(-color|-image)?\s*:/i.test(customStyle)
 	);
@@ -72,6 +74,7 @@
 	<div
 		class="glass-surface {variant} {className}"
 		data-glass-shape={shape}
+		data-glass-tone={forcedTone}
 		class:has-lensing={cfg.displacementScale > 0}
 		class:has-tint={hasTint}
 		class:has-shadow={shadow}
@@ -98,6 +101,7 @@
 	<div
 		class="glass-surface {variant} {className}"
 		data-glass-shape={shape}
+		data-glass-tone={forcedTone}
 		class:has-lensing={cfg.displacementScale > 0}
 		class:has-tint={hasTint}
 		class:has-shadow={shadow}
@@ -133,8 +137,12 @@
 		   cross-fades as the tone flips, and switches at once under reduced
 		   motion, where --transition is 0s. */
 		color: var(--glass-fg, currentColor);
-		transition: color var(--transition);
 		font-family: var(--font-system);
+	}
+
+	/* Fades only once the first tone is in (see adaptiveTone). */
+	.glass-surface:global([data-glass-tone-ready]) {
+		transition: color var(--transition);
 	}
 
 	.glass-surface::before {
@@ -229,6 +237,9 @@
 
 	.glass-surface.is-interactive {
 		cursor: pointer;
+		transition: transform var(--transition-fast), box-shadow var(--transition-fast);
+	}
+	.glass-surface.is-interactive:global([data-glass-tone-ready]) {
 		transition: transform var(--transition-fast), box-shadow var(--transition-fast), color var(--transition);
 	}
 	.glass-surface.is-interactive:hover {
