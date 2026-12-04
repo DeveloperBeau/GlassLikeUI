@@ -319,6 +319,7 @@ describe('Toggle knob', () => {
 		it('rests the knob as a solid white capsule', () => {
 			const resting = declarationsOf(rules, '.toggle-thumb')!;
 			expect(resting['background']).toBe('#ffffff');
+			expect(resting['border-radius']).toBe('var(--glass-radius-full)');
 			expect(resting['scale']).toBeUndefined();
 		});
 

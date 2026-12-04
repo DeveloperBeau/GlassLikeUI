@@ -180,11 +180,22 @@ describe('Toggle appearance', () => {
 			);
 		});
 
-		it('slides the knob with the reduced motion aware spring', () => {
-			expect(decl('.toggle-thumb')!['transition']).toBe('inset-inline-start var(--transition-spring)');
-			expect(decl('.toggle.is-glass-knob .toggle-thumb')!['transition']).toContain(
-				'inset-inline-start var(--transition-spring)'
-			);
+		it('slides the glass knob with the reduced motion aware spring', () => {
+			expect(decl('.toggle')!['--_slide']).toBe('var(--transition-spring)');
+			expect(decl('.toggle-thumb')!['transition']).toBe('inset-inline-start var(--_slide)');
+			expect(decl('.toggle.is-glass-knob .toggle-thumb')!['transition']).toContain('inset-inline-start var(--_slide)');
+		});
+
+		it('draws the glass knob with a hairline shadow under the soft one', () => {
+			expect(decl('.toggle')!['--_knob-shadow']).toBe('0 3px 8px rgba(0, 0, 0, 0.15), 0 0.5px 1px rgba(0, 0, 0, 0.1)');
+			expect(decl('.toggle-thumb')!['box-shadow']).toBe('var(--_knob-shadow)');
+		});
+
+		it('keeps the classic knob shadow and its quick slide from before iOS 26', () => {
+			// The release before this change: one soft shadow and --transition-fast.
+			const classic = decl(".toggle[data-appearance='classic']")!;
+			expect(classic['--_knob-shadow']).toBe('0 3px 8px rgba(0, 0, 0, 0.15)');
+			expect(classic['--_slide']).toBe('var(--transition-fast)');
 		});
 
 		it('follows the pointer while dragged, above the checked position, with no lag', () => {
@@ -195,12 +206,21 @@ describe('Toggle appearance', () => {
 			);
 		});
 
-		it('widens the pressed knob into a lens taller than the track', () => {
-			expect(decl('.toggle')!['--_lens-scale']).toBe('1.35');
+		it('widens the pressed knob into the UIKit lens, 58 by 38.33 from 37 by 24', () => {
+			expect(decl('.toggle')!['--_lens-scale']).toBe('1.57 1.6');
 			expect(decl(".toggle[data-appearance='classic']")!['--_lens-scale']).toBe('1.4 1.2');
 			expect(decl('.toggle.is-glass-knob.is-pressed .toggle-thumb')!['scale']).toBe('var(--_lens-scale)');
-			// 24px times 1.35 is about 32px, over the 28px track as on iOS 26.
-			expect(24 * 1.35).toBeGreaterThan(28);
+		});
+
+		it('spills the pressed lens about 5px past each edge of the track, as on iOS 26', () => {
+			const [sx, sy] = decl('.toggle')!['--_lens-scale']!.split(' ').map(Number) as [number, number];
+			const base = decl('.toggle')!;
+			const knob = { w: parseFloat(base['--_knob-width']!), h: parseFloat(base['--_knob-height']!) };
+			const trackHeight = parseFloat(base['--_track-height']!);
+			// Hand measured: _knobBoundsPressed: is 58 by 38.33 in UIKit.
+			expect(knob.w * sx).toBeCloseTo(58, 0);
+			expect(knob.h * sy).toBeCloseTo(38.33, 0);
+			expect((knob.h * sy - trackHeight) / 2).toBeCloseTo(5, 0);
 		});
 
 		it('fills the off track with the iOS 26 tertiary label grey in each theme', () => {
@@ -260,10 +280,12 @@ describe('Toggle appearance', () => {
 			).toBe(decl(":where(:root[data-theme='light']) .toggle[data-appearance]", MORE)!['--_track-off']);
 		});
 
-		it('uses the measured iOS 26 greys, checked by hand', () => {
-			// tertiaryLabelColor resolved in the iOS 26.5 simulator.
-			expect(track('rgba(60, 60, 67, 0.3)', WHITE).map(Math.round)).toEqual([197, 197, 199]);
-			expect(contrast(hex('#c5c5c7'), WHITE)).toBeLessThan(3);
+		it('copies the iOS light off track, under 3:1 on white, so the knob place carries the state', () => {
+			// tertiaryLabelColor resolved in the iOS 26.5 simulator, over white: #c5c5c7.
+			const off = track(decl(LIGHT)!['--_track-off']!, PAGE.light);
+			expect(off.map(Math.round)).toEqual([197, 197, 199]);
+			expect(contrast(off, WHITE)).toBeCloseTo(contrast(hex('#c5c5c7'), WHITE), 1);
+			expect(contrast(off, WHITE)).toBeLessThan(3);
 		});
 	});
 
