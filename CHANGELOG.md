@@ -167,6 +167,18 @@
   tree.
 - **Visible change:** disabled `Button`s (without `href`) render at 50%
   opacity (see Fixed).
+- **Visible change:** `Sheet` now defaults to `inset={true}`, as iOS 26 insets
+  sheets below full height on Liquid Glass (WWDC25 323). The sheet floats 8px
+  in from the sides and bottom with rounded lower corners, and meets the edges
+  at a full height detent. Pass `inset={false}` to keep the edge to edge sheet.
+  Screenshot tests and page CSS that positions `.sheet-container` against the
+  backdrop need checking: the sheet now sits in a `.sheet-inset-frame`.
+- **Visible change:** the `Sheet` header has no divider line under it, as on
+  iOS 26.
+- **Visible change:** the `Sheet` close button is a glass button, with the same
+  layers and fills as a `glass` `IconButton`, in place of a flat grey circle.
+  Its glyph uses `--color-text` (or `--glass-text-color-default`) and no longer
+  reads `--color-text-secondary`.
 - **Keyboard change:** a `Sheet` with more than one detent and dragging on has
   a new first Tab stop, the grabber, ahead of the close button. A sheet with
   one detent, `draggable={false}` or `showHandle={false}` is unchanged.

@@ -245,7 +245,10 @@ to mirror all of these onto an ancestor that your strip can read.
 ```
 
 A sheet with a `title` shows a header with the title centred and an icon-only
-close button (`aria-label="Close"`) at the leading side, as on iOS 26 sheets.
+glass close button (`aria-label="Close"`) at the leading side, as on iOS 26
+sheets. The header has no divider under it. The close button has the same
+glass layers and fills as a `glass` `IconButton`, including the
+`--glass-button-fill` tokens and the reduced transparency fill.
 The sheet is a modal `dialog`, labelled by its title (or by an `aria-label`
 when there is none).
 
@@ -256,8 +259,8 @@ when there is none).
   either way. The header carries `data-close-placement` with the value in use.
   Either way the button sits 4px in from the header's padding, so the two
   placements are mirror images.
-- The title and the close button glyph use `--color-text` and
-  `--color-text-secondary` when the page sets them. Unset, they fall back to
+- The title and the close button glyph use `--color-text` when the page sets
+  it. Unset, they fall back to
   `--glass-text-color-default`: `#f5f5f7` in the dark theme and `#1d1d1f` in
   the light one.
 
@@ -300,14 +303,15 @@ when there is none).
   trapped, the page is not made inert or scroll locked, Escape closes it only
   while focus is inside it, and focus returns to the opener on close only if
   it was still in the sheet.
-- `inset` floats the sheet in from the sides and bottom of the screen with
-  rounded lower corners below full height, as on iOS 26. At `large` or taller
-  it meets the edges and turns more opaque. Tune it with `--glass-sheet-inset`
+- `inset` (default `true`) floats the sheet in from the sides and bottom of
+  the screen with rounded lower corners below full height, as on iOS 26. At
+  `large` or taller it meets the edges and turns more opaque. Pass
+  `inset={false}` for an edge to edge sheet, the default before this release. Tune it with `--glass-sheet-inset`
   (8px), `--glass-sheet-inset-radius` (`--glass-radius-xl`) and
   `--glass-sheet-full-height-alpha` (0.94).
 
 ```svelte
-<Sheet bind:isOpen title="Directions" modal={false} inset>
+<Sheet bind:isOpen title="Directions" modal={false}>
   {#snippet children()}...{/snippet}
 </Sheet>
 ```

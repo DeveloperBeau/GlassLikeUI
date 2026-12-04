@@ -57,12 +57,12 @@ describe('Sheet title colour', () => {
 		}
 	);
 
-	it('gives the header the same colour, so the close button glyph, which falls back to currentColor, follows it', () => {
+	it('gives the header and the glass close button glyph the same colour as the title', () => {
 		expect(declarationsOf(rules, '.sheet-header')?.color).toBe(
 			declarationsOf(rules, '.sheet-title')?.color
 		);
 		expect(declarationsOf(rules, '.sheet-close-btn')?.color).toBe(
-			'var(--color-text-secondary, currentColor)'
+			declarationsOf(rules, '.sheet-title')?.color
 		);
 	});
 
