@@ -22,7 +22,8 @@
   (`'expanded'` or `'inline'`).
 - `TabView` accepts `minimizeBehavior` (`'never'`, the default,
   `'onScrollDown'` or `'onScrollUp'`). The bar minimises to the selected tab as
-  the page, the tab content or any other scroll container scrolls, and expands
+  the page, the tab content or any other scroll container scrolls (not text
+  areas or content in a dialog or popover), and expands
   on the way back, on a click on the collapsed tab, on an arrow key, or when
   focus moves into it. The root carries `data-minimized`.
 - `Badge` accepts `count` (with `max`, default 99) and `dot` for the compact

@@ -250,7 +250,11 @@ the single floating glass capsule it has always been.
   tab. It is outside the tab list, so its controls keep their own Tab stops.
 - `minimizeBehavior`: `'never'` (default), `'onScrollDown'` or `'onScrollUp'`.
   The bar follows every scroll on the page: the window, the tab content and
-  any scroll container of your own, each on its own run. A run of 24px one way
+  any scroll container of your own, each on its own run. Text areas and
+  anything inside a dialog or popover over the page (a `Sheet`, `Alert` or
+  `Popover`, or any `dialog`, `role="dialog"`, `role="alertdialog"` or
+  `aria-modal="true"` element) are ignored, as on iOS. A container that leaves
+  the page is forgotten. A run of 24px one way
   changes it, so small jitter does not, and it is always expanded within 8px of
   the top. Minimised, it shows only the selected tab's icon (the first tab's
   when the search tab is selected). Clicking that tab or moving focus into the

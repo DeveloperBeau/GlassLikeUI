@@ -139,4 +139,25 @@ describe('TabView minimise follows any scroll container', () => {
 		await tick();
 		expect(root(container)).not.toHaveAttribute('data-minimized');
 	});
+
+	it.each([
+		['a modal sheet body', '<div aria-modal="true"><div data-test-scroller></div></div>'],
+		['a textarea', '<textarea data-test-scroller></textarea>'],
+		['a popover panel', '<div role="dialog"><div data-test-scroller></div></div>']
+	])('ignores scrolls in %s', async (_name, html) => {
+		const { container } = render(TabViewNativeWrapper, {
+			props: { tabs: THREE, minimizeBehavior: 'onScrollDown' }
+		});
+		const host = document.createElement('div');
+		host.setAttribute('data-test-scroller', '');
+		host.innerHTML = html;
+		document.body.append(host);
+		const el = host.querySelector('[data-test-scroller]') as HTMLElement;
+		el.scrollTop = 0;
+		el.dispatchEvent(new Event('scroll'));
+		el.scrollTop = 300;
+		el.dispatchEvent(new Event('scroll'));
+		await tick();
+		expect(root(container)).toHaveAttribute('data-minimized', 'false');
+	});
 });

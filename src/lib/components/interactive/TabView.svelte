@@ -11,12 +11,8 @@
 		tabGroups,
 		tabKeyTarget
 	} from '../../actions/tabViewLogic';
-	import {
-		minimizeStep,
-		scrollRunAt,
-		type ScrollRun,
-		type TabBarMinimizeBehavior
-	} from '../../actions/tabBarMinimize';
+	import { type TabBarMinimizeBehavior } from '../../actions/tabBarMinimize';
+	import { ScrollRunTracker, isIgnoredScrollSource } from '../../actions/scrollRunTracker';
 	import { badgeDisplay, badgeSpokenText, type BadgeValue } from '../../constants/badge';
 	import { getIconPath } from '../../icons';
 
@@ -122,30 +118,29 @@
 
 	// Scroll runs per source (the page, the tab content or any other scroll
 	// container), so one source's position is never measured against another's.
-	const runs = new Map<EventTarget, ScrollRun>();
+	const runs = new ScrollRunTracker();
 
 	/**
 	 * The scroll position of a scroll event's target. An element reports its
 	 * own. Anything else is the page (the window or the document), which is
 	 * tracked as the window.
 	 */
-	function scrollTopOf(target: EventTarget | null): { source: EventTarget; y: number } {
-		if (target instanceof Element) return { source: target, y: target.scrollTop };
+	function scrollTopOf(target: EventTarget | null): { source: EventTarget; y: number } | null {
+		if (target instanceof Element) {
+			return isIgnoredScrollSource(target) ? null : { source: target, y: target.scrollTop };
+		}
 		return { source: window, y: window.scrollY };
 	}
 
 	function trackScroll(source: EventTarget, y: number) {
-		const run = runs.get(source) ?? scrollRunAt(y);
-		const step = minimizeStep(minimizeBehavior, minimized, run, y);
-		runs.set(source, step.run);
-		minimized = step.minimized;
+		minimized = runs.step(minimizeBehavior, minimized, source, y);
 	}
 
 	/** Expands a minimised bar; the next scroll has to run the whole threshold again to minimise it. */
 	function expand() {
 		if (!minimized) return;
 		minimized = false;
-		for (const [source, run] of runs) runs.set(source, scrollRunAt(run.last));
+		runs.restart();
 	}
 
 	let contentEl = $state<HTMLDivElement | undefined>();
@@ -158,15 +153,16 @@
 		if (typeof window === 'undefined') return;
 		const content = contentEl;
 		runs.clear();
-		runs.set(window, scrollRunAt(window.scrollY));
-		if (content) runs.set(content, scrollRunAt(content.scrollTop));
+		runs.start(window, window.scrollY);
+		if (content) runs.start(content, content.scrollTop);
 		// Scroll events do not bubble, but they do pass the window in the capture
 		// phase, so one listener hears the page, the tab content and any scroll
 		// container the app uses. A container first seen mid scroll starts its
-		// run where that event finds it.
+		// run where that event finds it. Text areas and anything in a dialog or
+		// popover over the page are ignored (see isIgnoredScrollSource).
 		const onScroll = (event: Event) => {
 			const at = scrollTopOf(event.target);
-			trackScroll(at.source, at.y);
+			if (at) trackScroll(at.source, at.y);
 		};
 		window.addEventListener('scroll', onScroll, { capture: true, passive: true });
 		return () => window.removeEventListener('scroll', onScroll, { capture: true });
