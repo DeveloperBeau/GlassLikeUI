@@ -106,6 +106,20 @@
   `--glass-radius-xl`), as iOS 26 shows sheets. At a full height detent
   (`large` or taller) it grows to the edges and its background turns more
   opaque (alpha at least `--glass-sheet-full-height-alpha`, default 0.94).
+- `Popover`, a glass panel anchored to its source that grows out of it. It is a
+  non-modal `dialog` that moves focus inside, closes on Escape (returning
+  focus to the source) or a press outside, and follows its source on scroll
+  and resize. Under 600px wide it becomes a modal sheet inset from the screen
+  edges, unless `compactAdaptation="popover"`. It uses the top layer where the
+  browser supports the `popover` attribute.
+- `MenuSection`, a titled group of menu items set off by a wider band, with
+  `size` `'small' | 'medium' | 'large'` mirroring UIMenu's element sizes.
+- `MenuSubmenu`, a menu item that opens a nested menu in place, with
+  ArrowRight to open and ArrowLeft or Escape to close only the submenu.
+- `MenuItem` accepts `checked` (a `menuitemcheckbox` with a checkmark) and
+  `disabled` (dimmed, focusable, does nothing).
+- `Menu` accepts `morph`, which grows the panel out of the trigger instead of
+  the scale and fade. It only fades under reduced motion.
 
 ### Changed
 
@@ -148,6 +162,10 @@
 - A disabled `Button` rendered as a `<button>` is now dimmed to 50% opacity
   and ignores the pointer, as a disabled `Button` link and a disabled
   `IconButton` already were. It used to look exactly like an enabled one.
+- `Sheet` leaves an Escape that something inside it already handled (its
+  `defaultPrevented` is set), such as a menu or a popover closing, and marks
+  the Escape it handles itself. Before, Escape in a menu inside a sheet closed
+  the sheet too.
 
 ## 1.9.1
 

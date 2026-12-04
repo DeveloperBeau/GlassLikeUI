@@ -10,6 +10,8 @@ import menuSource from '../../src/lib/components/menu/Menu.svelte?raw';
 import menuItemSource from '../../src/lib/components/menu/MenuItem.svelte?raw';
 import navLinkSource from '../../src/lib/components/navigation/NavigationLink.svelte?raw';
 import sheetSource from '../../src/lib/components/glass/Sheet.svelte?raw';
+import popoverSource from '../../src/lib/components/glass/Popover.svelte?raw';
+import menuSubmenuSource from '../../src/lib/components/menu/MenuSubmenu.svelte?raw';
 import { resolveToken } from '../helpers/cssCascade';
 import { componentRules, specificity, unscoped } from '../helpers/componentCss';
 import { contrast, hex, type Rgb } from '../helpers/contrast';
@@ -36,6 +38,8 @@ const PARTS: [string, string, string, string | undefined][] = [
 	['ListRow', listRowSource, ':where(.list-row:focus-visible)', undefined],
 	['Menu trigger', menuSource, ':where(.glass-menu-trigger:focus-visible)', OUTSET],
 	['MenuItem', menuItemSource, ':where(.menu-item:focus-visible)', undefined],
+	['MenuSubmenu trigger', menuSubmenuSource, ':where(.menu-submenu-trigger:focus-visible)', undefined],
+	['Popover trigger', popoverSource, ':where(.glass-popover-trigger:focus-visible)', OUTSET],
 	['NavigationLink', navLinkSource, ':where(.navigation-link:focus-visible)', OUTSET],
 	// The Sheet grabber: the ring goes on the pill, the row it sits in is clipped.
 	['Sheet grabber', sheetSource, ':where(.sheet-handle-container:focus-visible .sheet-handle)', OUTSET]

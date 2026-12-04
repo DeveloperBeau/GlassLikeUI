@@ -8,6 +8,14 @@
 		href?: string;
 		onclick?: () => void;
 		destructive?: boolean;
+		/**
+		 * Makes the item a checkable one (`menuitemcheckbox`) showing a checkmark
+		 * when true. Leave it unset for a plain item. The menu does not flip it:
+		 * update it from `onclick`.
+		 */
+		checked?: boolean;
+		/** Shows the item dimmed. It stays focusable, as the menu pattern asks, but does nothing. */
+		disabled?: boolean;
 		class?: string;
 	}
 
@@ -17,38 +25,57 @@
 		href,
 		onclick,
 		destructive = false,
+		checked,
+		disabled = false,
 		class: className = ''
 	}: Props = $props();
 
 	// Security Note: iconPath is always from the hardcoded ICONS map, never user input.
 	const iconPath = $derived(icon ? getIconPath(icon) : '');
+	const checkable = $derived(checked !== undefined);
+	const role = $derived(checkable ? 'menuitemcheckbox' : 'menuitem');
+
+	function activate() {
+		if (!disabled) onclick?.();
+	}
 </script>
 
+{#snippet glyph(path: string, className: string)}
+	<svg
+		class={className}
+		xmlns="http://www.w3.org/2000/svg"
+		width="18"
+		height="18"
+		viewBox="0 0 24 24"
+		fill="none"
+		stroke="currentColor"
+		stroke-width="2"
+		stroke-linecap="round"
+		stroke-linejoin="round"
+		aria-hidden="true"
+		focusable="false"
+	>
+		{@html path}
+	</svg>
+{/snippet}
+
 {#snippet rowContent()}
+	{#if checkable}
+		<span class="menu-item-check" aria-hidden="true">
+			{#if checked}{@render glyph(getIconPath('check'), 'menu-item-check-glyph')}{/if}
+		</span>
+	{/if}
 	{#if icon}
-		<svg
-			class="menu-item-icon"
-			xmlns="http://www.w3.org/2000/svg"
-			width="18"
-			height="18"
-			viewBox="0 0 24 24"
-			fill="none"
-			stroke="currentColor"
-			stroke-width="2"
-			stroke-linecap="round"
-			stroke-linejoin="round"
-			aria-hidden="true"
-		>
-			{@html iconPath}
-		</svg>
+		{@render glyph(iconPath, 'menu-item-icon')}
 	{/if}
 	<span class="menu-item-label">{@render children()}</span>
 {/snippet}
 
-{#if href}
+{#if href && !disabled}
 	<a
 		{href}
-		role="menuitem"
+		{role}
+		aria-checked={checkable ? checked : undefined}
 		tabindex="-1"
 		class="menu-item {className}"
 		class:destructive
@@ -58,11 +85,14 @@
 {:else}
 	<button
 		type="button"
-		role="menuitem"
+		{role}
+		aria-checked={checkable ? checked : undefined}
+		aria-disabled={disabled ? 'true' : undefined}
 		tabindex="-1"
 		class="menu-item {className}"
 		class:destructive
-		{onclick}
+		class:disabled
+		onclick={activate}
 	>
 		{@render rowContent()}
 	</button>
@@ -116,7 +146,30 @@
 		color: var(--_danger-text);
 	}
 
-	.menu-item-icon {
+	/* Dimmed, but still readable: WCAG exempts disabled controls from the
+	   contrast minimum, and iOS greys them the same way. */
+	.menu-item.disabled {
+		color: var(--color-text-secondary, var(--color-text));
+		opacity: 0.55;
+		cursor: default;
+	}
+
+	.menu-item.disabled:hover,
+	.menu-item.disabled:active {
+		background: none;
+	}
+
+	/* The checkmark column is kept on every checkable item, so labels line up
+	   whether or not their item is checked. */
+	.menu-item-check {
+		display: inline-flex;
+		flex-shrink: 0;
+		width: 18px;
+		justify-content: center;
+	}
+
+	.menu-item :global(.menu-item-icon),
+	.menu-item :global(.menu-item-check-glyph) {
 		flex-shrink: 0;
 	}
 

@@ -224,11 +224,15 @@
 	function handleKeydown(e: KeyboardEvent) {
 		// The window listener is always attached, so a closed sheet would
 		// otherwise fire onClose on every Escape: sheetKeyAction ignores keys then.
+		// A key something inside already handled, such as Escape closing a menu
+		// or a popover in the sheet, is not the sheet's.
+		if (e.defaultPrevented) return;
 		const action = sheetKeyAction(e.key, isOpen, {
 			modal,
 			focusInside: sheetEl?.contains(document.activeElement) ?? false
 		});
 		if (action === 'close') {
+			e.preventDefault();
 			close();
 		} else if (action === 'trap' && sheetEl) {
 			trapTab(e, sheetEl);
@@ -424,7 +428,7 @@
 		data-sheet-state={sheetState}
 		data-modal={modal ? 'true' : 'false'}
 		onclick={handleBackdropClick}
-		onkeydown={(e) => e.key === 'Escape' && close()}
+		onkeydown={(e) => e.key === 'Escape' && !e.defaultPrevented && close()}
 		role="presentation"
 	>
 		{#if inset}
