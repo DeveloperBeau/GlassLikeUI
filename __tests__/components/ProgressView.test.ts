@@ -98,6 +98,34 @@ describe('ProgressView', () => {
 		});
 	});
 
+	describe('layout', () => {
+		const order = (el: HTMLElement) =>
+			Array.from(el.children).map((c) => c.getAttribute('class')!.split(' ')[0]);
+
+		it('puts the label above a bar, then the value label', () => {
+			render(ProgressViewWrapper, { props: { value: 0.4, label: 'Copying', currentValueLabel: '40%' } });
+			expect(order(bar())).toEqual(['progress-label', 'progress-track', 'progress-value-label']);
+		});
+
+		it('puts the label below a spinner, then the value label', () => {
+			render(ProgressViewWrapper, { props: { label: 'Loading', currentValueLabel: 'Step 2' } });
+			expect(order(bar())).toEqual(['progress-spinner', 'progress-label', 'progress-value-label']);
+		});
+
+		it('puts the label below a ring, then the value label', () => {
+			render(ProgressViewWrapper, {
+				props: { value: 0.6, progressViewStyle: 'circular', customLabel: 'Uploading', currentValueLabel: '60%' }
+			});
+			expect(order(bar())).toEqual(['progress-ring', 'progress-label', 'progress-value-label']);
+			expect(screen.getByRole('progressbar', { name: 'Uploading' })).toBeInTheDocument();
+		});
+
+		it('puts the label above an indeterminate bar', () => {
+			render(ProgressViewWrapper, { props: { progressViewStyle: 'linear', label: 'Syncing' } });
+			expect(order(bar())).toEqual(['progress-label', 'progress-track']);
+		});
+	});
+
 	describe('naming', () => {
 		it('is named by its visible label', () => {
 			render(ProgressViewWrapper, { props: { label: 'Syncing', accessibilityLabel: 'ignored' } });
