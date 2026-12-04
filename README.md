@@ -251,9 +251,14 @@ its controls, and `ToolbarSpacer` splits the groups apart.
 - It is a WAI-ARIA `toolbar`: one tab stop, on the last control used (the
   first at the start). Left and Right move between the controls across every
   group, swapped under `dir="rtl"`, Up and Down in a vertical toolbar. Focus
-  wraps at the ends. Home and End jump to them. Disabled controls are skipped,
-  `aria-disabled` ones stay reachable. A text field, slider or select keeps
-  the arrow keys for itself. Controls added later join the roving order.
+  wraps at the ends. Home and End jump to them. Disabled controls (on their
+  own or in a disabled `fieldset`) and hidden ones (`hidden`, `inert`,
+  `display: none`, `visibility: hidden`) are skipped. `aria-disabled` ones stay
+  reachable. A text field, slider or select keeps the arrow keys and a tab stop
+  of its own, so Tab always moves on to the rest of the toolbar. Controls added
+  later join the roving order. If the focused control is removed or disabled,
+  focus moves to the nearest remaining one. Right to left is read from the
+  computed `direction`, so `dir`, `dir="auto"` and CSS `direction` all count.
 - Spacing tokens: `--toolbar-gap` between items, `--toolbar-group-gap` and
   `--toolbar-group-padding` inside a capsule.
 

@@ -39,7 +39,28 @@ describe('toolbarItems', () => {
 			<span id="9" role="checkbox"></span><span id="plain"></span>
 		</div>`;
 
-		expect(toolbarItems(byId('bar')).map((el) => el.id)).toEqual(['1', '2', '3', '4', '5', '6', '7', '8', '9']);
+		// 3, 4 and 5 are fields: they keep their own tab stop and are not roved.
+		expect(toolbarItems(byId('bar')).map((el) => el.id)).toEqual(['1', '2', '6', '7', '8', '9']);
+	});
+
+	it('keeps keyless inputs, such as checkboxes, in the roving set', () => {
+		document.body.innerHTML = `<div id="bar"><input id="c" type="checkbox"><input id="t" type="text"></div>`;
+
+		expect(toolbarItems(byId('bar')).map((el) => el.id)).toEqual(['c']);
+	});
+
+	it('leaves out hidden controls, controls in a disabled fieldset and controls hidden by CSS', () => {
+		document.body.innerHTML = `<div id="bar">
+			<button id="hidden" hidden></button>
+			<div hidden><button id="in-hidden"></button></div>
+			<fieldset disabled><button id="in-fieldset"></button></fieldset>
+			<button id="css"></button>
+			<button id="shown"></button>
+		</div>`;
+		Object.defineProperty(byId('css'), 'checkVisibility', { value: () => false });
+		Object.defineProperty(byId('shown'), 'checkVisibility', { value: () => true });
+
+		expect(toolbarItems(byId('bar')).map((el) => el.id)).toEqual(['shown']);
 	});
 
 	it('leaves out disabled controls and anything inert', () => {
@@ -153,12 +174,37 @@ describe('toolbarFocus', () => {
 			expect(byId('b').tabIndex).toBe(0);
 		});
 
-		it('drops a field whose type turns hidden', async () => {
-			mount(`<input id="a"><button id="b">B</button>`);
+		it('gives a control that turns into a field its own tab stop back', async () => {
+			mount(`<input id="a" type="button" value="A"><button id="b">B</button>`);
 			expect(byId('a').tabIndex).toBe(0);
+			byId('b').focus();
+			expect(byId('a').tabIndex).toBe(-1);
 
-			byId('a').setAttribute('type', 'hidden');
+			byId('a').setAttribute('type', 'text');
 			await Promise.resolve();
+
+			expect(byId('a').hasAttribute('tabindex')).toBe(false);
+			expect(byId('a').tabIndex).toBe(0);
+			expect(byId('b').tabIndex).toBe(0);
+		});
+
+		it('drops a control that turns hidden', async () => {
+			mount(THREE);
+
+			byId('a').hidden = true;
+			await Promise.resolve();
+
+			expect(byId('b').tabIndex).toBe(0);
+		});
+
+		it('never puts the tab stop on a hidden first control', () => {
+			mount('<button id="a" hidden>A</button><button id="b">B</button>');
+
+			expect(byId('b').tabIndex).toBe(0);
+		});
+
+		it('never puts the tab stop in a disabled fieldset', () => {
+			mount('<fieldset disabled><button id="a">A</button></fieldset><button id="b">B</button>');
 
 			expect(byId('b').tabIndex).toBe(0);
 		});
@@ -301,6 +347,26 @@ describe('toolbarFocus', () => {
 	});
 
 	describe('fields and nested handlers', () => {
+		it('keeps a text field out of the roving order, with its own tab stop', () => {
+			mount('<button id="a">A</button><input id="f"><button id="c">C</button>');
+
+			expect(byId('f').hasAttribute('tabindex')).toBe(false);
+			byId('a').focus();
+			press('ArrowRight');
+			expect(byId('c')).toHaveFocus();
+		});
+
+		it('never makes a focused text field the only tab stop, so Tab can leave it and come back to the controls', () => {
+			mount('<button id="a">A</button><input id="f"><button id="c">C</button>');
+			byId('c').focus();
+
+			byId('f').focus();
+
+			// The controls keep their tab stop on C: Shift+Tab out and Tab back in reaches it.
+			expect(tabIndexes(['a', 'c'])).toEqual([-1, 0]);
+			expect(byId('f').tabIndex).toBe(0);
+		});
+
 		it('leaves the arrow keys to a text field', () => {
 			mount('<button id="a">A</button><input id="f"><button id="c">C</button>');
 			byId('f').focus();
@@ -327,6 +393,72 @@ describe('toolbarFocus', () => {
 			const event = press('ArrowRight', byId('inner'));
 
 			expect(event.defaultPrevented).toBe(false);
+		});
+	});
+
+	describe('focus recovery', () => {
+		it('moves focus to the next control when the focused one is removed', async () => {
+			mount(THREE);
+			byId('b').focus();
+
+			byId('b').remove();
+			await Promise.resolve();
+
+			expect(byId('c')).toHaveFocus();
+			expect(byId('c').tabIndex).toBe(0);
+		});
+
+		it('moves focus to the one before when the focused last control is removed', async () => {
+			mount(THREE);
+			byId('c').focus();
+
+			byId('c').remove();
+			await Promise.resolve();
+
+			expect(byId('b')).toHaveFocus();
+		});
+
+		it('moves focus on when the focused control is disabled', async () => {
+			mount(THREE);
+			byId('a').focus();
+
+			(byId('a') as HTMLButtonElement).disabled = true;
+			await Promise.resolve();
+
+			expect(byId('b')).toHaveFocus();
+		});
+
+		it('does not pull focus back when the user had left the toolbar', async () => {
+			mount(THREE);
+			byId('b').focus();
+			byId('after').focus();
+
+			byId('b').remove();
+			await Promise.resolve();
+
+			expect(byId('after')).toHaveFocus();
+			expect(byId('c').tabIndex).toBe(0);
+		});
+
+		it('does not pull focus back after focus left to nowhere', async () => {
+			mount(THREE);
+			byId('b').focus();
+			byId('b').blur();
+
+			byId('b').remove();
+			await Promise.resolve();
+
+			expect(document.body).toHaveFocus();
+		});
+
+		it('keeps focus where it is when another control is removed', async () => {
+			mount(THREE);
+			byId('a').focus();
+
+			byId('c').remove();
+			await Promise.resolve();
+
+			expect(byId('a')).toHaveFocus();
 		});
 	});
 
