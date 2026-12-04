@@ -3,7 +3,7 @@
 	import type { Segment } from './Segment';
 	import { fitFocusRing } from '../../actions/focusRingFit';
 	import { isInRightToLeft } from '../../actions/rovingIndex';
-	import { isSegmentSelectable, segmentKeyTarget, segmentTabStop } from '../../actions/segmentedLogic';
+	import { isSegmentSelectable, segmentAtPoint, segmentKeyTarget, segmentTabStop } from '../../actions/segmentedLogic';
 
 	interface Props {
 		/** The choices, in order. */
@@ -37,8 +37,13 @@
 	// it would slide in from the start edge on every load.
 	let thumbAnimates = $state(false);
 
+	// The segment a held thumb is over, while the selected segment is held. The
+	// thumb follows it and turns into a lens; the selection moves on release.
+	let dragIndex = $state<number | null>(null);
+
 	const tabStop = $derived(segmentTabStop(segments, value, disabled));
 	const selectedIndex = $derived(segments.findIndex((s) => s.value === value));
+	const thumbIndex = $derived(dragIndex ?? selectedIndex);
 
 	function select(index: number) {
 		const segment = segments[index];
@@ -59,8 +64,34 @@
 		buttonEls[target]?.focus();
 	}
 
+	function handlePointerDown(event: PointerEvent, index: number) {
+		if (event.button !== 0 || index !== selectedIndex) return;
+		if (!isSegmentSelectable(segments[index], disabled)) return;
+		dragIndex = index;
+	}
+
+	function handlePointerMove(event: PointerEvent) {
+		if (dragIndex === null) return;
+		const spans = buttonEls.map((el) => {
+			const rect = el?.getBoundingClientRect();
+			return { left: rect?.left ?? 0, right: rect?.right ?? 0 };
+		});
+		dragIndex = segmentAtPoint(event.clientX, spans, segments, disabled) ?? dragIndex;
+	}
+
+	function handlePointerUp() {
+		if (dragIndex === null) return;
+		const target = dragIndex;
+		dragIndex = null;
+		select(target);
+	}
+
+	function handlePointerCancel() {
+		dragIndex = null;
+	}
+
 	function measure() {
-		const button = buttonEls[selectedIndex];
+		const button = buttonEls[thumbIndex];
 		if (!button) {
 			thumbReady = false;
 			return;
@@ -74,8 +105,9 @@
 	}
 
 	$effect(() => {
-		// Re-measure whenever the selection changes; RAF lets the DOM settle first.
-		void selectedIndex;
+		// Re-measure whenever the selection or a drag moves; RAF lets the DOM
+		// settle first.
+		void thumbIndex;
 		void segments.length;
 		if (typeof requestAnimationFrame === 'undefined') return;
 		const id = requestAnimationFrame(measure);
@@ -83,11 +115,23 @@
 	});
 
 	onMount(() => {
+		// The pointer can come up anywhere on the page once a drag is under way.
+		window.addEventListener('pointermove', handlePointerMove);
+		window.addEventListener('pointerup', handlePointerUp);
+		window.addEventListener('pointercancel', handlePointerCancel);
+		const unlisten = () => {
+			window.removeEventListener('pointermove', handlePointerMove);
+			window.removeEventListener('pointerup', handlePointerUp);
+			window.removeEventListener('pointercancel', handlePointerCancel);
+		};
 		measure();
-		if (typeof ResizeObserver === 'undefined' || !groupEl) return;
+		if (typeof ResizeObserver === 'undefined' || !groupEl) return unlisten;
 		const ro = new ResizeObserver(() => measure());
 		ro.observe(groupEl);
-		return () => ro.disconnect();
+		return () => {
+			unlisten();
+			ro.disconnect();
+		};
 	});
 </script>
 
@@ -105,6 +149,7 @@
 		class="segmented-thumb"
 		class:ready={thumbReady}
 		class:animates={thumbAnimates}
+		class:is-lens={dragIndex !== null}
 		style="transform: translateX({thumbLeft}px); width: {thumbWidth}px;"
 		aria-hidden="true"
 	></span>
@@ -120,6 +165,7 @@
 			disabled={disabled || segment.disabled === true}
 			tabindex={index === tabStop ? 0 : -1}
 			onclick={() => select(index)}
+			onpointerdown={(event) => handlePointerDown(event, index)}
 			bind:this={buttonEls[index]}
 			{@attach fitFocusRing}
 		>
@@ -150,6 +196,8 @@
 		font-family: var(--font-system);
 		color: var(--glass-fg, var(--color-text, var(--glass-text-color-default)));
 		outline: none;
+		/* A sideways drag moves the thumb rather than panning the page. */
+		touch-action: pan-y;
 	}
 
 	:global(:where(:root[data-theme='light'])) .segmented {
@@ -183,11 +231,39 @@
 		transition:
 			transform var(--transition-spring),
 			width var(--transition-spring),
-			opacity var(--transition-fast);
+			opacity var(--transition-fast),
+			scale var(--transition-fast),
+			background-color var(--transition-fast),
+			box-shadow var(--transition-fast);
 	}
 
 	.segmented-thumb.ready {
 		opacity: 1;
+	}
+
+	/* While the selected segment is held or dragged, the thumb grows a little
+	   into Liquid Glass, as in iOS 26 and as the Slider knob does, with the same
+	   blur and rim. The fill keeps 90% of the thumb colour, so the label on it
+	   holds 4.5:1 whatever the page behind. */
+	.segmented-thumb.is-lens {
+		scale: 1.04 1.12;
+		background: color-mix(in srgb, var(--_thumb) 90%, transparent);
+		backdrop-filter: blur(1px) saturate(var(--glass-saturation, 1.8));
+		-webkit-backdrop-filter: blur(1px) saturate(var(--glass-saturation, 1.8));
+		box-shadow:
+			inset 0 0 0 0.5px rgba(255, 255, 255, 0.7),
+			inset 0 1px 3px rgba(255, 255, 255, 0.6),
+			inset 0 -1px 3px rgba(0, 0, 0, 0.12),
+			0 6px 16px rgba(0, 0, 0, 0.18);
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.segmented-thumb.is-lens {
+			scale: none;
+		}
+	}
+	:global(:where([data-reduced-motion='true'])) .segmented-thumb.is-lens {
+		scale: none;
 	}
 
 	.segmented-item {
@@ -255,8 +331,14 @@
 		outline-offset: calc(-2 * var(--glass-focus-ring-width, 2px));
 	}
 
-	/* Reduced transparency: no blur behind the track, and a solid track. */
+	/* Reduced transparency: no blur behind the track, and a solid track. The
+	   held thumb stays solid too. */
 	@media (prefers-reduced-transparency: reduce) {
+		.segmented-thumb.is-lens {
+			background: var(--_thumb);
+			backdrop-filter: none;
+			-webkit-backdrop-filter: none;
+		}
 		.segmented {
 			--_track: var(--glass-segmented-track, #3a3a3c);
 			backdrop-filter: none;
@@ -265,6 +347,11 @@
 		:global(:where(:root[data-theme='light'])) .segmented {
 			--_track: var(--glass-segmented-track, #e3e3e8);
 		}
+	}
+	:global(:where([data-reduced-transparency='true'])) .segmented-thumb.is-lens {
+		background: var(--_thumb);
+		backdrop-filter: none;
+		-webkit-backdrop-filter: none;
 	}
 	:global(:where([data-reduced-transparency='true'])) .segmented {
 		--_track: var(--glass-segmented-track, #3a3a3c);

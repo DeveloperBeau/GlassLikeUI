@@ -449,6 +449,14 @@ one value. To switch between views with their own content, use `TabView`.
   choose the focused segment.
 - The thumb slides with `--transition-spring`, so reduced motion makes it jump.
   Under reduced transparency the track drops its blur and turns solid.
+- Holding the chosen segment turns the thumb into Liquid Glass, as on iOS 26
+  and like the `Slider` knob: it grows a little and gains the lens blur and
+  rim. Dragging it moves the thumb across the segments, skipping disabled
+  ones, and the selection moves on release, so `onchange` fires once. A
+  cancelled drag puts the thumb back. The thumb keeps 90% of its colour so the
+  label holds 4.5:1. It does not grow under reduced motion and stays solid
+  under reduced transparency. The control sets `touch-action: pan-y`, so a
+  sideways drag moves the thumb instead of the page.
 - Restyle with `--glass-segmented-track` and `--glass-segmented-thumb`. The
   defaults are `#636366` (dark) and `#ffffff` (light) for the thumb, where the
   default labels hold at least 4.5:1.

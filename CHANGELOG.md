@@ -4,6 +4,12 @@
 
 ### Added
 
+- `SegmentedControl`: holding the chosen segment turns the thumb into Liquid
+  Glass, as on iOS 26 (WWDC25 284 and 323), with the `Slider` lens blur and
+  rim. Dragging it slides the thumb across the segments and selects where it
+  is released, firing `onchange` once. The decision lives in the new internal
+  `segmentAtPoint`. The thumb does not grow under reduced motion and stays
+  solid under reduced transparency.
 - `ProgressView`, mirroring SwiftUI's `ProgressView`: the iOS spinner, a
   linear bar and a ring, determinate or indeterminate, with an optional label,
   a current value label, three sizes and an optional glass platter. It is a
