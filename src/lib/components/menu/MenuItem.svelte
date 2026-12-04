@@ -103,16 +103,20 @@
 		display: flex;
 		align-items: center;
 		gap: 10px;
+		box-sizing: border-box;
 		width: 100%;
-		padding: 9px 14px;
+		/* iOS 26 rows are taller, and rounded concentric with the panel, which
+		   insets them 8px (see Menu). The focus ring follows the rounding. */
+		min-height: 44px;
+		padding: 10px 16px;
 		background: none;
 		border: none;
-		border-radius: 0;
+		border-radius: calc(var(--glass-radius-xl) - 8px);
 		font: inherit;
-		font-size: 0.95rem;
+		font-size: 17px;
 		text-align: left;
 		text-decoration: none;
-		color: var(--color-text);
+		color: var(--glass-fg, var(--color-text));
 		cursor: pointer;
 		--_danger-text: var(--color-danger-text, color-mix(in srgb, var(--color-danger) var(--glass-danger-text-strength, 30%), var(--glass-text-toward, white)));
 	}
@@ -149,7 +153,7 @@
 	/* Dimmed, but still readable: WCAG exempts disabled controls from the
 	   contrast minimum, and iOS greys them the same way. */
 	.menu-item.disabled {
-		color: var(--color-text-secondary, var(--color-text));
+		color: var(--glass-fg-secondary, var(--color-text-secondary, var(--color-text)));
 		opacity: 0.55;
 		cursor: default;
 	}

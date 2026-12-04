@@ -36,21 +36,27 @@
 </div>
 
 <style>
-	/* Sections are split by a wider band than the hairline between items, as on
-	   iOS. */
-	:global(.menu-section + .menu-section),
-	:global(.menu-item + .menu-section),
-	:global(.menu-section + .menu-item),
-	:global(.menu-section + .menu-submenu),
-	:global(.menu-submenu + .menu-section) {
-		border-top: 8px solid var(--glass-divider);
+	/* iOS 26 sets only groups apart, with a thin line inset from the panel
+	   edges (WWDC25 323, HIG Menus). Items inside a group have none. The line
+	   goes over a section that follows anything, and under a section that a
+	   loose item or submenu follows. */
+	:global(.menu-section + .menu-section)::before,
+	:global(.menu-item + .menu-section)::before,
+	:global(.menu-submenu + .menu-section)::before,
+	.menu-section:has(:global(+ .menu-item))::after,
+	.menu-section:has(:global(+ .menu-submenu))::after {
+		content: '';
+		display: block;
+		height: var(--glass-border-width);
+		margin: 8px 16px;
+		background: var(--glass-divider);
 	}
 
 	.menu-section-title {
-		padding: 8px 14px 4px;
-		font-size: 0.8125rem;
-		font-weight: 600;
-		color: var(--color-text-secondary, var(--color-text));
+		padding: 6px 16px 4px;
+		font-size: 15px;
+		font-weight: 400;
+		color: var(--glass-fg-secondary, var(--color-text-secondary, var(--color-text)));
 	}
 
 	.size-medium .menu-section-items,
@@ -86,10 +92,4 @@
 		white-space: nowrap;
 	}
 
-	/* In a row, items are split by vertical hairlines instead of horizontal ones. */
-	.size-medium .menu-section-items :global(.menu-item + .menu-item),
-	.size-small .menu-section-items :global(.menu-item + .menu-item) {
-		border-top: none;
-		border-left: var(--glass-border-width) solid var(--glass-divider);
-	}
 </style>
