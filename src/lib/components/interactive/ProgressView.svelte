@@ -79,10 +79,10 @@
 	{...aria}
 	style="--progress-fraction: {fraction ?? 0}; --progress-diameter: {px.diameter}px; --progress-track: {px.track}px;"
 >
-	{#if hasLabel}
-		<span class="progress-label" id={labelId}>
-			{#if children}{@render children()}{:else}{label}{/if}
-		</span>
+	<!-- As on iOS: the label sits above a bar and below a spinner or ring, with
+	     the value label last either way. DOM order, so reading order matches. -->
+	{#if shape === 'linear'}
+		{@render labelText()}
 	{/if}
 
 	{#if shape === 'linear'}
@@ -116,12 +116,24 @@
 		</svg>
 	{/if}
 
+	{#if shape !== 'linear'}
+		{@render labelText()}
+	{/if}
+
 	{#if currentValueLabel}
 		<!-- A progressbar's children are presentational, so the text reaches assistive
 		     tech as aria-valuetext (determinate) or aria-describedby (indeterminate). -->
 		<span class="progress-value-label" id={valueLabelId} aria-hidden={determinate ? 'true' : undefined}>{currentValueLabel}</span>
 	{/if}
 </div>
+
+{#snippet labelText()}
+	{#if hasLabel}
+		<span class="progress-label" id={labelId}>
+			{#if children}{@render children()}{:else}{label}{/if}
+		</span>
+	{/if}
+{/snippet}
 
 <style>
 	.progress-view {
