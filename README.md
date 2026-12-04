@@ -225,7 +225,8 @@ A switch over a native checkbox with `role="switch"`. `knob` picks the knob:
   dragged to: past the middle turns the switch over, short of it leaves it as
   it was. A drag fires `onchange` once, and only when the value changed. A
   move of 4px or less is a tap, which flips the switch as before. Only the
-  primary pointer drags, and the switch sets `touch-action: pan-y` so a
+  primary pointer presses the knob, and only that pointer moves it and lets
+  it go: a second finger is ignored. The switch also the switch sets `touch-action: pan-y` so a
   sideways touch drag is not taken for a pan. Keyboard use is unchanged. Under reduced motion the knob changes shape without
   animating. Under reduced transparency it widens but stays solid white.
 

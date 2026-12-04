@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import fc from 'fast-check';
 import {
+	isPressPointer,
 	TOGGLE_DRAG_SLOP,
 	TOGGLE_KNOB_TRAVEL,
 	isKnobDrag,
@@ -58,6 +59,17 @@ describe('knobOffset', () => {
 	it('stays put for a move that is not a number', () => {
 		expect(knobOffset(false, NaN)).toBe(0);
 		expect(knobOffset(true, Infinity)).toBe(20);
+	});
+});
+
+describe('isPressPointer', () => {
+	it('matches the pointer that pressed the knob', () => {
+		expect(isPressPointer(3, { pointerId: 3 })).toBe(true);
+	});
+
+	it('refuses any other pointer', () => {
+		expect(isPressPointer(3, { pointerId: 4 })).toBe(false);
+		expect(isPressPointer(0, { pointerId: 1 })).toBe(false);
 	});
 });
 

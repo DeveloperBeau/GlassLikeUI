@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { fitFocusRing } from '../../actions/focusRingFit';
-	import { isKnobDrag, isOnAtRelease, knobOffset } from '../../actions/toggleKnobLogic';
+	import { isKnobDrag, isOnAtRelease, isPressPointer, knobOffset } from '../../actions/toggleKnobLogic';
 
 	interface Props {
 		/** Two-way bound on/off state. */
@@ -39,7 +39,7 @@
 	}
 
 	// The glass knob's press and drag. Null while no pointer is down.
-	let press = $state<{ x: number; startedOn: boolean } | null>(null);
+	let press = $state<{ x: number; startedOn: boolean; pointerId: number } | null>(null);
 	let dragOffset = $state<number | null>(null);
 	// The click that ends a drag must not flip the switch a second time. That
 	// click comes in the same task as the pointerup, so the flag only lasts until
@@ -56,20 +56,20 @@
 
 	function handlePointerDown(event: PointerEvent) {
 		if (disabled || !event.isPrimary || event.button !== 0) return;
-		press = { x: event.clientX, startedOn: checked };
+		press = { x: event.clientX, startedOn: checked, pointerId: event.pointerId };
 		dragOffset = null;
 		stopSwallowing();
 	}
 
 	function handlePointerMove(event: PointerEvent) {
-		if (!press) return;
+		if (!press || !isPressPointer(press.pointerId, event)) return;
 		const dx = event.clientX - press.x;
 		if (dragOffset === null && !isKnobDrag(dx)) return;
 		dragOffset = knobOffset(press.startedOn, dx);
 	}
 
-	function handlePointerUp() {
-		if (!press) return;
+	function handlePointerUp(event: PointerEvent) {
+		if (!press || !isPressPointer(press.pointerId, event)) return;
 		if (dragOffset !== null) {
 			swallowClick = true;
 			clearTimeout(swallowTimer);
@@ -84,7 +84,8 @@
 		dragOffset = null;
 	}
 
-	function handlePointerCancel() {
+	function handlePointerCancel(event: PointerEvent) {
+		if (!press || !isPressPointer(press.pointerId, event)) return;
 		press = null;
 		dragOffset = null;
 	}

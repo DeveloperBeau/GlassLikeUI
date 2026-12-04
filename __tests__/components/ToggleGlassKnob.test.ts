@@ -86,7 +86,7 @@ describe('Toggle knob', () => {
 
 			await down(sw(), 100);
 			await moveTo(140);
-			await fireEvent(window, new Event('pointercancel'));
+			await fireEvent(window, new PointerEvent('pointercancel'));
 
 			expect(toggle(container)).not.toHaveClass('is-pressed');
 			expect(toggle(container)).not.toHaveClass('is-dragging');
@@ -108,6 +108,29 @@ describe('Toggle knob', () => {
 			await down(sw(), 100, 0, false);
 
 			expect(toggle(container)).not.toHaveClass('is-pressed');
+		});
+
+		it('ignores a second pointer moving and lifting mid-drag', async () => {
+			const onchange = vi.fn();
+			const { container } = render(ToggleWrapper, { props: { knob: 'glass', onchange } });
+
+			await fireEvent.pointerDown(sw(), { clientX: 100, button: 0, isPrimary: true, pointerId: 1 });
+			await fireEvent.pointerMove(window, { clientX: 108, pointerId: 1 });
+			expect(thumb(container).style.transform).toBe('translateX(8px)');
+
+			// A second finger moves far right, then lifts and cancels.
+			await fireEvent.pointerMove(window, { clientX: 400, pointerId: 2 });
+			expect(thumb(container).style.transform).toBe('translateX(8px)');
+			await fireEvent.pointerUp(window, { pointerId: 2 });
+			await fireEvent(window, new PointerEvent('pointercancel', { pointerId: 2 }));
+			expect(toggle(container)).toHaveClass('is-dragging');
+			expect(onchange).not.toHaveBeenCalled();
+
+			// The first finger lets go short of the middle: the switch stays off.
+			await fireEvent.pointerUp(window, { pointerId: 1 });
+			expect(toggle(container)).not.toHaveClass('is-pressed');
+			expect(sw().checked).toBe(false);
+			expect(onchange).not.toHaveBeenCalled();
 		});
 
 		it('still answers a keyboard click after a drag let go off the label', async () => {

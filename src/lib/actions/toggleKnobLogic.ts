@@ -30,3 +30,11 @@ export function knobOffset(startedOn: boolean, dx: number): number {
 export function isOnAtRelease(offset: number): boolean {
 	return offset > TOGGLE_KNOB_TRAVEL / 2;
 }
+
+/**
+ * Whether a pointer event comes from the pointer that pressed the knob. A
+ * second finger moving or lifting mid-drag must not move or let go of the knob.
+ */
+export function isPressPointer(pressPointerId: number, event: { pointerId: number }): boolean {
+	return event.pointerId === pressPointerId;
+}
