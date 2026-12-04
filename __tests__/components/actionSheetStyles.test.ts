@@ -104,6 +104,8 @@ describe('ActionSheet iOS 26 styles', () => {
 			const button = decl('.glass-action-sheet-button');
 			expect(button['min-height']).toBe('48px');
 			expect(button['border-radius']).toBe('var(--glass-radius-full)');
+			// The glass highlight, as in Alert. A darker tint, as iOS 26 draws in
+			// light, drops the destructive label under 4.5:1.
 			expect(button['background-color']).toBe('var(--glass-highlight)');
 			expect(button.border).toBe('none');
 			expect(button['border-top']).toBeUndefined();

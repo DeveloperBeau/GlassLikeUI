@@ -367,8 +367,9 @@
 		color: var(--glass-fg-secondary, var(--color-text, var(--glass-text-color-default, #f5f5f7)));
 	}
 
-	/* Each action is a full width capsule on the glass highlight, as in Alert,
-	   so every label, red included, keeps its contrast. */
+	/* Each action is a full width capsule on the glass highlight, as in Alert.
+	   iOS 26 tints the capsule darker in light, but that drops the destructive
+	   label under 4.5:1, so the lighter highlight stays. */
 	.glass-action-sheet-button {
 		min-height: 48px;
 		padding: 12px 20px;
