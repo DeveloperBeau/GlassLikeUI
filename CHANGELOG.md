@@ -202,8 +202,51 @@
   a new first Tab stop, the grabber, ahead of the close button. A sheet with
   one detent, `draggable={false}` or `showHandle={false}` is unchanged.
 
+### Deprecated
+
+- These lens parts are no longer used by the library and will be removed in
+  the next major version. They are kept so pages that use them keep working.
+  `LensFilters` stays, because it supplies the `.glass-squircle` clip path.
+  - The `#glass-lens-refract` SVG filter in `LensFilters`.
+  - The `has-lensing` class on `Glass`, which no rule styles any more.
+  - `displacementScale` in `INTENSITY_CONFIG`.
+  - The `--glass-displacement-scale` token, which nothing reads.
+  - The `--glass-shadow-inner` token.
+
 ### Fixed
 
+- **Visible change:** glass surfaces no longer show a wobbly dark band inside
+  their right and bottom edges. The backdrop layer of `Glass` (and everything
+  built on it: `GlassCard`, `GlassSection`, `TabView`, `Toolbar` and the
+  rest) carried `filter: url(#glass-lens-refract)`, a fractal noise
+  displacement. In Chromium it warped the layer's rounded edge into an uneven
+  band, darkest on the dark theme. Firefox and WebKit drew no displacement.
+  The filter is no longer applied. The rim is now a thin
+  `--glass-highlight` line and a soft white glow inside every edge, the same
+  on all four sides. It replaces the top highlight and bottom inner shadow,
+  so `--glass-shadow-inner` is no longer used by the library. The
+  `#glass-lens-refract` filter and the `has-lensing` class are kept for pages
+  that use them.
+- **Visible change:** in Chromium, glass now blurs the page behind it, and its
+  fill is as opaque as declared. The sheen on the rim used
+  `mix-blend-mode: overlay` inside the isolated surface, so Chromium made the
+  surface its own backdrop root. The backdrop blur then saw only the
+  surface's own fill: a hard edge under the glass stayed sharp, and the fill
+  was painted twice, about 1.7 times as opaque (dark glass over white
+  measured 140 against the declared 186). The sheen now blends normally, at
+  a lower strength (white 5%, black 3%). Glass reads lighter in Chromium,
+  as declared. Light glass under more contrast also shifts a little: it now
+  reads 250 to 252 where it read 255.
+- **Visible change:** a `.glass-squircle` glass surface keeps its blur in
+  every engine. Its rim and backdrop layers now take the surface's
+  `corner-shape`, so the rim follows the superellipse instead of a circular
+  arc inside it, which left a dark patch at each corner. Where `corner-shape`
+  is missing (Firefox), `squircle.css` no longer clips a glass surface: a
+  clip-path made the surface the backdrop root of its own blur, so the blur
+  saw only the fill. Such a surface keeps its rounded corners there. Other
+  `.glass-squircle` elements are clipped as before.
+- Under reduced transparency the glass rim drops its soft inner glow and keeps
+  the thin `--glass-highlight` line.
 - A `glass` `Button` on a page that sets no `--color-text` now labels itself
   with `--glass-text-color-default` (`#f5f5f7` dark, `#1d1d1f` light) instead
   of the inherited page colour, which could be black on the dark glass. Pages

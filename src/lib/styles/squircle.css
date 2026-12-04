@@ -1,17 +1,27 @@
 /* Squircle corner utility.
- * Uses clip-path with a normalized (objectBoundingBox) path so the shape
- * scales correctly with element dimensions. Apply .glass-squircle to any
- * element that should have continuous-curve corners instead of circular.
- * Falls back to CSS border-radius where the clip-path is unsupported.
+ * Apply .glass-squircle to any element that should have continuous-curve
+ * corners instead of circular ones. Where corner-shape is supported it sets
+ * a superellipse, and carries it to ::before and ::after, so a glass rim and
+ * backdrop follow the same curve as the surface.
+ * Elsewhere (Firefox) it clips the element with the normalized
+ * (objectBoundingBox) path from LensFilters, except a glass surface. A
+ * clip-path on a glass surface makes it the backdrop root of its own blur
+ * layer, so the blur would see only the surface's fill and never the page.
+ * A glass surface keeps its border-radius there instead.
  */
 
-.glass-squircle {
-	clip-path: url(#glass-squircle-path);
+@supports not (corner-shape: superellipse(2)) {
+	.glass-squircle:where(:not(.glass-surface)) {
+		clip-path: url(#glass-squircle-path);
+	}
 }
 
 @supports (corner-shape: superellipse(2)) {
 	.glass-squircle {
-		clip-path: none;
 		corner-shape: superellipse(2.5);
+	}
+	.glass-squircle::before,
+	.glass-squircle::after {
+		corner-shape: inherit;
 	}
 }
