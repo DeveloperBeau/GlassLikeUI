@@ -167,6 +167,10 @@
   tree.
 - **Visible change:** disabled `Button`s (without `href`) render at 50%
   opacity (see Fixed).
+- **Visible change:** the default `TabView` bar floats over the page at the
+  bottom of the viewport, and the tab content is padded so its end scrolls
+  clear of the bar. With `position="top"` the bar floats at the top instead
+  (see Fixed).
 - **Keyboard change:** a `Sheet` with more than one detent and dragging on has
   a new first Tab stop, the grabber, ahead of the close button. A sheet with
   one detent, `draggable={false}` or `showHandle={false}` is unchanged.
@@ -186,6 +190,13 @@
   in the page flow and scrolled away. `Glass` and `lens.css` now set
   `position: relative` inside `:where()`, so any class passed to `Glass`, by a
   component or by your own CSS, can set its position.
+- The fixed `TabView` bar no longer covers the end of the tab content. The
+  content is padded by the bar's measured height, its gap and the safe area
+  inset, and the bar keeps clear of the safe area too. The dock (a search tab,
+  a bottom accessory or a minimising bar) is unchanged.
+- `TabView`'s `position="top"` places the fixed bar at the top of the
+  viewport, below the top safe area, and pads the content at the top. It had
+  no effect on the fixed bar.
 - `Sheet` leaves an Escape that something inside it already handled (its
   `defaultPrevented` is set), such as a menu or a popover closing, and marks
   the Escape it handles itself. Before, Escape in a menu inside a sheet closed

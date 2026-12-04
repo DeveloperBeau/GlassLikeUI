@@ -121,6 +121,11 @@ child (`span`, `label`, `strong`, `b`, `em`, `small`, `svg` or `img`), so
 panels and cards built from stacks, paragraphs and grids keep their layout.
 Bare text directly inside a `rect` is not centred, wrap it in a `span`.
 
+A class you pass to `Glass` can set the surface's `position`, because its own
+`position: relative` has zero specificity. Keep the surface positioned
+(relative, absolute, fixed or sticky): its frost and rim layers are placed
+against it.
+
 Buttons get the same treatment through the `glass` and
 `glassProminent` variants, which read their blur and saturation from
 the shared intensity tokens rather than duplicating them.
@@ -395,6 +400,12 @@ Any of these options lays the bar out as a dock: one fixed (or, with `inline`,
 static) wrapper, `.tab-dock`, holding the glass groups. The main capsule keeps
 its `.tab-bar-container` class but is placed by the dock, so page CSS that
 moves `.tab-bar-container` no longer applies. Position `.tab-dock` instead.
+
+Without them the bar is fixed to the bottom of the viewport (the top with
+`position="top"`), clear of the safe area. The tab content is padded by the
+bar's height, so its end scrolls clear of the bar. A fixed element is placed
+against its nearest ancestor with a `transform`, `filter` or `contain`, not
+against the viewport, so keep those off the elements around a `TabView`.
 
 `Badge` takes the same forms on its own:
 
