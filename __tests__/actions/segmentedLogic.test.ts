@@ -187,6 +187,7 @@ describe('segmentAtPoint', () => {
 
 	it('gives null with no segments, or more spans than segments', () => {
 		expect(segmentAtPoint(60, [], [], false)).toBeNull();
+		expect(segmentAtPoint(60, [], abc, false)).toBeNull();
 		expect(segmentAtPoint(250, spans, [{ value: 'a' }, { value: 'b' }], false)).toBeNull();
 	});
 

@@ -79,7 +79,8 @@ export function segmentAtPoint(
 	let nearest = -1;
 	let nearestGap = Infinity;
 	spans.forEach((span, index) => {
-		const gap = x < span.left ? span.left - x : x > span.right ? x - span.right : 0;
+		// How far x lies outside the span, 0 inside it or on an edge.
+		const gap = Math.max(span.left - x, x - span.right, 0);
 		if (gap < nearestGap) {
 			nearest = index;
 			nearestGap = gap;
