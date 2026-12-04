@@ -1,0 +1,48 @@
+<script lang="ts">
+	import { Slider } from '$lib';
+	import { untrack } from 'svelte';
+
+	interface Props {
+		initial?: number | undefined;
+		min?: number;
+		max?: number;
+		step?: number;
+		label?: string;
+		valueText?: (value: number) => string;
+		disabled?: boolean;
+		dir?: 'ltr' | 'rtl';
+		oninput?: (value: number) => void;
+		onchange?: (value: number) => void;
+		class?: string;
+	}
+
+	let {
+		initial = 40,
+		min = 0,
+		max = 100,
+		step = 1,
+		label = 'Volume',
+		valueText,
+		disabled = false,
+		dir = 'ltr',
+		oninput,
+		onchange,
+		class: className = ''
+	}: Props = $props();
+
+	// Held here so the test can observe the two-way binding, not just the DOM.
+	let value = $state(untrack(() => initial));
+
+	// Spread conditionally so an omitted prop stays omitted.
+	const rest = $derived({
+		...(oninput === undefined ? {} : { oninput }),
+		...(onchange === undefined ? {} : { onchange }),
+		...(valueText === undefined ? {} : { valueText })
+	});
+</script>
+
+<div {dir}>
+	<Slider bind:value {min} {max} {step} {label} {disabled} {...rest} class={className} />
+</div>
+<span data-testid="bound-value">{String(value)}</span>
+<button type="button" data-testid="set-75" onclick={() => (value = 75)}>set</button>

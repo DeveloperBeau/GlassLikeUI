@@ -15,6 +15,9 @@ export * from './interactive';
 // Navigation
 export * from './navigation';
 
+// Toolbar
+export * from './toolbar';
+
 // List
 export * from './list';
 

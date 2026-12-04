@@ -83,11 +83,15 @@ attributes on non-Safari browsers:
 | `Popover`                | Panel anchored to its source; a sheet on compact widths. |
 | `NavigationBar`          | Top chrome; supports `largeTitle` collapse.      |
 | `NavigationLink`         | Pill-style link.                                 |
-| `TabView`                | Floating tab bar.                                |
+| `TabView`                | Floating tab bar with badges, a search tab, a bottom accessory and minimise on scroll. |
+| `SegmentedControl`       | iOS-style segmented picker with a sliding thumb. |
+| `Toolbar` / `ToolbarItemGroup` / `ToolbarSpacer` | Toolbar of grouped glass capsules with roving focus. |
 | `Button`                 | `filled` / `outlined` / `plain` / `tinted` / `destructive` / `glass` / `glassProminent`. |
-| `IconButton`             | `plain` / `filled`.                              |
+| `IconButton`             | `plain` / `filled` / `glass` / `glassProminent`. |
 | `Toggle`                 | iOS-style switch over a native checkbox.         |
-| `Badge`                  | `default` / `accent`.                            |
+| `ProgressView`           | Spinner, bar or ring; determinate or not.        |
+| `Badge`                  | `default` / `accent` / `notification`; text, count or dot. |
+| `Slider`                 | iOS-style slider over a native range input.      |
 | `Text`                   | Dynamic-Type-aware text.                         |
 | `Label`                  | Icon + title pair with SwiftUI label styles.     |
 | `List` / `ListRow`       | Grouped list with insets and swipe actions.      |
@@ -118,6 +122,79 @@ Bare text directly inside a `rect` is not centred, wrap it in a `span`.
 Buttons get the same treatment through the `glass` and
 `glassProminent` variants, which read their blur and saturation from
 the shared intensity tokens rather than duplicating them.
+
+## Button sizes, shapes, roles and loading
+
+`Button` mirrors SwiftUI's `controlSize`, `buttonBorderShape` and
+`ButtonRole`. All of these are opt in; a Button without them is unchanged.
+
+```svelte
+<Button variant="glass" size="xl">Continue</Button>
+<Button variant="glassProminent" shape="circle">Go</Button>
+<Button variant="glass" shape="roundedRect">Edit</Button>
+<Button variant="tinted" buttonRole="destructive">Delete</Button>
+<Button variant="filled" buttonRole="confirm">Done</Button>
+<Button variant="filled" loading loadingLabel="Saving">Save</Button>
+```
+
+- `size`: `sm`, `md` (default), `lg` or `xl`, the iOS 26 extra large size.
+- `shape`: `capsule` (default), `circle` (square, for a short label; for an icon alone use `IconButton`, which takes a `label`) or
+  `roundedRect` (`--glass-radius-sm`). Works with every variant.
+- `buttonRole`: `cancel`, `destructive` or `confirm` (`primary` is accepted
+  as an alias of `confirm`). `destructive` swaps the accent for
+  `--color-danger` within the variant (fill, text and wash; the plain `glass`
+  label stays neutral, since red text cannot hold 4.5:1 over every backdrop).
+  `confirm` sets the label in semibold. `cancel` carries no look of its own.
+  The resolved role shows as `data-role`. It is not an ARIA role: the element
+  stays a button or link.
+- `loading`: shows the iOS spinner over the label, in the label colour. The
+  label stays in place, transparent, so the width does not jump and the
+  accessible name is kept (or replaced by `loadingLabel`). The button gets
+  `aria-busy="true"` and `aria-disabled="true"`, stays focusable, and ignores
+  clicks, including form submission. A link drops its `href` while loading,
+  as when disabled, but gets `tabindex="0"`, so it stays in the Tab order and
+  keeps focus if it had it.
+
+`IconButton` takes `variant="glass"` and `variant="glassProminent"`, the
+iOS 26 toolbar glass buttons. It is already a circle at every size, and its
+glass layers are the same rules as the glass `Button`.
+
+## Progress
+
+`ProgressView` mirrors SwiftUI's `ProgressView`. Leave `value` unset for an
+indeterminate view; give it a `value` (out of `total`, default 1) for a
+determinate one.
+
+```svelte
+<ProgressView accessibilityLabel="Loading" />
+<ProgressView value={0.4} label="Downloading" currentValueLabel="40%" />
+<ProgressView value={3} total={10} progressViewStyle="circular" size="lg" />
+<ProgressView progressViewStyle="linear" label="Syncing" glass />
+```
+
+- `progressViewStyle`: `automatic` (default) draws a linear bar when
+  determinate and the eight spoke iOS spinner when not. `linear` and
+  `circular` force either shape, so an indeterminate bar and a determinate
+  ring are both available.
+- `size`: `sm`, `md` (default, the 20pt iOS indicator) or `lg` (37pt).
+- `label` (or a `children` snippet) names the progressbar and sits above a
+  bar or below a spinner. Without one, pass `accessibilityLabel`; with
+  neither, the progressbar is named "Loading", so it is never nameless.
+- `currentValueLabel` shows under the view. When determinate it is also the
+  `aria-valuetext`; when indeterminate it describes the progressbar through
+  `aria-describedby`.
+- `glass` sets the view on a blurred glass platter.
+
+It renders `role="progressbar"`. Determinate views carry `aria-valuemin`
+(0), `aria-valuemax` (the total) and `aria-valuenow` (clamped into range);
+indeterminate ones carry `aria-busy="true"` and no value. The bar fills with
+logical sizing, so it grows from the right under `dir="rtl"`. Under reduced
+motion the spinner and the indeterminate bar stop moving and fade slowly
+instead, and a determinate fill jumps to its value. Under reduced
+transparency the glass platter turns solid. The fill uses `--color-accent`;
+restyle the track with `--glass-progress-track` and the spinner with
+`--progress-spinner-color`. Text follows `--color-text` and `--color-text-secondary`,
+falling back to `--glass-text-color-default` when the page sets neither.
 
 ## Swipe actions and pull to refresh
 
@@ -188,6 +265,51 @@ when there is none).
 </Sheet>
 ```
 
+- `detents` takes the named sizes (`small`, `medium`, `large`,
+  `fullscreen`) and custom ones: `{ fraction: 0.3 }` is a share of the
+  viewport height and `{ height: 320 }` a height in CSS pixels, capped at the
+  viewport. The sheet sorts them smallest first and counts detents that come
+  to the same size once (the first one given), worked out again when the
+  viewport resizes. `initialDetent` matches a custom one by value, and
+  `onDetentChange` gets the detent you passed.
+
+```svelte
+<Sheet bind:isOpen detents={[{ height: 240 }, 'medium', 'large']} initialDetent={{ height: 240 }}>
+  {#snippet children()}...{/snippet}
+</Sheet>
+```
+
+- With more than one detent, the grabber is a keyboard `slider` ("Sheet
+  size"): Up and Right grow the sheet a detent, Down and Left shrink it,
+  Page Up and Page Down do the same, and Home and End go to the smallest and
+  largest. It is the first Tab stop in the sheet. `labels` translates what it
+  reads out: `size` (its name, "Sheet size"), `small`, `medium`, `large`,
+  `fullscreen` and `pixels(n)` for a height detent. Any left out stay in
+  English.
+- The sheet remembers the detent picked, not its place in the list, so a
+  resize that reorders height detents against the others keeps it on the
+  same detent. It opens at `initialDetent` (the smallest detent when that is
+  not offered) and goes back to it only when its value changes, so a new
+  object with the same value, such as an inline literal, does not reset it.
+  If `detents` stops offering the picked size, the sheet moves to the nearest
+  one and reports it through `onDetentChange`.
+- `modal={false}` shows a non-modal sheet: no dimmed backdrop, and the page
+  behind stays usable. It is a `dialog` without `aria-modal`; Tab is not
+  trapped, the page is not made inert or scroll locked, Escape closes it only
+  while focus is inside it, and focus returns to the opener on close only if
+  it was still in the sheet.
+- `inset` floats the sheet in from the sides and bottom of the screen with
+  rounded lower corners below full height, as on iOS 26. At `large` or taller
+  it meets the edges and turns more opaque. Tune it with `--glass-sheet-inset`
+  (8px), `--glass-sheet-inset-radius` (`--glass-radius-xl`) and
+  `--glass-sheet-full-height-alpha` (0.94).
+
+```svelte
+<Sheet bind:isOpen title="Directions" modal={false} inset>
+  {#snippet children()}...{/snippet}
+</Sheet>
+```
+
 - Dragging the handle or the header moves the sheet between its detents.
   Presses on the close button or on interactive content never start a drag.
 - The body drags too. A press in the content starts a drag once it pulls down
@@ -212,6 +334,241 @@ when there is none).
   starts, and reopening during the slide cancels it. With
   `prefers-reduced-motion` or `data-reduced-motion="true"` the sheet
   unmounts immediately.
+
+## Tab bar
+
+`TabView` mirrors the iOS 26 tab bar. With none of the options below it is
+the single floating glass capsule it has always been.
+
+```svelte
+<TabView
+	tabs={[
+		{ id: 'home', label: 'Home', icon: homeIcon },
+		{ id: 'inbox', label: 'Inbox', icon: inboxIcon, badge: 3 },
+		{ id: 'updates', label: 'Updates', icon: bellIcon, badge: true, badgeLabel: 'New updates' },
+		{ id: 'search', label: 'Search', role: 'search' }
+	]}
+	bind:activeTab
+	label="Sections"
+	minimizeBehavior="onScrollDown"
+>
+	{#snippet bottomAccessory({ placement })}
+		<NowPlaying compact={placement === 'inline'} />
+	{/snippet}
+	{#snippet children(id)}...{/snippet}
+</TabView>
+```
+
+- `badge` on a tab: a count (below 1 shows nothing, above 99 reads `99+`), a
+  short text, or `true` for a dot. The badge is the notification red with
+  white text (4.7:1 on the default `--color-danger`; set
+  `--glass-badge-notification-bg` and `--glass-badge-notification-text` to
+  change it). It is added to the tab's accessible name, as "Inbox, 3".
+  `badgeLabel` sets the words read instead, and a dot reads "New" without one.
+- `role: 'search'` sets the tab apart at the trailing end of the bar in its own
+  glass circle, showing its icon alone (a magnifying glass when it has none).
+  It stays in the same tab list, last in the arrow key order.
+- `bottomAccessory` renders in its own glass capsule above the bar. It gets
+  `placement`: `'expanded'` above the bar, `'inline'` when the bar is
+  minimised and the accessory sits between the collapsed tab and the search
+  tab. It is outside the tab list, so its controls keep their own Tab stops.
+- `minimizeBehavior`: `'never'` (default), `'onScrollDown'` or `'onScrollUp'`.
+  The bar follows every scroll on the page: the window, the tab content and
+  any scroll container of your own, each on its own run. Text areas and
+  anything inside a dialog or popover over the page (a `Sheet`, `Alert` or
+  `Popover`, or any `dialog`, `role="dialog"`, `role="alertdialog"` or
+  `aria-modal="true"` element) are ignored, as on iOS. A container that leaves
+  the page is forgotten. A run of 24px one way
+  changes it, so small jitter does not, and it is always expanded within 8px of
+  the top. Minimised, it shows only the selected tab's icon (the first tab's
+  when the search tab is selected). The labels leave the layout, so the bar
+  shrinks to its icons (44px tabs, the height of the inline accessory) with
+  each icon centred, and the height change plays with the minimise
+  transition (not under reduced motion). Clicking that tab or moving focus into the
+  bar expands it, and so do the arrow keys, which move to the next tab as
+  usual. The other tabs are hidden from sight only, so screen readers still
+  list them. The root carries `data-minimized="true"` or `"false"`.
+
+Any of these options lays the bar out as a dock: one fixed (or, with `inline`,
+static) wrapper, `.tab-dock`, holding the glass groups. The main capsule keeps
+its `.tab-bar-container` class but is placed by the dock, so page CSS that
+moves `.tab-bar-container` no longer applies. Position `.tab-dock` instead.
+
+`Badge` takes the same forms on its own:
+
+```svelte
+<Badge count={5} variant="notification" label="5 unread messages" />
+<Badge count={120} max={99} variant="notification" />  <!-- 99+ -->
+<Badge dot variant="notification" label="New" />
+```
+
+With `count` or `dot`, `label` is the text read aloud rather than shown.
+
+## Segmented control
+
+```svelte
+<script lang="ts">
+  import { SegmentedControl } from 'glasslikeui';
+  let range = $state('week');
+</script>
+
+<SegmentedControl
+  label="Range"
+  bind:value={range}
+  segments={[
+    { value: 'day', label: 'Day' },
+    { value: 'week', label: 'Week' },
+    { value: 'month', label: 'Month', disabled: true }
+  ]}
+/>
+```
+
+A row of mutually exclusive choices on a glass track, with a raised thumb that
+slides to the chosen segment, like the iOS 26 segmented picker. Use it to pick
+one value. To switch between views with their own content, use `TabView`.
+
+- `segments` is a list of `{ value, label, icon?, hidesLabel?, disabled? }`.
+  `hidesLabel` keeps the label as the accessible name of an icon-only segment.
+  The `Segment` type is exported.
+- `value` is bindable. `onchange` fires with the new value when the user picks a
+  different segment, never on render or on a click of the chosen one. A value
+  that matches no segment checks nothing and hides the thumb.
+- `label` names the group for assistive technology. `disabled` disables every
+  segment.
+- It is a WAI-ARIA radio group: a `radiogroup` of `radio` buttons with
+  `aria-checked`. It picks a value and controls no panel, so it is not a
+  `tablist`. Tab reaches the chosen segment only. The arrow keys move to the
+  next or previous segment and choose it, wrapping at the ends and skipping
+  disabled segments. Left and Right swap under `dir="rtl"`. Space and Enter
+  choose the focused segment.
+- The thumb slides with `--transition-spring`, so reduced motion makes it jump.
+  Under reduced transparency the track drops its blur and turns solid.
+- Restyle with `--glass-segmented-track` and `--glass-segmented-thumb`. The
+  defaults are `#636366` (dark) and `#ffffff` (light) for the thumb, where the
+  default labels hold at least 4.5:1.
+
+## Slider
+
+```svelte
+<script lang="ts">
+  import { Slider } from 'glasslikeui';
+  let volume = $state(40);
+</script>
+
+<Slider label="Volume" bind:value={volume} min={0} max={100} step={5}
+  valueText={(v) => `${v} percent`} />
+```
+
+A track with an accent fill and a white capsule knob, like the iOS 26 slider.
+While it is pressed or dragged, the knob grows into a clear glass lens.
+
+- `value` is bindable. `min`, `max` and `step` default to 0, 100 and 1.
+  Unset, the value starts at the midpoint. Bad bounds follow the native
+  rules: a max below min becomes min, and a step that is not a positive
+  number becomes 1. A value outside the bounds or off a step is shown where
+  the slider settles; the binding changes only when the user moves it.
+- `oninput` fires with each new value during a drag. `onchange` fires once
+  the user lets go, or after a key press. Neither fires on render.
+- `label` is the accessible name. `valueText` turns the value into the text
+  assistive technology reads (`aria-valuetext`).
+- A native `<input type="range">` sits invisibly over the drawn track and
+  takes the pointer, the keys and the semantics: role `slider` with its
+  `aria-value*`, arrow keys, Page Up and Page Down, and Home and End. Its thumb is sized to the drawn knob, so the value under the
+  pointer is the value under the knob. The track runs right to left under
+  `dir="rtl"`.
+- The shared focus ring is drawn on the knob. Under reduced motion the knob
+  grows without animating. Under reduced transparency it grows but stays
+  solid.
+- Under forced colours (Windows High Contrast) the track is outlined in
+  `CanvasText`, the fill is `Highlight` and the knob is `ButtonText` with a
+  border. A disabled slider turns `GrayText`.
+- Restyle with `--glass-slider-track`, `--glass-slider-fill` (default
+  `--color-accent`) and `--glass-slider-knob` (default `#ffffff`).
+
+## Toggle
+
+```svelte
+<Toggle label="Wi-Fi" bind:checked={wifi} knob="glass" />
+```
+
+A switch over a native checkbox with `role="switch"`. `knob` picks the knob:
+
+- `'solid'` (the default) is the white knob, unchanged.
+- `'glass'` mirrors iOS 26. While pressed, the knob widens into a clear glass
+  lens. It can be dragged along the track and is let go on the side it was
+  dragged to: past the middle turns the switch over, short of it leaves it as
+  it was. A drag fires `onchange` once, and only when the value changed. A
+  move of 4px or less is a tap, which flips the switch as before. Only the
+  primary pointer presses the knob, and only that pointer moves it and lets
+  it go: a second finger is ignored. The switch sets `touch-action: pan-y`,
+  so a sideways touch drag is not taken for a pan. Keyboard use is unchanged.
+  Under reduced motion the knob changes shape without animating. Under
+  reduced transparency it widens but stays solid white.
+
+## Toolbar
+
+```svelte
+<script lang="ts">
+  import { Toolbar, ToolbarItemGroup, ToolbarSpacer, IconButton, SymbolImage } from 'glasslikeui';
+</script>
+
+<Toolbar label="Editing">
+  <ToolbarItemGroup label="Markup">
+    <IconButton label="Draw"><SymbolImage name="pencil" /></IconButton>
+    <IconButton label="Tag"><SymbolImage name="tag" /></IconButton>
+  </ToolbarItemGroup>
+  <ToolbarSpacer sizing="fixed" />
+  <ToolbarItemGroup>
+    <IconButton label="Share"><SymbolImage name="square.and.arrow.up" /></IconButton>
+  </ToolbarItemGroup>
+  <ToolbarSpacer />
+  <ToolbarItemGroup>
+    <IconButton label="Delete"><SymbolImage name="trash" /></IconButton>
+  </ToolbarItemGroup>
+</Toolbar>
+```
+
+A row of controls grouped on glass, like an iOS 26 toolbar. The toolbar has
+no fill of its own. Each `ToolbarItemGroup` is one glass capsule shared by
+its controls, and `ToolbarSpacer` splits the groups apart.
+
+- `Toolbar` takes `label`, its accessible name, and `orientation`
+  (`'horizontal'`, the default, or `'vertical'`). Place it yourself, for
+  example fixed to the bottom of the screen.
+- `ToolbarItemGroup` takes an optional `label`. With one, it is announced as
+  a `group`. `variant` picks `regular` (default) or `clear` glass.
+- `ToolbarSpacer` takes `sizing`: `'flexible'` (the default, as in SwiftUI)
+  takes all the free room and pushes what follows to the far end. `'fixed'`
+  is a set gap between two groups, `--toolbar-spacer-fixed` (default
+  `--spacing-xs`). Spacers are hidden from assistive technology.
+- It is a WAI-ARIA `toolbar`: one tab stop, on the last control used (the
+  first at the start). Left and Right move between the controls across every
+  group, swapped under `dir="rtl"`, Up and Down in a vertical toolbar. Focus
+  wraps at the ends. Home and End jump to them. Disabled controls (on their
+  own or in a disabled `fieldset`) and hidden ones (`hidden`, `inert`,
+  `display: none`, `visibility: hidden`) are skipped. `aria-disabled` ones stay
+  reachable. A text field, slider or select keeps the arrow keys and a tab stop
+  of its own, so Tab always moves on to the rest of the toolbar. Controls added
+  later join the roving order. If the focused control is removed or disabled,
+  focus moves to a new control put in its place (a Play button swapped for
+  Pause), else the nearest remaining one. The controls whose tab index the
+  toolbar sets carry `data-toolbar-roving`. A control that stops being one
+  (disabled, hidden, or a link that lost its `href`) gives that tab index up.
+  Right to left is read from the computed `direction`, so `dir`, `dir="auto"`
+  and CSS `direction` all count.
+- The toolbar watches changes to its controls and to the elements that hold
+  them. It does not see a change elsewhere that hides a control through CSS,
+  such as a class on a sibling that matches `.x ~ .group button`. Hide
+  controls with `hidden`, or a class or style on the control or on an element
+  that holds it.
+- Spacing tokens: `--toolbar-gap` between items, `--toolbar-group-gap` and
+  `--toolbar-group-padding` inside a capsule.
+- The toolbar does not wrap, scroll or collapse items into a menu. A flexible
+  spacer shrinks first. Past that, the last items run past the toolbar's end.
+  Six icon buttons in three groups fit a 390px wide phone with 24px margins,
+  with about 50px to spare. Keep a phone toolbar to what fits, or place it in
+  a `ScrollView`. A scrolling container clips focus rings and glass shadows,
+  so give it padding on every side if you do.
 
 ## Popover
 
@@ -368,7 +725,7 @@ Cross-browser fallback attributes (flip at `:root`):
 
 Call `syncAccessibilityPreferences()` to manage these automatically.
 
-`Sheet` is a modal dialog. While it is open or sliding out, the siblings of the
+`Sheet` is a modal dialog unless you pass `modal={false}`. While it is open or sliding out, the siblings of the
 sheet and of each ancestor up to `body` get the `inert` attribute, and are
 restored exactly when it closes. Ancestors are never made inert, and anything
 you had already made inert stays inert. Tab and Shift+Tab wrap inside the
@@ -430,9 +787,22 @@ Under reduced motion, `withGlassTransition` runs the update with no view
 transition and returns `{ supported: false }`, and `GlassMorph` elements do not
 animate even in a view transition you start yourself.
 
+`TabView` follows the WAI-ARIA tabs pattern. The bar is a `tablist` (named by
+the optional `label` prop) of `tab`s carrying `aria-selected`, and the content
+is a `tabpanel` labelled by the selected tab. Only the selected tab is in the
+Tab order. Left and Right select the previous and next tab, wrapping at either
+end and swapping under `dir="rtl"`; Home and End select the first and last.
+
+```svelte
+<TabView {tabs} bind:activeTab label="Sections" />
+```
+
 A `Button` with `href` and `disabled` renders a link with no `href`, marked
 `aria-disabled="true"`. It cannot be focused or followed and does not call
 `onclick`.
+
+A disabled `Button`, link or `<button>`, renders at 50% opacity and ignores
+the pointer, as a disabled `IconButton` does.
 
 ### Focus ring
 
@@ -506,9 +876,17 @@ These are unset by default, so you can set them on `:root` or on any ancestor.
 | Token                     | Used by                                           | Default               |
 | ------------------------- | ------------------------------------------------- | --------------------- |
 | `--glass-track-checked`   | The checked `Toggle` track.                       | `--color-accent`      |
+| `--glass-segmented-track` | The `SegmentedControl` track.                   | `rgba(118, 118, 128, 0.24)` dark, `0.12` alpha light |
+| `--glass-segmented-thumb` | The chosen `SegmentedControl` segment's thumb.  | `#636366` dark, `#ffffff` light |
+| `--glass-slider-track`    | The unfilled `Slider` track.                      | `rgba(120, 120, 128, 0.24)` |
+| `--glass-slider-fill`     | The filled part of the `Slider` track.            | `--color-accent`      |
+| `--glass-slider-knob`     | The resting `Slider` knob.                        | `#ffffff`             |
 | `--color-on-accent`       | Labels on accent fills: filled `Button`, filled `IconButton` and `glassProminent`. | `white` |
 | `--color-on-danger`       | The `destructive` `Button` label.                 | `white`               |
 | `--glass-sheet-max-width` | `Sheet` width cap on viewports from 769px.        | `900px`               |
+| `--glass-sheet-inset`     | Gap around an `inset` `Sheet` below full height.  | `8px`                 |
+| `--glass-sheet-inset-radius` | Lower corner radius of an `inset` `Sheet`.     | `--glass-radius-xl`   |
+| `--glass-sheet-full-height-alpha` | Least background alpha of an `inset` `Sheet` at full height. | `0.94` |
 | `--color-text`            | Text, including the `Sheet` title and header.     | the page's; the `Sheet` header falls back to `--glass-text-color-default` (`#f5f5f7` dark, `#1d1d1f` light) |
 | `--glass-button-fill`     | The resting fill of the plain `glass` `Button`. You own its contrast. | see below |
 | `--glass-button-fill-hover` | Its hover fill.                                 | `--glass-button-fill`, else the library hover fill |
@@ -645,7 +1023,12 @@ npm run package        # svelte-package build
 npm test               # vitest once
 npm run test:watch     # vitest watch
 npm run test:coverage  # with v8 coverage
+npm run test:mutation  # Stryker mutation tests
 ```
+
+The engineering rules are in `standards.md`. How the library is built, and
+the dependency rings its architecture test enforces, are in
+`Documentation/Architecture/`.
 
 ## License
 

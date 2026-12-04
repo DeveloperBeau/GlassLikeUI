@@ -1,4 +1,4 @@
-import { defineConfig } from 'vitest/config';
+import { configDefaults, defineConfig } from 'vitest/config';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
@@ -8,7 +8,8 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
  * Config used only by Stryker (see stryker.config.json).
  *
  * Stryker cannot instrument .svelte files, so mutation testing targets the
- * plain-TypeScript logic: actions, constants and the icon registry. Those tests
+ * plain-TypeScript logic: actions, constants, the icon registry and the
+ * architecture check in scripts/architecture. Those tests
  * need a DOM but not the Svelte compiler, so the plugin is dropped - it keeps
  * each mutant run fast and avoids a dependency-optimisation failure in the
  * Stryker child process.
@@ -18,10 +19,15 @@ export default defineConfig({
 		globals: true,
 		environment: 'jsdom',
 		setupFiles: ['./src/lib/test-setup.ts'],
-		include: [
-			'__tests__/actions/**/*.test.ts',
-			'__tests__/constants/**/*.test.ts',
-			'__tests__/icons/**/*.test.ts'
+		// Every test runs under mutation except those that need the Svelte compiler, so a new
+		// test folder is picked up with no edit. __tests__/architecture/gateGlobs.test.ts checks
+		// that no test left in imports a component.
+		include: ['__tests__/**/*.test.ts'],
+		exclude: [
+			...configDefaults.exclude,
+			'__tests__/components/**',
+			'__tests__/smoke.test.ts',
+			'__tests__/publicSurface.test.ts'
 		]
 	},
 	resolve: {

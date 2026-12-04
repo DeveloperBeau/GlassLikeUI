@@ -4,6 +4,108 @@
 
 ### Added
 
+- `ProgressView`, mirroring SwiftUI's `ProgressView`: the iOS spinner, a
+  linear bar and a ring, determinate or indeterminate, with an optional label,
+  a current value label, three sizes and an optional glass platter. It is a
+  `progressbar` with `aria-valuemin`, `aria-valuemax` and `aria-valuenow` when
+  determinate and `aria-busy` when not. It is named "Loading" when given no label, and an
+  indeterminate view's `currentValueLabel` is its `aria-describedby`. Its text
+  falls back to `--glass-text-color-default` when the page sets no
+  `--color-text`. It honours reduced motion and reduced
+  transparency. The logic helpers (`progressAria`, `progressFraction`,
+  `resolveProgressStyle` and friends) are exported too.
+- `TabView` follows the WAI-ARIA tabs pattern. The bar is a `tablist` and
+  each item a `tab` with `aria-selected`, and the content is a `tabpanel`
+  labelled by the selected tab, which the tabs point at with `aria-controls`.
+  Only the selected tab is in the Tab order (roving tabindex). Left and Right
+  move to the previous and next tab and select it, wrapping at either end and
+  swapping under `dir="rtl"`; Home and End go to the first and last tab.
+- `TabView` accepts `label`, the accessible name of the tab list.
+- `TabView` tabs accept `badge`: a count (hidden below 1, `99+` above 99), a
+  short text, or `true` for a dot, in the notification red. The badge is part
+  of the tab's accessible name; `badgeLabel` sets the words read.
+- `TabView` tabs accept `role: 'search'`, which sets the tab apart at the
+  trailing end of the bar in its own glass circle. It stays in the same tab
+  list, last in the arrow key order.
+- `TabView` accepts `bottomAccessory`, a snippet in its own glass capsule above
+  the bar that moves inline when the bar minimises. It receives `placement`
+  (`'expanded'` or `'inline'`).
+- `TabView` accepts `minimizeBehavior` (`'never'`, the default,
+  `'onScrollDown'` or `'onScrollUp'`). The bar minimises to the selected tab as
+  the page, the tab content or any other scroll container scrolls (not text
+  areas or content in a dialog or popover), and expands
+  on the way back, on a click on the collapsed tab, on an arrow key, or when
+  focus moves into it. Minimised, the labels leave the layout and the bar
+  shrinks to its icons, centred, with the height change animated (not under
+  reduced motion). The root carries `data-minimized`.
+- `Badge` accepts `count` (with `max`, default 99) and `dot` for the compact
+  count and dot forms, and a `notification` variant. With either form, `label`
+  is the text read aloud.
+- `Button` `size="xl"`, the iOS 26 extra large control size.
+- `Button` `shape` (`'capsule' | 'circle' | 'roundedRect'`, default
+  `'capsule'`), as SwiftUI's `buttonBorderShape`.
+- `Button` `buttonRole` (`'cancel' | 'destructive' | 'confirm'`, with
+  `'primary'` as an alias of `'confirm'`), as SwiftUI's `ButtonRole`.
+  `destructive` swaps the accent for the danger colour within the variant;
+  `confirm` sets the label in semibold.
+- `Button` `loading` and `loadingLabel`: a spinner over the label,
+  `aria-busy`, and activation blocked while focus is kept.
+- `IconButton` `variant="glass"` and `variant="glassProminent"`, the iOS 26
+  toolbar glass buttons.
+- Contrast tests for every `Button` variant and `buttonRole="destructive"` under
+  the default accent and a custom one (`#1e73be`), in both themes.
+- `SegmentedControl`, a segmented picker with a glass track and a sliding
+  thumb, mirroring the iOS 26 control. It is a WAI-ARIA radio group with a
+  bindable `value`, arrow key selection that wraps and skips disabled
+  segments, per segment `disabled`, icon-only segments and the shared focus
+  ring. The thumb follows reduced motion and the track follows reduced
+  transparency. The `Segment` type is exported with it.
+- `Slider`, mirroring the iOS 26 slider: an accent fill and a knob that grows
+  into clear glass while pressed or dragged. A native range input underneath
+  provides the slider role, its `aria-value*`, the keys and pointer drag. It
+  has a bindable `value`, `min`, `max`, `step`, `valueText`, `oninput` and
+  `onchange`, and follows reduced motion, reduced transparency and forced
+  colours.
+- `Toggle` accepts `knob` (`'solid' | 'glass'`, default `'solid'`). With
+  `'glass'` the knob widens into clear glass while pressed and can be dragged
+  across the track, as on iOS 26. The default knob is unchanged.
+- `Toolbar`, `ToolbarItemGroup` and `ToolbarSpacer`, a toolbar of grouped
+  glass capsules mirroring iOS 26 toolbars. `Toolbar` is a WAI-ARIA toolbar
+  with one tab stop and arrow key, Home and End movement between its controls,
+  in either orientation and under right to left. `ToolbarSpacer` is flexible
+  by default, or fixed.
+- `Sheet` detents can be custom sizes next to the named ones: `{ fraction }`,
+  a share of the viewport height (SwiftUI's `.fraction`), or `{ height }`, a
+  height in CSS pixels (`.height`), capped at the viewport and kept in step
+  with it on resize. The sheet sorts the detents smallest first and counts
+  detents that come to the same size once (the first one given), again on
+  every resize. `initialDetent` matches a custom detent by value, and
+  `onDetentChange` reports the detent as you passed it. New types:
+  `SheetDetent`, `SheetFractionDetent` and `SheetHeightDetent`.
+- The `Sheet` grabber works from the keyboard. With more than one detent and
+  dragging on, it is a vertical `slider` named "Sheet size", with the detent
+  read out as its value ("Medium", "30%", "320 pixels"). Up and Right (and
+  Page Up) grow the sheet one detent, Down and Left (and Page Down) shrink it,
+  and Home and End go to the smallest and largest. Each change calls
+  `onDetentChange`, and it moves without animation under reduced motion. The
+  grabber draws the shared focus ring on its pill. `labels` translates what
+  the grabber reads out (`size`, the detent names and `pixels(n)`); new type
+  `SheetLabels`. A resize that reorders height detents keeps the sheet on the
+  detent picked, and a new `initialDetent` object with the same value does
+  not reset it. When `detents` stops offering the picked size, the sheet moves
+  to the nearest one and calls `onDetentChange` with it.
+- `Sheet` accepts `modal` (default `true`). `modal={false}` shows a
+  non-modal sheet: a `dialog` without `aria-modal`, with no dimmed or blurred
+  backdrop, and the page behind stays usable, scrollable and out of `inert`.
+  Tab is not trapped, Escape closes it only while focus is inside it, and on
+  close focus goes back to the opener only if it was still in the sheet. The
+  close button and drag to dismiss still close it.
+- `Sheet` accepts `inset` (default `false`): below full height the sheet
+  floats `--glass-sheet-inset` (8px) in from the sides and bottom of the
+  screen with rounded lower corners (`--glass-sheet-inset-radius`, default
+  `--glass-radius-xl`), as iOS 26 shows sheets. At a full height detent
+  (`large` or taller) it grows to the edges and its background turns more
+  opaque (alpha at least `--glass-sheet-full-height-alpha`, default 0.94).
 - `Popover`, a glass panel anchored to its source that grows out of it. It is a
   non-modal `dialog` that moves focus inside, closes on Escape (returning
   focus to the source) or a press outside, and follows its source on scroll
@@ -19,8 +121,47 @@
 - `Menu` accepts `morph`, which grows the panel out of the trigger instead of
   the scale and fade. It only fades under reduced motion.
 
+### Changed
+
+- **Layout change:** with a search tab, a `bottomAccessory` or a
+  `minimizeBehavior` other than `'never'`, the `TabView` bar is placed by a new
+  `.tab-dock` wrapper. Page CSS that repositions `.tab-bar-container` no longer
+  applies then: position `.tab-dock` instead. Without those options nothing
+  changes.
+- The `TabView` panel takes its name from the selected tab's label text, so a
+  badge on the tab is not part of the panel's name.
+- **Keyboard change:** the `TabView` content panel takes `tabindex="0"`, so
+  the keyboard can reach it, as the tabs pattern recommends. The panel sits
+  before the bar in the markup, matching what is on screen and the iOS reading
+  order (content, then the tab bar), so it is the first of the two Tab stops.
+  The tabs other than the selected one leave the Tab order: use the arrow keys
+  to move between them. The panel shows the shared focus ring, drawn inside
+  its edge.
+- Added `standards.md` and `Documentation/Architecture/`, which set out what
+  belongs in the library, the API, accessibility and testing bar, the release
+  flow, and the dependency rings of `src/lib`.
+- An architecture test now fails on any import from an inner ring into an outer
+  one, on a file or import that sits in no ring, on a test file or a file other
+  than `.ts`, `.svelte` or `.css` inside `src/lib`, and on an empty scan. The
+  package contents and behaviour are unchanged.
+- Mutation testing now covers every TypeScript file in `src/lib` and runs every
+  test that needs no Svelte compiler. A test checks those globs against the
+  tree.
+- **Visible change:** disabled `Button`s (without `href`) render at 50%
+  opacity (see Fixed).
+- **Keyboard change:** a `Sheet` with more than one detent and dragging on has
+  a new first Tab stop, the grabber, ahead of the close button. A sheet with
+  one detent, `draggable={false}` or `showHandle={false}` is unchanged.
+
 ### Fixed
 
+- A `glass` `Button` on a page that sets no `--color-text` now labels itself
+  with `--glass-text-color-default` (`#f5f5f7` dark, `#1d1d1f` light) instead
+  of the inherited page colour, which could be black on the dark glass. Pages
+  that set `--color-text` see no change.
+- A disabled `Button` rendered as a `<button>` is now dimmed to 50% opacity
+  and ignores the pointer, as a disabled `Button` link and a disabled
+  `IconButton` already were. It used to look exactly like an enabled one.
 - `Sheet` leaves an Escape that something inside it already handled (its
   `defaultPrevented` is set), such as a menu or a popover closing, and marks
   the Escape it handles itself. Before, Escape in a menu inside a sheet closed
