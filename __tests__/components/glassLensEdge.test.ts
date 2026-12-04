@@ -13,6 +13,12 @@ import { componentRules, unscoped } from '../helpers/componentCss';
  * dark theme. iOS 26 lensing is a smooth rim that never moves the silhouette,
  * so the rim is now drawn with symmetric inset shadows and nothing displaces
  * the shape.
+ *
+ * The sheen on ::after used mix-blend-mode: overlay inside the isolated
+ * surface. Chromium then made the surface its own backdrop root, so the
+ * backdrop layer blurred only the surface's fill: the page under the glass
+ * was not blurred at all, and the fill was painted a second time, about 1.7
+ * times as opaque as declared. The sheen now blends normally.
  */
 
 const SHEETS: [string, CssRule[]][] = [
@@ -47,6 +53,13 @@ describe.each(SHEETS)('%s glass edge', (_name, rules) => {
 		const insets = insetShadows(shadow);
 		expect(insets.length).toBeGreaterThanOrEqual(2);
 		for (const inset of insets) expect(inset, inset).toMatch(/^inset 0 0 /);
+	});
+
+	it('blends the sheen normally, so the surface is not its own backdrop root', () => {
+		for (const rule of surfaceRules.filter((r) => r.at === null)) {
+			const blend = rule.declarations['mix-blend-mode'];
+			if (blend !== undefined) expect(blend, unscoped(rule.selector)).toBe('normal');
+		}
 	});
 
 	it('keeps a specular rim in the highlight colour', () => {

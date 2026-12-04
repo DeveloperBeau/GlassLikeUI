@@ -66,7 +66,8 @@ describe.each(SHEETS)('%s surfaces', (_name, rules) => {
 		expect(winning(rules, BACKDROP, 'filter', null)).toBeUndefined();
 		expect(winning(rules, ['.glass-surface'], 'background', null)).toBe('var(--glass-surface-bg)');
 		expect(winning(rules, ['.glass-surface::before'], 'background', null)).toBeUndefined();
-		expect(winning(rules, ['.glass-surface::after'], 'mix-blend-mode', null)).toBe('overlay');
+		// Normal blending: see glassLensEdge.test.ts.
+		expect(winning(rules, ['.glass-surface::after'], 'mix-blend-mode', null)).toBeUndefined();
 	});
 
 	describe.each<Path>(['media', 'attribute'])('under the %s path', (path) => {

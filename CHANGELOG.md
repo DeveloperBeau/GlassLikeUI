@@ -185,6 +185,14 @@
   so `--glass-shadow-inner` is no longer used by the library. The
   `#glass-lens-refract` filter and the `has-lensing` class are kept for pages
   that use them.
+- **Visible change:** in Chromium, glass now blurs the page behind it, and its
+  fill is as opaque as declared. The sheen on the rim used
+  `mix-blend-mode: overlay` inside the isolated surface, so Chromium made the
+  surface its own backdrop root. The backdrop blur then saw only the
+  surface's own fill: a hard edge under the glass stayed sharp, and the fill
+  was painted twice, about 1.7 times as opaque (dark glass over white
+  measured 140 against the declared 186). The sheen now blends normally, at
+  a lower strength (white 5%, black 3%) so it looks about the same.
 - A `glass` `Button` on a page that sets no `--color-text` now labels itself
   with `--glass-text-color-default` (`#f5f5f7` dark, `#1d1d1f` light) instead
   of the inherited page colour, which could be black on the dark glass. Pages

@@ -73,6 +73,8 @@ attributes on non-Safari browsers:
   Controls blur and saturation together. The edge has a smooth lens rim, a
   thin specular line and a soft glow inside every side. Nothing displaces
   the surface's shape, so the edge stays crisp and the same on all four sides.
+  The sheen blends normally, so the surface never becomes its own backdrop
+  root, and the blur reaches the page behind it.
 
 ## Components
 
