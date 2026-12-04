@@ -57,23 +57,22 @@ export function escapeActionIndex(actions: readonly AlertAction[]): number | nul
  * destructive choice: the cancel action, else the first that is not
  * destructive, else the first that is enabled. With `cancelHidden` (an
  * anchored action sheet, whose Cancel is kept for assistive technology but
- * not drawn) the choice is made among the visible actions, so focus never
- * lands where it cannot be seen. When no visible action is safe (every one is
- * destructive, the usual "Delete Photo, Cancel" sheet), focus goes to the
- * hidden cancel action instead, which shows itself on focus, so one Return
- * never runs a destructive action.
+ * not drawn) the choice is the first visible action that is not destructive.
+ * When there is none (the usual "Delete Photo, Cancel" sheet) the answer is
+ * null, so the dialog itself takes focus: one Return never runs a destructive
+ * action, the sheet opens looking as iOS draws it, and Tab still reaches the
+ * hidden Cancel, which shows itself on focus.
  */
 export function initialFocusIndex(
 	actions: readonly AlertAction[],
 	cancelHidden = false
 ): number | null {
 	const enabled = actions.map((action, i) => ({ action, i })).filter(({ action }) => !action.disabled);
-	const shown = cancelHidden ? enabled.filter(({ action }) => action.role !== 'cancel') : enabled;
-	const pick =
-		shown.find(({ action }) => action.role === 'cancel') ??
-		shown.find(({ action }) => action.role !== 'destructive') ??
-		enabled.find(({ action }) => action.role === 'cancel') ??
-		enabled[0];
+	const pick = cancelHidden
+		? enabled.find(({ action }) => action.role !== 'cancel' && action.role !== 'destructive')
+		: (enabled.find(({ action }) => action.role === 'cancel') ??
+			enabled.find(({ action }) => action.role !== 'destructive') ??
+			enabled[0]);
 	return pick ? pick.i : null;
 }
 

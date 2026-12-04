@@ -8,7 +8,13 @@
 		warnAlertActions
 	} from '../../actions/alertLogic';
 	import { openModalDialog } from '../../actions/modalDialog';
-	import { isCompactWidth, placeAnchored, playGrow } from '../../actions/anchorPlacement';
+	import {
+		isCompactWidth,
+		placeAnchored,
+		playGrow,
+		revealOffset,
+		type AnchorSide
+	} from '../../actions/anchorPlacement';
 	import { prefersReducedMotion } from '../../actions/reducedMotion';
 
 	interface Props {
@@ -83,39 +89,58 @@
 		if (event.target === event.currentTarget) cancel();
 	}
 
+	/** The side of the anchor the open sheet took. It is kept until the sheet closes. */
+	let lockedSide: AnchorSide | undefined;
+
+	/**
+	 * Room kept for the revealed Cancel's group borders, which the concealed
+	 * group does not draw: 1.5px each at most, under increased contrast.
+	 */
+	const REVEAL_BORDER_ALLOWANCE = 4;
+
 	/**
 	 * Places an anchored sheet next to its anchor. The style is written straight
 	 * to the element, not through state, so the grow that follows reads the
-	 * final box.
+	 * final box. The side is chosen once, when the sheet opens. Where the hidden
+	 * Cancel shows on focus is worked out here too, so focus never moves the
+	 * sheet or its rows.
 	 */
 	function measure() {
 		if (!dialogEl) return;
 		if (!anchor || !anchored) {
+			lockedSide = undefined;
 			dialogEl.style.removeProperty('top');
 			dialogEl.style.removeProperty('left');
+			dialogEl.style.removeProperty('--_reveal-top');
 			return;
 		}
 		const rtl = getComputedStyle(anchor).direction === 'rtl';
+		const viewport = { width: window.innerWidth, height: window.innerHeight };
+		const height = dialogEl.offsetHeight;
 		const p = placeAnchored(
 			anchor.getBoundingClientRect(),
-			{ width: dialogEl.offsetWidth, height: dialogEl.offsetHeight },
-			{ width: window.innerWidth, height: window.innerHeight },
+			{ width: dialogEl.offsetWidth, height },
+			viewport,
 			'center',
-			rtl
+			rtl,
+			lockedSide
 		);
+		lockedSide = p.side;
 		dialogEl.style.top = `${p.top}px`;
 		dialogEl.style.left = `${p.left}px`;
-	}
-
-	/** Places the sheet again after focus moves in or out of the hidden cancel group. */
-	function remeasure() {
-		if (anchored) queueMicrotask(measure);
+		const cancelButton = groups.cancel === null ? undefined : buttonEls[groups.cancel];
+		if (cancelButton) {
+			const revealHeight = cancelButton.offsetHeight + REVEAL_BORDER_ALLOWANCE;
+			const offset = revealOffset(p.side, p.top, height, revealHeight, viewport.height);
+			dialogEl.style.setProperty('--_reveal-top', `${offset}px`);
+		}
 	}
 
 	$effect(() => {
 		const dialog = dialogEl;
 		if (!dialog) return;
 		return untrack(() => {
+			lockedSide = undefined;
 			measure();
 			if (anchored && anchor) playGrow(dialog, anchor, prefersReducedMotion());
 			return openModalDialog(dialog, {
@@ -185,17 +210,11 @@
 			<!-- Anchored, iOS draws no Cancel button: a tap outside or Escape
 			     cancels. The button is kept, hidden from sight, so screen reader
 			     users (touch VoiceOver has no Escape) can still cancel, and it
-			     shows while it has keyboard focus. -->
+			     shows while it has keyboard focus. It shows over the page beside
+			     the sheet, out of the sheet's flow, so the sheet and its rows never
+			     move under the pointer. -->
 			{#if groups.cancel !== null}
-				<!-- Showing or hiding the cancel group changes the sheet's height, so
-				     an anchored sheet is placed again once focus has settled, and
-				     stays clear of its anchor and inside the viewport. -->
-				<div
-					class="glass-action-sheet-group cancel-group"
-					class:concealed={anchored}
-					onfocusin={remeasure}
-					onfocusout={remeasure}
-				>
+				<div class="glass-action-sheet-group cancel-group" class:concealed={anchored}>
 					{@render actionButton(groups.cancel)}
 				</div>
 			{/if}
@@ -249,6 +268,10 @@
 	.glass-action-sheet.anchored {
 		position: fixed;
 		width: 280px;
+		/* The revealed Cancel is drawn outside the sheet's box, so the sheet
+		   must not clip. Its action group scrolls instead. */
+		max-height: none;
+		overflow: visible;
 		/* playGrow animates the grow from the anchor. */
 		animation: none;
 	}
@@ -265,6 +288,20 @@
 		box-shadow:
 			0 16px 48px -12px var(--glass-shadow),
 			inset 0 1px 0 0 var(--glass-highlight);
+	}
+
+	.glass-action-sheet.anchored > .glass-action-sheet-group:first-child {
+		max-height: calc(100vh - 16px);
+		overflow-y: auto;
+	}
+
+	/* With focus, drawn beside the sheet at the offset measure() worked out,
+	   over the page and out of the sheet's flow. */
+	.cancel-group.concealed:focus-within {
+		position: absolute;
+		top: var(--_reveal-top, calc(100% + 8px));
+		left: 0;
+		right: 0;
 	}
 
 	/* Hidden from sight until it has focus, but still in the accessibility tree

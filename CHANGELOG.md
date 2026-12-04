@@ -29,7 +29,10 @@
   `anchor`, it grows out of that control on a regular width, as iOS 26 does;
   otherwise it rises from the bottom edge with Cancel in its own group. Anchored,
   Cancel is not drawn but stays for screen readers and the keyboard, shown
-  while it has focus. Escape and a click outside cancel.
+  beside the sheet while it has focus, away from the anchor, so the sheet's
+  rows never move. The sheet keeps the side of its anchor it opened on. When
+  no visible action is safe, focus starts on the sheet itself. Escape and a
+  click outside cancel.
 - `Alert` and `ActionSheet` show in the top layer where the browser supports
   the `popover` attribute, so one opened from a `Popover` is drawn above it.
 - The `AlertAction` type.

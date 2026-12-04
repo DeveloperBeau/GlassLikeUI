@@ -64,13 +64,15 @@ export function placeAnchored(
 	panel: PanelSize,
 	viewport: PanelSize,
 	align: AnchorAlignment = 'start',
-	rtl = false
+	rtl = false,
+	lockedSide?: AnchorSide | undefined
 ): AnchorPlacement {
 	const below = viewport.height - (anchor.top + anchor.height) - ANCHOR_GAP - VIEWPORT_MARGIN;
 	const above = anchor.top - ANCHOR_GAP - VIEWPORT_MARGIN;
 	// Below when it fits there. Otherwise the roomier side, which is above
 	// whenever the panel fits above, and below on a tie.
-	const side: AnchorSide = panel.height <= below || below >= above ? 'bottom' : 'top';
+	// A `lockedSide` keeps the side chosen earlier, so the panel never flips while it is open.
+	const side: AnchorSide = lockedSide ?? (panel.height <= below || below >= above ? 'bottom' : 'top');
 
 	const rawTop =
 		side === 'bottom'
@@ -152,4 +154,28 @@ export function playGrow(panel: HTMLElement, anchor: Element, reducedMotion: boo
 		],
 		{ duration: GROW_DURATION_MS, easing: GROW_EASING }
 	);
+}
+
+/**
+ * Where a part revealed beside an anchored panel goes, as an offset from the
+ * panel's top: the anchored ActionSheet's Cancel, which shows on keyboard
+ * focus. It is drawn over the page, never in the panel's flow, so the
+ * panel's rows never move. It goes on the panel's far side from the anchor
+ * when it fits there, else on the near side, and is then kept inside the
+ * viewport (over the panel only when neither side has room).
+ */
+export function revealOffset(
+	side: AnchorSide,
+	panelTop: number,
+	panelHeight: number,
+	revealHeight: number,
+	viewportHeight: number
+): number {
+	const above = -(ANCHOR_GAP + revealHeight);
+	const below = panelHeight + ANCHOR_GAP;
+	const fits = (offset: number) =>
+		panelTop + offset >= VIEWPORT_MARGIN && panelTop + offset + revealHeight <= viewportHeight - VIEWPORT_MARGIN;
+	const [far, near] = side === 'top' ? [above, below] : [below, above];
+	const offset = fits(far) ? far : fits(near) ? near : far;
+	return clamp(panelTop + offset, VIEWPORT_MARGIN, viewportHeight - VIEWPORT_MARGIN - revealHeight) - panelTop;
 }

@@ -130,38 +130,107 @@ describe('ActionSheet', () => {
 			expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Save Draft' }));
 		});
 
-		it('focuses the hidden Cancel, not Delete, when every visible action is destructive', async () => {
+		it('focuses the sheet itself, not Delete or the hidden Cancel, when every visible action is destructive', async () => {
+			const onDelete = vi.fn();
+			const onCancel = vi.fn();
 			await openWith({
 				anchored: true,
-				actions: [{ label: 'Delete Photo', role: 'destructive' }, { label: 'Cancel', role: 'cancel' }]
+				actions: [
+					{ label: 'Delete Photo', role: 'destructive', onclick: onDelete },
+					{ label: 'Cancel', role: 'cancel', onclick: onCancel }
+				]
 			});
+			expect(document.activeElement).toBe(sheet());
+			// Return on the sheet itself runs nothing.
+			await fireEvent.keyDown(sheet(), { key: 'Enter' });
+			expect(onDelete).not.toHaveBeenCalled();
+			// Tab still reaches both buttons: Delete Photo forward, Cancel backward.
+			await fireEvent.keyDown(sheet(), { key: 'Tab' });
+			expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Delete Photo' }));
+			sheet().focus();
+			await fireEvent.keyDown(sheet(), { key: 'Tab', shiftKey: true });
 			expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Cancel' }));
+			// And Escape from the sheet itself cancels.
+			sheet().focus();
+			await fireEvent.keyDown(sheet(), { key: 'Escape' });
+			expect(onCancel).toHaveBeenCalledTimes(1);
+			expect(onDelete).not.toHaveBeenCalled();
 		});
 
-		it('places the sheet again when focus shows or hides the cancel group', async () => {
+		/** A 1280 by 800 window with the opener at y=700, a 200px sheet and 52px buttons. */
+		function mockLowAnchorLayout() {
 			setViewport(1280, 800);
 			vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
 				return this.id === 'opener'
 					? ({ top: 700, left: 500, width: 80, height: 40, right: 580, bottom: 740, x: 500, y: 700 } as DOMRect)
 					: ({ top: 0, left: 0, width: 0, height: 0, right: 0, bottom: 0, x: 0, y: 0 } as DOMRect);
 			});
-			// The sheet is 200px tall, and 62px taller while the cancel group has focus.
+			// The revealed Cancel is out of the sheet's flow, so the sheet stays 200px whatever has focus.
 			vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) {
-				if (!this.classList.contains('glass-action-sheet')) return 0;
-				const group = this.querySelector('.cancel-group');
-				return group?.contains(document.activeElement) ? 262 : 200;
+				if (this.classList.contains('glass-action-sheet')) return 200;
+				return this.tagName === 'BUTTON' ? 52 : 0;
 			});
 			vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(280);
+		}
+
+		it('never moves the sheet when Cancel shows or hides, and reveals Cancel away from the anchor', async () => {
+			mockLowAnchorLayout();
 			await openWith({ anchored: true });
 			// Above the anchor, which sits near the bottom: 700 - 8 - 200.
 			expect(sheet().style.top).toBe('492px');
+			// Cancel shows above the sheet, away from the anchor: 8px gap and 52px plus 4px of borders.
+			expect(sheet().style.getPropertyValue('--_reveal-top')).toBe('-64px');
+			const place = vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get');
+			place.mockClear();
 			screen.getByRole('button', { name: 'Cancel' }).focus();
 			await Promise.resolve();
-			// Taller now, so it moves up to stay clear of the anchor: 700 - 8 - 262.
-			expect(sheet().style.top).toBe('430px');
+			await tick();
 			screen.getByRole('button', { name: 'Save Draft' }).focus();
 			await Promise.resolve();
+			await tick();
 			expect(sheet().style.top).toBe('492px');
+			// Focus changes never place the sheet again.
+			expect(place).not.toHaveBeenCalled();
+		});
+
+		it('keeps the side it opened on when the window resizes', async () => {
+			mockLowAnchorLayout();
+			await openWith({ anchored: true });
+			expect(sheet().style.top).toBe('492px');
+			// Taller now: there is room below, but the sheet stays above its anchor.
+			setViewport(1280, 1200);
+			await fireEvent(window, new Event('resize'));
+			expect(sheet().style.top).toBe('492px');
+		});
+
+		it('runs Delete on a press that starts while Cancel is showing (mousedown, focus, mouseup, click)', async () => {
+			mockLowAnchorLayout();
+			const onDelete = vi.fn();
+			const onCancel = vi.fn();
+			await openWith({
+				anchored: true,
+				actions: [
+					{ label: 'Delete Photo', role: 'destructive', onclick: onDelete },
+					{ label: 'Cancel', role: 'cancel', onclick: onCancel }
+				]
+			});
+			const del = screen.getByRole('button', { name: 'Delete Photo' });
+			const cancelButton = screen.getByRole('button', { name: 'Cancel' });
+			cancelButton.focus();
+			const before = { top: sheet().style.top, left: sheet().style.left };
+			await fireEvent.pointerDown(del);
+			await fireEvent.mouseDown(del);
+			// The browser moves focus on mousedown, which hides Cancel again.
+			del.focus();
+			await Promise.resolve();
+			await tick();
+			expect({ top: sheet().style.top, left: sheet().style.left }).toEqual(before);
+			await fireEvent.pointerUp(del);
+			await fireEvent.mouseUp(del);
+			await fireEvent.click(del);
+			expect(onDelete).toHaveBeenCalledTimes(1);
+			expect(onCancel).not.toHaveBeenCalled();
+			expect(screen.queryByRole('alertdialog')).toBeNull();
 		});
 
 		it('does not re-place a bottom sheet when its cancel button takes focus', async () => {

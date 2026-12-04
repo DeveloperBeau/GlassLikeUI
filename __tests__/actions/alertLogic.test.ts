@@ -126,19 +126,25 @@ describe('alertLogic', () => {
 			expect(initialFocusIndex([cancel, save, del], true)).toBe(1);
 		});
 
-		it('focuses the hidden cancel, not a destructive action, when no visible action is safe', () => {
-			// The common "Delete Photo, Cancel" sheet: one Return must not delete.
-			expect(initialFocusIndex([del, cancel], true)).toBe(1);
-			expect(initialFocusIndex([cancel, del, { ...del, label: 'Delete All' }], true)).toBe(0);
+		it('focuses the dialog itself, not a destructive action or the hidden cancel, when no visible action is safe', () => {
+			// The common "Delete Photo, Cancel" sheet: one Return must not delete,
+			// and the sheet opens as iOS draws it, with Cancel out of sight.
+			expect(initialFocusIndex([del, cancel], true)).toBeNull();
+			expect(initialFocusIndex([cancel, del, { ...del, label: 'Delete All' }], true)).toBeNull();
 		});
 
-		it('takes a destructive action only when nothing else, hidden cancel included, is enabled', () => {
-			expect(initialFocusIndex([{ ...cancel, disabled: true }, del], true)).toBe(1);
+		it('never takes a destructive action when the cancel is hidden, even with nothing else enabled', () => {
+			expect(initialFocusIndex([{ ...cancel, disabled: true }, del], true)).toBeNull();
+			expect(initialFocusIndex([del], true)).toBeNull();
 		});
 
-		it('falls back to a hidden cancel when it is the only enabled action', () => {
-			expect(initialFocusIndex([cancel], true)).toBe(0);
-			expect(initialFocusIndex([cancel, { ...save, disabled: true }], true)).toBe(0);
+		it('never takes the hidden cancel, even when it is the only enabled action', () => {
+			expect(initialFocusIndex([cancel], true)).toBeNull();
+			expect(initialFocusIndex([cancel, { ...save, disabled: true }], true)).toBeNull();
+		});
+
+		it('skips a disabled safe action when the cancel is hidden', () => {
+			expect(initialFocusIndex([{ ...save, disabled: true }, del, save, cancel], true)).toBe(2);
 		});
 
 		it('still prefers the cancel action when it is drawn', () => {
@@ -270,6 +276,23 @@ describe('alertLogic', () => {
 					expect(initialFocusIndex(actions)).not.toBeNull();
 					const c = actions.findIndex((a) => a.role === 'cancel');
 					if (c >= 0 && !actions[c]!.disabled) expect(escapeActionIndex(actions)).toBe(c);
+				}),
+				{ seed: FUZZ_SEED, numRuns: 1000 }
+			);
+		});
+
+		it('with a hidden cancel, focuses a visible safe action when there is one, and otherwise the dialog', () => {
+			fc.assert(
+				fc.property(list, (actions) => {
+					const i = initialFocusIndex(actions, true);
+					const safe = actions.some((a) => !a.disabled && a.role !== 'cancel' && a.role !== 'destructive');
+					if (!safe) expect(i).toBeNull();
+					else {
+						expect(i).not.toBeNull();
+						expect(actions[i!]!.disabled).toBeFalsy();
+						expect(actions[i!]!.role).not.toBe('cancel');
+						expect(actions[i!]!.role).not.toBe('destructive');
+					}
 				}),
 				{ seed: FUZZ_SEED, numRuns: 1000 }
 			);

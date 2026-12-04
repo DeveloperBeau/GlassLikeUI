@@ -354,9 +354,13 @@ interface AlertAction {
   readers (touch VoiceOver has no Escape key) and the keyboard, hidden from
   sight until it has focus. Focus starts on the least destructive visible
   action. When every visible action is destructive (a "Delete Photo, Cancel"
-  sheet), it starts on the hidden Cancel, which then shows, so one Return
-  never deletes. The sheet is placed again when Cancel shows or hides. Without an anchor, or on a compact width, it rises from the bottom
-  edge with the cancel action in a group of its own.
+  sheet), focus starts on the sheet itself, so one Return never deletes and
+  the sheet opens without Cancel, as on iOS. Tab still reaches Cancel.
+  Cancel shows beside the sheet, on the side away from the anchor, without
+  pushing the sheet's rows. The side the sheet takes is chosen when it opens
+  and kept until it closes, so nothing moves under the pointer. Without an
+  anchor, or on a compact width, it rises from the bottom edge with the
+  cancel action in a group of its own.
 - Escape and a click outside run the cancel action. With no cancel action they
   just close the sheet. While the cancel action is disabled they do nothing.
 - Under `prefers-reduced-motion` or `data-reduced-motion="true"` the alert and

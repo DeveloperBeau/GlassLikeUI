@@ -11,7 +11,8 @@ import {
 	morphStart,
 	morphTransform,
 	placeAnchored,
-	playGrow
+	playGrow,
+	revealOffset
 } from '../../src/lib/actions/anchorPlacement';
 
 const FUZZ_SEED = 20261203;
@@ -160,6 +161,75 @@ describe('anchorPlacement', () => {
 					expect(p.side).toBe('bottom');
 					expect(p.top).toBe(a.top + a.height + ANCHOR_GAP);
 				}),
+				{ seed: FUZZ_SEED, numRuns: 1000 }
+			);
+		});
+	});
+
+	describe('placeAnchored: lockedSide', () => {
+		const anchor = { top: 300, left: 400, width: 80, height: 40 };
+
+		it('keeps a locked side even when the other side would now be chosen', () => {
+			expect(placeAnchored(anchor, PANEL, VIEWPORT).side).toBe('bottom');
+			const p = placeAnchored(anchor, PANEL, VIEWPORT, 'start', false, 'top');
+			expect(p.side).toBe('top');
+			expect(p.top).toBe(300 - ANCHOR_GAP - PANEL.height);
+		});
+
+		it('chooses freely when no side is locked', () => {
+			expect(placeAnchored(anchor, PANEL, VIEWPORT, 'start', false, undefined).side).toBe('bottom');
+			const low = { ...anchor, top: 750 };
+			expect(placeAnchored(low, PANEL, VIEWPORT, 'start', false, undefined).side).toBe('top');
+			expect(placeAnchored(low, PANEL, VIEWPORT, 'start', false, 'bottom').side).toBe('bottom');
+		});
+	});
+
+	describe('revealOffset', () => {
+		const H = 56;
+		const VH = 700;
+
+		it('goes above a sheet that sits above its anchor, away from the anchor', () => {
+			expect(revealOffset('top', 300, 200, H, VH)).toBe(-(ANCHOR_GAP + H));
+		});
+
+		it('goes below a sheet that sits below its anchor, away from the anchor', () => {
+			expect(revealOffset('bottom', 100, 200, H, VH)).toBe(200 + ANCHOR_GAP);
+		});
+
+		it('fits exactly against the viewport margin on either side', () => {
+			// Above: 72 - 64 = 8, the margin. Below: 428 + 208 + 56 = 692, the margin.
+			expect(revealOffset('top', 72, 200, H, VH)).toBe(-(ANCHOR_GAP + H));
+			expect(revealOffset('bottom', 428, 200, H, VH)).toBe(200 + ANCHOR_GAP);
+		});
+
+		it('uses the near side when the far side has no room', () => {
+			expect(revealOffset('top', 71, 200, H, VH)).toBe(200 + ANCHOR_GAP);
+			expect(revealOffset('bottom', 429, 200, H, VH)).toBe(-(ANCHOR_GAP + H));
+		});
+
+		it('stays inside the viewport over the sheet when neither side has room', () => {
+			// A sheet filling the viewport: the reveal is pulled back to the margin on its far side.
+			expect(revealOffset('top', 8, 684, H, VH)).toBe(0);
+			expect(revealOffset('bottom', 8, 684, H, VH)).toBe(VH - VIEWPORT_MARGIN - H - 8);
+		});
+
+		it(`never overlaps the sheet while a side has room, and stays in the viewport (fast-check seed ${FUZZ_SEED})`, () => {
+			fc.assert(
+				fc.property(
+					fc.constantFrom<'top' | 'bottom'>('top', 'bottom'),
+					fc.integer({ min: 8, max: 600 }),
+					fc.integer({ min: 0, max: 600 }),
+					fc.integer({ min: 0, max: 80 }),
+					(side, top, height, h) => {
+						const offset = revealOffset(side, top, height, h, VH);
+						const y = top + offset;
+						expect(y).toBeGreaterThanOrEqual(VIEWPORT_MARGIN);
+						expect(y + h).toBeLessThanOrEqual(VH - VIEWPORT_MARGIN);
+						const roomAbove = top - ANCHOR_GAP - h >= VIEWPORT_MARGIN;
+						const roomBelow = top + height + ANCHOR_GAP + h <= VH - VIEWPORT_MARGIN;
+						if (roomAbove || roomBelow) expect(y + h <= top - ANCHOR_GAP || y >= top + height + ANCHOR_GAP).toBe(true);
+					}
+				),
 				{ seed: FUZZ_SEED, numRuns: 1000 }
 			);
 		});
