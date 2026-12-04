@@ -13,9 +13,11 @@ const toggle = (container: HTMLElement) => container.querySelector('.toggle') as
 const thumb = (container: HTMLElement) => container.querySelector('.toggle-thumb') as HTMLElement;
 const bound = () => screen.getByTestId('bound-value').textContent;
 
-async function down(target: Element, x: number, button = 0) {
-	await fireEvent.pointerDown(target, { clientX: x, button });
+async function down(target: Element, x: number, button = 0, isPrimary = true) {
+	await fireEvent.pointerDown(target, { clientX: x, button, isPrimary });
 }
+/** Lets the task the pointerup ran in finish. */
+const nextTask = () => new Promise((resolve) => setTimeout(resolve, 0));
 async function moveTo(x: number) {
 	await fireEvent.pointerMove(window, { clientX: x });
 }
@@ -98,6 +100,32 @@ describe('Toggle knob', () => {
 			await down(sw(), 100, 2);
 
 			expect(toggle(container)).not.toHaveClass('is-pressed');
+		});
+
+		it('ignores a second finger, which is not the primary pointer', async () => {
+			const { container } = render(ToggleWrapper, { props: { knob: 'glass' } });
+
+			await down(sw(), 100, 0, false);
+
+			expect(toggle(container)).not.toHaveClass('is-pressed');
+		});
+
+		it('still answers a keyboard click after a drag let go off the label', async () => {
+			const onchange = vi.fn();
+			render(ToggleWrapper, { props: { knob: 'glass', onchange } });
+
+			// Let go off the label: the browser sends no click.
+			await down(sw(), 100);
+			await moveTo(120);
+			await up();
+			expect(sw().checked).toBe(true);
+			await nextTask();
+
+			// Space on a focused checkbox is a click with detail 0.
+			await fireEvent.click(sw(), { detail: 0 });
+
+			expect(sw().checked).toBe(false);
+			expect(onchange.mock.calls).toEqual([[true], [false]]);
 		});
 
 		it('ignores pointer moves and releases with no press', async () => {
@@ -248,6 +276,14 @@ describe('Toggle knob', () => {
 
 	describe('styles', () => {
 		const rules = componentRules(source);
+
+		it('keeps a sideways touch drag on the glass knob from becoming a pan', () => {
+			expect(declarationsOf(rules, '.toggle.is-glass-knob')!['touch-action']).toBe('pan-y');
+		});
+
+		it('leaves touch handling of the solid knob as it was', () => {
+			expect(declarationsOf(rules, '.toggle')!['touch-action']).toBeUndefined();
+		});
 
 		it('leaves the default knob rule as it was', () => {
 			const resting = declarationsOf(rules, '.toggle-thumb')!;

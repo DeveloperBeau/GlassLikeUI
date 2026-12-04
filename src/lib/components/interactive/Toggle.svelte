@@ -41,14 +41,24 @@
 	// The glass knob's press and drag. Null while no pointer is down.
 	let press = $state<{ x: number; startedOn: boolean } | null>(null);
 	let dragOffset = $state<number | null>(null);
-	// The click that ends a drag must not flip the switch a second time.
+	// The click that ends a drag must not flip the switch a second time. That
+	// click comes in the same task as the pointerup, so the flag only lasts until
+	// the next task: a drag let go off the label sends no click, and a later
+	// Space press must still work.
 	let swallowClick = false;
+	let swallowTimer: ReturnType<typeof setTimeout> | undefined;
+
+	function stopSwallowing() {
+		clearTimeout(swallowTimer);
+		swallowTimer = undefined;
+		swallowClick = false;
+	}
 
 	function handlePointerDown(event: PointerEvent) {
-		if (disabled || event.button !== 0) return;
+		if (disabled || !event.isPrimary || event.button !== 0) return;
 		press = { x: event.clientX, startedOn: checked };
 		dragOffset = null;
-		swallowClick = false;
+		stopSwallowing();
 	}
 
 	function handlePointerMove(event: PointerEvent) {
@@ -62,6 +72,8 @@
 		if (!press) return;
 		if (dragOffset !== null) {
 			swallowClick = true;
+			clearTimeout(swallowTimer);
+			swallowTimer = setTimeout(stopSwallowing, 0);
 			const next = isOnAtRelease(dragOffset);
 			if (next !== checked) {
 				checked = next;
@@ -79,7 +91,7 @@
 
 	function handleClick(event: MouseEvent) {
 		if (!swallowClick) return;
-		swallowClick = false;
+		stopSwallowing();
 		event.preventDefault();
 	}
 
@@ -99,7 +111,7 @@
 			window.removeEventListener('pointercancel', handlePointerCancel);
 			press = null;
 			dragOffset = null;
-			swallowClick = false;
+			stopSwallowing();
 		};
 	}
 </script>
@@ -192,6 +204,13 @@
 	/* The glass knob, opt in with knob="glass". While pressed it widens into a
 	   clear glass lens, as on iOS 26. scale is its own property, so it adds to
 	   the translate that moves the knob. */
+	/* A sideways drag on the glass knob belongs to the switch. Without this the
+	   browser takes the touch for a pan and cancels the pointer. Vertical
+	   scrolling still works. */
+	.toggle.is-glass-knob {
+		touch-action: pan-y;
+	}
+
 	.toggle.is-glass-knob .toggle-thumb {
 		transition:
 			transform var(--transition-fast),
