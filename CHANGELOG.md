@@ -27,8 +27,11 @@
   Escape runs the cancel action, or the only action of a one button alert.
 - `ActionSheet`, a confirmation dialog with the same actions. Given an
   `anchor`, it grows out of that control on a regular width, as iOS 26 does;
-  otherwise it rises from the bottom edge with Cancel in its own group. Escape
-  and a click outside cancel.
+  otherwise it rises from the bottom edge with Cancel in its own group. Anchored,
+  Cancel is not drawn but stays for screen readers and the keyboard, shown
+  while it has focus. Escape and a click outside cancel.
+- `Alert` and `ActionSheet` show in the top layer where the browser supports
+  the `popover` attribute, so one opened from a `Popover` is drawn above it.
 - The `AlertAction` type.
 
 ### Fixed
@@ -37,6 +40,9 @@
   `defaultPrevented` is set), such as a menu or a popover closing, and marks
   the Escape it handles itself. Before, Escape in a menu inside a sheet closed
   the sheet too.
+- Two modal surfaces open at once (a `Sheet` and an `Alert`, say) no longer
+  leave the page usable behind the second when the first closes first. Each
+  element made inert is now counted per surface and freed by the last one.
 
 ## 1.9.1
 

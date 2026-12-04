@@ -93,7 +93,7 @@ describe('ActionSheet', () => {
 	});
 
 	describe('anchored placement', () => {
-		it('sits next to its anchor and grows out of it, with no cancel button', async () => {
+		it('sits next to its anchor and grows out of it, with its cancel button hidden from sight', async () => {
 			const animate = vi.fn(() => ({}) as Animation);
 			(HTMLElement.prototype as { animate?: unknown }).animate = animate;
 			vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
@@ -106,8 +106,38 @@ describe('ActionSheet', () => {
 			// jsdom lays out nothing, so the panel is 0 by 0: centred on the anchor, 8px below it.
 			expect(sheet().style.top).toBe('148px');
 			expect(sheet().style.left).toBe('540px');
-			expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull();
+			const cancel = screen.getByRole('button', { name: 'Cancel' });
+			expect(cancel.closest('.cancel-group')).toHaveClass('concealed');
 			expect(animate).toHaveBeenCalledTimes(1);
+		});
+
+		it('keeps Cancel for assistive technology: announced, reachable by Tab, and it cancels', async () => {
+			const onCancel = vi.fn();
+			await openWith({
+				anchored: true,
+				actions: [{ label: 'Cancel', role: 'cancel', onclick: onCancel }, { label: 'Save Draft' }, { label: 'Delete Draft', role: 'destructive' }]
+			});
+			const cancel = screen.getByRole('button', { name: 'Cancel' });
+			expect(cancel).not.toHaveAttribute('aria-hidden');
+			expect(cancel.tabIndex).toBe(0);
+			await fireEvent.click(cancel);
+			expect(onCancel).toHaveBeenCalledTimes(1);
+			expect(screen.queryByRole('alertdialog')).toBeNull();
+		});
+
+		it('focuses the least destructive visible action first, not the hidden Cancel', async () => {
+			await openWith({ anchored: true });
+			expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Save Draft' }));
+		});
+
+		it('focuses Cancel first in the bottom form, where it is drawn', async () => {
+			await openWith({});
+			expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Cancel' }));
+		});
+
+		it('does not conceal Cancel in the bottom form', async () => {
+			await openWith({});
+			expect(screen.getByRole('button', { name: 'Cancel' }).closest('.cancel-group')).not.toHaveClass('concealed');
 		});
 
 		it('only fades in under reduced motion', async () => {

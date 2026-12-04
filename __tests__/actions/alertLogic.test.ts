@@ -121,7 +121,26 @@ describe('alertLogic', () => {
 			expect(initialFocusIndex([del, save, { ...cancel, disabled: true }])).toBe(1);
 		});
 
+		it('skips a hidden cancel for the least destructive visible action', () => {
+			expect(initialFocusIndex([cancel, del, save], true)).toBe(2);
+			expect(initialFocusIndex([cancel, save, del], true)).toBe(1);
+		});
+
+		it('takes a destructive visible action over a hidden cancel', () => {
+			expect(initialFocusIndex([cancel, del], true)).toBe(1);
+		});
+
+		it('falls back to a hidden cancel when it is the only enabled action', () => {
+			expect(initialFocusIndex([cancel], true)).toBe(0);
+			expect(initialFocusIndex([cancel, { ...save, disabled: true }], true)).toBe(0);
+		});
+
+		it('still prefers the cancel action when it is drawn', () => {
+			expect(initialFocusIndex([del, save, cancel], false)).toBe(2);
+		});
+
 		it('returns null when nothing can take focus', () => {
+			expect(initialFocusIndex([], true)).toBeNull();
 			expect(initialFocusIndex([])).toBeNull();
 			expect(initialFocusIndex([{ ...ok, disabled: true }])).toBeNull();
 		});

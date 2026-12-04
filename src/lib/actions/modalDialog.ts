@@ -6,6 +6,7 @@
  */
 import { inertSiblings } from './inertSiblings';
 import { trapTab } from './focusTrap';
+import { showInTopLayer } from './topLayer';
 
 /** What a modal dialog needs from the component that shows it. */
 export interface ModalDialogOptions {
@@ -13,6 +14,12 @@ export interface ModalDialogOptions {
 	initialFocus: () => HTMLElement | null;
 	/** Runs when Escape is pressed inside the dialog. */
 	onEscape: () => void;
+	/**
+	 * The overlay around the dialog (its backdrop), shown in the top layer where
+	 * the browser supports it, so the dialog opened last is drawn above a
+	 * Popover or another dialog and no ancestor clips it.
+	 */
+	layer?: HTMLElement | null | undefined;
 }
 
 /**
@@ -23,6 +30,7 @@ export interface ModalDialogOptions {
 export function openModalDialog(dialog: HTMLElement, options: ModalDialogOptions): () => void {
 	const doc = dialog.ownerDocument;
 	const opener = doc.activeElement;
+	if (options.layer) showInTopLayer(options.layer);
 	const releaseInert = inertSiblings(dialog);
 
 	const target = options.initialFocus();

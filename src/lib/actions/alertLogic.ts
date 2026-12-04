@@ -55,13 +55,22 @@ export function escapeActionIndex(actions: readonly AlertAction[]): number | nul
  * The action that takes focus when the dialog opens, or null to focus the
  * dialog itself. The WAI-ARIA alertdialog pattern asks for the least
  * destructive choice: the cancel action, else the first that is not
- * destructive, else the first that is enabled.
+ * destructive, else the first that is enabled. With `cancelHidden` (an
+ * anchored action sheet, whose Cancel is kept for assistive technology but
+ * not drawn) the choice is made among the visible actions, so focus never
+ * lands where it cannot be seen. The cancel action is still the fallback when
+ * it is the only enabled one.
  */
-export function initialFocusIndex(actions: readonly AlertAction[]): number | null {
+export function initialFocusIndex(
+	actions: readonly AlertAction[],
+	cancelHidden = false
+): number | null {
 	const enabled = actions.map((action, i) => ({ action, i })).filter(({ action }) => !action.disabled);
+	const shown = cancelHidden ? enabled.filter(({ action }) => action.role !== 'cancel') : enabled;
 	const pick =
-		enabled.find(({ action }) => action.role === 'cancel') ??
-		enabled.find(({ action }) => action.role !== 'destructive') ??
+		shown.find(({ action }) => action.role === 'cancel') ??
+		shown.find(({ action }) => action.role !== 'destructive') ??
+		shown[0] ??
 		enabled[0];
 	return pick ? pick.i : null;
 }

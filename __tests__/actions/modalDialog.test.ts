@@ -117,4 +117,23 @@ describe('openModalDialog', () => {
 		end();
 		expect(focus).not.toHaveBeenCalled();
 	});
+	it('shows the layer in the top layer before the page goes inert, where supported', () => {
+		document.body.innerHTML = '<div id="layer"><div id="dialog" tabindex="-1"><button id="b">B</button></div></div><p id="behind"></p>';
+		const layer = document.getElementById('layer') as HTMLElement & { showPopover?: () => void };
+		const calls: string[] = [];
+		layer.showPopover = () => calls.push(document.getElementById('behind')!.hasAttribute('inert') ? 'after' : 'before');
+		const end = openModalDialog(document.getElementById('dialog')!, { initialFocus: () => null, onEscape: () => {}, layer });
+		expect(calls).toEqual(['before']);
+		expect(layer).toHaveAttribute('popover', 'manual');
+		end();
+	});
+
+	it('shows nothing in the top layer without a layer', () => {
+		document.body.innerHTML = '<div id="dialog" tabindex="-1"></div>';
+		const dialog = document.getElementById('dialog') as HTMLElement & { showPopover?: () => void };
+		const show = vi.fn();
+		dialog.showPopover = show;
+		openModalDialog(dialog, { initialFocus: () => null, onEscape: () => {} })();
+		expect(show).not.toHaveBeenCalled();
+	});
 });

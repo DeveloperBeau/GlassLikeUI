@@ -150,4 +150,57 @@ describe('inertSiblings', () => {
 			{ seed: FUZZ_SEED, numRuns: 200 }
 		);
 	});
+	describe('two surfaces open at once', () => {
+		function twoModals() {
+			page(`
+				<main id="main"></main>
+				<div id="a"></div>
+				<div id="b"></div>
+				<aside id="host" inert></aside>
+			`);
+		}
+
+		it('keeps the page inert behind the second surface when the first closes first', () => {
+			twoModals();
+			const releaseA = inertSiblings(q('#a'));
+			const releaseB = inertSiblings(q('#b'));
+			expect(inertIds()).toEqual(['a', 'b', 'host', 'main']);
+			releaseA();
+			// B is still open: everything but B stays inert. A's own holds are gone.
+			expect(inertIds()).toEqual(['a', 'host', 'main']);
+			releaseB();
+			expect(inertIds()).toEqual(['host']);
+		});
+
+		it('restores in the usual order too', () => {
+			twoModals();
+			const releaseA = inertSiblings(q('#a'));
+			const releaseB = inertSiblings(q('#b'));
+			releaseB();
+			expect(inertIds()).toEqual(['b', 'host', 'main']);
+			releaseA();
+			expect(inertIds()).toEqual(['host']);
+		});
+
+		it('never takes a host-set inert away, whatever the order', () => {
+			twoModals();
+			const releaseA = inertSiblings(q('#a'));
+			const releaseB = inertSiblings(q('#b'));
+			releaseA();
+			releaseB();
+			releaseA();
+			expect(q('#host')).toHaveAttribute('inert');
+			expect(inertIds()).toEqual(['host']);
+		});
+
+		it('counts a third surface as well', () => {
+			twoModals();
+			const releases = [inertSiblings(q('#a')), inertSiblings(q('#b')), inertSiblings(q('#a'))];
+			releases[0]!();
+			releases[1]!();
+			expect(q('#main')).toHaveAttribute('inert');
+			releases[2]!();
+			expect(inertIds()).toEqual(['host']);
+		});
+	});
 });

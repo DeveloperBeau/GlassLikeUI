@@ -114,8 +114,9 @@
 			measure();
 			if (anchored && anchor) playGrow(dialog, anchor, prefersReducedMotion());
 			return openModalDialog(dialog, {
+				layer: dialog.parentElement,
 				initialFocus: () => {
-					const index = initialFocusIndex(actions);
+					const index = initialFocusIndex(actions, anchored);
 					return index === null ? null : (buttonEls[index] ?? null);
 				},
 				onEscape: cancel
@@ -176,10 +177,12 @@
 					{@render actionButton(index)}
 				{/each}
 			</div>
-			<!-- Anchored, the sheet drops its Cancel button as iOS does: a tap
-			     outside or Escape cancels instead. -->
-			{#if groups.cancel !== null && !anchored}
-				<div class="glass-action-sheet-group cancel-group">
+			<!-- Anchored, iOS draws no Cancel button: a tap outside or Escape
+			     cancels. The button is kept, hidden from sight, so screen reader
+			     users (touch VoiceOver has no Escape) can still cancel, and it
+			     shows while it has keyboard focus. -->
+			{#if groups.cancel !== null}
+				<div class="glass-action-sheet-group cancel-group" class:concealed={anchored}>
 					{@render actionButton(groups.cancel)}
 				</div>
 			{/if}
@@ -192,6 +195,16 @@
 		position: fixed;
 		inset: 0;
 		z-index: 1100;
+		/* Reset the browser's popover box, for when the backdrop is shown in the
+		   top layer (see topLayer.ts). z-index is the fallback elsewhere. */
+		margin: 0;
+		border: none;
+		width: auto;
+		height: auto;
+		max-width: none;
+		max-height: none;
+		overflow: visible;
+		color: inherit;
 		display: flex;
 		align-items: flex-end;
 		justify-content: center;
@@ -239,6 +252,20 @@
 		box-shadow:
 			0 16px 48px -12px var(--glass-shadow),
 			inset 0 1px 0 0 var(--glass-highlight);
+	}
+
+	/* Hidden from sight until it has focus, but still in the accessibility tree
+	   and the Tab order. */
+	.cancel-group.concealed:not(:focus-within) {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		margin: -1px;
+		padding: 0;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
+		border: 0;
 	}
 
 	.glass-action-sheet-header {

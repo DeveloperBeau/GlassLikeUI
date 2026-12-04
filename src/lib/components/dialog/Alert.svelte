@@ -82,6 +82,7 @@
 		if (!dialog) return;
 		return untrack(() =>
 			openModalDialog(dialog, {
+				layer: dialog.parentElement,
 				initialFocus: () => {
 					if (fieldEl) return fieldEl;
 					const index = initialFocusIndex(shown);
@@ -150,6 +151,16 @@
 		position: fixed;
 		inset: 0;
 		z-index: 1100;
+		/* Reset the browser's popover box, for when the backdrop is shown in the
+		   top layer (see topLayer.ts). z-index is the fallback elsewhere. */
+		margin: 0;
+		border: none;
+		width: auto;
+		height: auto;
+		max-width: none;
+		max-height: none;
+		overflow: visible;
+		color: inherit;
 		display: flex;
 		align-items: center;
 		justify-content: center;

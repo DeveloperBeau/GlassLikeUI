@@ -321,8 +321,11 @@ interface AlertAction {
   else on the first button that is not destructive (the least destructive
   choice, as the WAI-ARIA alertdialog pattern asks).
 - Escape runs the cancel action. An alert with one button and no cancel, such
-  as an OK alert, runs that button. Otherwise Escape does nothing, and a click
-  outside never closes an alert: the choice has to be made.
+  as an OK alert, runs that button. An alert with two or more actions and no
+  cancel ignores Escape by design: the WAI-ARIA alertdialog pattern lets an
+  alert that needs a decision stay open, and iOS does the same. Give it a
+  `cancel` action if Escape should dismiss it. A click outside never closes an
+  alert: the choice has to be made.
 - `textField` (`{ label, placeholder?, type? }`) adds a field above the
   buttons, its text bound through `bind:value`. Return in the field runs the
   `preferred` action.
@@ -346,9 +349,12 @@ interface AlertAction {
 - `ActionSheet` is a modal `alertdialog`, named by its `title`, or by `label`
   (`'Actions'` by default) when there is none.
 - With an `anchor` on a regular width (600px and up) it grows out of that
-  control, as iOS 26 does, and drops its Cancel button: a click outside or
-  Escape cancels instead. Without an anchor, or on a compact width, it rises
-  from the bottom edge with the cancel action in a group of its own.
+  control, as iOS 26 does, and does not draw its Cancel button: a click
+  outside or Escape cancels instead. The button is still there for screen
+  readers (touch VoiceOver has no Escape key) and the keyboard, hidden from
+  sight until it has focus. Focus starts on the least destructive visible
+  action. Without an anchor, or on a compact width, it rises from the bottom
+  edge with the cancel action in a group of its own.
 - Escape and a click outside run the cancel action. With no cancel action they
   just close the sheet. While the cancel action is disabled they do nothing.
 - Under `prefers-reduced-motion` or `data-reduced-motion="true"` the alert and
@@ -359,6 +365,10 @@ interface AlertAction {
   `--glass-alert-radius` (34px) and `--glass-action-sheet-radius` (28px) set
   the corners.
 - A list with two cancel actions or an empty label logs a console warning.
+- Where the browser supports the `popover` attribute, the alert and the
+  action sheet are shown in the top layer, so one opened from a `Popover` is
+  drawn above it and is not clipped by it. Elsewhere they sit at `z-index`
+  1100.
 
 ## Actions
 

@@ -7,6 +7,14 @@
  * page content keeps that content, and so itself, interactive.
  */
 
+/**
+ * How many open surfaces hold each element inert. Two modals can be open at
+ * once and close in either order: an element stays inert until the last
+ * surface that made it inert lets go. An element counted here was made inert
+ * by this module, so it is not mistaken for a host-set one.
+ */
+const holds = new WeakMap<Element, number>();
+
 /** Sets `inert` on the siblings of the surface and returns a function that undoes exactly that. */
 export function inertSiblings(surface: Element): () => void {
 	const { body } = surface.ownerDocument;
@@ -19,8 +27,11 @@ export function inertSiblings(surface: Element): () => void {
 	) {
 		const parent: Element = node.parentElement;
 		for (const sibling of parent.children) {
+			if (sibling === node) continue;
+			const count = holds.get(sibling) ?? 0;
 			// A host-set inert is the host's: leave it, and leave it in place on restore.
-			if (sibling === node || sibling.hasAttribute('inert')) continue;
+			if (count === 0 && sibling.hasAttribute('inert')) continue;
+			holds.set(sibling, count + 1);
 			sibling.setAttribute('inert', '');
 			added.push(sibling);
 		}
@@ -29,6 +40,14 @@ export function inertSiblings(surface: Element): () => void {
 	return () => {
 		if (restored) return;
 		restored = true;
-		for (const element of added) element.removeAttribute('inert');
+		for (const element of added) {
+			const left = holds.get(element)! - 1;
+			if (left > 0) {
+				holds.set(element, left);
+			} else {
+				holds.delete(element);
+				element.removeAttribute('inert');
+			}
+		}
 	};
 }
