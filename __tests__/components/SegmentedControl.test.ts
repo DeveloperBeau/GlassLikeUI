@@ -282,6 +282,32 @@ describe('SegmentedControl', () => {
 			expect(thumb.style.width).toBe('70px');
 		});
 
+		it('turns on its slide only a frame after the first measurement', async () => {
+			const frames: FrameRequestCallback[] = [];
+			vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => frames.push(callback));
+			vi.stubGlobal('cancelAnimationFrame', () => {});
+			const { container } = render(SegmentedControlWrapper, {});
+			const thumb = container.querySelector<HTMLElement>('.segmented-thumb')!;
+			await tick();
+
+			// Mount measures straight away: placed, but not yet animating.
+			expect(thumb).toHaveClass('ready');
+			expect(thumb).not.toHaveClass('animates');
+
+			// The next frame comes after that position was painted.
+			while (frames.length) frames.shift()!(0);
+			await tick();
+			expect(thumb).toHaveClass('animates');
+		});
+
+		it('never animates where there are no animation frames', async () => {
+			vi.stubGlobal('requestAnimationFrame', undefined);
+			const { container } = render(SegmentedControlWrapper, {});
+			await tick();
+
+			expect(container.querySelector('.segmented-thumb')).not.toHaveClass('animates');
+		});
+
 		it('hides when nothing is selected', async () => {
 			vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
 				callback(0);
@@ -327,8 +353,12 @@ describe('SegmentedControl', () => {
 	describe('styles', () => {
 		const rules = componentRules(source);
 
+		it('does not animate the thumb before its first position is painted', () => {
+			expect(declarationsOf(rules, '.segmented-thumb')!['transition']).toBeUndefined();
+		});
+
 		it('slides the thumb with the reduced motion aware spring token', () => {
-			const thumb = declarationsOf(rules, '.segmented-thumb')!;
+			const thumb = declarationsOf(rules, '.segmented-thumb.animates')!;
 			expect(thumb['transition']).toContain('transform var(--transition-spring)');
 			expect(thumb['transition']).toContain('width var(--transition-spring)');
 		});

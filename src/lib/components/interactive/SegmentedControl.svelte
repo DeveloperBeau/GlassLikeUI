@@ -33,6 +33,9 @@
 	let thumbLeft = $state(0);
 	let thumbWidth = $state(0);
 	let thumbReady = $state(false);
+	// The thumb only slides once its first position has been painted. Otherwise
+	// it would slide in from the start edge on every load.
+	let thumbAnimates = $state(false);
 
 	const tabStop = $derived(segmentTabStop(segments, value, disabled));
 	const selectedIndex = $derived(segments.findIndex((s) => s.value === value));
@@ -65,6 +68,9 @@
 		thumbLeft = button.offsetLeft;
 		thumbWidth = button.offsetWidth;
 		thumbReady = true;
+		if (!thumbAnimates && typeof requestAnimationFrame !== 'undefined') {
+			requestAnimationFrame(() => (thumbAnimates = true));
+		}
 	}
 
 	$effect(() => {
@@ -98,6 +104,7 @@
 	<span
 		class="segmented-thumb"
 		class:ready={thumbReady}
+		class:animates={thumbAnimates}
 		style="transform: translateX({thumbLeft}px); width: {thumbWidth}px;"
 		aria-hidden="true"
 	></span>
@@ -170,6 +177,9 @@
 			0 3px 1px rgba(0, 0, 0, 0.04);
 		pointer-events: none;
 		opacity: 0;
+	}
+
+	.segmented-thumb.animates {
 		transition:
 			transform var(--transition-spring),
 			width var(--transition-spring),
