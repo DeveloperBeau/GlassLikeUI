@@ -1591,7 +1591,13 @@ describe('adaptiveTone: round 3', () => {
 		expect(tone(inside)).toBe('light');
 	});
 
-	it('measures Chromium saturation as well as the plain painting, from the backdrop-filter', () => {
+	/** Says which backdrop-filter properties the engine paints. */
+	function paints(...properties: string[]) {
+		vi.stubGlobal('CSS', { supports: (property: string) => properties.includes(property) });
+	}
+
+	it('measures the saturated painting where the engine paints backdrop-filter', () => {
+		paints('backdrop-filter');
 		const navy = el('section', { backgroundColor: 'rgb(0, 0, 120)' });
 		const plain = surface();
 		stack = () => [plain, navy];
@@ -1604,11 +1610,49 @@ describe('adaptiveTone: round 3', () => {
 		// Saturated, the navy is rgb(0, 0, 209), where 60% white fails.
 		expect(tone(saturated)).toBe('dark');
 		expect(secondary(saturated)).toBe('80');
+	});
+
+	it('reads the -webkit- filter, and an engine that paints only that form', () => {
+		paints('-webkit-backdrop-filter');
+		const navy = el('section', { backgroundColor: 'rgb(0, 0, 120)' });
 		const webkit = surface();
 		pseudoStyles.set(`${webkit.id}::before`, { webkitBackdropFilter: 'saturate(180%)' });
 		stack = () => [webkit, navy];
 		attach(webkit);
 		expect(secondary(webkit)).toBe('80');
+	});
+
+	it('decides by the saturated painting alone, even where the plain one wants the other tone', () => {
+		// Plain, the glass over this red is a dark red (white text). Saturated it
+		// is pure red, where white is 4:1 and black 5.3:1.
+		const red = el('section', { backgroundColor: 'rgb(220, 0, 0)' });
+		const make = () => {
+			const node = surface();
+			pseudoStyles.set(`${node.id}::before`, { backdropFilter: 'saturate(1.8)' });
+			stack = () => [node, red];
+			attach(node);
+			return node;
+		};
+		paints();
+		expect(tone(make())).toBe('dark');
+		paints('backdrop-filter');
+		expect(tone(make())).toBe('light');
+	});
+
+	it('measures the plain painting where the engine paints no backdrop-filter', () => {
+		const navy = el('section', { backgroundColor: 'rgb(0, 0, 120)' });
+		const node = surface();
+		pseudoStyles.set(`${node.id}::before`, { backdropFilter: 'saturate(1.8)' });
+		stack = () => [node, navy];
+		vi.stubGlobal('CSS', undefined);
+		attach(node);
+		expect(secondary(node)).toBe('60');
+		const other = surface();
+		pseudoStyles.set(`${other.id}::before`, { backdropFilter: 'saturate(1.8)' });
+		stack = () => [other, navy];
+		vi.stubGlobal('CSS', {});
+		attach(other);
+		expect(secondary(other)).toBe('60');
 	});
 
 	it('runs the 500ms check only while a floating surface is on screen and the page is shown', () => {
@@ -1698,5 +1742,30 @@ describe('adaptiveTone: round 3', () => {
 		action.update({ tone: 'auto' });
 		runFrames();
 		expect(node.getAttribute('data-glass-tone-ready')).toBe('');
+	});
+
+	it('marks a forced tone ready at once where there is no requestAnimationFrame', () => {
+		vi.stubGlobal('requestAnimationFrame', undefined);
+		const node = surface();
+		const action = adaptiveTone(node, { tone: 'dark' });
+		expect(node.getAttribute('data-glass-tone-ready')).toBe('');
+		node.removeAttribute('data-glass-tone-ready');
+		action.update({ tone: 'light' });
+		expect(tone(node)).toBe('light');
+		expect(node.getAttribute('data-glass-tone-ready')).toBe('');
+		action.destroy();
+	});
+
+	it('treats a custom element whose background cannot be read as unknown unless hinted', () => {
+		const white = el('section', { backgroundColor: 'rgb(255, 255, 255)' });
+		const host = el('x-odd', { backgroundColor: 'color(unknown-space 1 2 3)' });
+		const node = surface();
+		stack = () => [node, host, white];
+		attach(node);
+		expect(tone(node)).toBeNull();
+		host.setAttribute('data-glass-backdrop', 'dark');
+		refreshAdaptiveTone();
+		runFrames();
+		expect(tone(node)).toBe('dark');
 	});
 });

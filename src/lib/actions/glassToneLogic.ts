@@ -68,7 +68,7 @@ export const HINT_COLOURS: Readonly<Record<BackdropTone, readonly Rgb[]>> = {
 	],
 	dark: [
 		[0, 0, 0],
-		[90, 90, 90]
+		[68, 68, 68]
 	]
 };
 
@@ -518,25 +518,6 @@ export function readSaturation(backdropFilter: string): number {
 		amount *= Number(m[1]) / (m[2] ? 100 : 1);
 	}
 	return amount;
-}
-
-/**
- * Picks a tone over the surfaces every engine may show (`plain`, as Firefox
- * and WebKit paint glass) and the ones some may (`extra`, as Chromium paints
- * it, saturated). Where one tone holds TEXT_CONTRAST over both it wins. Where
- * none does, the plain surfaces decide, so a stale tone is not kept because of
- * one engine. Secondary and accent steps are then measured over both, so they
- * go as far as they can toward the primary colour where the engines differ.
- */
-export function chooseToneAcross(
-	plain: readonly Rgb[],
-	extra: readonly Rgb[],
-	current: BackdropTone | null
-): BackdropTone | null {
-	const all = [...plain, ...extra];
-	const tone = chooseTone(all, current);
-	if (tone === null || toneContrast(tone, all) >= TEXT_CONTRAST) return tone;
-	return chooseTone(plain, current);
 }
 
 /**

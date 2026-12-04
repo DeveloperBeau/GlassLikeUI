@@ -5,7 +5,6 @@ import {
 	accentStep,
 	ACCENT_STEPS,
 	backdropCandidates,
-	chooseToneAcross,
 	readSaturation,
 	saturate,
 	linearGradientAt,
@@ -131,7 +130,7 @@ describe('paintOver and flattenFill', () => {
 		const flat = flattenFill([rgba(BLACK, 0.5), rgba(WHITE, 0.5)]);
 		expect(flat.alpha).toBeCloseTo(0.75, 10);
 		// Over any backdrop the flat fill paints what the two layers paint.
-		for (const backdrop of [BLACK, WHITE, grey(90)]) {
+		for (const backdrop of [BLACK, WHITE, grey(68)]) {
 			const twoLayers = paintOver(rgba(WHITE, 0.5), paintOver(rgba(BLACK, 0.5), backdrop));
 			const flatPaint = paintOver(flat, backdrop);
 			twoLayers.forEach((c, i) => expect(flatPaint[i]).toBeCloseTo(c, 8));
@@ -172,7 +171,7 @@ describe('backdropCandidates', () => {
 	});
 
 	it('takes a hint as solid, from its end colour to a grey, and stops there', () => {
-		expect(backdropCandidates(['dark', null], WHITE)).toEqual([BLACK, grey(90)]);
+		expect(backdropCandidates(['dark', null], WHITE)).toEqual([BLACK, grey(68)]);
 		expect(backdropCandidates(['light'], BLACK)).toEqual([WHITE, grey(170)]);
 		const [half, lower] = backdropCandidates([solid(BLACK, 0.5), 'light'], BLACK)!;
 		half!.forEach((c) => expect(c).toBeCloseTo(127.5, 8));
@@ -685,34 +684,6 @@ describe('saturate and readSaturation', () => {
 		expect(readSaturation('blur(20px)')).toBe(1);
 		expect(readSaturation('none')).toBe(1);
 		expect(readSaturation('')).toBe(1);
-	});
-});
-
-describe('chooseToneAcross', () => {
-	it('uses every surface when one tone holds over all of them', () => {
-		// Over the plain grey alone white is kept (4.54:1), but black holds over
-		// the grey and the white together (4.62:1), so black wins.
-		expect(chooseTone([grey(118)], 'dark')).toBe('dark');
-		expect(chooseToneAcross([grey(118)], [WHITE], 'dark')).toBe('light');
-	});
-
-	it('falls back to the plain surfaces when no tone holds over all', () => {
-		expect(chooseToneAcross([WHITE], [BLACK], 'light')).toBe('light');
-		expect(chooseToneAcross([grey(100)], [BLACK], 'light')).toBe('dark');
-	});
-
-	it('lets the plain surfaces decide when no tone holds over all', () => {
-		// Plain wants black text (5.4:1). Saturated, Chromium shows a colour where black gives 3.9:1.
-		const plain: Rgb = [44, 147, 71];
-		const saturated: Rgb = [0, 110, 20];
-		expect(toneContrast('light', [plain])).toBeGreaterThanOrEqual(TEXT_CONTRAST);
-		expect(chooseToneAcross([plain], [saturated], 'dark')).toBe('light');
-		// Over all of them, white would have been kept.
-		expect(chooseTone([plain, saturated], 'dark')).toBe('dark');
-	});
-
-	it('returns no tone without surfaces', () => {
-		expect(chooseToneAcross([], [], 'dark')).toBeNull();
 	});
 });
 

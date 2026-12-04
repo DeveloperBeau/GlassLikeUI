@@ -33,9 +33,9 @@
  * `data-glass-adaptive="off"`, such as `<html>`. Forced colours turn it off too.
  */
 import {
+	chooseTone,
 	accentStep,
 	backdropCandidates,
-	chooseToneAcross,
 	flattenFill,
 	gradientColours,
 	linearGradientAt,
@@ -359,17 +359,17 @@ function measure(node: HTMLElement, entry: Entry): Decision | null {
 	if (entry.pending) return null;
 	const { fill, saturation } = surfaceOf(node);
 	const canvas = canvasColour();
-	const plain: Rgb[] = [];
-	const saturated: Rgb[] = [];
+	// An engine that paints backdrop-filter saturates the fill and the page
+	// under it together. One that does not shows the page with the fill over it.
+	const filtered = paintsBackdropFilter();
+	const surfaces: Rgb[] = [];
 	for (const [x, y] of points) {
 		for (const colour of backdropAt(node, x, y, canvas) ?? []) {
 			const painted = paintOver(fill, colour);
-			plain.push(painted);
-			if (saturation !== 1) saturated.push(saturate(painted, saturation));
+			surfaces.push(filtered ? saturate(painted, saturation) : painted);
 		}
 	}
-	const tone = chooseToneAcross(plain, saturated, entry.tone);
-	const surfaces = [...plain, ...saturated];
+	const tone = chooseTone(surfaces, entry.tone);
 	if (tone === null) return { tone: null, secondary: null, accent: null };
 	const accent = tokenColour(node, '--color-accent');
 	return {
@@ -507,6 +507,12 @@ function unwatch(node: HTMLElement) {
 	resize?.unobserve(node);
 	if (entries.size === 0) stop();
 	else updatePoll();
+}
+
+/** Whether this engine paints `backdrop-filter`, so the glass saturation shows. */
+function paintsBackdropFilter(): boolean {
+	if (typeof CSS === 'undefined' || typeof CSS.supports !== 'function') return false;
+	return CSS.supports('backdrop-filter', 'saturate(2)') || CSS.supports('-webkit-backdrop-filter', 'saturate(2)');
 }
 
 function supported(): boolean {
