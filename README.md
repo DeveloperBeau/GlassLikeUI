@@ -244,6 +244,9 @@ While it is pressed or dragged, the knob grows into a clear glass lens.
 - The shared focus ring is drawn on the knob. Under reduced motion the knob
   grows without animating. Under reduced transparency it grows but stays
   solid.
+- Under forced colours (Windows High Contrast) the track is outlined in
+  `CanvasText`, the fill is `Highlight` and the knob is `ButtonText` with a
+  border. A disabled slider turns `GrayText`.
 - Restyle with `--glass-slider-track`, `--glass-slider-fill` (default
   `--color-accent`) and `--glass-slider-knob` (default `#ffffff`).
 

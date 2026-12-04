@@ -370,6 +370,40 @@ describe('Slider', () => {
 			expect(attribute['background']).toBe('var(--glass-slider-knob, #ffffff)');
 		});
 
+		describe('forced colours', () => {
+			const FC = '@media (forced-colors: active)';
+
+			it('outlines the track in the text colour', () => {
+				expect(declarationsOf(rules, '.slider-track', FC)!['border']).toBe('1px solid CanvasText');
+			});
+
+			it('fills with Highlight', () => {
+				const fill = declarationsOf(rules, '.slider-fill', FC)!;
+				expect(fill['background']).toBe('Highlight');
+				expect(fill['forced-color-adjust']).toBe('none');
+			});
+
+			it.each(['.slider-knob', ...PRESSED])('draws the knob in system colours with a border (%s)', (selector) => {
+				const knob = declarationsOf(rules, selector, FC)!;
+				expect(knob['background']).toBe('ButtonText');
+				expect(knob['border']).toBe('2px solid CanvasText');
+				expect(knob['backdrop-filter']).toBe('none');
+				expect(knob['forced-color-adjust']).toBe('none');
+			});
+
+			it('draws a disabled slider in GrayText, not dimmed', () => {
+				expect(declarationsOf(rules, '.slider.is-disabled .slider-track', FC)!['border-color']).toBe('GrayText');
+				expect(declarationsOf(rules, '.slider.is-disabled .slider-fill', FC)!['background']).toBe('GrayText');
+				expect(declarationsOf(rules, '.slider.is-disabled .slider-knob', FC)!['background']).toBe('GrayText');
+				expect(declarationsOf(rules, '.slider.is-disabled', FC)!['opacity']).toBe('1');
+			});
+
+			it('leaves the normal colours alone outside forced colours', () => {
+				expect(declarationsOf(rules, '.slider-fill')!['background']).toBe('var(--glass-slider-fill, var(--color-accent))');
+				expect(declarationsOf(rules, '.slider-knob')!['border']).toBeUndefined();
+			});
+		});
+
 		it('draws the shared focus ring on the knob', () => {
 			const ring = declarationsOf(rules, ':where(.slider-input:focus-visible ~ .slider-knob)')!;
 			expect(ring['outline']).toContain('--glass-focus-ring-color');

@@ -8,7 +8,8 @@
   into clear glass while pressed or dragged. A native range input underneath
   provides the slider role, its `aria-value*`, the keys and pointer drag. It
   has a bindable `value`, `min`, `max`, `step`, `valueText`, `oninput` and
-  `onchange`, and follows reduced motion and reduced transparency.
+  `onchange`, and follows reduced motion, reduced transparency and forced
+  colours.
 
 ## 1.9.1
 

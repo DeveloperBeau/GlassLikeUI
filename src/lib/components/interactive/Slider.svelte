@@ -242,6 +242,40 @@
 		outline-offset: calc(-2 * var(--glass-focus-ring-width, 2px));
 	}
 
+	/* Forced colours (Windows High Contrast) drop backgrounds and shadows, and the
+	   native input is invisible, so draw the parts with system colours. */
+	@media (forced-colors: active) {
+		.slider-track {
+			background: Canvas;
+			border: 1px solid CanvasText;
+		}
+		.slider-fill {
+			background: Highlight;
+			forced-color-adjust: none;
+		}
+		.slider-knob,
+		.slider.is-pressed .slider-knob,
+		.slider-input:active ~ .slider-knob {
+			background: ButtonText;
+			border: 2px solid CanvasText;
+			box-shadow: none;
+			backdrop-filter: none;
+			-webkit-backdrop-filter: none;
+			forced-color-adjust: none;
+		}
+		.slider.is-disabled .slider-track {
+			border-color: GrayText;
+		}
+		.slider.is-disabled .slider-fill,
+		.slider.is-disabled .slider-knob {
+			background: GrayText;
+			border-color: GrayText;
+		}
+		.slider.is-disabled {
+			opacity: 1;
+		}
+	}
+
 	/* Reduced transparency: the pressed knob grows but stays solid. */
 	@media (prefers-reduced-transparency: reduce) {
 		.slider.is-pressed .slider-knob,
