@@ -29,8 +29,8 @@
 		actions: readonly AlertAction[];
 		/**
 		 * The control that opened the sheet. On a regular width the sheet grows out
-		 * of it, as iOS 26 does. Without one, or on a compact width, the sheet rises
-		 * from the bottom edge.
+		 * of it, as iOS 26 does. Without one, or on a compact width, the sheet is
+		 * centred on the page, with Cancel as its last button.
 		 */
 		anchor?: HTMLElement | null | undefined;
 		/** The dialog's accessible name when there is no title. */
@@ -182,7 +182,7 @@
 			bind:this={dialogEl}
 			class="glass-action-sheet {className}"
 			class:anchored
-			data-placement={anchored ? 'anchored' : 'bottom'}
+			data-placement={anchored ? 'anchored' : 'centered'}
 			role="alertdialog"
 			aria-modal="true"
 			aria-labelledby={title ? titleId : undefined}
@@ -205,7 +205,9 @@
 					{@render actionButton(index)}
 				{/each}
 			</div>
-			<!-- Anchored, iOS draws no Cancel button: a tap outside or Escape
+			<!-- Centred, the group is laid out as part of the sheet's own panel, so
+			     Cancel is its last capsule, as on iOS 26.
+			     Anchored, iOS draws no Cancel button: a tap outside or Escape
 			     cancels. The button is kept, hidden from sight, so screen reader
 			     users (touch VoiceOver has no Escape) can still cancel, and it
 			     shows while it has keyboard focus. It shows over the page beside
@@ -236,9 +238,10 @@
 		overflow: visible;
 		color: inherit;
 		display: flex;
-		align-items: flex-end;
+		/* With no source, iOS 26 centres the action sheet (WWDC25 284). */
+		align-items: center;
 		justify-content: center;
-		padding: 8px 8px max(8px, env(safe-area-inset-bottom));
+		padding: 16px;
 		box-sizing: border-box;
 		background: rgba(0, 0, 0, 0.4);
 		animation: glass-action-sheet-fade var(--glass-action-sheet-duration, 0.3s) ease-out;
@@ -251,16 +254,36 @@
 
 	.glass-action-sheet {
 		box-sizing: border-box;
-		width: min(400px, 100%);
-		max-height: calc(100vh - 16px);
+		width: min(320px, 100%);
+		max-height: calc(100vh - 32px);
 		overflow-y: auto;
 		display: flex;
 		flex-direction: column;
 		gap: 8px;
-		color: var(--color-text, var(--glass-text-color-default, #f5f5f7));
+		/* --glass-fg follows the tone of the backdrop behind the glass. */
+		color: var(--glass-fg, var(--color-text, var(--glass-text-color-default, #f5f5f7)));
 		font-family: var(--font-system);
 		outline: none;
-		animation: glass-action-sheet-rise var(--glass-action-sheet-duration, 0.3s) cubic-bezier(0.32, 0.72, 0, 1);
+		animation: glass-action-sheet-pop var(--glass-action-sheet-duration, 0.3s) cubic-bezier(0.32, 0.72, 0, 1);
+	}
+
+	/* Centred, the sheet is one glass panel holding the header and every
+	   capsule, Cancel last. A 48px capsule inset 16px makes the corners
+	   concentric. */
+	.glass-action-sheet:not(.anchored) {
+		padding: 16px;
+		background: var(--glass-sheet-bg);
+		backdrop-filter: blur(var(--glass-blur-nav)) saturate(var(--glass-saturation));
+		-webkit-backdrop-filter: blur(var(--glass-blur-nav)) saturate(var(--glass-saturation));
+		border: var(--glass-border-width) solid var(--glass-border);
+		border-radius: var(--glass-action-sheet-radius, 40px);
+		box-shadow:
+			0 24px 60px -12px var(--glass-shadow),
+			inset 0 1px 0 0 var(--glass-highlight);
+	}
+
+	.glass-action-sheet:not(.anchored) > .glass-action-sheet-group {
+		display: contents;
 	}
 
 	.glass-action-sheet.anchored {
@@ -277,12 +300,14 @@
 	.glass-action-sheet-group {
 		display: flex;
 		flex-direction: column;
+		gap: 8px;
+		padding: 16px;
 		overflow: hidden;
 		background: var(--glass-sheet-bg);
 		backdrop-filter: blur(var(--glass-blur-nav)) saturate(var(--glass-saturation));
 		-webkit-backdrop-filter: blur(var(--glass-blur-nav)) saturate(var(--glass-saturation));
 		border: var(--glass-border-width) solid var(--glass-border);
-		border-radius: var(--glass-action-sheet-radius, 28px);
+		border-radius: var(--glass-action-sheet-radius, 40px);
 		box-shadow:
 			0 16px 48px -12px var(--glass-shadow),
 			inset 0 1px 0 0 var(--glass-highlight);
@@ -300,6 +325,9 @@
 		top: var(--_reveal-top, calc(100% + 8px));
 		left: 0;
 		right: 0;
+		/* Revealed, Cancel is a glass capsule of its own. */
+		padding: 0;
+		border-radius: var(--glass-radius-full);
 	}
 
 	/* Hidden from sight until it has focus, but still in the accessibility tree
@@ -320,64 +348,54 @@
 		display: flex;
 		flex-direction: column;
 		gap: 4px;
-		padding: 16px 20px 12px;
-		text-align: center;
+		/* With the panel's 16px, the text sits 30px in, as on iOS 26. */
+		padding: 8px 14px;
+		text-align: start;
 	}
 
 	.glass-action-sheet-title {
 		margin: 0;
-		font-size: 13px;
+		font-size: 17px;
 		font-weight: 600;
-		line-height: 1.35;
+		line-height: 1.3;
 	}
 
 	.glass-action-sheet-message {
 		margin: 0;
-		font-size: 13px;
+		font-size: 15px;
 		line-height: 1.35;
+		color: var(--glass-fg-secondary, var(--color-text, var(--glass-text-color-default, #f5f5f7)));
 	}
 
+	/* Each action is a full width capsule on the glass highlight, as in Alert,
+	   so every label, red included, keeps its contrast. */
 	.glass-action-sheet-button {
-		min-height: 52px;
+		min-height: 48px;
 		padding: 12px 20px;
 		font: inherit;
 		font-size: 17px;
 		color: inherit;
-		background: none;
+		background-color: var(--glass-highlight);
 		border: none;
-		border-top: var(--glass-border-width) solid var(--glass-divider);
+		border-radius: var(--glass-radius-full);
 		cursor: pointer;
 		transition: background var(--transition-fast);
 		--_danger-text: var(--color-danger-text, color-mix(in srgb, var(--color-danger) var(--glass-danger-text-strength, 30%), var(--glass-text-toward, white)));
 	}
 
-	.glass-action-sheet-group > .glass-action-sheet-button:first-child {
-		border-top: none;
-		/* The group clips to its rounded corners, so the button at each end
-		   takes those corners too, and its inset focus ring follows the
-		   capsule instead of being cut off at the ends. */
-		border-top-left-radius: inherit;
-		border-top-right-radius: inherit;
-	}
-
-	.glass-action-sheet-group > .glass-action-sheet-button:last-child {
-		border-bottom-left-radius: inherit;
-		border-bottom-right-radius: inherit;
-	}
-
 	.glass-action-sheet-button:hover:not(:disabled) {
-		background: var(--glass-hover-bg);
+		background-image: linear-gradient(var(--glass-hover-bg), var(--glass-hover-bg));
 	}
 
 	.glass-action-sheet-button:active:not(:disabled) {
-		background: var(--glass-active-bg);
+		background-image: linear-gradient(var(--glass-active-bg), var(--glass-active-bg));
 	}
 
 	.glass-action-sheet-button.destructive {
 		color: var(--_danger-text);
 	}
 
-	.glass-action-sheet-button.cancel,
+	/* iOS 26 sets Cancel in the regular weight. */
 	.glass-action-sheet-button.preferred {
 		font-weight: 600;
 	}
@@ -387,7 +405,8 @@
 		opacity: 0.45;
 	}
 
-	/* Shared focus ring, drawn inside because the group clips. :where keeps it at
+	/* Shared focus ring, drawn inside, where it follows the capsule and the
+	   revealed Cancel's group does not clip it. :where keeps it at
 	   zero specificity, so a page's own focus rules win. */
 	:where(.glass-action-sheet-button:focus-visible) {
 		outline: var(--glass-focus-ring-width, 2px) solid var(--glass-focus-ring-color, var(--glass-focus-ring-color-default, #9ecbff));
@@ -395,12 +414,14 @@
 		box-shadow: inset 0 0 0 calc(2 * var(--glass-focus-ring-width, 2px)) var(--glass-focus-ring-halo-color, var(--glass-focus-ring-halo-color-default, #000000));
 	}
 
-	@keyframes glass-action-sheet-rise {
+	@keyframes glass-action-sheet-pop {
 		from {
-			transform: translateY(100%);
+			opacity: 0;
+			transform: scale(1.12);
 		}
 		to {
-			transform: translateY(0);
+			opacity: 1;
+			transform: scale(1);
 		}
 	}
 
@@ -413,7 +434,7 @@
 		}
 	}
 
-	/* Reduced motion: the sheet fades in where it ends up, with no slide. */
+	/* Reduced motion: the sheet fades in where it ends up, with no scale. */
 	@media (prefers-reduced-motion: reduce) {
 		.glass-action-sheet:not(.anchored) {
 			animation-name: glass-action-sheet-fade;
