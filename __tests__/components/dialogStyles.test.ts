@@ -123,8 +123,8 @@ describe('Alert and ActionSheet styles', () => {
 		});
 	});
 
-	it('reads --color-text first, so a page that sets it keeps its colour', () => {
-		expect(decl(alert, '.glass-alert').color).toBe('var(--color-text, var(--glass-text-color-default, #f5f5f7))');
+	it('reads --glass-fg, then --color-text, so a page that sets either keeps its colour', () => {
+		expect(decl(alert, '.glass-alert').color).toBe('var(--glass-fg, var(--color-text, var(--glass-text-color-default, #f5f5f7)))');
 		expect(decl(sheet, '.glass-action-sheet').color).toBe('var(--color-text, var(--glass-text-color-default, #f5f5f7))');
 	});
 

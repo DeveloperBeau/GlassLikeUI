@@ -172,6 +172,6 @@ describe('the measurement itself', () => {
 
 	it('gives the plain glass label the theme text colour when the page sets none', () => {
 		const el = elementDecls(CASES.find((c) => c.name === 'glass')!, '', 'dark');
-		expect(el['color']).toBe('var(--color-text, var(--glass-text-color-default, #f5f5f7))');
+		expect(el['color']).toBe('var(--glass-fg, var(--color-text, var(--glass-text-color-default, #f5f5f7)))');
 	});
 });

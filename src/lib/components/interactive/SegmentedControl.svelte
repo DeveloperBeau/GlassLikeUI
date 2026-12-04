@@ -148,7 +148,7 @@
 		backdrop-filter: blur(var(--glass-blur, 20px)) saturate(var(--glass-saturation, 1.8));
 		-webkit-backdrop-filter: blur(var(--glass-blur, 20px)) saturate(var(--glass-saturation, 1.8));
 		font-family: var(--font-system);
-		color: var(--color-text, var(--glass-text-color-default));
+		color: var(--glass-fg, var(--color-text, var(--glass-text-color-default)));
 		outline: none;
 	}
 

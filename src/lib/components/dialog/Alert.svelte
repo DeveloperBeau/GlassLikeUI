@@ -186,7 +186,7 @@
 		box-shadow:
 			0 24px 60px -12px var(--glass-shadow),
 			inset 0 1px 0 0 var(--glass-highlight);
-		color: var(--color-text, var(--glass-text-color-default, #f5f5f7));
+		color: var(--glass-fg, var(--color-text, var(--glass-text-color-default, #f5f5f7)));
 		font-family: var(--font-system);
 		text-align: center;
 		outline: none;

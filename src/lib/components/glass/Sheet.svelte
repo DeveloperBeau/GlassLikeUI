@@ -542,7 +542,7 @@
 		/* The library does not set --color-text, so fall back to the theme's own
 		   text colour: unset, the header took the page's, black by default, onto
 		   a dark sheet. The close button glyph uses the same colour. */
-		color: var(--color-text, var(--glass-text-color-default, #f5f5f7));
+		color: var(--glass-fg, var(--color-text, var(--glass-text-color-default, #f5f5f7)));
 	}
 
 	/* Grid lines are logical: column 1 is the inline start, so a leading close
@@ -592,7 +592,7 @@
 		position: relative;
 		background: transparent;
 		/* The theme's text colour when the page sets no --color-text. */
-		color: var(--color-text, var(--glass-text-color-default, #f5f5f7));
+		color: var(--glass-fg, var(--color-text, var(--glass-text-color-default, #f5f5f7)));
 		isolation: isolate;
 		cursor: pointer;
 		transition: background var(--transition-fast), opacity var(--transition-fast);
@@ -708,7 +708,7 @@
 	.sheet-title {
 		font-size: 17px;
 		font-weight: 600;
-		color: var(--color-text, var(--glass-text-color-default, #f5f5f7));
+		color: var(--glass-fg, var(--color-text, var(--glass-text-color-default, #f5f5f7)));
 		text-align: center;
 		font-family: var(--font-system);
 		margin: 0;

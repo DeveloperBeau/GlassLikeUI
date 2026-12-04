@@ -141,6 +141,12 @@
 
 ### Changed
 
+- Text and glyphs on glass read `--glass-fg` before their theme colour: the
+  `Sheet` title and close button, the `Alert` text, the `glass` `Button` and
+  `IconButton` labels and the `SegmentedControl` labels. Unset, nothing
+  changes. It lets them follow the tone of the backdrop behind the glass, as
+  on iOS 26, once that token is set.
+
 - **Layout change:** with a search tab, a `bottomAccessory` or a
   `minimizeBehavior` other than `'never'`, the `TabView` bar is placed by a new
   `.tab-dock` wrapper. Page CSS that repositions `.tab-bar-container` no longer

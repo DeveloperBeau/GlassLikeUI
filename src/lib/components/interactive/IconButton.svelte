@@ -125,7 +125,7 @@
 		background: transparent;
 		/* The theme's text colour when the page sets no --color-text, rather than
 		   whatever the page inherits, which may be dark on the dark glass. */
-		color: var(--color-text, var(--glass-text-color-default, #f5f5f7));
+		color: var(--glass-fg, var(--color-text, var(--glass-text-color-default, #f5f5f7)));
 		isolation: isolate;
 	}
 
