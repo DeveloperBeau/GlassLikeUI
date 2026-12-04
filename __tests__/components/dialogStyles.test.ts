@@ -135,6 +135,20 @@ describe('Alert and ActionSheet styles', () => {
 		expect(reduced).toBe('rgba(28, 28, 30, 0.98)');
 	});
 
+	it('rounds the action sheet buttons at the ends of a group, so the inset focus ring follows the capsule', () => {
+		const rules = componentRules(actionSheetSource);
+		const first = declarationsOf(rules, '.glass-action-sheet-group > .glass-action-sheet-button:first-child')!;
+		const last = declarationsOf(rules, '.glass-action-sheet-group > .glass-action-sheet-button:last-child')!;
+		expect(first['border-top-left-radius']).toBe('inherit');
+		expect(first['border-top-right-radius']).toBe('inherit');
+		expect(last['border-bottom-left-radius']).toBe('inherit');
+		expect(last['border-bottom-right-radius']).toBe('inherit');
+		// A Cancel alone in its group is both, so it is a full capsule. The group it inherits from is rounded.
+		const group = declarationsOf(rules, '.glass-action-sheet-group')!;
+		expect(group['border-radius']).toBe('var(--glass-action-sheet-radius, 28px)');
+		expect(group.overflow).toBe('hidden');
+	});
+
 	it('uses the shared focus ring tokens on alert buttons and field, and on action sheet buttons', () => {
 		for (const selector of [':where(.glass-alert-button:focus-visible)', ':where(.glass-alert-field:focus-visible)']) {
 			const ring = decl(alert, selector);

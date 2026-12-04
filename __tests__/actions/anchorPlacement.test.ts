@@ -12,7 +12,8 @@ import {
 	morphTransform,
 	placeAnchored,
 	playGrow,
-	revealOffset
+	revealOffset,
+	revealSide
 } from '../../src/lib/actions/anchorPlacement';
 
 const FUZZ_SEED = 20261203;
@@ -181,6 +182,73 @@ describe('anchorPlacement', () => {
 			const low = { ...anchor, top: 750 };
 			expect(placeAnchored(low, PANEL, VIEWPORT, 'start', false, undefined).side).toBe('top');
 			expect(placeAnchored(low, PANEL, VIEWPORT, 'start', false, 'bottom').side).toBe('bottom');
+		});
+	});
+
+	describe('revealSide', () => {
+		const VP = { width: 1000, height: 700 };
+		const SHEET = { width: 280, height: 100 };
+		const H = 56;
+
+		it('goes above when the sheet fits below but the revealed part would not (Cancel stays off the anchor)', () => {
+			// Below: 700 - 560 - 16 = 124 holds the 100px sheet alone, but not 100 + 8 + 56 with the part.
+			const anchor = { top: 520, left: 100, width: 80, height: 40 };
+			expect(placeAnchored(anchor, SHEET, VP).side).toBe('bottom');
+			expect(revealSide(anchor, SHEET, H, VP)).toBe('top');
+		});
+
+		it('goes below when the sheet and the revealed part both fit there', () => {
+			expect(revealSide({ top: 300, left: 100, width: 80, height: 40 }, SHEET, H, VP)).toBe('bottom');
+		});
+
+		it('fits exactly on either side', () => {
+			// Below room: 700 - (472 + 40) - 16 = 172 = 100 + 8 + 64.
+			expect(revealSide({ top: 472, left: 0, width: 80, height: 40 }, SHEET, 64, VP)).toBe('bottom');
+			expect(revealSide({ top: 473, left: 0, width: 80, height: 40 }, SHEET, 64, VP)).toBe('top');
+			// Above room: 188 - 16 = 172.
+			expect(revealSide({ top: 188, left: 0, width: 80, height: 500 }, SHEET, 64, VP)).toBe('top');
+		});
+
+		it('needs the full room above, gap and margin included, before it goes above', () => {
+			// Above room 188 - 16 = 172 fits 100 + 8 + 64. One pixel less does not, and the
+			// sheet alone then fits below (150px), so the plain choice is below.
+			expect(revealSide({ top: 188, left: 0, width: 80, height: 346 }, SHEET, 64, VP)).toBe('top');
+			expect(revealSide({ top: 187, left: 0, width: 80, height: 347 }, SHEET, 64, VP)).toBe('bottom');
+		});
+
+		it('falls back to the plain choice when neither side fits both', () => {
+			const tall = { width: 280, height: 300 };
+			const anchor = { top: 330, left: 0, width: 80, height: 40 };
+			expect(revealSide(anchor, tall, H, VP)).toBe(placeAnchored(anchor, tall, VP).side);
+			const low = { ...anchor, top: 380 };
+			expect(revealSide(low, tall, H, VP)).toBe('top');
+		});
+
+		it(`gives the revealed part the far side whenever some side fits both (fast-check seed ${FUZZ_SEED})`, () => {
+			fc.assert(
+				fc.property(
+					fc.integer({ min: 0, max: 660 }),
+					fc.integer({ min: 20, max: 60 }),
+					fc.integer({ min: 40, max: 500 }),
+					fc.integer({ min: 0, max: 80 }),
+					(top, height, panelHeight, h) => {
+						const anchor = { top, left: 100, width: 80, height };
+						const panel = { width: 280, height: panelHeight };
+						const side = revealSide(anchor, panel, h, VP);
+						const p = placeAnchored(anchor, panel, VP, 'center', false, side);
+						const needed = panelHeight + ANCHOR_GAP + h;
+						const fitsBelow = needed <= VP.height - (top + height) - ANCHOR_GAP - VIEWPORT_MARGIN;
+						const fitsAbove = needed <= top - ANCHOR_GAP - VIEWPORT_MARGIN;
+						if (!fitsBelow && !fitsAbove) return;
+						const y = p.top + revealOffset(p.side, p.top, panelHeight, h, VP.height);
+						// The revealed part sits on the far side: clear of the anchor and the sheet.
+						if (p.side === 'bottom') expect(y).toBe(p.top + panelHeight + ANCHOR_GAP);
+						else expect(y).toBe(p.top - ANCHOR_GAP - h);
+						expect(y + h <= top || y >= top + height).toBe(true);
+					}
+				),
+				{ seed: FUZZ_SEED, numRuns: 1000 }
+			);
 		});
 	});
 

@@ -13,6 +13,7 @@
 		placeAnchored,
 		playGrow,
 		revealOffset,
+		revealSide,
 		type AnchorSide
 	} from '../../actions/anchorPlacement';
 	import { prefersReducedMotion } from '../../actions/reducedMotion';
@@ -116,22 +117,19 @@
 		}
 		const rtl = getComputedStyle(anchor).direction === 'rtl';
 		const viewport = { width: window.innerWidth, height: window.innerHeight };
-		const height = dialogEl.offsetHeight;
-		const p = placeAnchored(
-			anchor.getBoundingClientRect(),
-			{ width: dialogEl.offsetWidth, height },
-			viewport,
-			'center',
-			rtl,
-			lockedSide
-		);
+		const anchorRect = anchor.getBoundingClientRect();
+		const panel = { width: dialogEl.offsetWidth, height: dialogEl.offsetHeight };
+		const cancelButton = groups.cancel === null ? undefined : buttonEls[groups.cancel];
+		const revealHeight = cancelButton ? cancelButton.offsetHeight + REVEAL_BORDER_ALLOWANCE : 0;
+		// The side is chosen with room for Cancel on the far side, so the
+		// revealed Cancel does not cover the anchor when the viewport allows.
+		lockedSide ??= cancelButton ? revealSide(anchorRect, panel, revealHeight, viewport) : undefined;
+		const p = placeAnchored(anchorRect, panel, viewport, 'center', rtl, lockedSide);
 		lockedSide = p.side;
 		dialogEl.style.top = `${p.top}px`;
 		dialogEl.style.left = `${p.left}px`;
-		const cancelButton = groups.cancel === null ? undefined : buttonEls[groups.cancel];
 		if (cancelButton) {
-			const revealHeight = cancelButton.offsetHeight + REVEAL_BORDER_ALLOWANCE;
-			const offset = revealOffset(p.side, p.top, height, revealHeight, viewport.height);
+			const offset = revealOffset(p.side, p.top, panel.height, revealHeight, viewport.height);
 			dialogEl.style.setProperty('--_reveal-top', `${offset}px`);
 		}
 	}
@@ -355,6 +353,16 @@
 
 	.glass-action-sheet-group > .glass-action-sheet-button:first-child {
 		border-top: none;
+		/* The group clips to its rounded corners, so the button at each end
+		   takes those corners too, and its inset focus ring follows the
+		   capsule instead of being cut off at the ends. */
+		border-top-left-radius: inherit;
+		border-top-right-radius: inherit;
+	}
+
+	.glass-action-sheet-group > .glass-action-sheet-button:last-child {
+		border-bottom-left-radius: inherit;
+		border-bottom-right-radius: inherit;
 	}
 
 	.glass-action-sheet-button:hover:not(:disabled) {

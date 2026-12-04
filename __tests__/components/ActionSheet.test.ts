@@ -193,6 +193,28 @@ describe('ActionSheet', () => {
 			expect(place).not.toHaveBeenCalled();
 		});
 
+		it('opens above the anchor when only the sheet, not the sheet and Cancel, fits below', async () => {
+			setViewport(1000, 700);
+			vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+				return this.id === 'opener'
+					? ({ top: 520, left: 500, width: 80, height: 40, right: 580, bottom: 560, x: 500, y: 520 } as DOMRect)
+					: ({ top: 0, left: 0, width: 0, height: 0, right: 0, bottom: 0, x: 0, y: 0 } as DOMRect);
+			});
+			vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) {
+				if (this.classList.contains('glass-action-sheet')) return 100;
+				return this.tagName === 'BUTTON' ? 52 : 0;
+			});
+			vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(280);
+			await openWith({
+				anchored: true,
+				actions: [{ label: 'Delete Photo', role: 'destructive' }, { label: 'Cancel', role: 'cancel' }]
+			});
+			// 124px below the anchor (700 - 560 - 16) holds the 100px sheet alone, not 100 + 8 + 56 with Cancel.
+			// Above: 520 - 8 - 100 = 412, and Cancel shows above that, clear of the anchor.
+			expect(sheet().style.top).toBe('412px');
+			expect(sheet().style.getPropertyValue('--_reveal-top')).toBe('-64px');
+		});
+
 		it('keeps the side it opened on when the window resizes', async () => {
 			mockLowAnchorLayout();
 			await openWith({ anchored: true });

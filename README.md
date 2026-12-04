@@ -357,8 +357,9 @@ interface AlertAction {
   sheet), focus starts on the sheet itself, so one Return never deletes and
   the sheet opens without Cancel, as on iOS. Tab still reaches Cancel.
   Cancel shows beside the sheet, on the side away from the anchor, without
-  pushing the sheet's rows. The side the sheet takes is chosen when it opens
-  and kept until it closes, so nothing moves under the pointer. Without an
+  pushing the sheet's rows. The side the sheet takes is chosen when it opens,
+  with room for Cancel on the far side where the window allows, and kept
+  until it closes, so nothing moves under the pointer. Without an
   anchor, or on a compact width, it rises from the bottom edge with the
   cancel action in a group of its own.
 - Escape and a click outside run the cancel action. With no cancel action they
