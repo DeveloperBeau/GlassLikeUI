@@ -1,7 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import {
 	DEFAULT_DETENT_FRACTIONS,
+	DEFAULT_SHEET_LABELS,
 	detentLabel,
+	sheetLabels,
 	isFullHeightFraction,
 	resolveDetentFraction,
 	levelIndexOf,
@@ -152,5 +154,28 @@ describe('levelIndexOf', () => {
 		expect(levelIndexOf(levels, { fraction: 0.45 }, 1000)).toBe(0);
 		expect(levelIndexOf(levels, 'fullscreen', 1000)).toBe(0);
 		expect(levelIndexOf([], 'medium', 1000)).toBe(0);
+	});
+});
+
+describe('sheetLabels', () => {
+	it('is the English defaults with nothing given', () => {
+		expect(sheetLabels()).toEqual(DEFAULT_SHEET_LABELS);
+		expect(DEFAULT_SHEET_LABELS.size).toBe('Sheet size');
+		expect(DEFAULT_SHEET_LABELS.pixels(320)).toBe('320 pixels');
+	});
+
+	it('lays the given labels over the defaults, leaving the rest', () => {
+		const pixels = (n: number) => `${n} px`;
+		const labels = sheetLabels({ size: 'Taille', medium: 'Moyen', pixels });
+		expect(labels).toEqual({ ...DEFAULT_SHEET_LABELS, size: 'Taille', medium: 'Moyen', pixels });
+		expect(DEFAULT_SHEET_LABELS.size).toBe('Sheet size');
+	});
+
+	it('reads detents in the given words', () => {
+		const labels = sheetLabels({ fullscreen: 'Plein écran', pixels: (n) => `${n} px` });
+		expect(detentLabel('fullscreen', labels)).toBe('Plein écran');
+		expect(detentLabel('small', labels)).toBe('Small');
+		expect(detentLabel({ height: 320.6 }, labels)).toBe('321 px');
+		expect(detentLabel({ fraction: 0.5 }, labels)).toBe('50%');
 	});
 });

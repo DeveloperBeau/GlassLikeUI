@@ -1,6 +1,6 @@
 <script lang="ts" module>
 	import type { Snippet } from 'svelte';
-	import type { SheetDetent, SheetDetentName } from '../../actions/dragSnapMath';
+	import type { SheetDetent, SheetDetentName, SheetLabels } from '../../actions/dragSnapMath';
 
 	export interface SheetProps<D extends SheetDetent = SheetDetentName> {
 		isOpen?: boolean;
@@ -47,6 +47,12 @@
 		 * or taller) it meets the edges and turns more opaque. Default `false`.
 		 */
 		inset?: boolean;
+		/**
+		 * The grabber's spoken words, to translate them: its name (`size`), the
+		 * named detents and `pixels(n)` for a height detent. Any left out stay
+		 * in English.
+		 */
+		labels?: Partial<SheetLabels>;
 		class?: string;
 	}
 </script>
@@ -57,6 +63,7 @@
 	import { dragSurface } from '../../actions/dragSurface';
 	import {
 		detentLabel,
+		sheetLabels,
 		isDragStartAllowed,
 		isFullHeightFraction,
 		clampIndex,
@@ -100,6 +107,7 @@
 		closePlacement = 'leading',
 		modal = true,
 		inset = false,
+		labels,
 		class: className = ''
 	}: SheetProps<D> = $props();
 
@@ -129,6 +137,7 @@
 
 	// The grabber is a vertical slider over the detents when there is more than
 	// one to move between.
+	const words = $derived(sheetLabels(labels));
 	const grabberActive = $derived(showHandle && draggable && levels.length > 1);
 	const currentDetent = $derived(levels[currentIndex]?.detent);
 	const fullHeight = $derived(isFullHeightFraction(detentAt(fractions, currentIndex)));
@@ -347,12 +356,12 @@
 					class="sheet-handle-container"
 					role="slider"
 					tabindex="0"
-					aria-label="Sheet size"
+					aria-label={words.size}
 					aria-orientation="vertical"
 					aria-valuemin={1}
 					aria-valuemax={levels.length}
 					aria-valuenow={currentIndex + 1}
-					aria-valuetext={currentDetent === undefined ? undefined : detentLabel(currentDetent)}
+					aria-valuetext={currentDetent === undefined ? undefined : detentLabel(currentDetent, words)}
 					onkeydown={handleGrabberKey}
 				>
 					<div class="sheet-handle"></div>

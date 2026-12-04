@@ -237,19 +237,38 @@ export function resolveDetentFraction(detent: SheetDetent, viewportHeight: numbe
 	return clampFraction(detent.height / viewportHeight);
 }
 
-/** Spoken names of the named detents. */
-const DETENT_LABELS: Record<SheetDetentName, string> = {
+/** The words the sheet's grabber reads out. Pass some or all to `Sheet`'s `labels` to translate them. */
+export interface SheetLabels {
+	/** The grabber slider's name. */
+	size: string;
+	small: string;
+	medium: string;
+	large: string;
+	fullscreen: string;
+	/** A height detent, given its whole number of CSS pixels. */
+	pixels: (height: number) => string;
+}
+
+/** The English defaults. */
+export const DEFAULT_SHEET_LABELS: Readonly<SheetLabels> = {
+	size: 'Sheet size',
 	small: 'Small',
 	medium: 'Medium',
 	large: 'Large',
-	fullscreen: 'Full screen'
+	fullscreen: 'Full screen',
+	pixels: (height) => `${height} pixels`
 };
 
+/** The defaults with any given labels laid over them. */
+export function sheetLabels(overrides: Partial<SheetLabels> = {}): SheetLabels {
+	return { ...DEFAULT_SHEET_LABELS, ...overrides };
+}
+
 /** How a detent is read out: its name, a percentage of the screen, or a height in pixels. */
-export function detentLabel(detent: SheetDetent): string {
-	if (typeof detent === 'string') return DETENT_LABELS[detent] ?? detent;
+export function detentLabel(detent: SheetDetent, labels: SheetLabels = DEFAULT_SHEET_LABELS): string {
+	if (typeof detent === 'string') return labels[detent] ?? detent;
 	if ('fraction' in detent) return `${Math.round(clampFraction(detent.fraction) * 100)}%`;
-	return `${Math.round(detent.height)} pixels`;
+	return labels.pixels(Math.round(detent.height));
 }
 
 /**

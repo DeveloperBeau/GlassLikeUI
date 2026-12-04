@@ -81,5 +81,6 @@ export type {
 	SheetDetent,
 	SheetDetentName,
 	SheetFractionDetent,
-	SheetHeightDetent
+	SheetHeightDetent,
+	SheetLabels
 } from './dragSnapMath';

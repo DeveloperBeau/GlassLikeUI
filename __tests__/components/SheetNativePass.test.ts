@@ -127,6 +127,21 @@ describe('Grabber from the keyboard', () => {
 		expect(grabber()).not.toHaveAttribute('tabindex');
 	});
 
+	it('reads out the words given in labels', async () => {
+		render(SheetWrapper, {
+			props: {
+				detents: [{ height: 300 }, 'fullscreen'],
+				initialDetent: { height: 300 },
+				labels: { size: 'Taille', fullscreen: 'Plein', pixels: (n: number) => `${n} px` }
+			}
+		});
+		await settle();
+		expect(grabber()).toHaveAttribute('aria-label', 'Taille');
+		expect(grabber()).toHaveAttribute('aria-valuetext', '300 px');
+		await press('End');
+		expect(grabber()).toHaveAttribute('aria-valuetext', 'Plein');
+	});
+
 	it('is absent with showHandle off', () => {
 		render(SheetWrapper, { props: { showHandle: false } });
 		expect(document.querySelector('.sheet-handle-container')).toBeNull();

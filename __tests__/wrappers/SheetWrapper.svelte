@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { Sheet } from '$lib';
-	import type { SheetDetent } from '$lib';
+	import type { SheetDetent, SheetLabels } from '$lib';
 
 	interface Props {
 		isOpen?: boolean;
@@ -16,6 +16,7 @@
 		onDetentChange?: (detent: SheetDetent) => void;
 		modal?: boolean;
 		inset?: boolean;
+		labels?: Partial<SheetLabels>;
 		controls?: boolean;
 		onContentClick?: () => void;
 		class?: string;
@@ -35,6 +36,7 @@
 		onDetentChange,
 		modal,
 		inset,
+		labels,
 		controls = false,
 		onContentClick,
 		class: className = ''
@@ -45,7 +47,8 @@
 		...(onDetentChange === undefined ? {} : { onDetentChange }),
 		...(closePlacement === undefined ? {} : { closePlacement }),
 		...(modal === undefined ? {} : { modal }),
-		...(inset === undefined ? {} : { inset })
+		...(inset === undefined ? {} : { inset }),
+		...(labels === undefined ? {} : { labels })
 	});
 </script>
 

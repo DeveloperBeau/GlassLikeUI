@@ -18,7 +18,10 @@
   Page Up) grow the sheet one detent, Down and Left (and Page Down) shrink it,
   and Home and End go to the smallest and largest. Each change calls
   `onDetentChange`, and it moves without animation under reduced motion. The
-  grabber draws the shared focus ring on its pill.
+  grabber draws the shared focus ring on its pill. `labels` translates what
+  the grabber reads out (`size`, the detent names and `pixels(n)`); new type
+  `SheetLabels`. A resize that reorders height detents keeps the sheet on the
+  detent picked.
 - `Sheet` accepts `modal` (default `true`). `modal={false}` shows a
   non-modal sheet: a `dialog` without `aria-modal`, with no dimmed or blurred
   backdrop, and the page behind stays usable, scrollable and out of `inert`.

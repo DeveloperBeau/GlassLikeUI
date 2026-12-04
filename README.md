@@ -203,7 +203,13 @@ when there is none).
 - With more than one detent, the grabber is a keyboard `slider` ("Sheet
   size"): Up and Right grow the sheet a detent, Down and Left shrink it,
   Page Up and Page Down do the same, and Home and End go to the smallest and
-  largest. It is the first Tab stop in the sheet.
+  largest. It is the first Tab stop in the sheet. `labels` translates what it
+  reads out: `size` (its name, "Sheet size"), `small`, `medium`, `large`,
+  `fullscreen` and `pixels(n)` for a height detent. Any left out stay in
+  English.
+- The sheet remembers the detent picked, not its place in the list, so a
+  resize that reorders height detents against the others keeps it on the
+  same detent.
 - `modal={false}` shows a non-modal sheet: no dimmed backdrop, and the page
   behind stays usable. It is a `dialog` without `aria-modal`; Tab is not
   trapped, the page is not made inert or scroll locked, Escape closes it only
