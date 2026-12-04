@@ -261,6 +261,11 @@ its controls, and `ToolbarSpacer` splits the groups apart.
   computed `direction`, so `dir`, `dir="auto"` and CSS `direction` all count.
 - Spacing tokens: `--toolbar-gap` between items, `--toolbar-group-gap` and
   `--toolbar-group-padding` inside a capsule.
+- The toolbar does not wrap, scroll or collapse items into a menu. A flexible
+  spacer shrinks to nothing first. Past that, the last items run past the
+  toolbar's end. The six icon buttons in the example above just fit a 390px
+  wide phone with 24px margins. Keep a phone toolbar to what fits, or place it
+  in a `ScrollView`.
 
 ## Actions
 
