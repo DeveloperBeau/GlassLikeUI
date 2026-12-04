@@ -97,6 +97,15 @@ describe('touchesControls', () => {
 		expect(touchesControls({ type: 'attributes', target: wrap })).toBe(true);
 	});
 
+	it('counts an attribute change on a managed element that is no longer a control', () => {
+		const link = document.createElement('a');
+		link.setAttribute('data-toolbar-roving', '');
+		expect(touchesControls({ type: 'attributes', target: link })).toBe(true);
+		const wrap = document.createElement('div');
+		wrap.appendChild(link);
+		expect(touchesControls({ type: 'attributes', target: wrap })).toBe(true);
+	});
+
 	it('skips an attribute change on a part with no control in it', () => {
 		const knob = document.createElement('span');
 		knob.appendChild(document.createElement('i'));
@@ -238,13 +247,39 @@ describe('toolbarFocus', () => {
 			expect(query).toHaveBeenCalled();
 		});
 
-		it('keeps the tab index on a control that is disabled, which is not a field', async () => {
+		it('drops the tab index from a control that is disabled', async () => {
 			mount(THREE);
 
 			(byId('c') as HTMLButtonElement).disabled = true;
 			await Promise.resolve();
 
-			expect(byId('c').getAttribute('tabindex')).toBe('-1');
+			expect(byId('c').hasAttribute('tabindex')).toBe(false);
+			expect(byId('c').hasAttribute('data-toolbar-roving')).toBe(false);
+		});
+
+		it('moves the tab stop off a link that loses its href', async () => {
+			mount('<a id="a" href="#a">A</a><button id="b">B</button><button id="c">C</button>');
+
+			byId('a').removeAttribute('href');
+			await Promise.resolve();
+
+			expect(byId('b').tabIndex).toBe(0);
+			// The bare link is no second tab stop.
+			expect(byId('a').hasAttribute('tabindex')).toBe(false);
+			expect(byId('a').hasAttribute('data-toolbar-roving')).toBe(false);
+			byId('b').focus();
+			press('ArrowRight');
+			expect(byId('c')).toHaveFocus();
+		});
+
+		it('moves the tab stop off a button input turned hidden', async () => {
+			mount('<input id="a" type="button" value="A" /><button id="b">B</button>');
+
+			byId('a').setAttribute('type', 'hidden');
+			await Promise.resolve();
+
+			expect(byId('b').tabIndex).toBe(0);
+			expect(byId('a').hasAttribute('tabindex')).toBe(false);
 		});
 
 		it.each([

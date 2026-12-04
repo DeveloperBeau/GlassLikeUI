@@ -259,8 +259,15 @@ its controls, and `ToolbarSpacer` splits the groups apart.
   later join the roving order. If the focused control is removed or disabled,
   focus moves to a new control put in its place (a Play button swapped for
   Pause), else the nearest remaining one. The controls whose tab index the
-  toolbar sets carry `data-toolbar-roving`. Right to left is read from the
-  computed `direction`, so `dir`, `dir="auto"` and CSS `direction` all count.
+  toolbar sets carry `data-toolbar-roving`. A control that stops being one
+  (disabled, hidden, or a link that lost its `href`) gives that tab index up.
+  Right to left is read from the computed `direction`, so `dir`, `dir="auto"`
+  and CSS `direction` all count.
+- The toolbar watches changes to its controls and to the elements that hold
+  them. It does not see a change elsewhere that hides a control through CSS,
+  such as a class on a sibling that matches `.x ~ .group button`. Hide
+  controls with `hidden`, or a class or style on the control or on an element
+  that holds it.
 - Spacing tokens: `--toolbar-gap` between items, `--toolbar-group-gap` and
   `--toolbar-group-padding` inside a capsule.
 - The toolbar does not wrap, scroll or collapse items into a menu. A flexible

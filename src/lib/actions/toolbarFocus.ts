@@ -69,16 +69,20 @@ export function ownsArrowKeys(element: Element): boolean {
 	return (element as HTMLElement).isContentEditable === true;
 }
 
+/** Controls, and elements the toolbar manages that may have just stopped being controls. */
+const WATCHED = `${ITEM_SELECTOR}, [${MANAGED}]`;
+
 /**
  * Whether a DOM change can change the toolbar's controls: nodes added or
  * removed, or an attribute changed on a control or on something holding one.
- * A style change on a part with no control in it, such as a knob being
- * dragged, is skipped.
+ * A managed element counts too, as the change may be what took it out of the
+ * controls, such as a link losing its `href`. A style change on a part with no
+ * control in it, such as a knob being dragged, is skipped.
  */
 export function touchesControls(record: Pick<MutationRecord, 'type' | 'target'>): boolean {
 	if (record.type === 'childList') return true;
 	const target = record.target as Element;
-	return target.matches(ITEM_SELECTOR) || target.querySelector(ITEM_SELECTOR) !== null;
+	return target.matches(WATCHED) || target.querySelector(WATCHED) !== null;
 }
 
 /**
@@ -136,9 +140,11 @@ export function toolbarFocus(toolbar: HTMLElement, orientation: 'horizontal' | '
 			item.tabIndex = item === active ? 0 : -1;
 			item.setAttribute(MANAGED, '');
 		}
-		// A control that turned into a field gets its own tab stop back.
+		// An element that is no longer a control gives up its tab index: a field
+		// gets its own tab stop back, and a link that lost its href, a hidden
+		// input or a disabled control are no tab stop at all.
 		for (const element of toolbar.querySelectorAll<HTMLElement>(`[${MANAGED}]`)) {
-			if (!ownsArrowKeys(element)) continue;
+			if (items.includes(element)) continue;
 			element.removeAttribute('tabindex');
 			element.removeAttribute(MANAGED);
 		}
