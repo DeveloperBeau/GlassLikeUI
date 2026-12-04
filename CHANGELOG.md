@@ -179,6 +179,10 @@
   layers and fills as a `glass` `IconButton`, in place of a flat grey circle.
   Its glyph uses `--color-text` (or `--glass-text-color-default`) and no longer
   reads `--color-text-secondary`.
+- **Visible change:** the `Alert` title is bold (700, was 600), and the title
+  and message lead from the inline start instead of the centre, as on iOS 26
+  (WWDC25 356). The text field is a capsule, like the buttons. Button labels
+  stay centred.
 - **Keyboard change:** a `Sheet` with more than one detent and dragging on has
   a new first Tab stop, the grabber, ahead of the close button. A sheet with
   one detent, `draggable={false}` or `showHandle={false}` is unchanged.

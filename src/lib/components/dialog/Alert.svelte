@@ -193,16 +193,19 @@
 		animation: glass-alert-pop var(--glass-alert-duration, 0.25s) cubic-bezier(0.32, 0.72, 0, 1);
 	}
 
+	/* iOS 26 leads the title and message from the inline start, with a bold
+	   title (WWDC25 356). start, not left, so RTL mirrors it. */
 	.glass-alert-text {
 		display: flex;
 		flex-direction: column;
 		gap: 6px;
+		text-align: start;
 	}
 
 	.glass-alert-title {
 		margin: 0;
 		font-size: 17px;
-		font-weight: 600;
+		font-weight: 700;
 		line-height: 1.3;
 	}
 
@@ -215,13 +218,14 @@
 	.glass-alert-field {
 		box-sizing: border-box;
 		width: 100%;
-		padding: 10px 14px;
+		padding: 10px 16px;
 		font: inherit;
 		font-size: 15px;
 		color: inherit;
 		background: color-mix(in srgb, currentColor 10%, transparent);
 		border: var(--glass-border-width) solid var(--glass-border);
-		border-radius: var(--glass-radius-sm);
+		/* A capsule, like the buttons under it, as in iOS 26. */
+		border-radius: var(--glass-radius-full);
 	}
 
 	.glass-alert-field::placeholder {
@@ -247,6 +251,7 @@
 		font: inherit;
 		font-size: 17px;
 		font-weight: 500;
+		text-align: center;
 		color: inherit;
 		/* The glass highlight: a faint white lift on a dark alert and a near white
 		   capsule on a light one, so every label, red included, keeps its contrast. */

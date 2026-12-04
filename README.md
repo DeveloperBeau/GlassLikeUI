@@ -675,6 +675,9 @@ interface AlertAction {
 - `Alert` is a modal `alertdialog`, named by its title and described by its
   message. The page behind is inert, Tab stays inside, and focus returns to
   the element that had it when the alert closes.
+- As in iOS 26, the alert's bold title and its message lead from the inline
+  start (the left in LTR, the right in RTL), and the text field is a capsule
+  like the buttons. The button labels stay centred.
 - One or two short buttons sit in a row, the cancel button leading. Three or
   more, or a label longer than 14 characters, stack, with the cancel button
   last. With no actions the alert shows a single OK button.
