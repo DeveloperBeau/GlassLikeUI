@@ -28,6 +28,7 @@ let elementsFromPoint: ReturnType<typeof vi.fn>;
 
 class FakeIntersectionObserver {
 	observed = new Set<Element>();
+	disconnected = false;
 	constructor(public callback: (records: Array<{ target: Element; isIntersecting: boolean }>) => void) {
 		intersections.push(this);
 	}
@@ -39,11 +40,13 @@ class FakeIntersectionObserver {
 	}
 	disconnect() {
 		this.observed.clear();
+		this.disconnected = true;
 	}
 }
 
 class FakeResizeObserver {
 	observed = new Set<Element>();
+	disconnected = false;
 	constructor(public callback: (records: Array<{ target: Element }>) => void) {
 		resizes.push(this);
 	}
@@ -55,6 +58,7 @@ class FakeResizeObserver {
 	}
 	disconnect() {
 		this.observed.clear();
+		this.disconnected = true;
 	}
 }
 
@@ -918,5 +922,26 @@ describe('adaptiveTone: details', () => {
 		action.destroy();
 		window.dispatchEvent(new Event('resize'));
 		expect(frames).toHaveLength(0);
+	});
+
+	it('reads on through a gradient with any see-through stop', () => {
+		const hero = el('section', { backgroundImage: 'linear-gradient(rgb(0, 0, 0), rgba(0, 0, 0, 0.5))' });
+		const below = el('div', { backgroundColor: 'rgb(255, 255, 255)' });
+		const node = glass();
+		stack = () => [node, hero, below];
+		const spy = vi.fn(styleFor);
+		vi.stubGlobal('getComputedStyle', spy);
+		attach(node);
+		expect(spy.mock.calls.some(([target]) => target === below)).toBe(true);
+	});
+
+	it('disconnects every observer when the last surface goes', () => {
+		const disconnect = vi.spyOn(MutationObserver.prototype, 'disconnect');
+		const action = adaptiveTone(glass());
+		action.destroy();
+		expect(intersections[0]!.disconnected).toBe(true);
+		expect(resizes[0]!.disconnected).toBe(true);
+		expect(disconnect).toHaveBeenCalledTimes(1);
+		disconnect.mockRestore();
 	});
 });
