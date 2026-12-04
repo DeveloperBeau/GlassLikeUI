@@ -84,7 +84,17 @@
 		const snippet = edge === 'leading' ? leadingSnippet : trailingSnippet;
 		if (!snippet) return undefined;
 		const actionsElement = edge === 'leading' ? leadingStrip : trailingStrip;
-		if (usesLegacy(edge)) return { actionsElement, allowsFullSwipe, onFullSwipe };
+		if (usesLegacy(edge)) {
+			// The deprecated full swipe leaves the row swiped away, as it always has.
+			return {
+				actionsElement,
+				allowsFullSwipe,
+				onFullSwipe: () => {
+					onFullSwipe?.();
+					return true;
+				}
+			};
+		}
 		const callback = edge === 'leading' ? onLeadingFullSwipe : onTrailingFullSwipe;
 		return {
 			actionsElement,

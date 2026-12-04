@@ -216,9 +216,10 @@ describe('swipe strip DOM wiring', () => {
 					expect(travelled).toBeLessThanOrEqual(row + 1e-9);
 				}
 			),
-			{ seed: FUZZ_SEED, numRuns: 100 }
+			{ seed: FUZZ_SEED, numRuns: 50 }
 		);
 		// Each run renders a row and reads its computed direction, which jsdom
-		// works out from every stylesheet: slow here, cheap in a browser.
-	}, 30_000);
+		// works out from every stylesheet: slow here, cheap in a browser. The
+		// action level property in swipeOverdrag covers the geometry at 300 runs.
+	}, 10_000);
 });

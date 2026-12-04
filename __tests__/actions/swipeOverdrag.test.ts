@@ -258,7 +258,9 @@ describe('swipeActions strip attachment', () => {
 						actionsWidth: natural,
 						rowWidth: row,
 						allowsFullSwipe: full,
-						stateElement: s
+						stateElement: s,
+						// Fixed, so the run never reads computed style.
+						direction: 'ltr'
 					});
 					const sign = edgeSign(edge);
 					fire(a, 'pointerdown', { clientX: 5000 });
@@ -275,9 +277,7 @@ describe('swipeActions strip attachment', () => {
 			),
 			{ seed: FUZZ_SEED, numRuns: 300 }
 		);
-		// Each pointerdown reads the computed direction, which jsdom works out
-		// from every stylesheet: slow here, cheap in a browser.
-	}, 30_000);
+	});
 
 	it('still opens, closes and full-swipes', () => {
 		const onFullSwipe = vi.fn();

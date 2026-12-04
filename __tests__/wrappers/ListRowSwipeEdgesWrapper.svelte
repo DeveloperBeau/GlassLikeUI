@@ -17,6 +17,9 @@
 		/** Also pass the deprecated single edge snippet, on this edge. */
 		legacyEdge?: 'leading' | 'trailing';
 		onLegacy?: () => void;
+		/** The deprecated allowsFullSwipe and onFullSwipe, for the legacy snippet. */
+		legacyAllowsFullSwipe?: boolean;
+		onLegacyFullSwipe?: () => void;
 		/** Makes the row a button with this click handler. */
 		onRow?: () => void;
 	}
@@ -36,6 +39,8 @@
 		onArchive = () => {},
 		legacyEdge,
 		onLegacy = () => {},
+		legacyAllowsFullSwipe,
+		onLegacyFullSwipe,
 		onRow
 	}: Props = $props();
 
@@ -47,6 +52,8 @@
 		...(onLeadingFullSwipe === undefined ? {} : { onLeadingFullSwipe }),
 		...(onTrailingFullSwipe === undefined ? {} : { onTrailingFullSwipe }),
 		...(legacyEdge === undefined ? {} : { swipeActions: legacySnippet, swipeEdge: legacyEdge }),
+		...(legacyAllowsFullSwipe === undefined ? {} : { allowsFullSwipe: legacyAllowsFullSwipe }),
+		...(onLegacyFullSwipe === undefined ? {} : { onFullSwipe: onLegacyFullSwipe }),
 		...(onRow === undefined ? {} : { onclick: onRow })
 	});
 </script>

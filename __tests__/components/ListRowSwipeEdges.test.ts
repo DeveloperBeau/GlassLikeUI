@@ -253,4 +253,25 @@ describe('ListRow deprecated swipeActions', () => {
 		expect(r).toHaveAttribute('data-swipe-state', 'open');
 		expect(onLegacy).not.toHaveBeenCalled();
 	});
+
+	// REGRESSION: the deprecated full swipe stays swiped away, as on release,
+	// so a caller that removes the row on onFullSwipe never sees it spring back.
+	it('stays swiped away after the deprecated onFullSwipe', () => {
+		const onLegacy = vi.fn();
+		const onLegacyFullSwipe = vi.fn();
+		const { container } = render(Wrapper, {
+			props: {
+				withTrailing: false,
+				legacyEdge: 'trailing',
+				legacyAllowsFullSwipe: true,
+				onLegacyFullSwipe,
+				onLegacy
+			}
+		});
+		const [r] = rows(container);
+		drag(contentOf(r!), 310, 10);
+		expect(onLegacyFullSwipe).toHaveBeenCalledTimes(1);
+		expect(onLegacy).not.toHaveBeenCalled();
+		expect(r).toHaveAttribute('data-swipe-state', 'fullSwipe');
+	});
 });
