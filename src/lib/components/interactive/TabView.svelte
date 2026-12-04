@@ -4,6 +4,7 @@
 	import { Glass } from '../glass';
 	import { HStack } from '../layout';
 	import { fitFocusRing } from '../../actions/focusRingFit';
+	import { rovingTabIndex, tabKeyTarget } from '../../actions/tabViewLogic';
 
 	interface Tab {
 		id: string;
@@ -18,6 +19,8 @@
 		position?: 'top' | 'bottom';
 		inline?: boolean;
 		onchange?: (id: string) => void;
+		/** Accessible name for the tab list, read before the tabs. */
+		label?: string;
 		class?: string;
 	}
 
@@ -28,12 +31,34 @@
 		position = 'bottom',
 		inline = false,
 		onchange,
+		label,
 		class: className = ''
 	}: Props = $props();
+
+	const uid = $props.id();
+	const panelId = `${uid}-panel`;
+	const tabId = (id: string) => `${uid}-tab-${id}`;
+
+	// The one tab in the Tab order: the selected one, else the first.
+	const focusIndex = $derived(rovingTabIndex(tabs.map((t) => t.id), activeTab));
 
 	function selectTab(tabId: string) {
 		activeTab = tabId;
 		onchange?.(tabId);
+	}
+
+	/** Arrow keys, Home and End move focus along the tabs and select as they go. */
+	function handleKeydown(event: KeyboardEvent) {
+		const current = tabs.findIndex((t) => buttonEls[t.id] === event.target);
+		if (current < 0) return;
+		const rtl = getComputedStyle(event.currentTarget as Element).direction === 'rtl';
+		const next = tabKeyTarget(event.key, current, tabs.length, rtl);
+		if (next === null) return;
+		event.preventDefault();
+		const tab = tabs[next];
+		if (!tab) return;
+		buttonEls[tab.id]?.focus();
+		if (tab.id !== activeTab) selectTab(tab.id);
 	}
 
 	let wrapperEl = $state<HTMLDivElement | undefined>();
@@ -77,7 +102,13 @@
 	class:inline
 >
 	{#if children}
-		<div class="tab-content">
+		<div
+			class="tab-content"
+			id={panelId}
+			role="tabpanel"
+			aria-labelledby={tabs.some((t) => t.id === activeTab) ? tabId(activeTab) : undefined}
+			tabindex="0"
+		>
 			{@render children(activeTab)}
 		</div>
 	{/if}
@@ -89,7 +120,18 @@
 		padding="xs"
 		class={inline ? 'tab-bar-container-inline' : 'tab-bar-container'}
 	>
-		<div class="tab-bar-wrapper" bind:this={wrapperEl}>
+		<!-- The indicator is aria-hidden and the stack a plain div, so the tabs are
+		     the list's only accessible children. The list itself takes no focus:
+		     the roving tabindex puts one tab in the Tab order instead. -->
+		<!-- svelte-ignore a11y_interactive_supports_focus -->
+		<div
+			class="tab-bar-wrapper"
+			bind:this={wrapperEl}
+			role="tablist"
+			aria-label={label}
+			aria-orientation="horizontal"
+			onkeydown={handleKeydown}
+		>
 			<span
 				class="tab-indicator"
 				class:ready={indicatorReady}
@@ -97,11 +139,16 @@
 				aria-hidden="true"
 			></span>
 			<HStack spacing="xs" justify="center" class="tab-bar">
-				{#each tabs as tab (tab.id)}
+				{#each tabs as tab, i (tab.id)}
 					<button
 						type="button"
 						class="tab-item"
 						class:active={activeTab === tab.id}
+						id={tabId(tab.id)}
+						role="tab"
+						aria-selected={activeTab === tab.id}
+						aria-controls={children ? panelId : undefined}
+						tabindex={i === focusIndex ? 0 : -1}
 						onclick={() => selectTab(tab.id)}
 						bind:this={buttonEls[tab.id]}
 						{@attach fitFocusRing}
@@ -219,6 +266,17 @@
 	   the container cuts it off. Only the offset outranks it. */
 	.tab-item:global([data-focus-ring='inset']):where(:focus-visible) {
 		outline-offset: calc(-2 * var(--glass-focus-ring-width, 2px));
+	}
+
+	/* The panel's focus ring, for the panel's own Tab stop. Drawn inside its
+	   edge: the panel scrolls, and an outline outside it would be clipped by
+	   the page around it. The same two tones as the shared ring, the halo inside
+	   the outline. :where keeps it at zero specificity, so a page's own focus
+	   rules win. */
+	:where(.tab-content:focus-visible) {
+		outline: var(--glass-focus-ring-width, 2px) solid var(--glass-focus-ring-color, var(--glass-focus-ring-color-default, #9ecbff));
+		outline-offset: calc(-1 * var(--glass-focus-ring-width, 2px));
+		box-shadow: inset 0 0 0 calc(2 * var(--glass-focus-ring-width, 2px)) var(--glass-focus-ring-halo-color, var(--glass-focus-ring-halo-color-default, #000000));
 	}
 
 	.tab-item:not(.active):hover {

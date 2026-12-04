@@ -2,8 +2,25 @@
 
 ## Unreleased
 
+### Added
+
+- `TabView` follows the WAI-ARIA tabs pattern. The bar is a `tablist` and
+  each item a `tab` with `aria-selected`, and the content is a `tabpanel`
+  labelled by the selected tab, which the tabs point at with `aria-controls`.
+  Only the selected tab is in the Tab order (roving tabindex). Left and Right
+  move to the previous and next tab and select it, wrapping at either end and
+  swapping under `dir="rtl"`; Home and End go to the first and last tab.
+- `TabView` accepts `label`, the accessible name of the tab list.
+
 ### Changed
 
+- **Keyboard change:** the `TabView` content panel takes `tabindex="0"`, so
+  the keyboard can reach it, as the tabs pattern recommends. The panel sits
+  before the bar in the markup, matching what is on screen and the iOS reading
+  order (content, then the tab bar), so it is the first of the two Tab stops.
+  The tabs other than the selected one leave the Tab order: use the arrow keys
+  to move between them. The panel shows the shared focus ring, drawn inside
+  its edge.
 - Added `standards.md` and `Documentation/Architecture/`, which set out what
   belongs in the library, the API, accessibility and testing bar, the release
   flow, and the dependency rings of `src/lib`.
