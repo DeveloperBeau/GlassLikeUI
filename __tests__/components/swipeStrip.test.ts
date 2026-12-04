@@ -218,5 +218,7 @@ describe('swipe strip DOM wiring', () => {
 			),
 			{ seed: FUZZ_SEED, numRuns: 100 }
 		);
-	});
+		// Each run renders a row and reads its computed direction, which jsdom
+		// works out from every stylesheet: slow here, cheap in a browser.
+	}, 30_000);
 });

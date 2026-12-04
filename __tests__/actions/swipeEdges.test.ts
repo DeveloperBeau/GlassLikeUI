@@ -677,6 +677,26 @@ describe('clicks after a swipe', () => {
 });
 
 describe('direction from CSS', () => {
+	it('falls back to dir in a document with no window', () => {
+		const doc = document.implementation.createHTMLDocument('');
+		doc.body.setAttribute('dir', 'rtl');
+		const el = doc.createElement('div');
+		doc.body.appendChild(el);
+		expect(readDirection(el)).toBe('rtl');
+		doc.body.removeAttribute('dir');
+		expect(readDirection(el)).toBe('ltr');
+	});
+
+	it('reads the direction again when focus opens an edge', () => {
+		const host = document.createElement('div');
+		document.body.appendChild(host);
+		const { node, leading } = row({}, host);
+		host.setAttribute('dir', 'rtl');
+		leading.querySelector('button')!.focus();
+		expect(node).toHaveAttribute('data-swipe-open-edge', 'leading');
+		expect(x(node)).toBe(-STRIP);
+	});
+
 	it('reads a stylesheet direction with no dir attribute', () => {
 		const el = document.createElement('div');
 		el.style.direction = 'rtl';
@@ -696,9 +716,10 @@ describe('direction from CSS', () => {
 		expect(stateElement).toHaveAttribute('data-swipe-direction', 'rtl');
 	});
 
-	it('publishes LTR by default and clears it on destroy', () => {
+	it('publishes LTR once a gesture reads it, and clears it on destroy', () => {
 		const stateElement = document.createElement('div');
-		const { handle } = row({ stateElement });
+		const { node, handle } = row({ stateElement });
+		fire(node, 'pointerdown', 100);
 		expect(stateElement).toHaveAttribute('data-swipe-direction', 'ltr');
 		handle.destroy();
 		expect(stateElement).not.toHaveAttribute('data-swipe-direction');
@@ -706,6 +727,17 @@ describe('direction from CSS', () => {
 });
 
 describe('pointer bookkeeping', () => {
+	it('leaves an open row open, and its click alone, when a drag on it turns into a scroll', () => {
+		const { node, onStateChange } = row();
+		drag(node, 300, 180);
+		onStateChange.mockClear();
+		fire(node, 'pointerdown', 150, 100);
+		fire(node, 'pointermove', 152, 140);
+		fire(node, 'pointerup', 152, 140);
+		expect(node).toHaveAttribute('data-swipe-state', 'open');
+		expect(onStateChange).not.toHaveBeenCalled();
+	});
+
 	it('stays with the scroller when a drag starts vertical and then turns sideways', () => {
 		const { node, onStateChange } = row();
 		fire(node, 'pointerdown', 200, 100);

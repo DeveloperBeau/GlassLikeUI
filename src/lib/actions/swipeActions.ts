@@ -125,7 +125,7 @@ export function edgeMostAction(strip: HTMLElement | null | undefined, edge: Swip
  */
 export function readDirection(el: Element): SwipeDirection {
 	if (el.ownerDocument.defaultView?.getComputedStyle(el).direction === 'rtl') return 'rtl';
-	return el.closest('[dir]')?.getAttribute('dir')?.trim().toLowerCase() === 'rtl' ? 'rtl' : 'ltr';
+	return String(el.closest('[dir]')?.getAttribute('dir')).trim().toLowerCase() === 'rtl' ? 'rtl' : 'ltr';
 }
 
 /** Constrain a raw pointer delta to the row's travel: one-to-one to the limit, damped beyond it, never past the row width, and zero against the configured edge. */
@@ -383,9 +383,10 @@ export function swipeActions(node: HTMLElement, initialOptions: SwipeActionsOpti
 			setDragging(true);
 			// Keep the pointer even if it leaves the row, so the release lands here.
 			try {
-				node.setPointerCapture?.(event.pointerId);
+				node.setPointerCapture(event.pointerId);
 			} catch {
-				// A synthetic or already released pointer cannot be captured.
+				// A synthetic or already released pointer cannot be captured, and
+				// some DOMs have no pointer capture at all.
 			}
 			claimOpen();
 		}
@@ -488,8 +489,8 @@ export function swipeActions(node: HTMLElement, initialOptions: SwipeActionsOpti
 	node.addEventListener('pointerup', onPointerUp);
 	node.addEventListener('pointercancel', onPointerCancel);
 	watchStrips();
-	refreshDirection();
 
+	// Closed needs no direction: every gesture and focus reads it first.
 	settle('closed', null);
 
 	return {
