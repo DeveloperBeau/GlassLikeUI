@@ -257,7 +257,10 @@ the single floating glass capsule it has always been.
   the page is forgotten. A run of 24px one way
   changes it, so small jitter does not, and it is always expanded within 8px of
   the top. Minimised, it shows only the selected tab's icon (the first tab's
-  when the search tab is selected). Clicking that tab or moving focus into the
+  when the search tab is selected). The labels leave the layout, so the bar
+  shrinks to its icons (44px tabs, the height of the inline accessory) with
+  each icon centred, and the height change plays with the minimise
+  transition (not under reduced motion). Clicking that tab or moving focus into the
   bar expands it, and so do the arrow keys, which move to the next tab as
   usual. The other tabs are hidden from sight only, so screen readers still
   list them. The root carries `data-minimized="true"` or `"false"`.

@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
-	import { flushSync, onMount } from 'svelte';
+	import { flushSync, onMount, untrack } from 'svelte';
 	import { Glass } from '../glass';
 	import { HStack } from '../layout';
 	import { fitFocusRing } from '../../actions/focusRingFit';
@@ -15,6 +15,8 @@
 	import { ScrollRunTracker, isIgnoredScrollSource } from '../../actions/scrollRunTracker';
 	import { badgeDisplay, badgeSpokenText, type BadgeValue } from '../../constants/badge';
 	import { getIconPath } from '../../icons';
+	import { captureHeights, playHeightTransition } from '../../actions/heightTransition';
+	import { prefersReducedMotion } from '../../actions/reducedMotion';
 
 	interface Tab {
 		id: string;
@@ -203,6 +205,25 @@
 		if (typeof requestAnimationFrame === 'undefined') return;
 		const id = requestAnimationFrame(measure);
 		return () => cancelAnimationFrame(id);
+	});
+
+	// A minimised bar drops the label row, so the tabs that stay shown get
+	// shorter (and taller again on expanding). The height is read before the
+	// change and played to the new one with the minimise transition.
+	let heightsBefore = new Map<HTMLElement, number>();
+
+	$effect.pre(() => {
+		void minimized;
+		untrack(() => {
+			heightsBefore = captureHeights(
+				Object.values(buttonEls).filter((el): el is HTMLButtonElement => el !== undefined)
+			);
+		});
+	});
+
+	$effect(() => {
+		void minimized;
+		untrack(() => playHeightTransition(heightsBefore, prefersReducedMotion()));
 	});
 
 	onMount(() => {
@@ -464,6 +485,10 @@
 		display: flex;
 		flex-direction: column;
 		align-items: center;
+		/* Centred: a tab whose label is hidden (a search tab, or any tab of a
+		   minimised bar) keeps its icon in the middle when it is taller than
+		   its content, as while its height animates. */
+		justify-content: center;
 		gap: 4px;
 		padding: 10px 20px;
 		background: transparent;
@@ -591,6 +616,10 @@
 	.tab-accessory-content {
 		display: flex;
 		align-items: center;
+		box-sizing: border-box;
+		/* Fills the capsule, so the content stays centred when the capsule is
+		   stretched to the height of a minimised bar. */
+		height: 100%;
 		min-height: 2.75rem;
 		padding: 0 var(--spacing-sm, 12px);
 	}
@@ -638,18 +667,32 @@
 		opacity: 0;
 	}
 
-	/* A minimised bar and a search tab show the icon alone. The label keeps its
-	   line, so heights match, and stays in the accessible name. */
+	/* A minimised bar and a search tab show the icon alone. The label is
+	   hidden from sight and out of the layout, so the bar shrinks to the
+	   icons, and it stays in the accessible name. */
 	.tab-dock.minimized .tab-item:has(.tab-icon) .tab-label,
 	.tab-item.search .tab-label {
-		max-width: 0;
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		margin: -1px;
+		padding: 0;
 		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
 		opacity: 0;
 	}
 
 	.tab-dock.minimized .tab-item:has(.tab-icon),
 	.tab-item.search {
 		padding-inline: 16px;
+	}
+
+	/* Compact: with no label row a tab is its icon and 12px above and below,
+	   44px tall, the same as the inline accessory. */
+	.tab-dock.minimized .tab-item:has(.tab-icon),
+	.tab-dock.minimized .tab-item.search {
+		padding-block: 12px;
 	}
 
 	.tab-item.search.active {

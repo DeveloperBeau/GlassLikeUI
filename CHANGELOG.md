@@ -25,7 +25,9 @@
   the page, the tab content or any other scroll container scrolls (not text
   areas or content in a dialog or popover), and expands
   on the way back, on a click on the collapsed tab, on an arrow key, or when
-  focus moves into it. The root carries `data-minimized`.
+  focus moves into it. Minimised, the labels leave the layout and the bar
+  shrinks to its icons, centred, with the height change animated (not under
+  reduced motion). The root carries `data-minimized`.
 - `Badge` accepts `count` (with `max`, default 99) and `dot` for the compact
   count and dot forms, and a `notification` variant. With either form, `label`
   is the text read aloud.
