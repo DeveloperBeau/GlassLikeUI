@@ -287,23 +287,231 @@ export function resolveGlassTone(value: unknown): GlassTone {
 /** Image sources inside a background-image that adaptiveTone cannot read. */
 const UNREADABLE_IMAGE = /url\(|image-set\(|element\(|cross-fade\(|paint\(|-webkit-/;
 
-/** Colour functions a computed gradient may hold that parseCssColor does not read. */
-const UNREADABLE_COLOUR = /\b(?:ok)?(?:lab|lch)\(|color\((?!srgb )|hsla?\(|hwb\(/;
+/** A colour inside a computed gradient: any colour function, or a keyword. */
+const GRADIENT_COLOUR = /\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\([^)]*\)|\b(?:transparent|currentcolor)\b/g;
 
-const GRADIENT_COLOUR = /rgba?\([^)]*\)|color\(srgb [^)]*\)|\btransparent\b/g;
+/** Reads one CSS colour, or returns null. */
+export type ColourReader = (value: string) => Rgba | null;
 
 /**
  * Reads the stops of a computed background-image made only of gradients.
- * Returns null for an image, or for colours it cannot read, so the caller
+ * Returns null for an image, or for colours `read` cannot read, so the caller
  * treats the layer as unknown. `none` gives an empty list.
  */
-export function gradientColours(backgroundImage: string): Rgba[] | null {
+export function gradientColours(backgroundImage: string, read: ColourReader = parseCssColor): Rgba[] | null {
 	const text = backgroundImage.trim().toLowerCase();
 	if (text === '' || text === 'none') return [];
-	if (UNREADABLE_IMAGE.test(text) || UNREADABLE_COLOUR.test(text)) return null;
+	if (UNREADABLE_IMAGE.test(text)) return null;
 	const found = text.match(GRADIENT_COLOUR);
 	if (!found) return null;
-	const colours = found.map(parseCssColor);
+	const colours = found.map(read);
 	if (colours.some((c) => c === null)) return null;
 	return colours as Rgba[];
 }
+
+/** Splits at commas outside brackets. */
+function topLevel(text: string): string[] {
+	const parts: string[] = [];
+	let depth = 0;
+	let start = 0;
+	for (let i = 0; i < text.length; i++) {
+		const c = text[i];
+		if (c === '(') depth++;
+		else if (c === ')') depth--;
+		else if (c === ',' && depth === 0) {
+			parts.push(text.slice(start, i).trim());
+			start = i + 1;
+		}
+	}
+	parts.push(text.slice(start).trim());
+	return parts;
+}
+
+/** A stop of a linear gradient, at a length in px or a fraction of the line. */
+export interface GradientStop {
+	readonly colour: Rgba;
+	readonly at: { readonly px: number } | { readonly fraction: number } | null;
+}
+
+/** One linear gradient, as its direction and its stops. */
+export interface LinearGradient {
+	/** CSS angle in degrees, 0 toward the top and 90 toward the right, or a side or corner. */
+	readonly direction: number | { readonly x: number; readonly y: number };
+	readonly stops: readonly GradientStop[];
+	readonly repeating: boolean;
+}
+
+const SIDES: Record<string, [number, number]> = { left: [-1, 0], right: [1, 0], top: [0, 1], bottom: [0, -1] };
+
+function readAngle(text: string): number | null {
+	const m = /^(-?[\d.]+)(deg|turn|rad|grad)$/.exec(text);
+	if (!m) return null;
+	const value = Number(m[1]);
+	const unit = m[2]!;
+	if (unit === 'turn') return value * 360;
+	if (unit === 'rad') return (value * 180) / Math.PI;
+	if (unit === 'grad') return value * 0.9;
+	return value;
+}
+
+function readPosition(text: string): GradientStop['at'] | undefined {
+	const m = /^(-?[\d.]+)(px|%)$/.exec(text);
+	if (!m) return undefined;
+	return m[2] === '%' ? { fraction: Number(m[1]) / 100 } : { px: Number(m[1]) };
+}
+
+/**
+ * Reads a computed background-image that is one linear gradient. Returns
+ * null for anything else, such as several layers, a radial gradient or a
+ * position given with calc().
+ */
+export function parseLinearGradient(backgroundImage: string, read: ColourReader = parseCssColor): LinearGradient | null {
+	const text = backgroundImage.trim().toLowerCase();
+	const m = /^(repeating-)?linear-gradient\((.*)\)$/.exec(text);
+	if (!m || topLevel(text).length !== 1) return null;
+	const args = topLevel(m[2]!);
+	let direction: LinearGradient['direction'] = 180;
+	const first = args[0]!;
+	const angle = readAngle(first);
+	if (angle !== null) {
+		direction = angle;
+		args.shift();
+	} else if (first.startsWith('to ')) {
+		const words = first.slice(3).split(/\s+/);
+		let x = 0;
+		let y = 0;
+		for (const word of words) {
+			const side = SIDES[word];
+			if (!side) return null;
+			x += side[0];
+			y += side[1];
+		}
+		direction = { x, y };
+		args.shift();
+	}
+	const stops: GradientStop[] = [];
+	for (const arg of args) {
+		const colourText = (arg.match(GRADIENT_COLOUR) ?? [])[0];
+		if (colourText === undefined || !arg.startsWith(colourText)) return null;
+		const colour = read(colourText);
+		if (!colour) return null;
+		const rest = arg.slice(colourText.length).trim();
+		const positions = rest === '' ? [] : rest.split(/\s+/);
+		if (positions.length > 2) return null;
+		if (positions.length === 0) {
+			stops.push({ colour, at: null });
+			continue;
+		}
+		for (const position of positions) {
+			const at = readPosition(position);
+			if (at === undefined) return null;
+			stops.push({ colour, at });
+		}
+	}
+	if (stops.length < 2) return null;
+	return { direction, stops, repeating: !!m[1] };
+}
+
+/** The gradient line's angle in degrees for a box, resolving a side or corner. */
+function angleFor(direction: LinearGradient['direction'], width: number, height: number): number {
+	if (typeof direction === 'number') return direction;
+	// A corner's line is at right angles to the diagonal between the other two corners.
+	return (Math.atan2(direction.x * height, direction.y * width) * 180) / Math.PI;
+}
+
+/** Stop positions as fractions of the gradient line, filled in as CSS does. */
+function stopFractions(stops: readonly GradientStop[], length: number): number[] {
+	const raw = stops.map((s) => (s.at === null ? null : 'px' in s.at ? s.at.px / length : s.at.fraction));
+	if (raw[0] === null) raw[0] = 0;
+	if (raw[raw.length - 1] === null) raw[raw.length - 1] = 1;
+	// A stop before an earlier one moves up to it.
+	let highest = -Infinity;
+	for (let i = 0; i < raw.length; i++) {
+		if (raw[i] !== null) {
+			highest = Math.max(highest, raw[i]!);
+			raw[i] = highest;
+		}
+	}
+	// Unpositioned stops spread evenly between their positioned neighbours.
+	for (let i = 0; i < raw.length; i++) {
+		if (raw[i] !== null) continue;
+		let j = i;
+		while (raw[j] === null) j++;
+		const from = raw[i - 1]!;
+		const to = raw[j]!;
+		for (let k = i; k < j; k++) raw[k] = from + ((to - from) * (k - i + 1)) / (j - i + 1);
+	}
+	return raw as number[];
+}
+
+function mixPremultiplied(a: Rgba, b: Rgba, t: number): Rgba {
+	const alpha = a.alpha + (b.alpha - a.alpha) * t;
+	if (alpha === 0) return TRANSPARENT;
+	const channel = (i: 0 | 1 | 2) =>
+		(a.rgb[i] * a.alpha + (b.rgb[i] * b.alpha - a.rgb[i] * a.alpha) * t) / alpha;
+	return { rgb: [channel(0), channel(1), channel(2)], alpha };
+}
+
+/**
+ * The colour of a linear gradient at a point, with the gradient painted over
+ * `box`. Colours mix premultiplied, as browsers paint them.
+ */
+export function linearGradientAt(gradient: LinearGradient, box: Box, x: number, y: number): Rgba {
+	const radians = (angleFor(gradient.direction, box.width, box.height) * Math.PI) / 180;
+	const sin = Math.sin(radians);
+	const cos = Math.cos(radians);
+	const length = Math.abs(box.width * sin) + Math.abs(box.height * cos);
+	const dx = x - (box.left + box.width / 2);
+	const dy = y - (box.top + box.height / 2);
+	let t = length === 0 ? 0 : (dx * sin - dy * cos) / length + 0.5;
+	const at = stopFractions(gradient.stops, length);
+	const colours = gradient.stops.map((s) => s.colour);
+	const start = at[0]!;
+	const period = at[at.length - 1]! - start;
+	if (gradient.repeating && period > 0) t = start + ((((t - start) % period) + period) % period);
+	if (t <= at[0]!) return colours[0]!;
+	for (let i = 1; i < at.length; i++) {
+		if (t <= at[i]!) {
+			const span = at[i]! - at[i - 1]!;
+			return span === 0 ? colours[i]! : mixPremultiplied(colours[i - 1]!, colours[i]!, (t - at[i - 1]!) / span);
+		}
+	}
+	return colours[colours.length - 1]!;
+}
+
+/**
+ * The fills to measure for a see-through surface. Chromium paints a glass
+ * fill twice when a backdrop-filter layer sits on it (the layer samples the
+ * fill and repaints it), so a fill of alpha a can look like 1 - (1 - a)^2.
+ * Measuring both keeps the text readable whichever the browser paints.
+ */
+export function fillVariants(fill: Rgba): Rgba[] {
+	if (fill.alpha <= 0 || fill.alpha >= 1) return [fill];
+	return [fill, { rgb: fill.rgb, alpha: 1 - (1 - fill.alpha) ** 2 }];
+}
+
+/**
+ * How much of the accent colour accent text on glass keeps, as a percentage,
+ * from the most. The rest is the tone colour. adaptiveTone picks the first
+ * that holds TEXT_CONTRAST.
+ */
+export const ACCENT_STEPS = [100, 75, 50, 25, 0] as const;
+
+export type AccentStep = (typeof ACCENT_STEPS)[number];
+
+/** Accent mixed with the tone colour, as `color-mix(in srgb, accent p%, fg)`. */
+export function accentMix(tone: BackdropTone, accent: Rgb, percent: number): Rgb {
+	const fg = TONE_FOREGROUND[tone];
+	const share = percent / 100;
+	return [0, 1, 2].map((i) => share * accent[i]! + (1 - share) * fg[i]!) as unknown as Rgb;
+}
+
+/** The most accent the text can keep and still hold TEXT_CONTRAST over every surface. */
+export function accentStep(tone: BackdropTone, accent: Rgb, surfaces: readonly Rgb[]): AccentStep {
+	for (const step of ACCENT_STEPS) {
+		const colour = accentMix(tone, accent, step);
+		if (surfaces.every((s) => contrastRatio(colour, s) >= TEXT_CONTRAST)) return step;
+	}
+	return 0;
+}
+

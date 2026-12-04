@@ -1,7 +1,13 @@
 import { describe, it, expect } from 'vitest';
 import fc from 'fast-check';
 import {
+	accentMix,
+	accentStep,
+	ACCENT_STEPS,
 	backdropCandidates,
+	fillVariants,
+	linearGradientAt,
+	parseLinearGradient,
 	chooseTone,
 	contrastRatio,
 	flattenFill,
@@ -384,6 +390,251 @@ describe('gradientColours', () => {
 		'element(#a)'
 	])('returns null for %s', (value) => {
 		expect(gradientColours(value)).toBeNull();
+	});
+});
+
+describe('gradientColours with a colour reader', () => {
+	it('hands every colour function and keyword to the reader', () => {
+		const seen: string[] = [];
+		const read = (value: string) => {
+			seen.push(value);
+			return rgba(BLACK, 1);
+		};
+		expect(
+			gradientColours('linear-gradient(oklch(0.5 0.1 20), lab(50 0 0) 40%, hsl(0 0% 0%), transparent, currentcolor)', read)
+		).toHaveLength(5);
+		expect(seen).toEqual(['oklch(0.5 0.1 20)', 'lab(50 0 0)', 'hsl(0 0% 0%)', 'transparent', 'currentcolor']);
+	});
+
+	it('returns null when the reader cannot read a stop', () => {
+		expect(gradientColours('linear-gradient(oklch(0.5 0.1 20), rgb(0, 0, 0))', () => null)).toBeNull();
+	});
+
+	it('still returns null for an image, whatever the reader reads', () => {
+		expect(gradientColours('linear-gradient(rgb(0, 0, 0), rgb(1, 1, 1)), url(a.png)', () => rgba(BLACK, 1))).toBeNull();
+	});
+});
+
+describe('parseLinearGradient', () => {
+	const red = rgba([255, 0, 0], 1);
+	const blue = rgba([0, 0, 255], 1);
+
+	it('reads the default direction, to bottom', () => {
+		expect(parseLinearGradient('linear-gradient(rgb(255, 0, 0), rgb(0, 0, 255))')).toEqual({
+			direction: 180,
+			stops: [
+				{ colour: red, at: null },
+				{ colour: blue, at: null }
+			],
+			repeating: false
+		});
+	});
+
+	it.each([
+		['90deg', 90],
+		['0.25turn', 90],
+		['-45deg', -45],
+		['100grad', 90]
+	])('reads the angle %s', (angle, degrees) => {
+		const gradient = parseLinearGradient(`linear-gradient(${angle}, rgb(255, 0, 0), rgb(0, 0, 255))`)!;
+		expect(gradient.direction).toBeCloseTo(degrees, 6);
+	});
+
+	it('reads an angle in radians', () => {
+		const gradient = parseLinearGradient('linear-gradient(3.14159rad, rgb(255, 0, 0), rgb(0, 0, 255))')!;
+		expect(gradient.direction as number).toBeCloseTo(180, 2);
+	});
+
+	it.each([
+		['to right', { x: 1, y: 0 }],
+		['to left', { x: -1, y: 0 }],
+		['to top', { x: 0, y: 1 }],
+		['to bottom', { x: 0, y: -1 }],
+		['to right top', { x: 1, y: 1 }],
+		['to left bottom', { x: -1, y: -1 }]
+	])('reads the side or corner %s', (side, direction) => {
+		expect(parseLinearGradient(`linear-gradient(${side}, rgb(255, 0, 0), rgb(0, 0, 255))`)!.direction).toEqual(direction);
+	});
+
+	it('reads stop positions in px and %, and a stop with two positions as two stops', () => {
+		const gradient = parseLinearGradient('repeating-linear-gradient(rgb(255, 0, 0) 10px, rgb(0, 0, 255) 20% 50%)')!;
+		expect(gradient.repeating).toBe(true);
+		expect(gradient.stops).toEqual([
+			{ colour: red, at: { px: 10 } },
+			{ colour: blue, at: { fraction: 0.2 } },
+			{ colour: blue, at: { fraction: 0.5 } }
+		]);
+	});
+
+	it('reads colours with the reader it is given', () => {
+		const gradient = parseLinearGradient('linear-gradient(oklch(0.5 0.1 20), lab(1 2 3))', () => red)!;
+		expect(gradient.stops.map((s) => s.colour)).toEqual([red, red]);
+	});
+
+	it.each([
+		'radial-gradient(rgb(0, 0, 0), rgb(1, 1, 1))',
+		'conic-gradient(rgb(0, 0, 0), rgb(1, 1, 1))',
+		'linear-gradient(rgb(0, 0, 0), rgb(1, 1, 1)), linear-gradient(rgb(0, 0, 0), rgb(1, 1, 1))',
+		'linear-gradient(rgb(0, 0, 0))',
+		'linear-gradient(to middle, rgb(0, 0, 0), rgb(1, 1, 1))',
+		'linear-gradient(rgb(0, 0, 0) calc(10% + 2px), rgb(1, 1, 1))',
+		'linear-gradient(rgb(0, 0, 0) 1px 2px 3px, rgb(1, 1, 1))',
+		'linear-gradient(rgb(0, 0, 0), 40%, rgb(1, 1, 1))',
+		'linear-gradient(10% rgb(0, 0, 0), rgb(1, 1, 1))',
+		'linear-gradient(rgb(1 2), rgb(1, 1, 1))',
+		'url(a.png)',
+		'none'
+	])('returns null for %s', (value) => {
+		expect(parseLinearGradient(value)).toBeNull();
+	});
+});
+
+describe('linearGradientAt', () => {
+	const box = { left: 100, top: 50, width: 200, height: 100 };
+	const read = (text: string) => parseLinearGradient(text)!;
+	const at = (text: string, x: number, y: number) => linearGradientAt(read(text), box, x, y);
+	const channel = (c: Rgba) => Math.round(c.rgb[0]);
+
+	it('runs top to bottom by default', () => {
+		const g = 'linear-gradient(rgb(0, 0, 0), rgb(255, 255, 255))';
+		expect(channel(at(g, 200, 50))).toBe(0);
+		expect(channel(at(g, 200, 100))).toBe(128);
+		expect(channel(at(g, 200, 150))).toBe(255);
+		// Beyond the box it holds the end colours.
+		expect(channel(at(g, 200, 0))).toBe(0);
+		expect(channel(at(g, 200, 400))).toBe(255);
+	});
+
+	it('runs left to right at 90deg and for to right', () => {
+		for (const dir of ['90deg', 'to right']) {
+			const g = `linear-gradient(${dir}, rgb(0, 0, 0), rgb(255, 255, 255))`;
+			expect(channel(at(g, 100, 100))).toBe(0);
+			expect(channel(at(g, 150, 100))).toBe(64);
+			expect(channel(at(g, 300, 100))).toBe(255);
+		}
+	});
+
+	it('runs bottom to top at 0deg', () => {
+		const g = 'linear-gradient(0deg, rgb(0, 0, 0), rgb(255, 255, 255))';
+		expect(channel(at(g, 200, 150))).toBe(0);
+		expect(channel(at(g, 200, 50))).toBe(255);
+	});
+
+	it('puts the corners of a corner gradient at its ends, and the other diagonal in the middle', () => {
+		const g = 'linear-gradient(to right bottom, rgb(0, 0, 0), rgb(255, 255, 255))';
+		expect(channel(at(g, 100, 50))).toBe(0);
+		expect(channel(at(g, 300, 150))).toBe(255);
+		expect(at(g, 300, 50).rgb[0]).toBeCloseTo(127.5, 6);
+		expect(at(g, 100, 150).rgb[0]).toBeCloseTo(127.5, 6);
+	});
+
+	it('holds a hard stop', () => {
+		const g = 'linear-gradient(90deg, rgb(0, 0, 0) 50%, rgb(255, 255, 255) 50%)';
+		expect(channel(at(g, 199, 100))).toBe(0);
+		expect(channel(at(g, 201, 100))).toBe(255);
+	});
+
+	it('places px stops along the line', () => {
+		const g = 'linear-gradient(90deg, rgb(0, 0, 0) 20px, rgb(255, 255, 255) 120px)';
+		expect(channel(at(g, 110, 100))).toBe(0);
+		expect(at(g, 170, 100).rgb[0]).toBeCloseTo(127.5, 6);
+		expect(channel(at(g, 250, 100))).toBe(255);
+	});
+
+	it('spreads unplaced stops evenly, and moves a stop before an earlier one up to it', () => {
+		const spread = 'linear-gradient(90deg, rgb(0, 0, 0), rgb(100, 100, 100), rgb(200, 200, 200), rgb(255, 255, 255) 75%)';
+		expect(channel(at(spread, 150, 100))).toBe(100);
+		expect(channel(at(spread, 200, 100))).toBe(200);
+		expect(channel(at(spread, 280, 100))).toBe(255);
+		const backwards = 'linear-gradient(90deg, rgb(0, 0, 0) 60%, rgb(255, 255, 255) 20%)';
+		expect(channel(at(backwards, 210, 100))).toBe(0);
+		expect(channel(at(backwards, 230, 100))).toBe(255);
+	});
+
+	it('repeats a repeating gradient', () => {
+		const g = 'repeating-linear-gradient(90deg, rgb(0, 0, 0) 0px, rgb(200, 200, 200) 20px)';
+		expect(channel(at(g, 110, 100))).toBe(100);
+		expect(channel(at(g, 130, 100))).toBe(100);
+		expect(channel(at(g, 250, 100))).toBe(100);
+	});
+
+	it('repeats from the first stop, and does not repeat a gradient of no length', () => {
+		const g = 'repeating-linear-gradient(90deg, rgb(0, 0, 0) 10px, rgb(200, 200, 200) 30px)';
+		expect(channel(at(g, 100, 100))).toBe(100);
+		expect(channel(at(g, 125, 100))).toBe(150);
+		const flat = 'repeating-linear-gradient(90deg, rgb(0, 0, 0) 50%, rgb(200, 200, 200) 50%)';
+		expect(channel(at(flat, 120, 100))).toBe(0);
+		expect(channel(at(flat, 280, 100))).toBe(200);
+	});
+
+	it('mixes premultiplied, so transparent does not darken', () => {
+		const g = 'linear-gradient(90deg, rgba(0, 0, 0, 0), rgb(255, 255, 255))';
+		const mid = at(g, 200, 100);
+		expect(mid.rgb).toEqual([255, 255, 255]);
+		expect(mid.alpha).toBeCloseTo(0.5, 6);
+		const clear = linearGradientAt(read('linear-gradient(90deg, rgba(0, 0, 0, 0), rgba(9, 9, 9, 0))'), box, 200, 100);
+		expect(clear.alpha).toBe(0);
+	});
+
+	it('gives the first colour for a box of no size', () => {
+		const g = read('linear-gradient(rgb(0, 0, 0), rgb(255, 255, 255))');
+		expect(linearGradientAt(g, { left: 0, top: 0, width: 0, height: 0 }, 5, 5).rgb).toEqual(BLACK);
+	});
+});
+
+describe('fillVariants', () => {
+	it('adds the fill as painted twice, for a see-through fill', () => {
+		expect(fillVariants(rgba(BLACK, 0.3))).toEqual([rgba(BLACK, 0.3), rgba(BLACK, 1 - 0.7 * 0.7)]);
+	});
+
+	it('keeps a solid or clear fill as it is', () => {
+		expect(fillVariants(rgba(BLACK, 1))).toEqual([rgba(BLACK, 1)]);
+		expect(fillVariants(rgba(BLACK, 0))).toEqual([rgba(BLACK, 0)]);
+	});
+});
+
+describe('accentMix and accentStep', () => {
+	const BLUE: Rgb = [0, 113, 227];
+
+	it('mixes the accent toward the tone colour', () => {
+		expect(accentMix('light', BLUE, 100)).toEqual(BLUE);
+		expect(accentMix('light', BLUE, 0)).toEqual(BLACK);
+		expect(accentMix('dark', BLUE, 0)).toEqual(WHITE);
+		expect(accentMix('dark', BLUE, 50)).toEqual([127.5, 184, 241]);
+	});
+
+	it('keeps the full accent where it holds 4.5:1', () => {
+		expect(accentStep('light', BLUE, [WHITE])).toBe(100);
+	});
+
+	it('steps toward the tone colour until it holds 4.5:1', () => {
+		expect(accentStep('dark', BLUE, [BLACK])).toBe(75);
+		expect(accentStep('light', BLUE, [grey(160)])).toBe(25);
+	});
+
+	it('falls back to the tone colour', () => {
+		expect(accentStep('light', BLUE, [grey(120)])).toBe(0);
+		expect(accentStep('light', BLUE, [BLACK])).toBe(0);
+	});
+
+	it('holds 4.5:1 over every surface for the step it picks, or picks 0 (seed 20261204)', () => {
+		const rgb = fc.tuple(fc.integer({ min: 0, max: 255 }), fc.integer({ min: 0, max: 255 }), fc.integer({ min: 0, max: 255 }));
+		fc.assert(
+			fc.property(rgb, fc.array(rgb, { minLength: 1, maxLength: 4 }), (accent, surfaces) => {
+				const ss = surfaces as Rgb[];
+				const tone = chooseTone(ss, null)!;
+				const step = accentStep(tone, accent as Rgb, ss);
+				expect(ACCENT_STEPS).toContain(step);
+				if (step !== 0) {
+					for (const s of ss) expect(contrastRatio(accentMix(tone, accent as Rgb, step), s)).toBeGreaterThanOrEqual(TEXT_CONTRAST);
+				}
+				// No larger step would have held.
+				for (const larger of ACCENT_STEPS.filter((p) => p > step)) {
+					expect(ss.every((s) => contrastRatio(accentMix(tone, accent as Rgb, larger), s) >= TEXT_CONTRAST)).toBe(false);
+				}
+			}),
+			{ seed: 20261204, numRuns: 300 }
+		);
 	});
 });
 
