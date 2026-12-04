@@ -58,6 +58,7 @@
 </script>
 
 <script lang="ts" generics="D extends SheetDetent = SheetDetentName">
+	import { untrack } from 'svelte';
 	import { fromAction } from 'svelte/attachments';
 	import { getIconPath } from '../../icons';
 	import { dragSurface } from '../../actions/dragSurface';
@@ -67,7 +68,10 @@
 		isDragStartAllowed,
 		isFullHeightFraction,
 		clampIndex,
+		detentKey,
+		isDetentOffered,
 		levelIndexOf,
+		openingDetent,
 		normalizeDetents,
 		sheetYForFraction,
 		detentAt
@@ -125,11 +129,17 @@
 	const fractions = $derived(levels.map((level) => level.fraction));
 	// The selection is the detent itself, not its place in the list: a resize
 	// can reorder height detents against fraction ones, and the sheet must stay
-	// on the size the user picked. It starts at initialDetent, and starts over
-	// only when that prop changes.
-	let selectedDetent = $derived<SheetDetent>(initialDetent);
-	// The level with the selected detent's size; the smallest when that size is
-	// no longer offered. Clamped, so an empty list never yields an index past it.
+	// on the size the user picked. It starts at initialDetent (the smallest when
+	// that is not offered), and starts over only when initialDetent's value
+	// changes. The key is a string, so a new object with the same value, as an
+	// inline or spread literal makes on every update, changes nothing.
+	const initialKey = $derived(detentKey(initialDetent));
+	let selectedDetent = $derived.by<SheetDetent>(() => {
+		void initialKey;
+		return untrack(() => openingDetent(levels, initialDetent, viewportHeight));
+	});
+	// The level with the selected detent's size, or the nearest when that size
+	// is no longer offered. Clamped, so an empty list never yields an index past it.
 	const currentIndex = $derived(
 		clampIndex(levelIndexOf(levels, selectedDetent, viewportHeight), levels.length)
 	);
@@ -137,6 +147,18 @@
 
 	// The grabber is a vertical slider over the detents when there is more than
 	// one to move between.
+	// A detents list that no longer offers the selected size moves the sheet to
+	// the nearest one. Adopt it as the selection and report it, so the
+	// consumer's state follows what is on screen.
+	$effect(() => {
+		const shown = levels[currentIndex]?.detent;
+		if (shown === undefined || isDetentOffered(levels, selectedDetent, viewportHeight)) return;
+		untrack(() => {
+			selectedDetent = shown;
+			onDetentChange?.(shown);
+		});
+	});
+
 	const words = $derived(sheetLabels(labels));
 	const grabberActive = $derived(showHandle && draggable && levels.length > 1);
 	const currentDetent = $derived(levels[currentIndex]?.detent);

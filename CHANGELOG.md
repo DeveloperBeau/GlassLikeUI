@@ -21,7 +21,9 @@
   grabber draws the shared focus ring on its pill. `labels` translates what
   the grabber reads out (`size`, the detent names and `pixels(n)`); new type
   `SheetLabels`. A resize that reorders height detents keeps the sheet on the
-  detent picked.
+  detent picked, and a new `initialDetent` object with the same value does
+  not reset it. When `detents` stops offering the picked size, the sheet moves
+  to the nearest one and calls `onDetentChange` with it.
 - `Sheet` accepts `modal` (default `true`). `modal={false}` shows a
   non-modal sheet: a `dialog` without `aria-modal`, with no dimmed or blurred
   backdrop, and the page behind stays usable, scrollable and out of `inert`.

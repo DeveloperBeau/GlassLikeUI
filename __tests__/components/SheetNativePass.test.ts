@@ -4,6 +4,7 @@ import { render, fireEvent } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import sheetSource from '../../src/lib/components/glass/Sheet.svelte?raw';
 import SheetWrapper from '../wrappers/SheetWrapper.svelte';
+import SheetSpreadWrapper from '../wrappers/SheetSpreadWrapper.svelte';
 import { SHEET_EXIT_FALLBACK_MS } from '../../src/lib/actions/sheetExit';
 import { componentRules, declarationsOf } from '../helpers/componentCss';
 import { sheetYForFraction } from '../../src/lib/actions/dragSnapMath';
@@ -300,18 +301,75 @@ describe('Detent order and duplicates', () => {
 		expect(values()).toEqual(['2', '3', '300 pixels']);
 	});
 
-	it('clamps the detent when the list shrinks while the sheet is open', async () => {
+	it('moves to the nearest detent and reports it when the list drops the picked one', async () => {
+		const onDetentChange = vi.fn();
 		const { rerender } = render(SheetWrapper, {
-			props: { detents: ['small', 'medium', 'large'], initialDetent: 'small' }
+			props: { detents: ['small', 'medium', 'large'], initialDetent: 'small', onDetentChange }
 		});
 		await settle();
 		await press('End');
 		expect(values()).toEqual(['3', '3', 'Large']);
+		expect(onDetentChange).toHaveBeenLastCalledWith('large');
 		await rerender({ detents: ['small', 'medium'], initialDetent: 'small' });
 		await settle();
-		const [now, max] = values();
-		expect(Number(now)).toBeLessThanOrEqual(Number(max));
-		expect(max).toBe('2');
+		expect(values()).toEqual(['2', '2', 'Medium']);
+		expect(sheetY()).toBe('50vh');
+		expect(onDetentChange).toHaveBeenCalledTimes(2);
+		expect(onDetentChange).toHaveBeenLastCalledWith('medium');
+		// Adopted, so it stays put and does not report again.
+		await rerender({ title: 'Again' });
+		await settle();
+		expect(onDetentChange).toHaveBeenCalledTimes(2);
+	});
+
+	it('stays silent when the list changes but still offers the picked detent', async () => {
+		const onDetentChange = vi.fn();
+		const { rerender } = render(SheetWrapper, {
+			props: { detents: ['small', 'medium', 'large'], initialDetent: 'small', onDetentChange }
+		});
+		await settle();
+		await press('ArrowUp');
+		await rerender({ detents: ['medium', 'fullscreen'], initialDetent: 'small' });
+		await settle();
+		expect(values()).toEqual(['1', '2', 'Medium']);
+		expect(onDetentChange).toHaveBeenCalledTimes(1);
+	});
+});
+
+describe('Selection across prop updates', () => {
+	it('keeps the picked detent when an unrelated prop changes and initialDetent is a new equal object', async () => {
+		const onDetentChange = vi.fn();
+		const { rerender } = render(SheetSpreadWrapper, { props: { title: 'One', onDetentChange } });
+		await settle();
+		expect(grabber()).toHaveAttribute('aria-valuetext', '300 pixels');
+		await press('End');
+		expect(grabber()).toHaveAttribute('aria-valuetext', 'Large');
+		await rerender({ title: 'Two', onDetentChange });
+		await settle();
+		expect(document.querySelector('.sheet-title')).toHaveTextContent('Two');
+		expect(grabber()).toHaveAttribute('aria-valuetext', 'Large');
+		expect(sheetY()).toBe(LARGE_Y);
+		expect(onDetentChange).toHaveBeenCalledTimes(1);
+	});
+
+	it('starts over when initialDetent changes value', async () => {
+		const { rerender } = render(SheetSpreadWrapper, { props: { title: 'One' } });
+		await settle();
+		await press('End');
+		await rerender({ title: 'One', initialHeight: 250 });
+		await settle();
+		expect(grabber()).toHaveAttribute('aria-valuetext', '250 pixels');
+		expect(sheetY()).toBe('75vh');
+	});
+
+	it('opens at the smallest detent, silently, when initialDetent is not offered', async () => {
+		const onDetentChange = vi.fn();
+		render(SheetWrapper, {
+			props: { detents: ['small', 'medium'], initialDetent: 'large', onDetentChange }
+		});
+		await settle();
+		expect(grabber()).toHaveAttribute('aria-valuetext', 'Small');
+		expect(onDetentChange).not.toHaveBeenCalled();
 	});
 });
 

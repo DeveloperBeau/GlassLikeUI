@@ -6,7 +6,10 @@ import {
 	sheetLabels,
 	isFullHeightFraction,
 	resolveDetentFraction,
+	detentKey,
+	isDetentOffered,
 	levelIndexOf,
+	openingDetent,
 	normalizeDetents,
 	type SheetDetent
 } from '../../src/lib/actions/dragSnapMath';
@@ -149,10 +152,15 @@ describe('levelIndexOf', () => {
 		expect(levelIndexOf(merged, { height: 900 }, 1000)).toBe(1);
 	});
 
-	it('falls back to the smallest for a detent not offered', () => {
-		const levels = sample();
-		expect(levelIndexOf(levels, { fraction: 0.45 }, 1000)).toBe(0);
-		expect(levelIndexOf(levels, 'fullscreen', 1000)).toBe(0);
+	it('falls back to the nearest level for a detent not offered, the smaller on a tie', () => {
+		const levels = sample(); // 0.2, 0.3, 0.5, 0.9
+		expect(levelIndexOf(levels, { fraction: 0.45 }, 1000)).toBe(2);
+		expect(levelIndexOf(levels, { fraction: 0.35 }, 1000)).toBe(1);
+		// 0.5 sits exactly halfway between 0.25 and 0.75: the smaller wins.
+		expect(levelIndexOf(normalizeDetents(['small', { fraction: 0.75 }], 1000), 'medium', 1000)).toBe(0);
+		expect(levelIndexOf(levels, 'fullscreen', 1000)).toBe(3);
+		expect(levelIndexOf(levels, { fraction: 0 }, 1000)).toBe(0);
+		expect(levelIndexOf(normalizeDetents(['small', 'medium'], 1000), 'large', 1000)).toBe(1);
 		expect(levelIndexOf([], 'medium', 1000)).toBe(0);
 	});
 });
@@ -177,5 +185,51 @@ describe('sheetLabels', () => {
 		expect(detentLabel('small', labels)).toBe('Small');
 		expect(detentLabel({ height: 320.6 }, labels)).toBe('321 px');
 		expect(detentLabel({ fraction: 0.5 }, labels)).toBe('50%');
+	});
+});
+
+describe('isDetentOffered', () => {
+	const levels = () => normalizeDetents(['medium', { fraction: 0.5 }, { height: 900 }], 1000);
+
+	it('is true for a detent in the list, or one collapsed into a level', () => {
+		expect(isDetentOffered(levels(), 'medium', 1000)).toBe(true);
+		expect(isDetentOffered(levels(), { fraction: 0.5 }, 1000)).toBe(true);
+		expect(isDetentOffered(levels(), 'large', 1000)).toBe(true);
+	});
+
+	it('is false for a size the list does not have', () => {
+		expect(isDetentOffered(levels(), 'small', 1000)).toBe(false);
+		expect(isDetentOffered(levels(), { height: 900 }, 500)).toBe(false);
+		expect(isDetentOffered([], 'medium', 1000)).toBe(false);
+	});
+});
+
+describe('openingDetent', () => {
+	it('is the initial detent when offered, as given', () => {
+		const initial = { height: 300 };
+		expect(openingDetent(normalizeDetents([{ height: 300 }, 'large'], 1000), initial, 1000)).toBe(initial);
+	});
+
+	it('is the smallest level when the initial detent is not offered', () => {
+		expect(openingDetent(normalizeDetents(['large', 'small'], 1000), 'medium', 1000)).toBe('small');
+		expect(openingDetent(normalizeDetents(['small', 'medium'], 1000), 'large', 1000)).toBe('small');
+	});
+
+	it('is the initial detent when there are no levels', () => {
+		expect(openingDetent([], 'medium', 1000)).toBe('medium');
+	});
+});
+
+describe('detentKey', () => {
+	it('is the name, or the kind and value of a custom detent', () => {
+		expect(detentKey('medium')).toBe('medium');
+		expect(detentKey({ fraction: 0.3 })).toBe('f:0.3');
+		expect(detentKey({ height: 300 })).toBe('h:300');
+	});
+
+	it('is the same for two objects with the same value, and differs otherwise', () => {
+		expect(detentKey({ height: 300 })).toBe(detentKey({ height: 300 }));
+		expect(detentKey({ height: 300 })).not.toBe(detentKey({ height: 301 }));
+		expect(detentKey({ fraction: 0.3 })).not.toBe(detentKey({ height: 0.3 }));
 	});
 });

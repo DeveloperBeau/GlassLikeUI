@@ -310,13 +310,48 @@ export function normalizeDetents<D extends SheetDetent>(
 /**
  * The index in `levels` of a detent: the level with its fraction, which is the
  * detent itself or the one it collapsed into (levels have distinct fractions),
- * else the smallest.
+ * else the level nearest in size (the smaller on a tie). 0 for no levels.
  */
 export function levelIndexOf(
 	levels: readonly DetentLevel[],
 	detent: SheetDetent,
 	viewportHeight: number
 ): number {
+	return nearestDetentIndex(
+		resolveDetentFraction(detent, viewportHeight),
+		levels.map((level) => level.fraction)
+	);
+}
+
+/** Whether `levels` offers a detent's size: the detent itself, or one it collapsed into. */
+export function isDetentOffered(
+	levels: readonly DetentLevel[],
+	detent: SheetDetent,
+	viewportHeight: number
+): boolean {
 	const fraction = resolveDetentFraction(detent, viewportHeight);
-	return Math.max(0, levels.findIndex((level) => level.fraction === fraction));
+	return levels.some((level) => level.fraction === fraction);
+}
+
+/**
+ * The detent a sheet opens at: `initial` when its size is offered, else the
+ * smallest level, else `initial` itself when there are no levels.
+ */
+export function openingDetent<D extends SheetDetent>(
+	levels: readonly DetentLevel<D>[],
+	initial: D,
+	viewportHeight: number
+): D {
+	if (isDetentOffered(levels, initial, viewportHeight)) return initial;
+	return levels[0]?.detent ?? initial;
+}
+
+/**
+ * A detent's value as a string: its name, `f:<fraction>` or `h:<height>`. Two
+ * detent objects with the same value give the same key.
+ */
+export function detentKey(detent: SheetDetent): string {
+	if (typeof detent === 'string') return detent;
+	if ('fraction' in detent) return `f:${detent.fraction}`;
+	return `h:${detent.height}`;
 }

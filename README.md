@@ -209,7 +209,11 @@ when there is none).
   English.
 - The sheet remembers the detent picked, not its place in the list, so a
   resize that reorders height detents against the others keeps it on the
-  same detent.
+  same detent. It opens at `initialDetent` (the smallest detent when that is
+  not offered) and goes back to it only when its value changes, so a new
+  object with the same value, such as an inline literal, does not reset it.
+  If `detents` stops offering the picked size, the sheet moves to the nearest
+  one and reports it through `onDetentChange`.
 - `modal={false}` shows a non-modal sheet: no dimmed backdrop, and the page
   behind stays usable. It is a `dialog` without `aria-modal`; Tab is not
   trapped, the page is not made inert or scroll locked, Escape closes it only
