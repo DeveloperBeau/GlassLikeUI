@@ -41,13 +41,10 @@ export function inertSiblings(surface: Element): () => void {
 		if (restored) return;
 		restored = true;
 		for (const element of added) {
+			// A count of 0 reads the same as no entry, so it can stay in the map.
 			const left = holds.get(element)! - 1;
-			if (left > 0) {
-				holds.set(element, left);
-			} else {
-				holds.delete(element);
-				element.removeAttribute('inert');
-			}
+			holds.set(element, left);
+			if (left === 0) element.removeAttribute('inert');
 		}
 	};
 }
