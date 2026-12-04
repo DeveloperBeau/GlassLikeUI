@@ -86,6 +86,7 @@ attributes on non-Safari browsers:
 | `Button`                 | `filled` / `outlined` / `plain` / `tinted` / `destructive` / `glass` / `glassProminent`. |
 | `IconButton`             | `plain` / `filled`.                              |
 | `Toggle`                 | iOS-style switch over a native checkbox.         |
+| `ProgressView`           | Spinner, bar or ring; determinate or not.        |
 | `Badge`                  | `default` / `accent` / `notification`; text, count or dot. |
 | `Text`                   | Dynamic-Type-aware text.                         |
 | `Label`                  | Icon + title pair with SwiftUI label styles.     |
@@ -116,6 +117,43 @@ Bare text directly inside a `rect` is not centred, wrap it in a `span`.
 Buttons get the same treatment through the `glass` and
 `glassProminent` variants, which read their blur and saturation from
 the shared intensity tokens rather than duplicating them.
+
+## Progress
+
+`ProgressView` mirrors SwiftUI's `ProgressView`. Leave `value` unset for an
+indeterminate view; give it a `value` (out of `total`, default 1) for a
+determinate one.
+
+```svelte
+<ProgressView accessibilityLabel="Loading" />
+<ProgressView value={0.4} label="Downloading" currentValueLabel="40%" />
+<ProgressView value={3} total={10} progressViewStyle="circular" size="lg" />
+<ProgressView progressViewStyle="linear" label="Syncing" glass />
+```
+
+- `progressViewStyle`: `automatic` (default) draws a linear bar when
+  determinate and the eight spoke iOS spinner when not. `linear` and
+  `circular` force either shape, so an indeterminate bar and a determinate
+  ring are both available.
+- `size`: `sm`, `md` (default, the 20pt iOS indicator) or `lg` (37pt).
+- `label` (or a `children` snippet) names the progressbar and sits above a
+  bar or below a spinner. Without one, pass `accessibilityLabel`; with
+  neither, the progressbar is named "Loading", so it is never nameless.
+- `currentValueLabel` shows under the view. When determinate it is also the
+  `aria-valuetext`; when indeterminate it describes the progressbar through
+  `aria-describedby`.
+- `glass` sets the view on a blurred glass platter.
+
+It renders `role="progressbar"`. Determinate views carry `aria-valuemin`
+(0), `aria-valuemax` (the total) and `aria-valuenow` (clamped into range);
+indeterminate ones carry `aria-busy="true"` and no value. The bar fills with
+logical sizing, so it grows from the right under `dir="rtl"`. Under reduced
+motion the spinner and the indeterminate bar stop moving and fade slowly
+instead, and a determinate fill jumps to its value. Under reduced
+transparency the glass platter turns solid. The fill uses `--color-accent`;
+restyle the track with `--glass-progress-track` and the spinner with
+`--progress-spinner-color`. Text follows `--color-text` and `--color-text-secondary`,
+falling back to `--glass-text-color-default` when the page sets neither.
 
 ## Swipe actions and pull to refresh
 
