@@ -166,6 +166,62 @@
 }
 
 /* ========================================
+   Adaptive tone: text on glass that follows the backdrop
+   The adaptiveTone action, which every Glass runs, marks a surface
+   data-glass-tone="light" over a light backdrop and "dark" over a dark one.
+   These rules turn that into --glass-fg and --glass-fg-secondary, which text
+   on glass reads with the theme colour as the fallback:
+     color: var(--glass-fg, var(--color-text));
+   Black and white are the widest contrast there is: one of them holds 4.5:1
+   over any plain backdrop. Secondary text is the primary colour at 60%, as on
+   iOS, and the action raises that to 80% or 100% when the backdrop nears the
+   middle (data-glass-tone-secondary), so it holds 4.5:1 too.
+   ======================================== */
+
+/* A surface with its own fill and no tone of its own starts afresh, so it does
+   not take the tone of the glass it sits in: an untoned Glass, and the menus,
+   popovers and dialogs that float above the page. */
+:where(.glass-surface, [popover], [role='dialog'], [role='alertdialog'], [role='menu']) {
+	--glass-fg: initial;
+	--glass-fg-secondary: initial;
+	--glass-tone-text-toward: initial;
+	--glass-tone-accent-strength: initial;
+}
+
+/* The tone. :where keeps it at zero specificity, so a page's own --glass-fg
+   wins. It comes after the reset, so a toned menu or dialog keeps its tone. */
+:where([data-glass-tone='light']) {
+	--glass-fg: #000000;
+	--glass-fg-secondary: color-mix(in srgb, #000000 60%, transparent);
+	/* Accent text, such as a selected tab, mixes toward black as in the light theme. */
+	--glass-tone-text-toward: black;
+	--glass-tone-accent-strength: 72%;
+}
+:where([data-glass-tone='dark']) {
+	--glass-fg: #ffffff;
+	--glass-fg-secondary: color-mix(in srgb, #ffffff 60%, transparent);
+	--glass-tone-text-toward: white;
+	--glass-tone-accent-strength: 33%;
+}
+:where([data-glass-tone='light'][data-glass-tone-secondary='80']) {
+	--glass-fg-secondary: color-mix(in srgb, #000000 80%, transparent);
+}
+:where([data-glass-tone='dark'][data-glass-tone-secondary='80']) {
+	--glass-fg-secondary: color-mix(in srgb, #ffffff 80%, transparent);
+}
+:where([data-glass-tone][data-glass-tone-secondary='100']) {
+	--glass-fg-secondary: var(--glass-fg);
+}
+
+/* Forced colours: the system's text colour, whatever the tone. */
+@media (forced-colors: active) {
+	:where([data-glass-tone]) {
+		--glass-fg: CanvasText;
+		--glass-fg-secondary: CanvasText;
+	}
+}
+
+/* ========================================
    Light mode overrides
    ======================================== */
 :root[data-theme='light'] {

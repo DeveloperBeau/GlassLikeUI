@@ -4,6 +4,17 @@
 
 ### Added
 
+- Adaptive text on glass, as on iOS 26. `Glass` flips its text between dark
+  and light to suit the backdrop behind it, so text stays at 4.5:1 over a
+  white page, a black one or a photo marked as light or dark. The surface gets
+  `data-glass-tone="light|dark"` (and `data-glass-tone-secondary`), and
+  `glasslikeui.css` turns that into the new tokens `--glass-fg` and
+  `--glass-fg-secondary`, which text on glass reads with the theme colour as
+  the fallback. `Glass` accepts `tone` (`'auto'`, the default, `'light'`,
+  `'dark'` or `'theme'`). The new `adaptiveTone` action and the `GlassTone`
+  type are exported. Authors mark images, video and canvas, or the sections
+  holding them, with `data-glass-backdrop="light|dark"`, and turn the feature
+  off for a page or part of one with `data-glass-adaptive="off"`.
 - `ProgressView`, mirroring SwiftUI's `ProgressView`: the iOS spinner, a
   linear bar and a ring, determinate or indeterminate, with an optional label,
   a current value label, three sizes and an optional glass platter. It is a
@@ -141,6 +152,14 @@
 
 ### Changed
 
+- **Visible change:** text on `Glass` and on everything built on it (the
+  `TabView` bar, `ToolbarItemGroup` capsules, `GlassCard`, `GlassSection`,
+  `List`) follows the backdrop instead of the theme. Over a backdrop that suits
+  the theme it is black or white where it was `#1d1d1f` or `#f5f5f7`. Over one
+  that does not, as a light theme bar over a black section, it flips. Plain
+  `IconButton`s and `TabView` tabs read the tone of the glass they sit on.
+  Screenshot tests of glass chrome need updating. Pass `tone="theme"`, or put
+  `data-glass-adaptive="off"` on `<html>`, to keep the theme colours.
 - **Layout change:** with a search tab, a `bottomAccessory` or a
   `minimizeBehavior` other than `'never'`, the `TabView` bar is placed by a new
   `.tab-dock` wrapper. Page CSS that repositions `.tab-bar-container` no longer

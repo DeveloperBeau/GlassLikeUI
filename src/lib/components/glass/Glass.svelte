@@ -16,6 +16,7 @@
 	} from '../../constants/shapes';
 	import { fromAction } from 'svelte/attachments';
 	import { deviceMotion } from '../../actions/deviceMotion';
+	import { adaptiveTone, type GlassTone } from '../../actions/adaptiveTone';
 
 	interface Props {
 		children: Snippet;
@@ -29,6 +30,13 @@
 		shadow?: boolean;
 		interactive?: boolean;
 		motion?: boolean;
+		/**
+		 * How the text on the glass picks its colour. `auto` flips it between
+		 * dark and light to suit the backdrop, as iOS 26 does. `light` and `dark`
+		 * force the tone for a backdrop of that kind. `theme` keeps the theme's
+		 * text colours.
+		 */
+		tone?: GlassTone;
 		class?: string;
 		style?: string;
 	}
@@ -44,6 +52,7 @@
 		shadow = true,
 		interactive = false,
 		motion = false,
+		tone = 'auto',
 		class: className = '',
 		style: customStyle = ''
 	}: Props = $props();
@@ -68,6 +77,7 @@
 		class:has-shadow={shadow}
 		class:is-interactive={interactive}
 		{@attach fromAction(deviceMotion, () => ({}))}
+		{@attach fromAction(adaptiveTone, () => ({ tone }))}
 		style="
 			--glass-blur: {cfg.blur}px;
 			--glass-saturation: {cfg.saturation};
@@ -92,6 +102,7 @@
 		class:has-tint={hasTint}
 		class:has-shadow={shadow}
 		class:is-interactive={interactive}
+		{@attach fromAction(adaptiveTone, () => ({ tone }))}
 		style="
 			--glass-blur: {cfg.blur}px;
 			--glass-saturation: {cfg.saturation};
@@ -117,7 +128,12 @@
 		background: var(--glass-surface-bg);
 		border-radius: var(--glass-radius, var(--glass-radius-lg));
 		overflow: hidden;
-		color: inherit;
+		/* The adaptive tone (see adaptiveTone), or the colour around it. On
+		   the color property currentColor is the inherited colour. The text
+		   cross-fades as the tone flips, and switches at once under reduced
+		   motion, where --transition is 0s. */
+		color: var(--glass-fg, currentColor);
+		transition: color var(--transition);
 		font-family: var(--font-system);
 	}
 
@@ -213,7 +229,7 @@
 
 	.glass-surface.is-interactive {
 		cursor: pointer;
-		transition: transform var(--transition-fast), box-shadow var(--transition-fast);
+		transition: transform var(--transition-fast), box-shadow var(--transition-fast), color var(--transition);
 	}
 	.glass-surface.is-interactive:hover {
 		transform: scale(calc(1 + 0.01 * var(--glass-motion-enabled)));

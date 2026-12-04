@@ -125,6 +125,70 @@ Buttons get the same treatment through the `glass` and
 `glassProminent` variants, which read their blur and saturation from
 the shared intensity tokens rather than duplicating them.
 
+## Adaptive text on glass
+
+Glass is see-through, so text on it must suit what is behind it, not only the
+theme. As on iOS 26, `Glass` flips its text between dark and light to suit the
+backdrop: dark glyphs over a white page, light glyphs over a dark photo. Every
+component built on `Glass` gets this, including the `TabView` bar and
+`ToolbarItemGroup` capsules.
+
+```svelte
+<Glass>...</Glass>                <!-- tone="auto", the default -->
+<Glass tone="dark">...</Glass>    <!-- the backdrop is dark: light text -->
+<Glass tone="light">...</Glass>   <!-- the backdrop is light: dark text -->
+<Glass tone="theme">...</Glass>   <!-- the theme's text colours, as before -->
+```
+
+`auto` is the default because Liquid Glass is chrome that floats over content
+it does not control. Use `theme` for a surface whose own fill is opaque enough,
+or `light` and `dark` when you know the backdrop.
+
+How it works:
+
+- The surface gets `data-glass-tone="light"` over a light backdrop and
+  `data-glass-tone="dark"` over a dark one. `glasslikeui.css` turns that into
+  `--glass-fg` (black or white) and `--glass-fg-secondary` (the same at 60%, as
+  iOS secondary labels). Read them for text of your own on glass, with the
+  theme colour as the fallback:
+  `color: var(--glass-fg, var(--color-text))`. Outside a toned surface the
+  fallback is used, so nothing changes where the feature is off.
+- A page cannot read the pixels behind an element, so the backdrop is
+  estimated. A few points on the surface are hit tested with
+  `document.elementsFromPoint`. The surface and its content are skipped, the
+  background colours below it are painted together, alpha and opacity
+  included, gradients are read as their stops, and the surface's own fill is
+  painted on top. The tone is the one whose text holds 4.5:1 over the result.
+- Images, video and canvas are not read: the browser does not expose their
+  pixels cheaply, and not at all across origins. Mark them, or a section that
+  holds them, with `data-glass-backdrop="light"` or `"dark"`. A point over an
+  unmarked one is skipped, and a surface with nothing readable keeps the theme
+  colours.
+- It does not flicker. A tone is kept while its text still holds 4.5:1, so a
+  backdrop near the middle does not flip it back and forth.
+- `data-glass-tone-secondary` is `80` or `100` when the backdrop is near the
+  middle and 60% would not hold 4.5:1. Secondary text then brightens.
+- It re-checks on scroll (any scroller), resize, a change to the surface's own
+  size, and a theme or preference change, once per frame at most, and only for
+  surfaces on screen. Nothing runs while nothing moves. A backdrop that changes
+  without a scroll, such as an animation behind a still bar, is picked up on the
+  next scroll or resize.
+- The text cross-fades as the tone flips, and switches at once under reduced
+  motion.
+- Under reduced transparency or more contrast the fill is solid, so the tone
+  follows the fill. Under forced colours the tone is off and the system colours
+  win.
+- To turn the automatic tone off for a whole page, or a part of it, put
+  `data-glass-adaptive="off"` on `<html>` or the element around it.
+- Menus, popovers and dialogs (`[popover]`, `role="dialog"`,
+  `role="alertdialog"`, `role="menu"`) and untoned `Glass` start afresh, so
+  they do not take the tone of glass they sit in.
+
+The `adaptiveTone` action is exported for surfaces of your own:
+`<div use:adaptiveTone={{ tone: 'auto' }}>`. Glass `Button`s and glass
+`IconButton`s keep their theme label: their smoked fill already holds it at
+4.5:1 over any backdrop.
+
 ## Button sizes, shapes, roles and loading
 
 `Button` mirrors SwiftUI's `controlSize`, `buttonBorderShape` and
@@ -743,6 +807,7 @@ interface AlertAction {
 | `startSheetExit`                 | Slide a sheet down and out, then report completion.    |
 | `swipeActions`                   | Swipe a row aside to reveal actions.                   |
 | `refreshable`                    | Pull-to-refresh gesture.                               |
+| `adaptiveTone`                   | Flips text on glass between dark and light to suit the backdrop. Used by `Glass`. |
 | `deviceMotion`                   | Ties the glass highlight angle to device tilt.         |
 | `withGlassTransition`            | Wraps a DOM update in a view transition.               |
 | `syncAccessibilityPreferences`   | Bridges `prefers-*` media to data-attrs at `:root`.    |
@@ -811,6 +876,7 @@ Native preference handling with zero config:
 - `prefers-reduced-transparency` -- surfaces go opaque, blur off
 - `prefers-contrast: more` -- thicker borders, higher opacity
 - `prefers-reduced-motion` -- transitions and motion highlights off
+- `forced-colors: active` -- the adaptive tone on glass is off, so system colours win
 
 Cross-browser fallback attributes (flip at `:root`):
 
@@ -983,6 +1049,8 @@ These are unset by default, so you can set them on `:root` or on any ancestor.
 | `--glass-sheet-inset-radius` | Lower corner radius of an `inset` `Sheet`.     | `--glass-radius-xl`   |
 | `--glass-sheet-full-height-alpha` | Least background alpha of an `inset` `Sheet` at full height. | `0.94` |
 | `--color-text`            | Text, including the `Sheet` title and header.     | the page's; the `Sheet` header falls back to `--glass-text-color-default` (`#f5f5f7` dark, `#1d1d1f` light) |
+| `--glass-fg`              | Text on a toned glass surface (see Adaptive text on glass). Set by `data-glass-tone`. | `#000000` on `light`, `#ffffff` on `dark`, unset elsewhere |
+| `--glass-fg-secondary`    | Secondary text on a toned glass surface.          | `--glass-fg` at 60%, or 80% or 100% near a mid backdrop |
 | `--glass-button-fill`     | The resting fill of the plain `glass` `Button`. You own its contrast. | see below |
 | `--glass-button-fill-hover` | Its hover fill.                                 | `--glass-button-fill`, else the library hover fill |
 | `--glass-button-fill-active` | Its pressed fill.                              | `--glass-button-fill`, else the library pressed fill |

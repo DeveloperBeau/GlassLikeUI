@@ -39,10 +39,11 @@ function split(text: string): string[] {
 	return parts;
 }
 
-/** A custom property's text, with its fallback if it has no value. */
+/** A custom property's text, with its fallback if it has no value. A fallback may be a var() itself. */
 function tokenText(expression: string, tokens: Record<string, string>): string {
 	const [name, ...fallback] = split(expression.slice(4, closing(expression, 3)));
-	return (tokens[name!] ?? fallback.join(',')).trim();
+	const text = (tokens[name!] ?? fallback.join(',')).trim();
+	return text.startsWith('var(') ? tokenText(text, tokens) : text;
 }
 
 /**
@@ -62,11 +63,22 @@ export function colour(expression: string, tokens: Record<string, string> = {}):
 	if (text.startsWith('color-mix(')) {
 		const [, first, second] = split(text.slice('color-mix('.length, closing(text, 9)));
 		const part = (side: string) => {
-			// The share may itself be a var(), as in a strength set by a theme.
-			const match = /^(.*?)(?: ([\d.]+)%| (var\(.*\)))?$/.exec(side)!;
-			const named = match[3] === undefined ? undefined : tokenText(match[3], tokens);
-			const share = match[2] ?? (named === undefined ? undefined : named.replace('%', ''));
-			return { colour: colour(match[1]!, tokens), share: share === undefined ? undefined : Number(share) / 100 };
+			// The share follows the colour after a space outside any brackets. It
+			// may itself be a var(), as in a strength set by a theme.
+			let depth = 0;
+			let gap = -1;
+			for (let i = 0; i < side.length; i++) {
+				if (side[i] === '(') depth++;
+				if (side[i] === ')') depth--;
+				if (side[i] === ' ' && depth === 0) gap = i;
+			}
+			const shareText = gap === -1 ? undefined : side.slice(gap + 1);
+			const named = shareText?.startsWith('var(') ? tokenText(shareText, tokens) : shareText;
+			const share = named === undefined ? undefined : named.replace('%', '');
+			return {
+				colour: colour(gap === -1 ? side : side.slice(0, gap), tokens),
+				share: share === undefined ? undefined : Number(share) / 100
+			};
 		};
 		const [a, b] = [part(first!), part(second!)];
 		const share = a.share ?? 1 - (b.share ?? 0.5);

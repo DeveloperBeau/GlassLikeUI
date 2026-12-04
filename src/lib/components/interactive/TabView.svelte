@@ -494,12 +494,13 @@
 		background: transparent;
 		border: none;
 		border-radius: var(--glass-radius-full);
-		color: var(--color-text-secondary);
+		/* The bar's adaptive tone (see adaptiveTone), or the theme colour. */
+		color: var(--glass-fg-secondary, var(--color-text-secondary));
 		font-size: 0.75rem;
 		font-weight: 500;
 		cursor: pointer;
 		transition: color var(--transition-fast);
-		--_accent-text: var(--color-accent-text, color-mix(in srgb, var(--color-accent) var(--glass-accent-text-strength, 33%), var(--glass-text-toward, white)));
+		--_accent-text: var(--color-accent-text, color-mix(in srgb, var(--color-accent) var(--glass-tone-accent-strength, var(--glass-accent-text-strength, 33%)), var(--glass-tone-text-toward, var(--glass-text-toward, white))));
 	}
 
 	/* Shared focus ring. :where keeps it at zero specificity, so a page's own
@@ -534,7 +535,7 @@
 	}
 
 	.tab-item:not(.active):hover {
-		color: var(--color-text);
+		color: var(--glass-fg, var(--color-text));
 	}
 
 	.tab-item.active {
