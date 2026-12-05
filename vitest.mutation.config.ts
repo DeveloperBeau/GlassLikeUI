@@ -27,7 +27,8 @@ export default defineConfig({
 			...configDefaults.exclude,
 			'__tests__/components/**',
 			'__tests__/smoke.test.ts',
-			'__tests__/publicSurface.test.ts'
+			'__tests__/publicSurface.test.ts',
+			'__tests__/agentSkill.test.ts'
 		]
 	},
 	resolve: {

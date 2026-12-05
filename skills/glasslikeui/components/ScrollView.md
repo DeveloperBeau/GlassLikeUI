@@ -1,0 +1,31 @@
+# ScrollView
+
+A scroll container, as SwiftUI's `ScrollView`, with optional edge fades where content meets glass chrome and pull to refresh (`.refreshable`).
+
+## Props
+
+- `children` (`Snippet`), required.
+- `axis` (`'vertical' | 'horizontal' | 'both'`), default `'vertical'`.
+- `showsIndicators` (`boolean`), default `true`.
+- `edgeEffect` (`'none' | ScrollEdgeEffect`), default `'none'`.
+- `edges` (`ScrollEdgeWhich`), default `'bottom'`.
+- `edgeSize` (`string`), no default.
+- `onRefresh` (`(() => void | Promise<void>) | undefined`), no default.
+- `refreshThreshold` (`number | undefined`), no default.
+- `class` (`string`), default `''`.
+
+## Behaviour
+
+- `onRefresh` turns on pull to refresh. The indicator stays up until the returned promise settles, including when it rejects.
+- `edgeEffect` fades the content at the chosen `edges` (`'soft'` or `'hard'`), for content that scrolls under a bar.
+- A scroll container clips focus rings and glass shadows. Give it padding on every side if it holds glass or buttons.
+
+## Example
+
+```svelte
+<ScrollView edgeEffect="soft" onRefresh={reload}>
+  <List>
+    <ListRow>{item.title}</ListRow>
+  </List>
+</ScrollView>
+```

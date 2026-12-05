@@ -18,7 +18,10 @@
 		"./typography.css": "./dist/styles/typography.css"
 	},
 	"files": [
-		"dist"
+		"dist",
+		"skills",
+		"llms.txt",
+		"UPGRADING.md"
 	],
 	"scripts": {
 		"package": "svelte-package",
@@ -26,7 +29,8 @@
 		"test": "vitest run",
 		"test:watch": "vitest",
 		"test:coverage": "vitest run --coverage",
-		"test:mutation": "stryker run"
+		"test:mutation": "stryker run",
+		"skill:examples": "node __tests__/helpers/writeSkillExamples.mjs"
 	},
 	"peerDependencies": {
 		"svelte": "^5.0.0"
