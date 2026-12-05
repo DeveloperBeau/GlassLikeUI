@@ -150,6 +150,11 @@ export function refreshAdaptiveTone(): void {
 	scheduleAll();
 }
 
+/** The page changed size: re-check every surface on screen. */
+function onPageResize() {
+	for (const [node, entry] of entries) if (entry.visible) schedule(node);
+}
+
 function onThemeChange() {
 	scheduleAll();
 	clearTimeout(settle);
@@ -444,6 +449,12 @@ function start() {
 		const observer = new ResizeObserver((records) => {
 			for (const record of records) {
 				const node = record.target as HTMLElement;
+				// The page changed size: content loaded or moved, so what is under a
+				// surface in the page flow may have changed with nothing scrolling.
+				if (node === document.documentElement) {
+					onPageResize();
+					continue;
+				}
 				const entry = entries.get(node);
 				if (!entry) continue;
 				entry.floating = isFloating(node);
@@ -452,6 +463,7 @@ function start() {
 			updatePoll();
 		});
 		resize = observer;
+		observer.observe(document.documentElement);
 		teardown.push(() => observer.disconnect());
 	}
 	if (typeof MutationObserver === 'function') {
