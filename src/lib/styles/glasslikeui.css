@@ -1,6 +1,6 @@
 /* GlassLikeUI v1 design tokens.
  * Import in your global styles. Mount <LensFilters /> once at app root
- * for SVG filter defs.
+ * for the .glass-squircle clip path.
  */
 
 :root {
@@ -15,6 +15,7 @@
 
 	/* Core effect parameters (intensity-driven) */
 	--glass-blur: 20px;
+	/* Deprecated: nothing reads it. */
 	--glass-displacement-scale: 8;
 	--glass-saturation: 1.8;
 
@@ -23,6 +24,7 @@
 	--glass-border-width: 0.5px;
 	--glass-highlight: rgba(255, 255, 255, 0.08);
 	--glass-shadow: rgba(0, 0, 0, 0.5);
+	/* Deprecated: the library no longer uses it. */
 	--glass-shadow-inner: rgba(0, 0, 0, 0.2);
 	--glass-divider: rgba(255, 255, 255, 0.08);
 	--glass-handle: rgba(255, 255, 255, 0.3);

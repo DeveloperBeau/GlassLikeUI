@@ -2,8 +2,8 @@
  * Glass variant + intensity design tokens.
  *
  * Two-axis model:
- *   variant   — regular or clear
- *   intensity — subtle, standard, or prominent (modulates blur/displacement/saturation)
+ *   variant:   regular or clear
+ *   intensity: subtle, standard, or prominent (modulates blur and saturation)
  */
 
 export type GlassVariant = 'regular' | 'clear';
@@ -11,6 +11,10 @@ export type GlassIntensity = 'subtle' | 'standard' | 'prominent';
 
 export interface IntensityConfig {
 	blur: number;
+	/**
+	 * @deprecated Glass no longer displaces its edge, so nothing reads this.
+	 * It will be removed in the next major version.
+	 */
 	displacementScale: number;
 	saturation: number;
 }

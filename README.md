@@ -32,6 +32,10 @@ stylesheets you want:
 <!-- rest of app -->
 ```
 
+`LensFilters` supplies the squircle clip path used by `.glass-squircle`. It
+also still defines the deprecated `#glass-lens-refract` filter, which `Glass`
+no longer applies.
+
 Optional: wire browser accessibility prefs into the library's fallback
 attributes on non-Safari browsers:
 
@@ -61,12 +65,23 @@ attributes on non-Safari browsers:
 ## Variants and intensity
 
 `Glass` (and its consumers: `GlassCard`, `GlassSection`, `List`,
-`TabView`) takes two orthogonal props:
+`TabView`) blurs the page behind it and lays a tinted fill on top. Its edge
+has a smooth lens rim: a thin specular line and a soft glow inside every
+side. Nothing displaces the surface's shape, so the edge stays crisp and the
+same on all four sides.
+
+Avoid opacity, filter, clip-path or mask on a glass surface, or a blend mode
+on `.glass-content`: any of them stops the blur reaching the page. For the
+same reason, where `corner-shape` is missing (such as Firefox), a
+`.glass-squircle` glass surface keeps rounded corners instead of being
+clipped.
+
+`Glass` takes two orthogonal props:
 
 - `variant` -- `regular` (default) or `clear`. Clear requires a
   `<GlassDimLayer />` companion for legibility.
 - `intensity` -- `subtle`, `standard` (default), or `prominent`.
-  Controls blur, edge displacement, and saturation together.
+  Controls blur and saturation together.
 
 ## Components
 
@@ -78,12 +93,12 @@ attributes on non-Safari browsers:
 | `GlassEffectContainer`   | Groups glass siblings with shared shadow.        |
 | `GlassDimLayer`          | Required under `variant="clear"`.                |
 | `GlassMorph`             | Tag a subtree for View Transitions morph.        |
-| `LensFilters`            | SVG filter defs (mount once).                    |
+| `LensFilters`            | Squircle clip path (mount once).                 |
 | `Sheet`                  | Bottom sheet with detents + drag-to-snap.        |
 | `Popover`                | Panel anchored to its source; a sheet on compact widths. |
 | `Alert`                  | Centred alert with roles and an optional field.  |
 | `ActionSheet`            | Confirmation dialog that grows from its source.  |
-| `NavigationBar`          | Top chrome; supports `largeTitle` collapse.      |
+| `NavigationBar`          | Top bar with no fill of its own, and a scroll edge effect under it once content scrolls beneath. Supports `largeTitle` collapse. |
 | `NavigationLink`         | Pill-style link.                                 |
 | `TabView`                | Floating tab bar with badges, a search tab, a bottom accessory and minimise on scroll. |
 | `SegmentedControl`       | iOS-style segmented picker with a sliding thumb. |
@@ -96,7 +111,7 @@ attributes on non-Safari browsers:
 | `Slider`                 | iOS-style slider over a native range input.      |
 | `Text`                   | Dynamic-Type-aware text.                         |
 | `Label`                  | Icon + title pair with SwiftUI label styles.     |
-| `List` / `ListRow`       | Grouped list with insets and swipe actions.      |
+| `List` / `ListRow`       | `plain`, `inset`, `grouped` or `insetGrouped` list on an opaque card, with swipe actions on either edge. |
 | `Menu` / `MenuItem` / `MenuSection` / `MenuSubmenu` | Pull-down menu with sections, submenus, checkable and disabled items. |
 | `HStack` / `VStack` / `ZStack` / `Grid` / `Spacer` / `Divider` / `ScrollView` | Layout primitives. |
 | `SymbolImage`            | SVG icon renderer.                               |
@@ -203,19 +218,84 @@ restyle the track with `--glass-progress-track` and the spinner with
 `--progress-spinner-color`. Text follows `--color-text` and `--color-text-secondary`,
 falling back to `--glass-text-color-default` when the page sets neither.
 
+## List
+
+`List` mirrors SwiftUI's list styles. Rows are content, so every style but
+`plain` draws them on an opaque card, the iOS grouped background
+(`#1c1c1e` dark, `#ffffff` light), not on Liquid Glass: the HIG keeps glass for
+the controls and navigation that float above the content.
+
+- `insetGrouped` (the default): a card inset 16px from each side, with 26px
+  corners.
+- `inset`: the same inset card with smaller corners (`--glass-radius-sm`).
+- `grouped`: a card that runs edge to edge, with square corners.
+- `plain`: no card. The rows sit on the page.
+
+A `ListRow` is 44px tall, or 52px with a `subtitle`, with the title at 17px and
+the subtitle at 13px. Its separator starts where the text starts, after any
+`leading` icon, and runs to the trailing edge. The last row has none. A pressed
+interactive row fills with the iOS cell highlight. Set your page background
+(`#000000` dark, `#f2f2f7` light in iOS) yourself.
+
+The title and the library's subtitle colour hold 4.5:1 on the card and on the
+pressed highlight, in both themes. The subtitle uses `--color-text-secondary`
+when your page sets it, and then its contrast is yours to check: a typical
+secondary grey holds 4.5:1 on the card but can fall to about 3.3:1 on the
+pressed highlight.
+
+A swipeable row slides on the card colour inside a `List`, even when your page
+sets `--color-bg`. Outside a card, or in a `plain` list, it slides on
+`--color-bg`.
+
 ## Swipe actions and pull to refresh
 
-`ListRow` accepts a `swipeActions` snippet, mirroring SwiftUI's
-`.swipeActions(edge:allowsFullSwipe:)`:
+`ListRow` takes swipe actions on either edge or both, mirroring SwiftUI's
+`.swipeActions(edge: .leading)` and `.swipeActions(edge: .trailing)` on one
+row. Dragging right reveals the leading actions and dragging left the trailing
+ones (the other way round in a right to left layout, from `dir="rtl"` or CSS
+`direction: rtl`). Dragging back past the resting point closes one side and
+opens the other. Only one row is open at a time. A tap on an open row closes
+it and does nothing else, and the click a browser sends after a swipe never
+reaches the row.
 
 ```svelte
-<ListRow allowsFullSwipe onFullSwipe={() => remove(item)}>
+<ListRow>
   {#snippet children()}{item.title}{/snippet}
-  {#snippet swipeActions()}
-    <button onclick={() => remove(item)}>Delete</button>
+  {#snippet leadingSwipeActions()}
+    <button style="background: #0a84ff" onclick={() => pin(item)}>Pin</button>
+  {/snippet}
+  {#snippet trailingSwipeActions()}
+    <button onclick={() => more(item)}>More</button>
+    <button style="background: #d70015" onclick={() => remove(item)}>Delete</button>
   {/snippet}
 </ListRow>
 ```
+
+As in iOS 26, each action is its own capsule, inset from the row with a gap
+between them. The default capsule is grey (`#636366`) with a white 15px
+semibold label. The capsule rules use `:where()`, so your own colours and
+shapes on the buttons win. Give each a colour that holds 4.5:1 with its label.
+With forced colours each capsule gets a `ButtonText` outline.
+
+A full swipe, past half the row, runs the edge-most action: the first leading
+action or the last trailing one, which is the first in SwiftUI's order. Its
+capsule stretches across the row as you drag. It is on for both edges by
+default, as in SwiftUI. Turn it off with `leadingAllowsFullSwipe={false}` or
+`trailingAllowsFullSwipe={false}`, or pass `onLeadingFullSwipe` or
+`onTrailingFullSwipe` to run something else instead. After the action the row
+springs back closed, as in iOS. For a row the action removes, return `true`
+from the callback to leave it swiped away until it goes.
+
+The actions need no swipe. They follow the row in the reading order (leading
+first, then the row, then trailing), so a screen reader reads them and Tab
+reaches them. Focus on an action opens its edge, so it is on screen, and the
+edge closes when focus leaves.
+
+`swipeActions` with `swipeEdge` and `allowsFullSwipe` still works and is
+deprecated. It fills its edge when that edge has no snippet of its own. Its full
+swipe stays off by default, runs only `onFullSwipe` and leaves the row swiped
+away, as before. Unlike before, it follows a right to left layout: a leading
+strip sits on the right there.
 
 `ScrollView` accepts an `onRefresh` handler, mirroring
 `.refreshable`. The indicator stays up until the returned promise
@@ -230,16 +310,46 @@ settles -- including when it rejects:
 Dragging past the width of the action strip is damped by a rubber band
 and never travels further than the row is wide. The strip grows to fill
 exactly the space the row has uncovered, so it stays attached to the row
-and the edge-most action (the last for trailing, the first for leading)
-keeps its label centred as it stretches. Both rules use `:where()`, so
-your own styles on the buttons still win.
+and the edge-most action keeps its label centred as it stretches. Only the
+uncovered part of a strip shows, so it never shows through the row at rest.
 
 Both are also available as standalone actions for your own markup.
 They drive `--swipe-x` / `--refresh-pull` and `data-swipe-state` /
 `data-refresh-phase`. Style off those. `swipeActions` also writes the
-unsigned distance travelled to `--swipe-reveal` and sets
-`data-swipe-dragging` while a drag is in progress. Pass `stateElement`
-to mirror all of these onto an ancestor that your strip can read.
+unsigned distance travelled to `--swipe-reveal`, the same distance for the
+open edge to `--swipe-reveal-leading` or `--swipe-reveal-trailing` (the
+other is `0px`), the open edge to `data-swipe-open-edge`, the direction it
+read to `data-swipe-direction`, and sets `data-swipe-dragging` while a drag is
+in progress. Pass `stateElement` to mirror all of these onto an ancestor that
+your strip can read. Pass `leading` and `trailing` (each with
+`actionsElement` or `actionsWidth`, `allowsFullSwipe` and `onFullSwipe`) for
+both edges, and `direction` to override the computed CSS direction it reads at
+the start of each gesture. In that form a full swipe springs back after
+`onFullSwipe` unless it returns `true`.
+
+## Navigation bar
+
+As in iOS 26, `NavigationBar` has no background and no divider of its own:
+the title and the glass buttons float over the content. Once content scrolls
+under the bar, a scroll edge effect fades in behind it, a blur and a tint
+(`--glass-nav-bg`) that fade out over 24px below the bar, so the title stays
+readable over busy content without a hard edge.
+
+The bar watches the window's scroll position. If your content scrolls in a
+container of its own, pass `scrolled` while it is scrolled. With `largeTitle`,
+the effect also shows once the large title collapses.
+
+`transparent` is kept for compatibility. It used to hide the bar until
+`scrolled` was set. The default now does that, so `transparent` changes
+nothing but the `transparent` class.
+
+The titles use `--glass-fg` when it is set, then `--color-text`, then
+`--glass-text-color-default`, so they follow the adaptive glass text colour.
+
+Under reduced transparency the effect becomes a solid bar with no blur and no
+fade. With more contrast it is a 98% opaque bar (black or white) with no blur
+and a `#8e8e93` divider. With forced colours it is `Canvas` with a
+`CanvasText` divider.
 
 ## Sheet
 
@@ -510,22 +620,57 @@ While it is pressed or dragged, the knob grows into a clear glass lens.
 ## Toggle
 
 ```svelte
-<Toggle label="Wi-Fi" bind:checked={wifi} knob="glass" />
+<Toggle label="Wi-Fi" bind:checked={wifi} />
 ```
 
-A switch over a native checkbox with `role="switch"`. `knob` picks the knob:
+A switch over a native checkbox with `role="switch"`, drawn as the iOS 26
+switch: a 63 by 28 track, a 37 by 24 capsule knob 2px in from the edge, the
+accent fill when on, and a knob that slides across with the spring
+(`--transition-spring`).
 
-- `'solid'` (the default) is the white knob, unchanged.
-- `'glass'` mirrors iOS 26. While pressed, the knob widens into a clear glass
-  lens. It can be dragged along the track and is let go on the side it was
-  dragged to: past the middle turns the switch over, short of it leaves it as
-  it was. A drag fires `onchange` once, and only when the value changed. A
-  move of 4px or less is a tap, which flips the switch as before. Only the
-  primary pointer presses the knob, and only that pointer moves it and lets
-  it go: a second finger is ignored. The switch sets `touch-action: pan-y`,
-  so a sideways touch drag is not taken for a pan. Keyboard use is unchanged.
-  Under reduced motion the knob changes shape without animating. Under
-  reduced transparency it widens but stays solid white.
+- `appearance` picks the switch. `'glass'` (the default) is the iOS 26 switch
+  above. `'classic'` is the switch from before iOS 26: a 51 by 31 track with a
+  round 27px knob and a solid knob. It keeps the old size, colours, shape,
+  shadow and quick slide (`--transition-fast`), but it is not pixel for pixel
+  the old switch. The knob is placed with `inset-inline-start`, so Firefox can
+  round it a subpixel differently. It also mirrors under `dir="rtl"` and takes
+  the more contrast track. The label carries `data-appearance="glass"` or
+  `"classic"`.
+- `knob` picks what the knob does when pressed. `'glass'` (the default, and
+  `'solid'` with `appearance="classic"`) mirrors iOS 26. While pressed, the
+  knob widens into a clear glass lens, centred on the knob. On the glass
+  switch the lens is 58 by 38, the size UIKit draws, so it spills about 5px
+  past each edge of the track. On the classic switch it is 1.4 by 1.2 times
+  the knob. It can be
+  dragged along the track and is let go on the side it was dragged to: past
+  the middle turns the switch over, short of it leaves it as it was. A drag
+  fires `onchange` once, and only when the value changed. A move of 4px or
+  less is a tap, which flips the switch. Only the primary pointer presses the
+  knob, and only that pointer moves it and lets it go: a second finger is
+  ignored. The switch sets `touch-action: pan-y`, so a sideways touch drag is
+  not taken for a pan. `'solid'` keeps a white knob with no press or drag.
+- Under `dir="rtl"` the switch mirrors: the knob starts at the right and
+  slides, or is dragged, left to turn on.
+- Keyboard use is the native checkbox: Tab to it and press Space. It shows
+  the shared focus ring around the track.
+- The off track is the iOS tertiary label grey, `rgba(235, 235, 245, 0.3)` in
+  the dark theme and `rgba(60, 60, 67, 0.3)` in the light one. Set
+  `--glass-track` and `--glass-track-checked` to change the off and on fills.
+  The on fill is the accent, which keeps the white knob at 3:1 or more. The
+  iOS system green (`#34c759`) holds only about 2.2:1 against it.
+- The light off track copies iOS. It is about 1.7:1 against a white page, under
+  the 3:1 for a control's parts, so the state is carried by where the knob
+  sits rather than by the track. Ask for more contrast to get a track that
+  holds 3:1.
+- Under more contrast (`prefers-contrast: more` or `data-contrast="more"`) the
+  off track darkens to hold 3:1 against the page and the knob in both themes.
+  A `--glass-track` set by the page replaces that darker track too, so the
+  page then owns the 3:1.
+  Under reduced motion the knob moves and changes shape without animating.
+  Under reduced transparency the pressed knob widens but stays solid white.
+  Under forced colours the track, knob and focus ring use system colours.
+- The label is coloured `var(--glass-fg, var(--color-text))`, so on glass it
+  follows the glass tone and elsewhere keeps the page text colour.
 
 ## Toolbar
 
@@ -646,8 +791,11 @@ and pass the element as `anchor`, then open it with `bind:isOpen`.
 </Menu>
 ```
 
+- The panel follows the iOS 26 menu: 44px rows inset 8px and rounded
+  concentric with its `--glass-radius-xl` corners, no lines between the items
+  of a group, and a thin inset line between groups.
 - `MenuSection` groups items (`role="group"`, named by `title`) and is set off
-  from its neighbours by a wider band. `size` mirrors UIMenu's element sizes:
+  from its neighbours by that thin line. `size` mirrors UIMenu's element sizes:
   `'large'` (the default list), `'medium'` (a row, icon over title) or
   `'small'` (a row of icons, the title kept as the accessible name).
 - `MenuItem` takes `checked` to become a `menuitemcheckbox` with a checkmark,
@@ -740,8 +888,11 @@ interface AlertAction {
   pushing the sheet's rows. The side the sheet takes is chosen when it opens,
   with room for Cancel on the far side where the window allows, and kept
   until it closes, so nothing moves under the pointer. Without an
-  anchor, or on a compact width, it rises from the bottom edge with the
-  cancel action in a group of its own.
+  anchor, or on a compact width, it is centred on the page, as iOS 26 centres
+  an action sheet with no source, with the cancel action as its last button.
+- Both forms are one glass panel with the title and message leading and each
+  action a full width capsule, as on iOS 26. The keyboard focus ring follows
+  the capsule.
 - Escape and a click outside run the cancel action. With no cancel action they
   just close the sheet. While the cancel action is disabled they do nothing.
 - Under `prefers-reduced-motion` or `data-reduced-motion="true"` the alert and
@@ -749,8 +900,9 @@ interface AlertAction {
   transparency their panels turn opaque, like the sheet.
 - Text uses `--color-text` when the page sets it, else
   `--glass-text-color-default`. Destructive labels use the danger text colour.
-  `--glass-alert-radius` (34px) and `--glass-action-sheet-radius` (28px) set
-  the corners.
+  `--glass-alert-radius` (34px) and `--glass-action-sheet-radius` (40px) set
+  the corners. Menu and action sheet text reads `--glass-fg` first, so it
+  follows the backdrop's tone when that is set.
 - A list with two cancel actions or an empty label logs a console warning.
 - Where the browser supports the `popover` attribute, the alert and the
   action sheet are shown in the top layer, so one opened from a `Popover` is
@@ -853,7 +1005,7 @@ Under reduced transparency (the media query, or
 `data-reduced-transparency="true"` on `:root` or on any element around the
 parts, in both themes):
 
-- `Glass`, and everything built on it, loses its blur, lens filter and blended
+- `Glass`, and everything built on it, loses its blur and blended
   highlight. `--glass-opacity` becomes 1, so the default background is solid
   `--glass-surface-color`, and a `tint` is painted over a solid base of that
   colour. A background of your own that works normally works here too, and so
@@ -868,7 +1020,7 @@ parts, in both themes):
 - `Sheet` turns its blur off, including the backdrop blur
   (`--glass-backdrop-blur`), and its background becomes near opaque
   (`--glass-sheet-bg` at 0.98 alpha). `Menu` goes opaque with it.
-- `NavigationBar` becomes near opaque too (`--glass-nav-bg` at 0.98 alpha).
+- The `NavigationBar` scroll edge effect becomes a solid bar, near opaque (`--glass-nav-bg` at 0.98 alpha), with no blur or fade.
 
 The empty `::before` layer is removed from `Glass` and glass `Button`s, so a
 `::before` rule of your own for the fill cannot cover the solid one, and
@@ -993,6 +1145,7 @@ These are unset by default, so you can set them on `:root` or on any ancestor.
 
 | Token                     | Used by                                           | Default               |
 | ------------------------- | ------------------------------------------------- | --------------------- |
+| `--glass-track`           | The unchecked `Toggle` track.                     | `rgba(235, 235, 245, 0.3)` dark, `rgba(60, 60, 67, 0.3)` light, `rgba(120, 120, 128, 0.32)` classic |
 | `--glass-track-checked`   | The checked `Toggle` track.                       | `--color-accent`      |
 | `--glass-segmented-track` | The `SegmentedControl` track.                   | `rgba(118, 118, 128, 0.24)` dark, `0.12` alpha light |
 | `--glass-segmented-thumb` | The chosen `SegmentedControl` segment's thumb.  | `#636366` dark, `#ffffff` light |
@@ -1010,6 +1163,12 @@ These are unset by default, so you can set them on `:root` or on any ancestor.
 | `--glass-button-fill`     | The resting fill of the plain `glass` `Button`. You own its contrast. | see below |
 | `--glass-button-fill-hover` | Its hover fill.                                 | `--glass-button-fill`, else the library hover fill |
 | `--glass-button-fill-active` | Its pressed fill.                              | `--glass-button-fill`, else the library pressed fill |
+| `--glass-list-background` | The `List` card. You own the row text contrast on it. | `#1c1c1e` dark, `#ffffff` light |
+| `--glass-list-separator`  | `ListRow` separators.                             | `rgba(84, 84, 88, 0.65)` dark, `rgba(60, 60, 67, 0.29)` light |
+| `--glass-list-row-highlight` | A pressed interactive `ListRow`.               | `#3a3a3c` dark, `#d1d1d6` light |
+| `--glass-list-inset`      | Side margin of an `inset` or `insetGrouped` `List`. | `16px`              |
+| `--glass-list-radius`     | Corner radius of an `insetGrouped` `List`.        | `26px`                |
+| `--glass-nav-edge-fade`   | How far the `NavigationBar` scroll edge effect fades below the bar. | `24px` |
 
 ```css
 .my-sheet {
@@ -1131,7 +1290,7 @@ press and wash colours keep the root's colour, which can put your label below
 | ---------------------- | ----------------------------------------------------- |
 | Chrome / Edge 111+     | Full.                                                 |
 | Safari 16.4+           | Full, including native `prefers-reduced-transparency`.|
-| Firefox 115+           | Full. 103-114 works without edge lensing.             |
+| Firefox 103+           | Full. A `.glass-squircle` glass surface keeps rounded corners. |
 | Older                  | Opaque fallback via `@supports not`.                  |
 | SSR                    | All actions guard `typeof window`.                    |
 

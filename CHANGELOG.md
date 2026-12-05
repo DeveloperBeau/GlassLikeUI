@@ -10,6 +10,26 @@
   is released, firing `onchange` once. The decision lives in the new internal
   `segmentAtPoint`. The thumb does not grow under reduced motion and stays
   solid under reduced transparency.
+- `ListRow` takes swipe actions on both edges at once, mirroring SwiftUI's
+  `.swipeActions(edge:)`: `leadingSwipeActions` and `trailingSwipeActions`,
+  with `leadingAllowsFullSwipe` and `trailingAllowsFullSwipe` (both on by
+  default, as in SwiftUI) and `onLeadingFullSwipe` and `onTrailingFullSwipe`.
+  The drag direction picks the edge, a right to left layout (`dir="rtl"` or
+  CSS `direction: rtl`) swaps the sides, and a full swipe runs the edge's
+  edge-most action unless a callback is given, then springs back closed unless
+  the callback returns `true`. Only one row is open at a time. A tap on an open
+  row closes it, and the click after a swipe never reaches the row.
+- The `swipeActions` action takes `leading` and `trailing` edge options and a
+  `direction`, writes `--swipe-reveal-leading`, `--swipe-reveal-trailing`,
+  `data-swipe-open-edge` and `data-swipe-direction`, captures the pointer once
+  it claims a drag, and exports `edgeForOffset`, `edgeMostAction`,
+  `readDirection` and the `SwipeDirection` and `SwipeEdgeActions` types.
+  `edgeSign` takes an optional direction and `SwipeGeometry` an optional
+  `direction`.
+- Tokens `--glass-list-background`, `--glass-list-separator`,
+  `--glass-list-row-highlight`, `--glass-list-inset`, `--glass-list-radius` and
+  `--glass-nav-edge-fade`. All are unset by default.
+
 - `ProgressView`, mirroring SwiftUI's `ProgressView`: the iOS spinner, a
   linear bar and a ring, determinate or indeterminate, with an optional label,
   a current value label, three sizes and an optional glass platter. It is a
@@ -72,9 +92,16 @@
   has a bindable `value`, `min`, `max`, `step`, `valueText`, `oninput` and
   `onchange`, and follows reduced motion, reduced transparency and forced
   colours.
-- `Toggle` accepts `knob` (`'solid' | 'glass'`, default `'solid'`). With
-  `'glass'` the knob widens into clear glass while pressed and can be dragged
-  across the track, as on iOS 26. The default knob is unchanged.
+- `Toggle` accepts `knob` (`'solid' | 'glass'`). With `'glass'` the knob
+  widens into clear glass while pressed and can be dragged across the track,
+  as on iOS 26.
+- `Toggle` accepts `appearance` (`'glass' | 'classic'`, default `'glass'`).
+  `'classic'` keeps the switch from before iOS 26, with its solid knob. The
+  label carries `data-appearance`.
+- `Toggle` follows `prefers-contrast: more` and `data-contrast="more"` with a
+  darker off track, and forced colours with system colours.
+- The `Toggle` label reads `--glass-fg` before `--color-text`, so it can follow
+  the tone of glass behind it. With `--glass-fg` unset nothing changes.
 - `Toolbar`, `ToolbarItemGroup` and `ToolbarSpacer`, a toolbar of grouped
   glass capsules mirroring iOS 26 toolbars. `Toolbar` is a WAI-ARIA toolbar
   with one tab stop and arrow key, Home and End movement between its controls,
@@ -156,6 +183,43 @@
   sideways drag can move its thumb. A horizontal swipe that starts on the
   control no longer scrolls a carousel or other horizontal scroller around
   it. Vertical scrolling is unchanged.
+- **Visible change:** `List` draws its rows on an opaque card, the iOS 26
+  grouped background (`#1c1c1e` dark, `#ffffff` light), instead of Liquid
+  Glass, which the HIG keeps out of the content layer. It no longer renders a
+  `Glass` inside, so `.glass-content` is gone from lists. `insetGrouped` is
+  inset 16px with 26px corners, `grouped` runs edge to edge with square
+  corners, and `inset` is inset 16px with `--glass-radius-sm` corners.
+- **Visible change:** `ListRow` is 44px tall (52px with a subtitle), with a
+  17px title and a 13px subtitle, inset 16px. The separator starts at the text,
+  after any leading icon, in the iOS separator colour. A pressed interactive
+  row fills with the iOS cell highlight. Text aligns to the reading start. The
+  title and the library subtitle colour hold 4.5:1 on the card and the
+  highlight. A page `--color-text-secondary` may not hold it on the highlight.
+- **Visible change:** swipe actions are separate capsules, inset from the row
+  with 8px gaps, as in iOS 26, in place of a full height block flush with the
+  edge. The edge-most capsule stretches on a full swipe. The capsule rules use
+  `:where()`, so your own button styles win. Forced colours outline each
+  capsule.
+- **Visible change:** the deprecated single edge `swipeActions` now follows a
+  right to left layout, so a `swipeEdge="leading"` strip sits on the right and
+  opens with a drag to the left under `dir="rtl"`. Before, it ignored the
+  direction.
+- **Behaviour change:** a mouse swipe on a row with an `onclick` or `href` no
+  longer also activates the row, and a tap on an open row closes it instead of
+  activating it.
+- **Visible change:** `NavigationBar` has no background, blur or bottom border
+  of its own, as in iOS 26. A scroll edge effect (a blur and a
+  `--glass-nav-bg` tint that fade out below the bar) shows only while content
+  scrolls under it. The bar now watches the window scroll position for this.
+  Pass `scrolled` for content that scrolls in its own container. With more
+  contrast the effect is a 98% opaque bar with no blur and a `#8e8e93`
+  divider. Its titles
+  read `--glass-fg` first, then `--color-text`, then
+  `--glass-text-color-default`.
+- **Accessibility change:** swipe actions are no longer `aria-hidden`. They
+  follow the row in the reading order, leading actions first, and focus on one
+  opens its edge, so the keyboard and screen readers reach them with no swipe.
+
 - **Layout change:** with a search tab, a `bottomAccessory` or a
   `minimizeBehavior` other than `'never'`, the `TabView` bar is placed by a new
   `.tab-dock` wrapper. Page CSS that repositions `.tab-bar-container` no longer
@@ -202,12 +266,119 @@
   `IconButton`, and the `Sheet` close button, grows by 4% and bounces back on
   release, as iOS 26 glass scales and bounces under a touch (WWDC25 323). It
   used to only darken. Not under reduced motion.
+- **Visible change, both themes:** `Toggle` is now the iOS 26 switch by
+  default: a 63 by 28 track (was 51 by 31), a 37 by 24 capsule knob (was a
+  27px circle) that slides with `--transition-spring`, an off track in the
+  iOS tertiary label grey of each theme, and the glass knob (`knob` now
+  defaults to `'glass'`), which widens into a clear lens when pressed and can
+  be dragged. The pressed lens is 58 by 38, as UIKit draws it. The switch
+  takes 12px more width and 3px less height. The props and their types are
+  unchanged apart from the new `appearance`. For the old size, colours, shape,
+  shadow and slide, pass `appearance="classic"`. It is close to the old
+  switch, not pixel for pixel: Firefox can round the knob place a subpixel
+  differently, and it mirrors under right to left. Screenshot tests of a
+  `Toggle` need updating.
+- **Visible change under more contrast:** with `prefers-contrast: more` or
+  `data-contrast="more"`, the off track of both appearances, classic included,
+  darkens to hold 3:1 against the page and the knob.
 - **Keyboard change:** a `Sheet` with more than one detent and dragging on has
   a new first Tab stop, the grabber, ahead of the close button. A sheet with
   one detent, `draggable={false}` or `showHandle={false}` is unchanged.
+- **Visible change:** `Menu` takes the iOS 26 menu layout. Items inside a
+  group no longer have a hairline between them, and `MenuSection`s are set
+  apart by a thin line inset from the panel edges instead of an 8px band. The
+  medium and small section rows lose their vertical lines too. Rows are 44px
+  tall at 17px, inset 8px and rounded concentric with the panel, so the inset
+  focus ring follows that rounding. The panel is at least 250px wide with the
+  `--glass-radius-xl` corners. Section titles are 15px regular. An open
+  `MenuSubmenu` is set in by its fill alone. No props changed.
+- **Visible change:** an `ActionSheet` with no `anchor`, or on a compact width,
+  is the iOS 26 one: a single glass panel up to 320px wide, centred on the
+  page, with the title and message leading and each action, Cancel last, a
+  48px capsule on the glass highlight, as in `Alert`. It scales in and fades
+  instead of rising from the bottom, and only fades under reduced motion. The
+  anchored sheet uses the same capsules and 16px padding, and its revealed
+  Cancel is a glass capsule of its own. Cancel is set in the regular weight.
+  The default `--glass-action-sheet-radius` is now 40px (was 28px), concentric
+  with the capsules. The title is 17px and the message 15px. Every keyboard
+  focus ring follows its capsule. No props changed. The sheet's
+  `data-placement` changes from `bottom` to `centered`, so page CSS or tests
+  that select `[data-placement='bottom']` stop matching.
+- Text in `Menu` and `ActionSheet` reads `--glass-fg` (and
+  `--glass-fg-secondary` for section titles, disabled items and the sheet
+  message) first, so it follows the tone of the backdrop when that token is
+  set, and falls back to the theme colours as before. Destructive text stays
+  on the danger colour.
+
+### Deprecated
+
+- These lens parts are no longer used by the library and will be removed in
+  the next major version. They are kept so pages that use them keep working.
+  `LensFilters` stays, because it supplies the `.glass-squircle` clip path.
+  - The `#glass-lens-refract` SVG filter in `LensFilters`.
+  - The `has-lensing` class on `Glass`, which no rule styles any more.
+  - `displacementScale` in `INTENSITY_CONFIG`.
+  - The `--glass-displacement-scale` token, which nothing reads.
+  - The `--glass-shadow-inner` token.
+
+### Deprecated
+
+- `ListRow`'s `swipeActions`, `swipeEdge`, `allowsFullSwipe` and
+  `onFullSwipe`. Use `leadingSwipeActions` or `trailingSwipeActions`. They keep
+  working: the snippet fills its edge when that edge has no snippet of its own,
+  and its full swipe stays off by default.
+- `NavigationBar`'s `transparent`. The bar is transparent at rest by default
+  now, so the prop changes nothing but the `transparent` class.
 
 ### Fixed
 
+- `List` `grouped` and `insetGrouped` no longer look the same, and an `inset`
+  list no longer widens the page past the viewport (it kept `width: 100%`
+  under its margins).
+- A swipe action strip no longer shows through its row at rest. Only the part
+  the row has uncovered is drawn.
+- A mouse drag on a swipeable row no longer selects the row's text.
+- A swipeable row in a `List` card no longer paints the page's `--color-bg`
+  over the card. It slides on the card colour.
+- `Toggle` mirrors under `dir="rtl"`: the knob starts at the right and turns
+  the switch on when it slides, or is dragged, to the left. It used to stay
+  left to right.
+- A pressed `Toggle` glass knob stays centred on the knob. Before, the lens
+  scale also stretched the knob's offset, so on a switch that was on the lens
+  sat 8px past the knob, beyond the end of the track, and a dragged lens drifted
+  ahead of the pointer.
+- **Visible change:** glass surfaces no longer show a wobbly dark band inside
+  their right and bottom edges. The backdrop layer of `Glass` (and everything
+  built on it: `GlassCard`, `GlassSection`, `TabView`, `Toolbar` and the
+  rest) carried `filter: url(#glass-lens-refract)`, a fractal noise
+  displacement. In Chromium it warped the layer's rounded edge into an uneven
+  band, darkest on the dark theme. Firefox and WebKit drew no displacement.
+  The filter is no longer applied. The rim is now a thin
+  `--glass-highlight` line and a soft white glow inside every edge, the same
+  on all four sides. It replaces the top highlight and bottom inner shadow,
+  so `--glass-shadow-inner` is no longer used by the library. The
+  `#glass-lens-refract` filter and the `has-lensing` class are kept for pages
+  that use them.
+- **Visible change:** in Chromium, glass now blurs the page behind it, and its
+  fill is as opaque as declared. The sheen on the rim used
+  `mix-blend-mode: overlay` inside the isolated surface, so Chromium made the
+  surface its own backdrop root. The backdrop blur then saw only the
+  surface's own fill: a hard edge under the glass stayed sharp, and the fill
+  was painted twice, about 1.7 times as opaque (dark glass over white
+  measured 140 against the declared 186). The sheen now blends normally, at
+  a lower strength (white 5%, black 3%). Glass reads lighter in Chromium,
+  as declared. Light glass under more contrast also shifts a little: it now
+  reads 250 to 252 where it read 255.
+- **Visible change:** a `.glass-squircle` glass surface keeps its blur in
+  every engine. Its rim and backdrop layers now take the surface's
+  `corner-shape`, so the rim follows the superellipse instead of a circular
+  arc inside it, which left a dark patch at each corner. Where `corner-shape`
+  is missing (Firefox), `squircle.css` no longer clips a glass surface: a
+  clip-path made the surface the backdrop root of its own blur, so the blur
+  saw only the fill. Such a surface keeps its rounded corners there. Other
+  `.glass-squircle` elements are clipped as before.
+- Under reduced transparency the glass rim drops its soft inner glow and keeps
+  the thin `--glass-highlight` line.
 - A `glass` `Button` on a page that sets no `--color-text` now labels itself
   with `--glass-text-color-default` (`#f5f5f7` dark, `#1d1d1f` light) instead
   of the inherited page colour, which could be black on the dark glass. Pages
