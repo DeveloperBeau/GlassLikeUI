@@ -7,7 +7,7 @@ import badgeSource from '../../src/lib/components/interactive/Badge.svelte?raw';
 import tabViewSource from '../../src/lib/components/interactive/TabView.svelte?raw';
 import menuItemSource from '../../src/lib/components/menu/MenuItem.svelte?raw';
 import navigationLinkSource from '../../src/lib/components/navigation/NavigationLink.svelte?raw';
-import textSource from '../../src/lib/components/typography/Text.svelte?raw';
+import { TEXT_STYLE_COLORS } from '../../src/lib/constants/textStyle';
 import glassSource from '../../src/lib/components/glass/Glass.svelte?raw';
 import { parseRules, resolveToken } from '../helpers/cssCascade';
 import { componentRules, declarationsOf } from '../helpers/componentCss';
@@ -171,14 +171,15 @@ describe.each(THEMES)('in the %s theme', (theme) => {
 		});
 
 		it('holds 4.5:1 as Text color="danger"', () => {
-			const value = /danger: '([^']+)'/.exec(textSource)![1]!;
+			const value = TEXT_STYLE_COLORS.danger;
 			expect(worstContrast(colour(value, root), { rgb: [0, 0, 0], alpha: 0 }, MENU[theme])).toBeGreaterThanOrEqual(4.5);
 		});
 	});
 
 	describe('accent text, outside a button', () => {
 		it('holds 4.5:1 as Text color="accent"', () => {
-			const value = /accent: '([^']+)'/.exec(textSource)![1]!;
+			// Off glass --glass-fg-accent is unset, so the theme accent text is used.
+			const value = TEXT_STYLE_COLORS.accent;
 			expect(worstContrast(colour(value, root), { rgb: [0, 0, 0], alpha: 0 }, SURFACES[theme])).toBeGreaterThanOrEqual(4.5);
 		});
 

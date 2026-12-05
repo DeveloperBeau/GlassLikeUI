@@ -87,13 +87,39 @@ describe('Text Component', () => {
 			expect(text).toHaveAttribute('style');
 			expect(text?.getAttribute('style')).toContain('--text-color:');
 		});
+
+		// Text on toned glass follows the tone, as Label does, with the theme
+		// colour as the fallback off glass.
+		it.each([
+			['primary', 'var(--glass-fg, var(--color-text))'],
+			['secondary', 'var(--glass-fg-secondary, var(--color-text-secondary))'],
+			['tertiary', 'var(--glass-fg-secondary, var(--color-text-tertiary))']
+		] as const)('reads the glass tone first for %s', (color, value) => {
+			const { container } = render(TextWrapper, { props: { content: 'Text', color } });
+			expect(container.querySelector('.text')?.getAttribute('style')).toContain(`--text-color: ${value};`);
+		});
+
+		it('reads the accent tone first for accent', () => {
+			const { container } = render(TextWrapper, { props: { content: 'Text', color: 'accent' } });
+			expect(container.querySelector('.text')?.getAttribute('style')).toMatch(
+				/--text-color: var\(--glass-fg-accent, var\(--color-accent-text, /
+			);
+		});
+
+		it('keeps an explicit white, which does not follow the tone', () => {
+			const { container } = render(TextWrapper, { props: { content: 'Text', color: 'white' } });
+			const style = container.querySelector('.text')?.getAttribute('style') ?? '';
+			expect(style).toContain('--text-color: #ffffff;');
+			expect(style).not.toContain('--glass-fg');
+		});
 	});
 
 	describe('Alignment', () => {
+		// Logical values, so leading and trailing swap under a right to left layout.
 		const alignments = [
-			{ name: 'leading' as const, css: 'left' },
+			{ name: 'leading' as const, css: 'start' },
 			{ name: 'center' as const, css: 'center' },
-			{ name: 'trailing' as const, css: 'right' }
+			{ name: 'trailing' as const, css: 'end' }
 		];
 
 		it.each(alignments)('should apply $name alignment as $css', ({ name, css }) => {
@@ -104,6 +130,25 @@ describe('Text Component', () => {
 			const text = container.querySelector('.text');
 			const style = text?.getAttribute('style');
 			expect(style).toContain(`--text-align: ${css}`);
+		});
+
+		it('never writes a physical left or right, so it mirrors under dir="rtl"', () => {
+			document.documentElement.setAttribute('dir', 'rtl');
+			try {
+				for (const alignment of ['leading', 'trailing'] as const) {
+					const { container } = render(TextWrapper, { props: { content: 'نص', alignment } });
+					const style = container.querySelector('.text')?.getAttribute('style') ?? '';
+					expect(style).not.toMatch(/--text-align: (left|right)/);
+					expect(style).toContain(`--text-align: ${alignment === 'leading' ? 'start' : 'end'}`);
+				}
+			} finally {
+				document.documentElement.removeAttribute('dir');
+			}
+		});
+
+		it('defaults to leading, the start edge', () => {
+			const { container } = render(TextWrapper, { props: { content: 'Text' } });
+			expect(container.querySelector('.text')?.getAttribute('style')).toContain('--text-align: start');
 		});
 	});
 
