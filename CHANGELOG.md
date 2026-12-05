@@ -1,5 +1,60 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- **Visible change:** `Text` follows the tone of the glass behind it. Its
+  `primary`, `secondary`, `tertiary` and `accent` colours read
+  `--glass-fg`, `--glass-fg-secondary` and `--glass-fg-accent` first, with
+  the theme colour as the fallback, as `Label` and `SymbolImage` do. On glass
+  over a backdrop that is the opposite of the theme, such as dark theme glass
+  over a white page, it was theme ink and fell well below 4.5:1. Off glass
+  nothing changes. `white` and `danger` stay as set.
+- **Visible change:** gradient text on toned glass (`Text` with `gradient`
+  and the `GlassSection` title) runs from `--glass-fg` to
+  `--glass-fg-secondary`, through the new `--glass-fg-gradient`, so it does
+  not vanish when the tone is the opposite of the theme. Untoned, it is the
+  theme gradient as before.
+- **Visible change:** `NavigationLink` (when not active), the default `Badge`,
+  `ProgressView` (label, value and spinner), the `GlassSection` subtitle and
+  `SymbolImage color="accent"` read the tone tokens first, so they flip with
+  the glass they sit on. The `ProgressView` glass platter starts afresh, so
+  its text keeps the theme colour its own fill was made for.
+- **Visible change:** the opaque `List` card (every style but `plain`) starts
+  afresh, as filled buttons do, so a `Toggle` label or other text in a list on
+  toned glass keeps the theme colour of the card instead of the glass tone.
+- `Text` `alignment` uses the logical `start` and `end` for `leading` and
+  `trailing`, so it mirrors under `dir="rtl"`. It wrote `left` and `right`.
+- `IconButton` no longer writes an empty `aria-label` when it has no `label`.
+  It takes its name from `label`, `aria-label` or `aria-labelledby`, the types
+  require one of them, and in development it warns when it has none. Valid
+  usage with `label` is unchanged.
+- `IconButton` and `Button` pass other attributes, such as `aria-expanded`,
+  `aria-controls`, `id` and `data-*`, to the element they render. `Button`
+  keeps a passed `aria-label`, `aria-busy`, `aria-disabled`, `role` or
+  `tabindex` except while loading or disabled sets its own.
+- `GlassDimLayer` dims media beside it. At `z-index: -1` it painted under an
+  `img` or `video` in the same container, so it dimmed nothing. Next to a
+  direct `img`, `picture`, `video`, `canvas`, `svg` or `iframe` it now sits at
+  `z-index: 0`, over the media and under the `Glass` after it. A container
+  whose media is its background image keeps `-1`. The README shows the markup.
+- `adaptiveTone` re-checks surfaces on screen when the page changes size, so
+  in-flow glass is toned again when content loads or moves under it with
+  nothing scrolling.
+- The published 1.10.0 JavaScript was ES5: `@sveltejs/package` 2 did not know
+  the `es2025` target and fell back. Spreading a `Set` gave an empty array and
+  `for...of` over a `Map` never ran, so `adaptiveTone` measured each surface
+  once and never again: in-flow glass that scrolled into view stayed untoned.
+  The build fix is the `@sveltejs/package` 3 upgrade. A new check of the built
+  `dist` (`__tests__/package`, run in CI after `npm run package` with
+  `REQUIRE_DIST=1`) fails on ES5 helpers and checks that a surface is toned
+  again after load.
+- README: `List` is no longer listed as a `Glass` consumer (it is an opaque
+  card since 1.10), and "Where GlassDimLayer goes" says what to put it in and
+  why. The 1.10.0 entry for `Sheet` `inset` now gives the right default,
+  `true`.
+
 ## 1.10.0
 
 ### Added
@@ -151,7 +206,9 @@
   Tab is not trapped, Escape closes it only while focus is inside it, and on
   close focus goes back to the opener only if it was still in the sheet. The
   close button and drag to dismiss still close it.
-- `Sheet` accepts `inset` (default `false`): below full height the sheet
+- `Sheet` accepts `inset` (default `true`; this entry first said `false`,
+  corrected in the next release to match the code and the Changed entry
+  below): below full height the sheet
   floats `--glass-sheet-inset` (8px) in from the sides and bottom of the
   screen with rounded lower corners (`--glass-sheet-inset-radius`, default
   `--glass-radius-xl`), as iOS 26 shows sheets. At a full height detent

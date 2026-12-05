@@ -207,20 +207,23 @@ describe('ProgressView', () => {
 			expect(declarationsOf(rules, '.indeterminate .progress-fill')?.['animation']).toMatch(/progress-slide/);
 		});
 
-		it('colours the spinner grey, unless a parent sets --progress-spinner-color', () => {
+		it('colours the spinner grey, or the secondary tone on glass, unless a parent sets --progress-spinner-color', () => {
 			expect(declarationsOf(rules, '.progress-spinner')?.['color']).toBe(
-				'var(--progress-spinner-color, var(--color-text-secondary, var(--glass-text-color-default, #f5f5f7)))'
+				'var(--progress-spinner-color, var(--glass-fg-secondary, var(--color-text-secondary, var(--glass-text-color-default, #f5f5f7))))'
 			);
 		});
 
-		it.each(['.progress-view', '.progress-label', '.progress-value-label'])(
-			'falls back to the theme text colour for %s when the page sets none',
-			(selector) => {
-				expect(declarationsOf(rules, selector)?.['color']).toMatch(
-					/^var\(--color-text(-secondary)?, var\(--glass-text-color-default, #f5f5f7\)\)$/
-				);
-			}
-		);
+		// On toned glass the text follows the tone, as Label does. Off glass the
+		// theme colour holds, or the library default when the page sets none.
+		it.each([
+			['.progress-view', '--glass-fg', '--color-text'],
+			['.progress-label', '--glass-fg', '--color-text'],
+			['.progress-value-label', '--glass-fg-secondary', '--color-text-secondary']
+		])('reads the tone, then the theme text colour, for %s', (selector, tone, theme) => {
+			expect(declarationsOf(rules, selector)?.['color']).toBe(
+				`var(${tone}, var(${theme}, var(--glass-text-color-default, #f5f5f7)))`
+			);
+		});
 
 		it('fills the bar with logical size, so it follows RTL', () => {
 			expect(declarationsOf(rules, '.determinate .progress-fill')?.['inline-size']).toBe(

@@ -1,12 +1,20 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
+	import {
+		TEXT_STYLE_ALIGNMENTS,
+		TEXT_STYLE_COLORS,
+		type TextStyleAlignment,
+		type TextStyleColor
+	} from '../../constants/textStyle';
 
 	interface Props {
 		children: Snippet;
 		size?: 'xs' | 'sm' | 'body' | 'callout' | 'headline' | 'title1' | 'title2' | 'title3' | 'largeTitle' | 'hero';
 		weight?: 'regular' | 'medium' | 'semibold' | 'bold' | 'heavy';
-		color?: 'primary' | 'secondary' | 'tertiary' | 'accent' | 'white' | 'danger';
-		alignment?: 'leading' | 'center' | 'trailing';
+		/** Neutral and accent colours follow the tone of glass behind the text. */
+		color?: TextStyleColor;
+		/** Leading and trailing follow the writing direction. */
+		alignment?: TextStyleAlignment;
 		gradient?: boolean;
 		class?: string;
 		id?: string | undefined;
@@ -44,21 +52,6 @@
 		heavy: 800
 	};
 
-	const colorMap = {
-		primary: 'var(--color-text)',
-		secondary: 'var(--color-text-secondary)',
-		tertiary: 'var(--color-text-tertiary)',
-		accent: 'var(--color-accent-text, color-mix(in srgb, var(--color-accent) var(--glass-accent-text-strength, 33%), var(--glass-text-toward, white)))',
-		white: '#ffffff',
-		danger: 'var(--color-danger-text, color-mix(in srgb, var(--color-danger, #d23c3c) var(--glass-danger-text-strength, 30%), var(--glass-text-toward, white)))'
-	};
-
-	const alignmentMap = {
-		leading: 'left',
-		center: 'center',
-		trailing: 'right'
-	};
-
 	const styles = $derived(sizeMap[size]);
 </script>
 
@@ -70,8 +63,8 @@
 		--text-size: {styles.fontSize};
 		--text-line-height: {styles.lineHeight};
 		--text-weight: {weightMap[weight]};
-		--text-color: {colorMap[color]};
-		--text-align: {alignmentMap[alignment]};
+		--text-color: {TEXT_STYLE_COLORS[color]};
+		--text-align: {TEXT_STYLE_ALIGNMENTS[alignment]};
 	"
 >
 	{@render children()}
@@ -89,8 +82,10 @@
 		letter-spacing: -0.01em;
 	}
 
+	/* On toned glass the gradient follows the tone (--glass-fg-gradient), so it
+	   stays legible when the backdrop is the opposite of the theme. */
 	.text.gradient {
-		background: var(--glass-text-gradient, linear-gradient(currentColor, currentColor));
+		background: var(--glass-fg-gradient, var(--glass-text-gradient, linear-gradient(currentColor, currentColor)));
 		-webkit-background-clip: text;
 		-webkit-text-fill-color: transparent;
 		background-clip: text;

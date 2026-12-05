@@ -1028,6 +1028,49 @@ describe('adaptiveTone: floating surfaces and stale backdrops', () => {
 		expect(frames).toHaveLength(0);
 	});
 
+	it('tones a surface in the page flow when it scrolls into view after load', () => {
+		const black = el('section', { backgroundColor: 'rgb(0, 0, 0)' });
+		const node = el('div', { backgroundColor: 'rgba(28, 28, 30, 0.3)' });
+		let top = 1600;
+		node.getBoundingClientRect = () => ({ left: 0, top, width: 300, height: 120 }) as DOMRect;
+		stack = () => [node, black];
+		attach(node);
+		// Below the fold at load: nothing to sample, so no tone yet.
+		expect(tone(node)).toBeNull();
+		intersections[0]!.callback([{ target: node, isIntersecting: false }]);
+		runFrames();
+		expect(tone(node)).toBeNull();
+		// Scrolled into view: the observer reports it and the next frame tones it.
+		top = 300;
+		intersections[0]!.callback([{ target: node, isIntersecting: true }]);
+		runFrames();
+		expect(tone(node)).toBe('dark');
+	});
+
+	it('watches the page size, and re-checks surfaces on screen when it changes', () => {
+		const { black, setBehind } = swap();
+		const node = inlineGlass();
+		const away = inlineGlass();
+		attach(node);
+		attach(away);
+		expect(resizes[0]!.observed.has(document.documentElement)).toBe(true);
+		intersections[0]!.callback([{ target: away, isIntersecting: false }]);
+		runFrames();
+		setBehind(black);
+		elementsFromPoint.mockClear();
+		// Content loaded above the surface and moved what is under it.
+		resizes[0]!.callback([{ target: document.documentElement }]);
+		runFrames();
+		expect(tone(node)).toBe('dark');
+		// The surface off screen is left for the observer to bring back.
+		expect(tone(away)).toBe('light');
+		// With every surface off screen, a page resize queues no work at all.
+		intersections[0]!.callback([{ target: node, isIntersecting: false }]);
+		runFrames();
+		resizes[0]!.callback([{ target: document.documentElement }]);
+		expect(frames).toHaveLength(0);
+	});
+
 	it('checks floating surfaces on screen every 500ms, for backdrops that change by themselves', () => {
 		vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
 		Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true });

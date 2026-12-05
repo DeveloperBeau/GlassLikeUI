@@ -62,12 +62,13 @@
 		margin-bottom: var(--spacing-lg);
 	}
 
+	/* On toned glass the gradient follows the tone (--glass-fg-gradient). */
 	.section-title {
 		font-size: clamp(2rem, 5vw, 3rem);
 		font-weight: 600;
 		letter-spacing: -0.02em;
 		margin-bottom: var(--spacing-xs);
-		background: var(--glass-text-gradient, linear-gradient(currentColor, currentColor));
+		background: var(--glass-fg-gradient, var(--glass-text-gradient, linear-gradient(currentColor, currentColor)));
 		-webkit-background-clip: text;
 		-webkit-text-fill-color: transparent;
 		background-clip: text;
@@ -75,7 +76,7 @@
 
 	.section-subtitle {
 		font-size: 1.125rem;
-		color: var(--color-text-secondary);
+		color: var(--glass-fg-secondary, var(--color-text-secondary));
 		max-width: 600px;
 		margin: 0 auto;
 	}

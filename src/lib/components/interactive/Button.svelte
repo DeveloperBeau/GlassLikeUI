@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
+	import type { HTMLAttributes } from 'svelte/elements';
 	import { fitFocusRing } from '../../actions/focusRingFit';
 	import { glassButtonVars, type ButtonVariant } from '../../constants/variants';
 	import {
@@ -13,7 +14,7 @@
 	} from '../../constants/buttons';
 	import ProgressView from './ProgressView.svelte';
 
-	interface Props {
+	interface OwnProps {
 		children: Snippet;
 		variant?: ButtonVariant;
 		/** `xl` is iOS 26's extra large control size. */
@@ -41,6 +42,14 @@
 		class?: string;
 	}
 
+	/**
+	 * Any other attribute, such as aria-expanded, aria-controls, id or a data
+	 * attribute, is passed to the button or link. Loading and disabled states
+	 * set aria-busy, aria-disabled, aria-label, role and tabindex while they
+	 * last, and the values passed here hold otherwise.
+	 */
+	type Props = OwnProps & Omit<HTMLAttributes<HTMLElement>, keyof OwnProps | 'style'>;
+
 	let {
 		children,
 		variant = 'filled',
@@ -56,7 +65,8 @@
 		rel,
 		onclick,
 		type,
-		class: className = ''
+		class: className = '',
+		...rest
 	}: Props = $props();
 
 	const styles = $derived(buttonBoxStyle(size, shape));
@@ -96,14 +106,15 @@
 	     A loading link loses its destination too, but tabindex keeps it in the
 	     Tab order, so a link that had focus keeps it. -->
 	<a
+		{...rest}
 		href={blocked ? undefined : href}
 		target={blocked ? undefined : target}
 		rel={blocked ? undefined : (rel ?? (target === '_blank' ? 'noopener noreferrer' : undefined))}
-		role={blocked ? 'link' : undefined}
-		aria-disabled={blocked ? 'true' : undefined}
-		tabindex={loading && !disabled ? 0 : undefined}
-		aria-busy={loading ? 'true' : undefined}
-		aria-label={loading && loadingLabel ? loadingLabel : undefined}
+		role={blocked ? 'link' : rest.role}
+		aria-disabled={blocked ? 'true' : rest['aria-disabled']}
+		tabindex={loading && !disabled ? 0 : rest.tabindex}
+		aria-busy={loading ? 'true' : rest['aria-busy']}
+		aria-label={loading && loadingLabel ? loadingLabel : rest['aria-label']}
 		data-role={knownRole}
 		data-shape={shape === DEFAULT_BUTTON_SHAPE ? undefined : shape}
 		class="button variant-{variant} size-{size} {className}"
@@ -127,6 +138,7 @@
 	</a>
 {:else}
 	<button
+		{...rest}
 		class="button variant-{variant} size-{size} {className}"
 		class:full-width={fullWidth}
 		class:is-glass={!!glass}
@@ -136,9 +148,9 @@
 		class:role-confirm={knownRole === 'confirm'}
 		data-role={knownRole}
 		data-shape={shape === DEFAULT_BUTTON_SHAPE ? undefined : shape}
-		aria-busy={loading ? 'true' : undefined}
-		aria-disabled={loading && !disabled ? 'true' : undefined}
-		aria-label={loading && loadingLabel ? loadingLabel : undefined}
+		aria-busy={loading ? 'true' : rest['aria-busy']}
+		aria-disabled={loading && !disabled ? 'true' : rest['aria-disabled']}
+		aria-label={loading && loadingLabel ? loadingLabel : rest['aria-label']}
 		{disabled}
 		onclick={loading ? handleClick : onclick}
 		{type}

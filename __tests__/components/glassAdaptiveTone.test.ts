@@ -145,6 +145,8 @@ describe('tone tokens in glasslikeui.css', () => {
 		'.button.variant-destructive',
 		'.icon-button.is-glass',
 		'.icon-button.variant-filled',
+		'.progress-view.is-glass',
+		'.list.list-card',
 		'[popover]',
 		"[role='dialog']",
 		"[role='alertdialog']",
@@ -165,6 +167,7 @@ describe('tone tokens in glasslikeui.css', () => {
 			expect(reset.at).toBeNull();
 			expect(reset.declarations['--glass-fg-secondary']).toBe('initial');
 			expect(reset.declarations['--glass-fg-accent']).toBe('initial');
+			expect(reset.declarations['--glass-fg-gradient']).toBe('initial');
 			expect(reset.declarations['--glass-tone-active-bg']).toBe('initial');
 			expect(rules.indexOf(reset)).toBeLessThan(order(":where([data-glass-tone='light'])"));
 			expect(rules.indexOf(reset)).toBeLessThan(order(":where([data-glass-tone='dark'])"));
