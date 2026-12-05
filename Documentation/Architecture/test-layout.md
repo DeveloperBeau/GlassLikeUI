@@ -1,6 +1,6 @@
 # Test layout
 
-The gate, from the repository root after `npm ci`, is `npx svelte-check --tsconfig ./tsconfig.json`, `npm run test:coverage`, `npm run test:mutation` and `npm run package`. The CI workflow in `.github/workflows/ci.yml` runs the same steps on every pull request and uploads the mutation report. The publish workflow runs `npm test` again before it publishes a tag.
+The gate, from the repository root after `npm ci`, is `npx svelte-check --tsconfig ./tsconfig.json`, `npm run test:coverage`, `npm run test:mutation`, `npm run package` and then `REQUIRE_DIST=1 npx vitest run __tests__/package`. The CI workflow in `.github/workflows/ci.yml` runs the same steps on every pull request and uploads the mutation report. The publish workflow runs `npm test` again before it publishes a tag.
 
 ## Unit tests
 
@@ -11,6 +11,7 @@ All tests live in `__tests__/` at the repo root, outside `src/lib`, so none of t
 - `__tests__/wrappers/` holds small Svelte components that pass snippets and bindings, so components that use Svelte 5 runes can be rendered under test.
 - `__tests__/helpers/` holds test-only code: colour and contrast maths, and readers for the compiled component CSS and its cascade. Layering and contrast are asserted on the compiled CSS, because jsdom does not paint.
 - `__tests__/architecture/` holds the architecture check (see [Dependency rings](rings.md)) and `gateGlobs.test.ts`, which checks the Stryker and mutation Vitest globs against the real tree (see [Stryker](stryker.md)). `__tests__/helpers/globMatch.ts` reads those globs.
+- `__tests__/package/` checks the JavaScript `npm run package` writes to `dist`, the code consumers run: no ES5 iteration or spread helpers, and `adaptiveTone` imported from `dist` tones a surface again after load. Vitest runs the TypeScript source, so only this sees a build that transpiles too far. It is skipped when there is no `dist`. CI runs it after `npm run package` with `REQUIRE_DIST=1`, which makes a missing `dist` fail.
 - `__tests__/publicSurface.test.ts` checks that internals stay off the public barrel. `__tests__/smoke.test.ts` checks the barrel exports the core components.
 
 `vitest.config.ts` runs everything under `__tests__/` in jsdom with the Svelte plugin, and `src/lib/test-setup.ts` adds the jest-dom matchers and cleans up after each test.

@@ -64,8 +64,8 @@ attributes on non-Safari browsers:
 
 ## Variants and intensity
 
-`Glass` (and its consumers: `GlassCard`, `GlassSection`, `List`,
-`TabView`) blurs the page behind it and lays a tinted fill on top. Its edge
+`Glass` (and its consumers: `GlassCard`, `GlassSection`, `TabView`)
+blurs the page behind it and lays a tinted fill on top. Its edge
 has a smooth lens rim: a thin specular line and a soft glow inside every
 side. Nothing displaces the surface's shape, so the edge stays crisp and the
 same on all four sides.
@@ -82,6 +82,35 @@ clipped.
   `<GlassDimLayer />` companion for legibility.
 - `intensity` -- `subtle`, `standard` (default), or `prominent`.
   Controls blur and saturation together.
+
+`List` is not glass. Its rows sit on an opaque card, as iOS lists do.
+
+### Where GlassDimLayer goes
+
+`GlassDimLayer` is `position: absolute; inset: 0`, with no pointer events.
+It covers its nearest positioned ancestor, so put it inside the element that
+holds the media and give that element `position: relative`. Place it after
+the media and before the clear `Glass`:
+
+```svelte
+<div class="hero" style="position: relative">
+  <img src="/lake.jpg" alt="A lake at dawn" />
+  <GlassDimLayer />
+  <Glass variant="clear">...</Glass>
+</div>
+```
+
+Next to a direct `img`, `picture`, `video`, `canvas`, `svg` or `iframe` child,
+the layer sits at `z-index: 0`. That paints it over the media, which is in-flow
+content, and under the `Glass` that follows it, which is positioned. So the
+glass blurs the dimmed media and its controls stay legible. Without a positioned
+container the layer stretches over the nearest positioned ancestor instead,
+which may be the whole page.
+
+Where the media is the container's own `background-image`, the layer stays at
+`z-index: -1`. There, give the container `isolation: isolate` (or any other
+stacking context), so the layer paints over its background and under the text
+in it. Without one it drops behind the container's background and dims nothing.
 
 ## Components
 
@@ -109,7 +138,7 @@ clipped.
 | `ProgressView`           | Spinner, bar or ring; determinate or not.        |
 | `Badge`                  | `default` / `accent` / `notification`; text, count or dot. |
 | `Slider`                 | iOS-style slider over a native range input.      |
-| `Text`                   | Dynamic-Type-aware text.                         |
+| `Text`                   | Dynamic-Type-aware text. `leading` and `trailing` alignment follow the writing direction. |
 | `Label`                  | Icon + title pair with SwiftUI label styles.     |
 | `List` / `ListRow`       | `plain`, `inset`, `grouped` or `insetGrouped` list on an opaque card, with swipe actions on either edge. |
 | `Menu` / `MenuItem` / `MenuSection` / `MenuSubmenu` | Pull-down menu with sections, submenus, checkable and disabled items. |
@@ -220,11 +249,19 @@ How it works:
   win.
 - To turn the automatic tone off for a whole page, or a part of it, put
   `data-glass-adaptive="off"` on `<html>` or the element around it.
-- Untoned `Glass`, glass and filled `Button`s and `IconButton`s, and floating
-  layers (`[popover]`, `role="dialog"`, `role="alertdialog"`, `role="menu"`,
+- Untoned `Glass`, glass and filled `Button`s and `IconButton`s, the opaque
+  `List` card, the `ProgressView` glass platter, and floating layers
+  (`[popover]`, `role="dialog"`, `role="alertdialog"`, `role="menu"`,
   `role="listbox"`, `role="tooltip"`) start afresh, so they do not take the tone
   of glass they sit in. A glass button's smoked fill already holds its theme
   label at 4.5:1 over any backdrop.
+- The library's text follows the tone: `Text` (`primary`, `secondary`,
+  `tertiary` and `accent`; `white` and `danger` stay as set), `Label`,
+  `SymbolImage`, a plain `IconButton`, `NavigationLink`, the default `Badge`,
+  `ProgressView`, `Toggle`, `TabView`, menus and dialogs. Gradient text (`Text`
+  with `gradient` and the `GlassSection` title) reads `--glass-fg-gradient`,
+  which runs from `--glass-fg` to `--glass-fg-secondary`, so it does not vanish
+  when the backdrop is the opposite of the theme.
 
 What it cannot see, and what to do:
 
@@ -292,6 +329,20 @@ The `adaptiveTone` action is exported for surfaces of your own:
 `IconButton` takes `variant="glass"` and `variant="glassProminent"`, the
 iOS 26 toolbar glass buttons. It is already a circle at every size, and its
 glass layers are the same rules as the glass `Button`.
+
+An `IconButton` shows only a glyph, so it needs a name. Give `label`, which is
+also its tooltip, or `aria-label`, or `aria-labelledby` pointing at visible
+text. The types require one of them, an empty name is never written, and in
+development a button with none logs a warning. Other attributes, such as
+`aria-expanded`, `aria-controls`, `id` or `data-*`, are passed to the button.
+`Button` passes them on too, to its button or link.
+
+```svelte
+<IconButton label="Share"><SymbolImage name="square.and.arrow.up" /></IconButton>
+<IconButton aria-label="Menu" aria-expanded={open} aria-controls="site-menu">
+  <SymbolImage name="menu" />
+</IconButton>
+```
 
 Pressed, a `glass` or `glassProminent` `Button` or `IconButton`, and the
 `Sheet` close button, grows by 4% and settles back with a small overshoot on
@@ -1288,6 +1339,7 @@ These are unset by default, so you can set them on `:root` or on any ancestor.
 | `--glass-fg`              | Text on a toned glass surface (see Adaptive text on glass). Set by `data-glass-tone`. | `#000000` on `light`, `#ffffff` on `dark`, unset elsewhere |
 | `--glass-fg-secondary`    | Secondary text on a toned glass surface.          | `--glass-fg` at 60%, or 80% or 100% near a mid backdrop |
 | `--glass-fg-accent`       | Accent text on a toned glass surface, such as the selected tab. | `--color-accent` mixed toward `--glass-fg` until it holds 4.5:1 |
+| `--glass-fg-gradient`     | Gradient text on a toned glass surface. Read before `--glass-text-gradient`. | `--glass-fg` to `--glass-fg-secondary`, unset elsewhere |
 | `--glass-text-gradient`   | The `GlassSection` title and `Text` with `gradient`. Set in `glasslikeui.css`. | `#ffffff` to `#c7c7cc` dark, `#1d1d1f` to `#48484a` light |
 | `--glass-button-fill`     | The resting fill of the plain `glass` `Button`. You own its contrast. | see below |
 | `--glass-button-fill-hover` | Its hover fill.                                 | `--glass-button-fill`, else the library hover fill |
