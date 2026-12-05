@@ -115,6 +115,9 @@ Mount `LensFilters` once near the root of your app so SVG filter defs
 exist in the DOM. Without it, glass surfaces render without edge
 refraction.
 
+Note: `Glass` no longer applies the edge refraction filter (see the
+CHANGELOG). `LensFilters` is still needed for the `.glass-squircle` clip path.
+
 ```svelte
 <script>
   import { LensFilters } from 'glasslikeui';
@@ -325,6 +328,9 @@ Dynamic Type scaling: set `--dynamic-type-scale` on `:root` to 1.2,
 - Firefox 103+ -- partial. `backdrop-filter` works; SVG filter
   displacement on pseudo-elements works in 115+; fades to opaque
   surface in older versions.
+  Note: `Glass` no longer uses SVG displacement (see the CHANGELOG), so
+  Firefox 103+ gets the full glass, except that a `.glass-squircle` glass
+  surface keeps rounded corners.
 - No backdrop-filter at all -- opaque fallback via
   `@supports not (backdrop-filter: blur(1px))`.
 - SSR -- all actions guard `typeof window` and noop server-side.

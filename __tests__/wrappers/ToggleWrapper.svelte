@@ -7,6 +7,7 @@
 		initial?: boolean;
 		disabled?: boolean;
 		knob?: 'solid' | 'glass';
+		appearance?: 'glass' | 'classic';
 		onchange?: (checked: boolean) => void;
 		class?: string;
 	}
@@ -16,6 +17,7 @@
 		initial = false,
 		disabled = false,
 		knob,
+		appearance,
 		onchange,
 		class: className = ''
 	}: Props = $props();
@@ -24,7 +26,10 @@
 	let checked = $state(untrack(() => initial));
 
 	// Spread conditionally so an omitted prop stays omitted.
-	const rest = $derived(knob === undefined ? {} : { knob });
+	const rest = $derived({
+		...(knob === undefined ? {} : { knob }),
+		...(appearance === undefined ? {} : { appearance })
+	});
 </script>
 
 <Toggle bind:checked {label} {disabled} {onchange} {...rest} class={className} />

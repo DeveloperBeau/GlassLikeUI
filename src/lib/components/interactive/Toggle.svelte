@@ -1,6 +1,15 @@
 <script lang="ts">
 	import { fitFocusRing } from '../../actions/focusRingFit';
-	import { isKnobDrag, isOnAtRelease, isPressPointer, knobOffset } from '../../actions/toggleKnobLogic';
+	import {
+		isKnobDrag,
+		isOnAtRelease,
+		isPressPointer,
+		knobOffset,
+		knobTravel,
+		toggleAppearance,
+		toggleKnob,
+		towardOn
+	} from '../../actions/toggleKnobLogic';
 
 	interface Props {
 		/** Two-way bound on/off state. */
@@ -8,9 +17,15 @@
 		label: string;
 		disabled?: boolean;
 		/**
-		 * The knob's look. `solid` (default) keeps the white knob. `glass` turns it
-		 * into a clear glass lens while pressed and lets it be dragged across, as
-		 * on iOS 26.
+		 * The switch's look. `glass` (default) is the iOS 26 switch: a 63 by 28
+		 * track with a capsule knob. `classic` is the 51 by 31 switch with a round
+		 * knob from before iOS 26.
+		 */
+		appearance?: 'glass' | 'classic';
+		/**
+		 * The knob's press. `glass` turns it into a clear glass lens while pressed
+		 * and lets it be dragged across, as on iOS 26. `solid` keeps the white knob.
+		 * Defaults to `glass`, or `solid` with `appearance="classic"`.
 		 */
 		knob?: 'solid' | 'glass';
 		onchange?: ((checked: boolean) => void) | undefined;
@@ -21,7 +36,8 @@
 		checked = $bindable(false),
 		label,
 		disabled = false,
-		knob = 'solid',
+		appearance = 'glass',
+		knob,
 		onchange,
 		class: className = ''
 	}: Props = $props();
@@ -38,8 +54,14 @@
 		onchange?.(checked);
 	}
 
-	// The glass knob's press and drag. Null while no pointer is down.
-	let press = $state<{ x: number; startedOn: boolean; pointerId: number } | null>(null);
+	const look = $derived(toggleAppearance(appearance));
+	const knobLook = $derived(toggleKnob(knob, look));
+
+	// The glass knob's press and drag. Null while no pointer is down. The
+	// direction and travel are read once per press.
+	let press = $state<{ x: number; startedOn: boolean; pointerId: number; rtl: boolean; travel: number } | null>(
+		null
+	);
 	let dragOffset = $state<number | null>(null);
 	// The click that ends a drag must not flip the switch a second time. That
 	// click comes in the same task as the pointerup, so the flag only lasts until
@@ -56,7 +78,8 @@
 
 	function handlePointerDown(event: PointerEvent) {
 		if (disabled || !event.isPrimary || event.button !== 0) return;
-		press = { x: event.clientX, startedOn: checked, pointerId: event.pointerId };
+		const rtl = getComputedStyle(event.currentTarget as Element).direction === 'rtl';
+		press = { x: event.clientX, startedOn: checked, pointerId: event.pointerId, rtl, travel: knobTravel(look) };
 		dragOffset = null;
 		stopSwallowing();
 	}
@@ -65,7 +88,7 @@
 		if (!press || !isPressPointer(press.pointerId, event)) return;
 		const dx = event.clientX - press.x;
 		if (dragOffset === null && !isKnobDrag(dx)) return;
-		dragOffset = knobOffset(press.startedOn, dx);
+		dragOffset = knobOffset(press.startedOn, towardOn(dx, press.rtl), press.travel);
 	}
 
 	function handlePointerUp(event: PointerEvent) {
@@ -74,7 +97,7 @@
 			swallowClick = true;
 			clearTimeout(swallowTimer);
 			swallowTimer = setTimeout(stopSwallowing, 0);
-			const next = isOnAtRelease(dragOffset);
+			const next = isOnAtRelease(dragOffset, press.travel);
 			if (next !== checked) {
 				checked = next;
 				onchange?.(checked);
@@ -119,11 +142,12 @@
 
 <label
 	class="toggle {className}"
+	data-appearance={look}
 	class:is-disabled={disabled}
-	class:is-glass-knob={knob === 'glass'}
+	class:is-glass-knob={knobLook === 'glass'}
 	class:is-pressed={press !== null}
 	class:is-dragging={dragOffset !== null}
-	{@attach knob === 'glass' ? glassKnob : undefined}
+	{@attach knobLook === 'glass' ? glassKnob : undefined}
 >
 	<span class="toggle-label">{label}</span>
 	<input
@@ -139,21 +163,53 @@
 	<span class="toggle-track" aria-hidden="true">
 		<span
 			class="toggle-thumb"
-			style={dragOffset === null ? undefined : `transform: translateX(${dragOffset}px);`}
+			style={dragOffset === null ? undefined : `--_offset: ${dragOffset}px;`}
 		></span>
 	</span>
 </label>
 
 <style>
+	/* The glass switch is the iOS 26 UISwitch: a 63 by 28 track and a 37 by 24
+	   capsule knob, 2px in. actions/toggleKnobLogic.ts holds the same numbers
+	   for the drag. */
 	.toggle {
+		--_track-width: 63px;
+		--_track-height: 28px;
+		--_knob-width: 37px;
+		--_knob-height: 24px;
+		--_inset: 2px;
+		/* UIKit's pressed knob is 58 by 38.33, about 5px past each track edge. */
+		--_lens-scale: 1.57 1.6;
+		--_slide: var(--transition-spring);
+		--_knob-shadow: 0 3px 8px rgba(0, 0, 0, 0.15), 0 0.5px 1px rgba(0, 0, 0, 0.1);
+		--_track-off: var(--glass-track, rgba(235, 235, 245, 0.3));
 		display: inline-flex;
 		align-items: center;
 		justify-content: space-between;
 		gap: var(--spacing-sm);
 		font-family: var(--font-system);
 		font-size: 1rem;
-		color: var(--color-text);
+		/* A toggle row can sit on glass. --glass-fg flips the label with the
+		   backdrop there, and is unset elsewhere, so the theme text stays. */
+		color: var(--glass-fg, var(--color-text));
 		cursor: pointer;
+	}
+
+	/* The off track is the iOS tertiary label grey of each theme. */
+	:global(:where(:root[data-theme='light'])) .toggle {
+		--_track-off: var(--glass-track, rgba(60, 60, 67, 0.3));
+	}
+
+	/* The switch before iOS 26, with appearance="classic". */
+	.toggle[data-appearance='classic'] {
+		--_track-width: 51px;
+		--_track-height: 31px;
+		--_knob-width: 27px;
+		--_knob-height: 27px;
+		--_lens-scale: 1.4 1.2;
+		--_slide: var(--transition-fast);
+		--_knob-shadow: 0 3px 8px rgba(0, 0, 0, 0.15);
+		--_track-off: var(--glass-track, rgba(120, 120, 128, 0.32));
 	}
 
 	.toggle.is-disabled {
@@ -165,8 +221,8 @@
 	   below is the visible control. */
 	.toggle-input {
 		position: absolute;
-		width: 51px;
-		height: 31px;
+		width: var(--_track-width);
+		height: var(--_track-height);
 		margin: 0;
 		opacity: 0;
 		cursor: inherit;
@@ -175,23 +231,25 @@
 	.toggle-track {
 		position: relative;
 		flex-shrink: 0;
-		width: 51px;
-		height: 31px;
+		width: var(--_track-width);
+		height: var(--_track-height);
 		border-radius: var(--glass-radius-full);
-		background: var(--glass-track, rgba(120, 120, 128, 0.32));
+		background: var(--_track-off);
 		transition: background var(--transition-fast);
 	}
 
+	/* The knob is placed from the leading edge, so under dir="rtl" it starts at
+	   the right and slides left to turn on, as on iOS. */
 	.toggle-thumb {
 		position: absolute;
-		top: 2px;
-		left: 2px;
-		width: 27px;
-		height: 27px;
-		border-radius: 50%;
+		top: var(--_inset);
+		inset-inline-start: var(--_inset);
+		width: var(--_knob-width);
+		height: var(--_knob-height);
+		border-radius: var(--glass-radius-full);
 		background: #ffffff;
-		box-shadow: 0 3px 8px rgba(0, 0, 0, 0.15);
-		transition: transform var(--transition-fast);
+		box-shadow: var(--_knob-shadow);
+		transition: inset-inline-start var(--_slide);
 	}
 
 	.toggle-input:checked ~ .toggle-track {
@@ -199,12 +257,17 @@
 	}
 
 	.toggle-input:checked ~ .toggle-track .toggle-thumb {
-		transform: translateX(20px);
+		inset-inline-start: calc(var(--_inset) + var(--_track-width) - var(--_knob-width) - 2 * var(--_inset));
 	}
 
-	/* The glass knob, opt in with knob="glass". While pressed it widens into a
-	   clear glass lens, as on iOS 26. scale is its own property, so it adds to
-	   the translate that moves the knob. */
+	/* A dragged knob sits where the pointer put it, on or off. */
+	.toggle.is-dragging .toggle-input ~ .toggle-track .toggle-thumb {
+		inset-inline-start: calc(var(--_inset) + var(--_offset));
+	}
+
+	/* The glass knob. While pressed it widens into a clear glass lens, taller
+	   than the track, as on iOS 26. scale is its own property, so it does not
+	   fight the slide. */
 	/* A sideways drag on the glass knob belongs to the switch. Without this the
 	   browser takes the touch for a pan and cancels the pointer. Vertical
 	   scrolling still works. */
@@ -214,14 +277,14 @@
 
 	.toggle.is-glass-knob .toggle-thumb {
 		transition:
-			transform var(--transition-fast),
+			inset-inline-start var(--_slide),
 			scale var(--transition-fast),
 			background-color var(--transition-fast),
 			box-shadow var(--transition-fast);
 	}
 
 	.toggle.is-glass-knob.is-pressed .toggle-thumb {
-		scale: 1.4 1.2;
+		scale: var(--_lens-scale);
 		background: rgba(255, 255, 255, 0.16);
 		backdrop-filter: blur(1px) saturate(var(--glass-saturation, 1.8));
 		-webkit-backdrop-filter: blur(1px) saturate(var(--glass-saturation, 1.8));
@@ -238,6 +301,23 @@
 			scale var(--transition-fast),
 			background-color var(--transition-fast),
 			box-shadow var(--transition-fast);
+	}
+
+	/* More contrast: a darker off track, at least 3:1 against the page and the
+	   knob in both themes. [data-appearance] lifts it over the classic grey. */
+	@media (prefers-contrast: more) {
+		.toggle[data-appearance] {
+			--_track-off: var(--glass-track, rgba(235, 235, 245, 0.5));
+		}
+		:global(:where(:root[data-theme='light'])) .toggle[data-appearance] {
+			--_track-off: var(--glass-track, rgba(60, 60, 67, 0.62));
+		}
+	}
+	:global(:where(:root[data-contrast='more'])) .toggle[data-appearance] {
+		--_track-off: var(--glass-track, rgba(235, 235, 245, 0.5));
+	}
+	:global(:where(:root[data-theme='light'][data-contrast='more'])) .toggle[data-appearance] {
+		--_track-off: var(--glass-track, rgba(60, 60, 67, 0.62));
 	}
 
 	/* Reduced transparency: the pressed knob widens but stays solid. */
@@ -272,5 +352,48 @@
 	   the container cuts it off. Only the offset outranks it. */
 	.toggle-input:where(:focus-visible) ~ .toggle-track:global([data-focus-ring='inset']) {
 		outline-offset: calc(-2 * var(--glass-focus-ring-width, 2px));
+	}
+
+	/* Forced colours (Windows High Contrast) drop backgrounds and shadows, and the
+	   native input is invisible, so draw the parts with system colours. The
+	   border sits outside the track, so the knob keeps its place. */
+	@media (forced-colors: active) {
+		.toggle-track {
+			background: Canvas;
+			border: 1px solid CanvasText;
+			forced-color-adjust: none;
+		}
+		.toggle-input:checked ~ .toggle-track {
+			background: Highlight;
+			border-color: Highlight;
+		}
+		.toggle-thumb,
+		.toggle.is-glass-knob.is-pressed .toggle-thumb {
+			background: CanvasText;
+			box-shadow: none;
+			backdrop-filter: none;
+			-webkit-backdrop-filter: none;
+			forced-color-adjust: none;
+		}
+		.toggle-input:checked ~ .toggle-track .toggle-thumb {
+			background: HighlightText;
+		}
+		.toggle.is-disabled {
+			opacity: 1;
+		}
+		/* Heavier than the checked rules, so a disabled switch is grey on or off.
+		   The knob's place still tells the two apart. */
+		.toggle.is-disabled .toggle-input ~ .toggle-track {
+			background: Canvas;
+			border-color: GrayText;
+		}
+		.toggle.is-disabled .toggle-input ~ .toggle-track .toggle-thumb {
+			background: GrayText;
+		}
+		/* The track opts out of forced colours, so its ring must use a system
+		   colour itself. */
+		:where(.toggle-input:focus-visible ~ .toggle-track) {
+			outline-color: Highlight;
+		}
 	}
 </style>

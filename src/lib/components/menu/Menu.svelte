@@ -174,14 +174,17 @@
 		position: absolute;
 		top: calc(100% + 8px);
 		left: 0;
-		min-width: 220px;
-		padding: 0;
+		box-sizing: border-box;
+		/* iOS 26 menus are wider and rounder, and their rows sit 8px in from the
+		   edge, so a row's rounding is concentric with the panel's. */
+		min-width: 250px;
+		padding: 8px;
 		overflow: hidden;
 		background: var(--glass-sheet-bg);
 		backdrop-filter: blur(var(--glass-blur-nav)) saturate(var(--glass-saturation));
 		-webkit-backdrop-filter: blur(var(--glass-blur-nav)) saturate(var(--glass-saturation));
 		border: var(--glass-border-width) solid var(--glass-border);
-		border-radius: var(--glass-radius-md);
+		border-radius: var(--glass-radius-xl);
 		box-shadow:
 			0 12px 40px -8px var(--glass-shadow),
 			0 4px 12px -2px var(--glass-shadow);
@@ -199,14 +202,6 @@
 	/* The grow from the trigger runs in script, so the keyframes stand down. */
 	.glass-menu-panel.morph {
 		animation: none;
-	}
-
-	/* Hairline divider between consecutive items. */
-	.glass-menu-panel :global(.menu-item + .menu-item),
-	.glass-menu-panel :global(.menu-item + .menu-submenu),
-	.glass-menu-panel :global(.menu-submenu + .menu-item),
-	.glass-menu-panel :global(.menu-submenu + .menu-submenu) {
-		border-top: var(--glass-border-width) solid var(--glass-divider);
 	}
 
 	@keyframes glass-menu-pop {

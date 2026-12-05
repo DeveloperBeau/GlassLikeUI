@@ -68,10 +68,10 @@ describe('ActionSheet', () => {
 		});
 	});
 
-	describe('bottom placement', () => {
-		it('rises from the bottom with cancel in its own group when there is no anchor', async () => {
+	describe('centred placement', () => {
+		it('is centred with no anchor, Cancel last after the other actions', async () => {
 			await openWith({ title: 'Draft' });
-			expect(sheet()).toHaveAttribute('data-placement', 'bottom');
+			expect(sheet()).toHaveAttribute('data-placement', 'centered');
 			const groups = sheet().querySelectorAll('.glass-action-sheet-group');
 			expect(groups).toHaveLength(2);
 			expect(labels(groups[0]!)).toEqual(['Save Draft', 'Delete Draft']);
@@ -79,10 +79,10 @@ describe('ActionSheet', () => {
 			expect(sheet().style.top).toBe('');
 		});
 
-		it('uses the bottom form on a compact width even with an anchor', async () => {
+		it('uses the centred form on a compact width even with an anchor', async () => {
 			setViewport(390);
 			await openWith({ anchored: true });
-			expect(sheet()).toHaveAttribute('data-placement', 'bottom');
+			expect(sheet()).toHaveAttribute('data-placement', 'centered');
 			expect(screen.getByRole('button', { name: 'Cancel' })).toBeInTheDocument();
 		});
 
@@ -255,7 +255,7 @@ describe('ActionSheet', () => {
 			expect(screen.queryByRole('alertdialog')).toBeNull();
 		});
 
-		it('does not re-place a bottom sheet when its cancel button takes focus', async () => {
+		it('does not re-place a centred sheet when its cancel button takes focus', async () => {
 			await openWith({});
 			screen.getByRole('button', { name: 'Save Draft' }).focus();
 			screen.getByRole('button', { name: 'Cancel' }).focus();
@@ -263,12 +263,12 @@ describe('ActionSheet', () => {
 			expect(sheet().style.top).toBe('');
 		});
 
-		it('focuses Cancel first in the bottom form, where it is drawn', async () => {
+		it('focuses Cancel first in the centred form, where it is drawn', async () => {
 			await openWith({});
 			expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Cancel' }));
 		});
 
-		it('does not conceal Cancel in the bottom form', async () => {
+		it('does not conceal Cancel in the centred form', async () => {
 			await openWith({});
 			expect(screen.getByRole('button', { name: 'Cancel' }).closest('.cancel-group')).not.toHaveClass('concealed');
 		});
@@ -285,13 +285,13 @@ describe('ActionSheet', () => {
 			}
 		});
 
-		it('drops to the bottom form when the window narrows, clearing the placement', async () => {
+		it('drops to the centred form when the window narrows, clearing the placement', async () => {
 			await openWith({ anchored: true });
 			expect(sheet().style.top).not.toBe('');
 			setViewport(390);
 			await fireEvent(window, new Event('resize'));
 			await tick();
-			expect(sheet()).toHaveAttribute('data-placement', 'bottom');
+			expect(sheet()).toHaveAttribute('data-placement', 'centered');
 			expect(sheet().style.top).toBe('');
 			expect(sheet().style.left).toBe('');
 		});
