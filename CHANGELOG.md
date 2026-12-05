@@ -50,6 +50,12 @@
   `dist` (`__tests__/package`, run in CI after `npm run package` with
   `REQUIRE_DIST=1`) fails on ES5 helpers and checks that a surface is toned
   again after load.
+- CHANGELOG: the 1.10.0 entry on the removed `#glass-lens-refract` filter
+  blamed it for a wobbly dark band inside glass edges in Chromium. Chrome 156
+  draws 1.9.1 with clean edges in both themes. The band, and a strip where the
+  blur drops out, appear only in Playwright's chrome-headless-shell 159. The
+  entry now says so. Check glass rendering in a real Chrome
+  (`channel: 'chrome'`), not the bundled shell.
 - README: `List` is no longer listed as a `Glass` consumer (it is an opaque
   card since 1.10), and "Where GlassDimLayer goes" says what to put it in and
   why. The 1.10.0 entry for `Sheet` `inset` now gives the right default,
@@ -434,12 +440,14 @@
   scale also stretched the knob's offset, so on a switch that was on the lens
   sat 8px past the knob, beyond the end of the track, and a dragged lens drifted
   ahead of the pointer.
-- **Visible change:** glass surfaces no longer show a wobbly dark band inside
-  their right and bottom edges. The backdrop layer of `Glass` (and everything
-  built on it: `GlassCard`, `GlassSection`, `TabView`, `Toolbar` and the
-  rest) carried `filter: url(#glass-lens-refract)`, a fractal noise
-  displacement. In Chromium it warped the layer's rounded edge into an uneven
-  band, darkest on the dark theme. Firefox and WebKit drew no displacement.
+- **Visible change:** the backdrop layer of `Glass` (and everything built on
+  it: `GlassCard`, `GlassSection`, `TabView`, `Toolbar` and the rest) no
+  longer carries `filter: url(#glass-lens-refract)`, a fractal noise
+  displacement. (Corrected in the next release: this entry said the filter
+  drew a wobbly dark band inside the right and bottom edges in Chromium.
+  Chrome 156 draws 1.9.1 with clean edges. The band appears only in
+  Playwright's bundled chrome-headless-shell 159, which also drops the blur
+  in a strip along one edge of 1.10.0 glass.)
   The filter is no longer applied. The rim is now a thin
   `--glass-highlight` line and a soft white glow inside every edge, the same
   on all four sides. It replaces the top highlight and bottom inner shadow,
