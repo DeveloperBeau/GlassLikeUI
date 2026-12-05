@@ -1,8 +1,14 @@
 // Writes the skill example fixtures. Run with `npm run skill:examples` after editing an example
 // in skills/glasslikeui. agentSkill.test.ts fails while the fixtures are out of date.
+// It imports skillExamples.ts directly, which needs Node's built-in type stripping: Node 22.18 or
+// later, or 23.6 or later. Older Node fails at the import below with a less helpful error.
+if (!process.features?.typescript) {
+	console.error('npm run skill:examples needs Node 22.18+ or 23.6+, which can run TypeScript files directly.');
+	process.exit(1);
+}
+const { FIXTURE_DIR, skillFixtures } = await import('./skillExamples.ts');
 import { readdirSync, readFileSync, rmSync, writeFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { FIXTURE_DIR, skillFixtures } from './skillExamples.ts';
 
 function markdownFiles(dir) {
 	return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {

@@ -322,6 +322,24 @@ function componentSource(name: string): string {
 	return path ? (COMPONENT_SOURCES[path] as string) : '';
 }
 
+/** The z-index of the library's GlassDimLayer. */
+function dimLayerZIndex(): number {
+	const rule = /\.glass-dim-layer\s*\{([^}]*)\}/.exec(componentSource('GlassDimLayer'))?.[1] ?? '';
+	return Number(/z-index:\s*(-?\d+)/.exec(rule)?.[1] ?? Number.NaN);
+}
+
+/**
+ * Whether an example takes its image out of the flow below the dim layer. A negative z-index
+ * layer paints before in-flow content in its stacking context, so an in-flow <img> would paint
+ * over the scrim and never be dimmed.
+ */
+function mediaBelowDimLayer(example: string, dimZ: number): boolean {
+	if (/background-image\s*:/.test(example)) return true;
+	const rule = /\bimg\s*\{([^}]*)\}/.exec(example)?.[1] ?? '';
+	const z = Number(/z-index:\s*(-?\d+)/.exec(rule)?.[1] ?? Number.NaN);
+	return /position:\s*absolute/.test(rule) && z < dimZ;
+}
+
 describe('agent skill on the real docs', () => {
 	it('finds the skill, its topics and a file per component', () => {
 		for (const topic of ['setup', 'glass-rules', 'adaptive-tone', 'accessibility', 'deprecated']) {
@@ -412,6 +430,14 @@ describe('agent skill on the real docs', () => {
 		expect(packageJson.files).toEqual(['dist', 'skills', 'llms.txt', 'UPGRADING.md']);
 	});
 
+	it('layers the GlassDimLayer example image below the scrim, so it is dimmed', () => {
+		expect(dimLayerZIndex()).toBe(-1);
+		const doc = SKILL_DOCS[`${ROOT}components/GlassDimLayer.md`] ?? '';
+		const examples = codeBlocks(doc).filter((block) => block.includes('<GlassDimLayer'));
+		expect(examples.length).toBeGreaterThan(0);
+		for (const example of examples) expect(mediaBelowDimLayer(example, dimLayerZIndex())).toBe(true);
+	});
+
 	it('uses no em dashes', () => {
 		expect(allDocs).not.toContain('\u2014');
 		expect(llmsTxt).not.toContain('\u2014');
@@ -500,6 +526,15 @@ describe('agent skill checks on planted docs', () => {
 		expect(normaliseDefault('DEFAULT_ALERT_ACTIONS').value).toBe("[{ label: 'OK' }]");
 		expect(normaliseDefault("$bindable('')")).toEqual({ value: "''", bindable: true });
 		expect(normaliseDefault("'medium' as D").value).toBe("'medium'");
+	});
+
+	it('reports a dim layer example whose image paints over the scrim', () => {
+		const inFlow = '<div class="media"><img src={hero} alt="" /><GlassDimLayer /></div>\n<style>.media { position: relative; isolation: isolate; }</style>';
+		expect(mediaBelowDimLayer(inFlow, -1)).toBe(false);
+		expect(mediaBelowDimLayer('.media img { position: absolute; z-index: -1; }', -1)).toBe(false);
+		expect(mediaBelowDimLayer('.media img { z-index: -2; }', -1)).toBe(false);
+		expect(mediaBelowDimLayer('.media img { position: absolute; inset: 0; z-index: -2; }', -1)).toBe(true);
+		expect(mediaBelowDimLayer('.media { background-image: url(a.jpg); }', -1)).toBe(true);
 	});
 
 	it('reports a broken link, and a folder link with no file in it', () => {
