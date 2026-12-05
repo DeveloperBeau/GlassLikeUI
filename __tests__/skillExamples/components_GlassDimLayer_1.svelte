@@ -11,6 +11,14 @@
 </div>
 
 <style>
-  .media { position: relative; isolation: isolate; }
+  .media { position: relative; isolation: isolate; aspect-ratio: 16 / 9; }
+  .media img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    z-index: -2; /* below the dim layer's -1, or it paints over the scrim */
+  }
   .media :global(.caption) { position: absolute; inset-inline: 16px; bottom: 16px; }
 </style>

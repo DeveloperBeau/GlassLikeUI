@@ -32,9 +32,10 @@ Import the stylesheets once and mount `LensFilters` once, in the root layout:
 
 ## Paint the page (required)
 
-The library does not paint the page. `glasslikeui.css` sets no page background, no `body` colour and no `--color-text`, `--color-text-secondary`, `--color-text-tertiary` or `--color-bg`. On the browser's white canvas, the dark default tokens give unreadable results: `outlined` and `plain` Button labels near 1.6:1, and pale `SegmentedControl` labels. Set these for each theme:
+The library does not paint the page. `glasslikeui.css` sets no page background, no `body` colour and no `--color-text`, `--color-text-secondary`, `--color-text-tertiary` or `--color-bg`. On the browser's white canvas, the dark default tokens give unreadable results: `outlined` and `plain` Button labels near 1.6:1, and pale `SegmentedControl` labels. Set these for each theme, in a global stylesheet such as `src/app.css` imported from the root layout. Not in a component `<style>` block: Svelte scopes it and drops the `body` rule (or write `:global(body)`).
 
 ```css
+/* src/app.css, imported once from the root layout: import './app.css'; */
 :root {
   --color-bg: #000000;
   --color-text: #f5f5f7;

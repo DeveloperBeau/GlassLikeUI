@@ -19,7 +19,7 @@ The blur comes from a `backdrop-filter` layer inside each surface. These rules k
 
 ## Clear glass
 
-`variant="clear"` needs a `GlassDimLayer` in the same positioned container, and a `data-glass-backdrop` hint. See [GlassDimLayer](components/GlassDimLayer.md).
+`variant="clear"` needs a `GlassDimLayer` in the same positioned, isolated container, and a `data-glass-backdrop` hint. The dim layer sits at `z-index: -1`, so the media must sit below it (`position: absolute; z-index: -2`, or a `background-image`): an in-flow `<img>` paints over the scrim. See [GlassDimLayer](components/GlassDimLayer.md).
 
 ## Examples
 
