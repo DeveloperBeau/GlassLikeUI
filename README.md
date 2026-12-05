@@ -505,22 +505,57 @@ While it is pressed or dragged, the knob grows into a clear glass lens.
 ## Toggle
 
 ```svelte
-<Toggle label="Wi-Fi" bind:checked={wifi} knob="glass" />
+<Toggle label="Wi-Fi" bind:checked={wifi} />
 ```
 
-A switch over a native checkbox with `role="switch"`. `knob` picks the knob:
+A switch over a native checkbox with `role="switch"`, drawn as the iOS 26
+switch: a 63 by 28 track, a 37 by 24 capsule knob 2px in from the edge, the
+accent fill when on, and a knob that slides across with the spring
+(`--transition-spring`).
 
-- `'solid'` (the default) is the white knob, unchanged.
-- `'glass'` mirrors iOS 26. While pressed, the knob widens into a clear glass
-  lens. It can be dragged along the track and is let go on the side it was
-  dragged to: past the middle turns the switch over, short of it leaves it as
-  it was. A drag fires `onchange` once, and only when the value changed. A
-  move of 4px or less is a tap, which flips the switch as before. Only the
-  primary pointer presses the knob, and only that pointer moves it and lets
-  it go: a second finger is ignored. The switch sets `touch-action: pan-y`,
-  so a sideways touch drag is not taken for a pan. Keyboard use is unchanged.
-  Under reduced motion the knob changes shape without animating. Under
-  reduced transparency it widens but stays solid white.
+- `appearance` picks the switch. `'glass'` (the default) is the iOS 26 switch
+  above. `'classic'` is the switch from before iOS 26: a 51 by 31 track with a
+  round 27px knob and a solid knob. It keeps the old size, colours, shape,
+  shadow and quick slide (`--transition-fast`), but it is not pixel for pixel
+  the old switch. The knob is placed with `inset-inline-start`, so Firefox can
+  round it a subpixel differently. It also mirrors under `dir="rtl"` and takes
+  the more contrast track. The label carries `data-appearance="glass"` or
+  `"classic"`.
+- `knob` picks what the knob does when pressed. `'glass'` (the default, and
+  `'solid'` with `appearance="classic"`) mirrors iOS 26. While pressed, the
+  knob widens into a clear glass lens, centred on the knob. On the glass
+  switch the lens is 58 by 38, the size UIKit draws, so it spills about 5px
+  past each edge of the track. On the classic switch it is 1.4 by 1.2 times
+  the knob. It can be
+  dragged along the track and is let go on the side it was dragged to: past
+  the middle turns the switch over, short of it leaves it as it was. A drag
+  fires `onchange` once, and only when the value changed. A move of 4px or
+  less is a tap, which flips the switch. Only the primary pointer presses the
+  knob, and only that pointer moves it and lets it go: a second finger is
+  ignored. The switch sets `touch-action: pan-y`, so a sideways touch drag is
+  not taken for a pan. `'solid'` keeps a white knob with no press or drag.
+- Under `dir="rtl"` the switch mirrors: the knob starts at the right and
+  slides, or is dragged, left to turn on.
+- Keyboard use is the native checkbox: Tab to it and press Space. It shows
+  the shared focus ring around the track.
+- The off track is the iOS tertiary label grey, `rgba(235, 235, 245, 0.3)` in
+  the dark theme and `rgba(60, 60, 67, 0.3)` in the light one. Set
+  `--glass-track` and `--glass-track-checked` to change the off and on fills.
+  The on fill is the accent, which keeps the white knob at 3:1 or more. The
+  iOS system green (`#34c759`) holds only about 2.2:1 against it.
+- The light off track copies iOS. It is about 1.7:1 against a white page, under
+  the 3:1 for a control's parts, so the state is carried by where the knob
+  sits rather than by the track. Ask for more contrast to get a track that
+  holds 3:1.
+- Under more contrast (`prefers-contrast: more` or `data-contrast="more"`) the
+  off track darkens to hold 3:1 against the page and the knob in both themes.
+  A `--glass-track` set by the page replaces that darker track too, so the
+  page then owns the 3:1.
+  Under reduced motion the knob moves and changes shape without animating.
+  Under reduced transparency the pressed knob widens but stays solid white.
+  Under forced colours the track, knob and focus ring use system colours.
+- The label is coloured `var(--glass-fg, var(--color-text))`, so on glass it
+  follows the glass tone and elsewhere keeps the page text colour.
 
 ## Toolbar
 
@@ -985,6 +1020,7 @@ These are unset by default, so you can set them on `:root` or on any ancestor.
 
 | Token                     | Used by                                           | Default               |
 | ------------------------- | ------------------------------------------------- | --------------------- |
+| `--glass-track`           | The unchecked `Toggle` track.                     | `rgba(235, 235, 245, 0.3)` dark, `rgba(60, 60, 67, 0.3)` light, `rgba(120, 120, 128, 0.32)` classic |
 | `--glass-track-checked`   | The checked `Toggle` track.                       | `--color-accent`      |
 | `--glass-segmented-track` | The `SegmentedControl` track.                   | `rgba(118, 118, 128, 0.24)` dark, `0.12` alpha light |
 | `--glass-segmented-thumb` | The chosen `SegmentedControl` segment's thumb.  | `#636366` dark, `#ffffff` light |

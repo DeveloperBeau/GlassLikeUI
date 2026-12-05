@@ -66,9 +66,16 @@
   has a bindable `value`, `min`, `max`, `step`, `valueText`, `oninput` and
   `onchange`, and follows reduced motion, reduced transparency and forced
   colours.
-- `Toggle` accepts `knob` (`'solid' | 'glass'`, default `'solid'`). With
-  `'glass'` the knob widens into clear glass while pressed and can be dragged
-  across the track, as on iOS 26. The default knob is unchanged.
+- `Toggle` accepts `knob` (`'solid' | 'glass'`). With `'glass'` the knob
+  widens into clear glass while pressed and can be dragged across the track,
+  as on iOS 26.
+- `Toggle` accepts `appearance` (`'glass' | 'classic'`, default `'glass'`).
+  `'classic'` keeps the switch from before iOS 26, with its solid knob. The
+  label carries `data-appearance`.
+- `Toggle` follows `prefers-contrast: more` and `data-contrast="more"` with a
+  darker off track, and forced colours with system colours.
+- The `Toggle` label reads `--glass-fg` before `--color-text`, so it can follow
+  the tone of glass behind it. With `--glass-fg` unset nothing changes.
 - `Toolbar`, `ToolbarItemGroup` and `ToolbarSpacer`, a toolbar of grouped
   glass capsules mirroring iOS 26 toolbars. `Toolbar` is a WAI-ARIA toolbar
   with one tab stop and arrow key, Home and End movement between its controls,
@@ -167,6 +174,21 @@
   tree.
 - **Visible change:** disabled `Button`s (without `href`) render at 50%
   opacity (see Fixed).
+- **Visible change, both themes:** `Toggle` is now the iOS 26 switch by
+  default: a 63 by 28 track (was 51 by 31), a 37 by 24 capsule knob (was a
+  27px circle) that slides with `--transition-spring`, an off track in the
+  iOS tertiary label grey of each theme, and the glass knob (`knob` now
+  defaults to `'glass'`), which widens into a clear lens when pressed and can
+  be dragged. The pressed lens is 58 by 38, as UIKit draws it. The switch
+  takes 12px more width and 3px less height. The props and their types are
+  unchanged apart from the new `appearance`. For the old size, colours, shape,
+  shadow and slide, pass `appearance="classic"`. It is close to the old
+  switch, not pixel for pixel: Firefox can round the knob place a subpixel
+  differently, and it mirrors under right to left. Screenshot tests of a
+  `Toggle` need updating.
+- **Visible change under more contrast:** with `prefers-contrast: more` or
+  `data-contrast="more"`, the off track of both appearances, classic included,
+  darkens to hold 3:1 against the page and the knob.
 - **Keyboard change:** a `Sheet` with more than one detent and dragging on has
   a new first Tab stop, the grabber, ahead of the close button. A sheet with
   one detent, `draggable={false}` or `showHandle={false}` is unchanged.
@@ -184,6 +206,13 @@
 
 ### Fixed
 
+- `Toggle` mirrors under `dir="rtl"`: the knob starts at the right and turns
+  the switch on when it slides, or is dragged, to the left. It used to stay
+  left to right.
+- A pressed `Toggle` glass knob stays centred on the knob. Before, the lens
+  scale also stretched the knob's offset, so on a switch that was on the lens
+  sat 8px past the knob, beyond the end of the track, and a dragged lens drifted
+  ahead of the pointer.
 - **Visible change:** glass surfaces no longer show a wobbly dark band inside
   their right and bottom edges. The backdrop layer of `Glass` (and everything
   built on it: `GlassCard`, `GlassSection`, `TabView`, `Toolbar` and the
