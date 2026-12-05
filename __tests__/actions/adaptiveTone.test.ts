@@ -1064,6 +1064,11 @@ describe('adaptiveTone: floating surfaces and stale backdrops', () => {
 		expect(tone(node)).toBe('dark');
 		// The surface off screen is left for the observer to bring back.
 		expect(tone(away)).toBe('light');
+		// With every surface off screen, a page resize queues no work at all.
+		intersections[0]!.callback([{ target: node, isIntersecting: false }]);
+		runFrames();
+		resizes[0]!.callback([{ target: document.documentElement }]);
+		expect(frames).toHaveLength(0);
 	});
 
 	it('checks floating surfaces on screen every 500ms, for backdrops that change by themselves', () => {
