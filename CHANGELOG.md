@@ -1,5 +1,25 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- Internal tooling upgrade. The dev dependencies move to their latest
+  releases, including `@sveltejs/package` 3, Vitest 5 and
+  `@testing-library/jest-dom` 8, and each is pinned to an exact version.
+  TypeScript stays on 6.0.3, because `svelte-check` and `svelte-package` do
+  not support TypeScript 7 yet. The `svelte` peer dependency is unchanged at
+  `^5.0.0`.
+- The packaged JavaScript is now emitted for ES2025, as `tsconfig.json`
+  asks. `@sveltejs/package` 2 had lowered it to ES5, which turned
+  `for...of` loops and spreads over a `Map` or `Set` into index loops that
+  never ran. Component and module code is otherwise the same.
+- The generated component types name the props that accept `bind:`, such as
+  `Component<Props, {}, "checked">` for `Toggle`, where they said `string`
+  before. Binding a prop that is not bindable now fails type checking, as it
+  already failed at runtime. `FOCUSABLE_SELECTOR` is typed `string`, not
+  `any`.
+
 ## 1.10.0
 
 ### Added
