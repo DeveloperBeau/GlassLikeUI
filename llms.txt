@@ -1,0 +1,16 @@
+# GlassLikeUI
+
+> Svelte 5 component library that mirrors Apple's iOS 26 Liquid Glass controls and materials. Published on npm as `glasslikeui`. Components are named after their SwiftUI counterparts (`VStack`, `Toggle`, `Sheet`, `TabView`).
+
+Import `glasslikeui/glasslikeui.css` and `glasslikeui/lens.css` and mount `LensFilters` once at the app root. Text on glass adapts to the backdrop: read `--glass-fg` instead of hard-coding a colour. Never put opacity, filter, clip-path or mask on a glass surface.
+
+## Docs
+
+- [README](README.md): setup, every component, theming tokens and accessibility
+- [Agent skill](skills/glasslikeui/SKILL.md): concise rules for coding assistants: which component to use, glass and adaptive tone rules, deprecated APIs, common mistakes
+- [Component props](skills/glasslikeui/references/components.md): props and defaults for every component
+- [Upgrading](UPGRADING.md): what to check when moving between versions
+
+## Optional
+
+- [Changelog](CHANGELOG.md): every change by version, including the Deprecated sections
