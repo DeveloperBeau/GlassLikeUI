@@ -29,7 +29,7 @@
 		"test:mutation": "stryker run"
 	},
 	"peerDependencies": {
-		"svelte": "^5.0.0"
+		"svelte": "^5.32.0"
 	},
 	"repository": {
 		"type": "git",

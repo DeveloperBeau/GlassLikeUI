@@ -19,6 +19,8 @@ describe('package.json pins', () => {
 	});
 
 	// A peer pinned to one version would force every consumer onto that exact Svelte.
+	// The pattern also blocks a range across majors, such as `^5.32.0 || ^6.0.0`, on purpose:
+	// the library is tested on Svelte 5 only, so supporting a new major is a deliberate edit here.
 	it('keeps the svelte peer dependency a caret range', () => {
 		expect(manifest.peerDependencies.svelte).toMatch(/^\^5\.\d+\.\d+$/);
 	});
