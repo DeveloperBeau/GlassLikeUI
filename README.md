@@ -676,8 +676,11 @@ and pass the element as `anchor`, then open it with `bind:isOpen`.
 </Menu>
 ```
 
+- The panel follows the iOS 26 menu: 44px rows inset 8px and rounded
+  concentric with its `--glass-radius-xl` corners, no lines between the items
+  of a group, and a thin inset line between groups.
 - `MenuSection` groups items (`role="group"`, named by `title`) and is set off
-  from its neighbours by a wider band. `size` mirrors UIMenu's element sizes:
+  from its neighbours by that thin line. `size` mirrors UIMenu's element sizes:
   `'large'` (the default list), `'medium'` (a row, icon over title) or
   `'small'` (a row of icons, the title kept as the accessible name).
 - `MenuItem` takes `checked` to become a `menuitemcheckbox` with a checkmark,
@@ -767,8 +770,11 @@ interface AlertAction {
   pushing the sheet's rows. The side the sheet takes is chosen when it opens,
   with room for Cancel on the far side where the window allows, and kept
   until it closes, so nothing moves under the pointer. Without an
-  anchor, or on a compact width, it rises from the bottom edge with the
-  cancel action in a group of its own.
+  anchor, or on a compact width, it is centred on the page, as iOS 26 centres
+  an action sheet with no source, with the cancel action as its last button.
+- Both forms are one glass panel with the title and message leading and each
+  action a full width capsule, as on iOS 26. The keyboard focus ring follows
+  the capsule.
 - Escape and a click outside run the cancel action. With no cancel action they
   just close the sheet. While the cancel action is disabled they do nothing.
 - Under `prefers-reduced-motion` or `data-reduced-motion="true"` the alert and
@@ -776,8 +782,9 @@ interface AlertAction {
   transparency their panels turn opaque, like the sheet.
 - Text uses `--color-text` when the page sets it, else
   `--glass-text-color-default`. Destructive labels use the danger text colour.
-  `--glass-alert-radius` (34px) and `--glass-action-sheet-radius` (28px) set
-  the corners.
+  `--glass-alert-radius` (34px) and `--glass-action-sheet-radius` (40px) set
+  the corners. Menu and action sheet text reads `--glass-fg` first, so it
+  follows the backdrop's tone when that is set.
 - A list with two cancel actions or an empty label logs a console warning.
 - Where the browser supports the `popover` attribute, the alert and the
   action sheet are shown in the top layer, so one opened from a `Popover` is

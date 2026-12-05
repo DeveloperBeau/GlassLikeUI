@@ -4,6 +4,7 @@ import popoverSource from '../../src/lib/components/glass/Popover.svelte?raw';
 import menuSource from '../../src/lib/components/menu/Menu.svelte?raw';
 import menuItemSource from '../../src/lib/components/menu/MenuItem.svelte?raw';
 import sectionSource from '../../src/lib/components/menu/MenuSection.svelte?raw';
+import submenuSource from '../../src/lib/components/menu/MenuSubmenu.svelte?raw';
 import { componentRules, declarationsOf } from '../helpers/componentCss';
 
 /**
@@ -72,9 +73,92 @@ describe('Menu CSS', () => {
 		expect(label.display).toBeUndefined();
 	});
 
-	it('splits sections with an 8px band', () => {
-		const rules = componentRules(sectionSource);
-		const band = rules.find((r) => r.selector.includes('.menu-section + .menu-section'));
-		expect(band?.declarations['border-top']).toBe('8px solid var(--glass-divider)');
+	/*
+	 * iOS 26 menus (WWDC25 323, HIG Menus): only groups are set apart, by a thin
+	 * inset line, rows are taller, and the panel has a larger radius that its
+	 * rows follow concentrically.
+	 */
+	describe('iOS 26 layout', () => {
+		const menu = componentRules(menuSource);
+		const item = componentRules(menuItemSource);
+		const section = componentRules(sectionSource);
+		const submenu = componentRules(submenuSource);
+		const all = [...menu, ...item, ...section, ...submenu];
+
+		it('draws no line between the items of a group, in any layout or submenu', () => {
+			const lines = all.filter(
+				(r) =>
+					/\.menu-(item|submenu) \+ \.menu-(item|submenu)/.test(r.selector) &&
+					(r.declarations['border-top'] !== undefined || r.declarations['border-left'] !== undefined)
+			);
+			expect(lines.map((r) => r.selector)).toEqual([]);
+			expect(declarationsOf(submenu, '.menu-submenu-panel')?.['border-top']).toBeUndefined();
+		});
+
+		it('drops the 8px band between sections', () => {
+			const bands = section.filter((r) => r.declarations['border-top']?.startsWith('8px'));
+			expect(bands).toEqual([]);
+		});
+
+		it('splits a section from its neighbours with a thin line inset from the panel edges', () => {
+			// Over a section that follows anything, and under a section that a loose
+			// item or a submenu follows.
+			const selectors = [
+				'.menu-section + .menu-section::before',
+				'.menu-item + .menu-section::before',
+				'.menu-submenu + .menu-section::before',
+				'.menu-section:has(+ .menu-item)::after',
+				'.menu-section:has(+ .menu-submenu)::after'
+			];
+			for (const selector of selectors) {
+				const line = declarationsOf(section, selector);
+				expect(line, selector).toBeDefined();
+				// A border, not a background, so forced colours keep the line.
+				expect(line!['border-top']).toBe('var(--glass-border-width) solid var(--glass-divider)');
+				expect(line!.background).toBeUndefined();
+				expect(line!.margin).toBe('8px 16px');
+				expect(line!.content).toBe("''");
+			}
+		});
+
+		it('gives the panel the larger radius, an 8px inset and a 250px minimum width', () => {
+			const panel = declarationsOf(menu, '.glass-menu-panel')!;
+			expect(panel['border-radius']).toBe('var(--glass-radius-xl)');
+			expect(panel.padding).toBe('8px');
+			expect(panel['min-width']).toBe('250px');
+		});
+
+		// Text on glass follows the backdrop's tone (--glass-fg), falling back to the
+		// theme colour until the page sets one. Destructive red stays red.
+		it.each([
+			['.menu-item', item, 'var(--glass-fg, var(--color-text))'],
+			['.menu-submenu-trigger', submenu, 'var(--glass-fg, var(--color-text))'],
+			['.menu-item.disabled', item, 'var(--glass-fg-secondary, var(--color-text-secondary, var(--color-text)))'],
+			['.menu-section-title', section, 'var(--glass-fg-secondary, var(--color-text-secondary, var(--color-text)))']
+		])('colours %s from the adaptive glass tokens', (selector, rules, expected) => {
+			expect(declarationsOf(rules, selector)!.color).toBe(expected);
+		});
+
+		it.each([
+			['.menu-item', item],
+			['.menu-submenu-trigger', submenu]
+		])('aligns %s labels to the start, so wrapped lines follow the reading direction', (selector, rules) => {
+			expect(declarationsOf(rules, selector)!['text-align']).toBe('start');
+		});
+
+		it('keeps destructive items on the danger text colour', () => {
+			expect(declarationsOf(item, '.menu-item.destructive')!.color).toBe('var(--_danger-text)');
+		});
+
+		it.each([
+			['MenuItem', item, '.menu-item'],
+			['MenuSubmenu trigger', submenu, '.menu-submenu-trigger']
+		])('gives %s a 44px row at 17px, rounded concentric with the panel', (_name, rules, selector) => {
+			const row = declarationsOf(rules, selector)!;
+			expect(row['min-height']).toBe('44px');
+			expect(row['font-size']).toBe('17px');
+			expect(row.padding).toBe('10px 16px');
+			expect(row['border-radius']).toBe('calc(var(--glass-radius-xl) - 8px)');
+		});
 	});
 });

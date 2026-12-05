@@ -12,7 +12,8 @@ import type { Rgb } from '../helpers/contrast';
  * The look of Alert and ActionSheet, checked on the compiled CSS because jsdom
  * does not paint (testing rule 16): text holds 4.5:1 in both themes (WCAG 1.4.3),
  * the keyboard ring is the shared one, and reduced motion and reduced
- * transparency change what they should.
+ * transparency change what they should. The iOS 26 action sheet capsules and
+ * their contrast are in actionSheetStyles.test.ts.
  */
 
 type Theme = 'dark' | 'light';
@@ -111,21 +112,11 @@ describe('Alert and ActionSheet styles', () => {
 			const placeholder = { rgb: ink.rgb, alpha: Number(decl(alert, '.glass-alert-field::placeholder').opacity) };
 			expect(worstContrast(placeholder, fill, PANELS[theme])).toBeGreaterThanOrEqual(4.5);
 		});
-
-		it('action sheet text and destructive text hold 4.5:1 on the group', () => {
-			const ink = panelInk(sheet, '.glass-action-sheet', theme);
-			expect(worstContrast(ink, { rgb: [0, 0, 0], alpha: 0 }, PANELS[theme])).toBeGreaterThanOrEqual(4.5);
-			const base = decl(sheet, '.glass-action-sheet-button');
-			const danger = colour(decl(sheet, '.glass-action-sheet-button.destructive').color!, { ...tokens, '--_danger-text': base['--_danger-text']! });
-			const hover = colour(decl(sheet, '.glass-action-sheet-button:hover:not(:disabled)').background!, tokens);
-			expect(worstContrast(danger, { rgb: [0, 0, 0], alpha: 0 }, PANELS[theme])).toBeGreaterThanOrEqual(4.5);
-			expect(worstContrast(danger, hover, PANELS[theme])).toBeGreaterThanOrEqual(4.5);
-		});
 	});
 
 	it('reads --color-text first, so a page that sets it keeps its colour', () => {
 		expect(decl(alert, '.glass-alert').color).toBe('var(--color-text, var(--glass-text-color-default, #f5f5f7))');
-		expect(decl(sheet, '.glass-action-sheet').color).toBe('var(--color-text, var(--glass-text-color-default, #f5f5f7))');
+		expect(decl(sheet, '.glass-action-sheet').color).toBe('var(--glass-fg, var(--color-text, var(--glass-text-color-default, #f5f5f7)))');
 	});
 
 	it('paints the panels with the sheet material, which turns opaque under reduced transparency', () => {
@@ -133,20 +124,6 @@ describe('Alert and ActionSheet styles', () => {
 		expect(decl(sheet, '.glass-action-sheet-group').background).toBe('var(--glass-sheet-bg)');
 		const reduced = resolveToken(tokensCss, '--glass-sheet-bg', { attributes: { 'data-reduced-transparency': 'true' }, features: {} });
 		expect(reduced).toBe('rgba(28, 28, 30, 0.98)');
-	});
-
-	it('rounds the action sheet buttons at the ends of a group, so the inset focus ring follows the capsule', () => {
-		const rules = componentRules(actionSheetSource);
-		const first = declarationsOf(rules, '.glass-action-sheet-group > .glass-action-sheet-button:first-child')!;
-		const last = declarationsOf(rules, '.glass-action-sheet-group > .glass-action-sheet-button:last-child')!;
-		expect(first['border-top-left-radius']).toBe('inherit');
-		expect(first['border-top-right-radius']).toBe('inherit');
-		expect(last['border-bottom-left-radius']).toBe('inherit');
-		expect(last['border-bottom-right-radius']).toBe('inherit');
-		// A Cancel alone in its group is both, so it is a full capsule. The group it inherits from is rounded.
-		const group = declarationsOf(rules, '.glass-action-sheet-group')!;
-		expect(group['border-radius']).toBe('var(--glass-action-sheet-radius, 28px)');
-		expect(group.overflow).toBe('hidden');
 	});
 
 	it('uses the shared focus ring tokens on alert buttons and field, and on action sheet buttons', () => {
@@ -164,13 +141,6 @@ describe('Alert and ActionSheet styles', () => {
 		expect(decl(alert, '.glass-alert').animation).toContain('glass-alert-pop');
 		expect(alertSource).toMatch(/@media \(prefers-reduced-motion: reduce\) \{\s*\.glass-alert \{\s*animation-name: glass-alert-fade;/);
 		expect(alertSource).toMatch(/:global\(\[data-reduced-motion='true'\]\) \.glass-alert \{\s*animation-name: glass-alert-fade;/);
-	});
-
-	it('slides the bottom action sheet up, and only fades it under reduced motion', () => {
-		expect(decl(sheet, '.glass-action-sheet').animation).toContain('glass-action-sheet-rise');
-		expect(decl(sheet, '.glass-action-sheet.anchored').animation).toBe('none');
-		expect(actionSheetSource).toMatch(/@media \(prefers-reduced-motion: reduce\) \{\s*\.glass-action-sheet:not\(\.anchored\) \{\s*animation-name: glass-action-sheet-fade;/);
-		expect(actionSheetSource).toMatch(/:global\(\[data-reduced-motion='true'\]\) \.glass-action-sheet:not\(\.anchored\) \{\s*animation-name: glass-action-sheet-fade;/);
 	});
 
 	it('gives the alert a 34px glass radius and capsule buttons', () => {

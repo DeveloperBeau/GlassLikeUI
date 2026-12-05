@@ -192,6 +192,31 @@
 - **Keyboard change:** a `Sheet` with more than one detent and dragging on has
   a new first Tab stop, the grabber, ahead of the close button. A sheet with
   one detent, `draggable={false}` or `showHandle={false}` is unchanged.
+- **Visible change:** `Menu` takes the iOS 26 menu layout. Items inside a
+  group no longer have a hairline between them, and `MenuSection`s are set
+  apart by a thin line inset from the panel edges instead of an 8px band. The
+  medium and small section rows lose their vertical lines too. Rows are 44px
+  tall at 17px, inset 8px and rounded concentric with the panel, so the inset
+  focus ring follows that rounding. The panel is at least 250px wide with the
+  `--glass-radius-xl` corners. Section titles are 15px regular. An open
+  `MenuSubmenu` is set in by its fill alone. No props changed.
+- **Visible change:** an `ActionSheet` with no `anchor`, or on a compact width,
+  is the iOS 26 one: a single glass panel up to 320px wide, centred on the
+  page, with the title and message leading and each action, Cancel last, a
+  48px capsule on the glass highlight, as in `Alert`. It scales in and fades
+  instead of rising from the bottom, and only fades under reduced motion. The
+  anchored sheet uses the same capsules and 16px padding, and its revealed
+  Cancel is a glass capsule of its own. Cancel is set in the regular weight.
+  The default `--glass-action-sheet-radius` is now 40px (was 28px), concentric
+  with the capsules. The title is 17px and the message 15px. Every keyboard
+  focus ring follows its capsule. No props changed. The sheet's
+  `data-placement` changes from `bottom` to `centered`, so page CSS or tests
+  that select `[data-placement='bottom']` stop matching.
+- Text in `Menu` and `ActionSheet` reads `--glass-fg` (and
+  `--glass-fg-secondary` for section titles, disabled items and the sheet
+  message) first, so it follows the tone of the backdrop when that token is
+  set, and falls back to the theme colours as before. Destructive text stays
+  on the danger colour.
 
 ### Deprecated
 
