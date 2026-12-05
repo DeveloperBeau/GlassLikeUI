@@ -133,14 +133,18 @@
 		display: flex;
 		align-items: center;
 		gap: 10px;
+		box-sizing: border-box;
 		width: 100%;
-		padding: 9px 14px;
+		/* The same row as MenuItem. */
+		min-height: 44px;
+		padding: 10px 16px;
 		background: none;
 		border: none;
+		border-radius: calc(var(--glass-radius-xl) - 8px);
 		font: inherit;
-		font-size: 0.95rem;
-		text-align: left;
-		color: var(--color-text);
+		font-size: 17px;
+		text-align: start;
+		color: var(--glass-fg, var(--color-text));
 		cursor: pointer;
 	}
 
@@ -180,16 +184,13 @@
 		transform: rotate(90deg);
 	}
 
+	/* The open submenu is set in by a faint fill under its items, with no lines. */
 	.menu-submenu-panel {
 		background: var(--glass-hover-subtle);
-		border-top: var(--glass-border-width) solid var(--glass-divider);
+		border-radius: calc(var(--glass-radius-xl) - 8px);
 	}
 
 	.menu-submenu-panel :global(.menu-item) {
 		padding-inline-start: 28px;
-	}
-
-	.menu-submenu-panel :global(.menu-item + .menu-item) {
-		border-top: var(--glass-border-width) solid var(--glass-divider);
 	}
 </style>

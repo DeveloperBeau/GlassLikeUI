@@ -129,8 +129,13 @@
 {/if}
 
 <style>
-	.glass-surface {
+	/* Zero specificity, so a class passed to Glass can place the surface, such
+	   as the TabView bar's position: fixed. */
+	:where(.glass-surface) {
 		position: relative;
+	}
+
+	.glass-surface {
 		isolation: isolate;
 		background: var(--glass-surface-bg);
 		border-radius: var(--glass-radius, var(--glass-radius-lg));

@@ -258,7 +258,9 @@ describe('swipeActions strip attachment', () => {
 						actionsWidth: natural,
 						rowWidth: row,
 						allowsFullSwipe: full,
-						stateElement: s
+						stateElement: s,
+						// Fixed, so the run never reads computed style.
+						direction: 'ltr'
 					});
 					const sign = edgeSign(edge);
 					fire(a, 'pointerdown', { clientX: 5000 });

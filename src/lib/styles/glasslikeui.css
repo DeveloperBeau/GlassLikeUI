@@ -72,6 +72,10 @@
 	   then. */
 	--glass-text-color-default: #f5f5f7;
 
+	/* Fill for the GlassSection title and Text with gradient. Every stop holds
+	   4.5:1 on the theme's page colours. */
+	--glass-text-gradient: linear-gradient(180deg, #ffffff 0%, #c7c7cc 100%);
+
 	/* ========================================
 	   Accent system
 	   ======================================== */
@@ -324,6 +328,8 @@
 	--sheet-focus-ring-outer: #0071e3;
 
 	--glass-text-color-default: #1d1d1f;
+
+	--glass-text-gradient: linear-gradient(180deg, #1d1d1f 0%, #48484a 100%);
 }
 
 /* ========================================

@@ -336,14 +336,17 @@ describe('ListRow Component', () => {
 			expect(container.querySelector('.row-subtitle')).toHaveTextContent('Sub');
 		});
 
-		// The strip sits behind the row; exposing it to the reading order would
-		// announce actions the user has not revealed.
-		it('hides the unrevealed strip from assistive technology', () => {
+		// The actions must be reachable with no swipe: a screen reader reads them
+		// after the row, and focus on one opens the strip (see ListRowSwipeEdges).
+		it('keeps the strip in the accessibility tree, after the row', () => {
 			const { container } = render(ListRowWrapper, {
 				props: { text: 'Title', withSwipeActions: true }
 			});
 
-			expect(container.querySelector('.swipe-actions')).toHaveAttribute('aria-hidden', 'true');
+			const strip = container.querySelector('.swipe-actions')!;
+			expect(strip).not.toHaveAttribute('aria-hidden');
+			const content = container.querySelector('.swipe-content')!;
+			expect(content.compareDocumentPosition(strip) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 		});
 
 		it('removes the gesture state when unmounted', () => {
