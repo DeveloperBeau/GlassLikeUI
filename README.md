@@ -32,6 +32,10 @@ stylesheets you want:
 <!-- rest of app -->
 ```
 
+`LensFilters` supplies the squircle clip path used by `.glass-squircle`. It
+also still defines the deprecated `#glass-lens-refract` filter, which `Glass`
+no longer applies.
+
 Optional: wire browser accessibility prefs into the library's fallback
 attributes on non-Safari browsers:
 
@@ -61,12 +65,23 @@ attributes on non-Safari browsers:
 ## Variants and intensity
 
 `Glass` (and its consumers: `GlassCard`, `GlassSection`, `List`,
-`TabView`) takes two orthogonal props:
+`TabView`) blurs the page behind it and lays a tinted fill on top. Its edge
+has a smooth lens rim: a thin specular line and a soft glow inside every
+side. Nothing displaces the surface's shape, so the edge stays crisp and the
+same on all four sides.
+
+Avoid opacity, filter, clip-path or mask on a glass surface, or a blend mode
+on `.glass-content`: any of them stops the blur reaching the page. For the
+same reason, where `corner-shape` is missing (such as Firefox), a
+`.glass-squircle` glass surface keeps rounded corners instead of being
+clipped.
+
+`Glass` takes two orthogonal props:
 
 - `variant` -- `regular` (default) or `clear`. Clear requires a
   `<GlassDimLayer />` companion for legibility.
 - `intensity` -- `subtle`, `standard` (default), or `prominent`.
-  Controls blur, edge displacement, and saturation together.
+  Controls blur and saturation together.
 
 ## Components
 
@@ -78,7 +93,7 @@ attributes on non-Safari browsers:
 | `GlassEffectContainer`   | Groups glass siblings with shared shadow.        |
 | `GlassDimLayer`          | Required under `variant="clear"`.                |
 | `GlassMorph`             | Tag a subtree for View Transitions morph.        |
-| `LensFilters`            | SVG filter defs (mount once).                    |
+| `LensFilters`            | Squircle clip path (mount once).                 |
 | `Sheet`                  | Bottom sheet with detents + drag-to-snap.        |
 | `Popover`                | Panel anchored to its source; a sheet on compact widths. |
 | `Alert`                  | Centred alert with roles and an optional field.  |
@@ -830,7 +845,7 @@ Under reduced transparency (the media query, or
 `data-reduced-transparency="true"` on `:root` or on any element around the
 parts, in both themes):
 
-- `Glass`, and everything built on it, loses its blur, lens filter and blended
+- `Glass`, and everything built on it, loses its blur and blended
   highlight. `--glass-opacity` becomes 1, so the default background is solid
   `--glass-surface-color`, and a `tint` is painted over a solid base of that
   colour. A background of your own that works normally works here too, and so
@@ -1107,7 +1122,7 @@ press and wash colours keep the root's colour, which can put your label below
 | ---------------------- | ----------------------------------------------------- |
 | Chrome / Edge 111+     | Full.                                                 |
 | Safari 16.4+           | Full, including native `prefers-reduced-transparency`.|
-| Firefox 115+           | Full. 103-114 works without edge lensing.             |
+| Firefox 103+           | Full. A `.glass-squircle` glass surface keeps rounded corners. |
 | Older                  | Opaque fallback via `@supports not`.                  |
 | SSR                    | All actions guard `typeof window`.                    |
 

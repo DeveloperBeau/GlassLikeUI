@@ -132,10 +132,6 @@
 		pointer-events: none;
 	}
 
-	.glass-surface.has-lensing::before {
-		filter: url(#glass-lens-refract);
-	}
-
 	.glass-surface::after {
 		content: '';
 		position: absolute;
@@ -144,17 +140,22 @@
 		border-radius: inherit;
 		pointer-events: none;
 		border: var(--glass-border-width) solid var(--glass-border);
+		/* The lens rim: a thin specular line and a soft glow inside every edge,
+		   the same on all four sides. No filter displaces the shape, so the
+		   silhouette stays crisp, as iOS 26 glass does. */
 		box-shadow:
-			inset 0 1px 0 0 var(--glass-highlight),
-			inset 0 -1px 0 0 var(--glass-shadow-inner);
+			inset 0 0 0 0.5px var(--glass-highlight),
+			inset 0 0 10px 0 rgba(255, 255, 255, 0.06);
 		background: linear-gradient(
 			var(--glass-highlight-angle),
-			rgba(255, 255, 255, calc(0.08 * var(--glass-motion-enabled))) 0%,
+			rgba(255, 255, 255, calc(0.05 * var(--glass-motion-enabled))) 0%,
 			transparent 40%,
 			transparent 60%,
-			rgba(0, 0, 0, calc(0.04 * var(--glass-motion-enabled))) 100%
+			rgba(0, 0, 0, calc(0.03 * var(--glass-motion-enabled))) 100%
 		);
-		mix-blend-mode: overlay;
+		/* Normal blending. An overlay blend here made Chromium treat the surface as
+		   its own backdrop root, so the backdrop layer blurred only the surface's
+		   fill: no blur of the page, and the fill painted twice. */
 	}
 
 	.glass-content {
@@ -241,12 +242,10 @@
 			backdrop-filter: none;
 			-webkit-backdrop-filter: none;
 		}
-		.glass-surface.has-lensing::before {
-			filter: none;
-		}
 		.glass-surface::after {
 			background: none;
 			mix-blend-mode: normal;
+			box-shadow: inset 0 0 0 0.5px var(--glass-highlight);
 		}
 		.glass-surface:where(.has-tint) {
 			background: rgb(var(--glass-surface-color, 28, 28, 30));
@@ -262,12 +261,10 @@
 		backdrop-filter: none;
 		-webkit-backdrop-filter: none;
 	}
-	:global(:where([data-reduced-transparency='true'])) .glass-surface.has-lensing::before {
-		filter: none;
-	}
 	:global(:where([data-reduced-transparency='true'])) .glass-surface::after {
 		background: none;
 		mix-blend-mode: normal;
+		box-shadow: inset 0 0 0 0.5px var(--glass-highlight);
 	}
 	:global(:where([data-reduced-transparency='true'])) .glass-surface:where(.has-tint) {
 		background: rgb(var(--glass-surface-color, 28, 28, 30));
