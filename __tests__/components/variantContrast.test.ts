@@ -8,6 +8,7 @@ import tabViewSource from '../../src/lib/components/interactive/TabView.svelte?r
 import menuItemSource from '../../src/lib/components/menu/MenuItem.svelte?raw';
 import navigationLinkSource from '../../src/lib/components/navigation/NavigationLink.svelte?raw';
 import textSource from '../../src/lib/components/typography/Text.svelte?raw';
+import glassSource from '../../src/lib/components/glass/Glass.svelte?raw';
 import { parseRules, resolveToken } from '../helpers/cssCascade';
 import { componentRules, declarationsOf } from '../helpers/componentCss';
 import { colour, over, worstContrast, type Rgba } from '../helpers/colourMath';
@@ -186,9 +187,17 @@ describe.each(THEMES)('in the %s theme', (theme) => {
 			const [r, g, b] = root['--glass-surface-color']!.split(',').map(Number) as Rgb;
 			const bar: Rgba = { rgb: [r, g, b], alpha: Number(root['--glass-opacity']) };
 			const indicator = colour(root['--glass-active-bg']!, root);
-			// The bar's highlight blends with overlay, which barely lightens dark glass:
-			// measured in a browser, the lowest ratio is within 0.1 of this figure.
-			const behind = SURFACES[theme].map((surface) => over(indicator, over(bar, surface)));
+			// The glass sheen is laid on top at its strongest, its white end, and
+			// with no highlight at all, since the label can sit anywhere along it.
+			const sheen = /rgba\(255, 255, 255, calc\(([\d.]+) \* var\(--glass-motion-enabled\)\)\)/.exec(
+				declarationsOf(componentRules(glassSource), '.glass-surface::after')!.background!
+			);
+			expect(sheen).not.toBeNull();
+			const white: Rgba = { rgb: [255, 255, 255], alpha: Number(sheen![1]) };
+			const behind = SURFACES[theme].flatMap((surface) => {
+				const fill = over(indicator, over(bar, surface));
+				return [fill, over(white, fill)];
+			});
 			expect(Math.min(...behind.map((fill) => worstContrast(colour(own['color']!, tokens), { rgb: fill, alpha: 1 }, [fill])))).toBeGreaterThanOrEqual(4.5);
 		});
 	});
