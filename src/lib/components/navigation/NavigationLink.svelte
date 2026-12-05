@@ -30,7 +30,9 @@
 		padding: 8px 16px;
 		font-size: 0.875rem;
 		font-weight: 500;
-		color: var(--color-text-secondary);
+		/* The adaptive tone of the glass it sits on (see adaptiveTone), or the
+		   theme colour. */
+		color: var(--glass-fg-secondary, var(--color-text-secondary));
 		text-decoration: none;
 		border-radius: var(--glass-radius-full);
 		transition: color var(--transition-spring);
@@ -59,7 +61,7 @@
 	}
 
 	.navigation-link:hover {
-		color: var(--color-text);
+		color: var(--glass-fg, var(--color-text));
 	}
 
 	/* The active link has a fill of its own, as a filled Button does, so its label
