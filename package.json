@@ -18,7 +18,11 @@
 		"./typography.css": "./dist/styles/typography.css"
 	},
 	"files": [
-		"dist"
+		"dist",
+		"skills",
+		"llms.txt",
+		"UPGRADING.md",
+		"CHANGELOG.md"
 	],
 	"scripts": {
 		"package": "svelte-package",

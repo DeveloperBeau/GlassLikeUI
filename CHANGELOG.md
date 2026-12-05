@@ -1,5 +1,23 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- An agent skill for coding assistants, `skills/glasslikeui/SKILL.md` in the
+  Agent Skills format, with prop tables in
+  `skills/glasslikeui/references/components.md`. It covers setup, which
+  component to use, the glass and adaptive tone rules, accessibility, the
+  deprecated APIs and common mistakes. A test checks that every component,
+  type, function and stylesheet it names is exported, that every component is
+  covered, and that every deprecated name it lists is in a CHANGELOG
+  Deprecated section.
+- `llms.txt` at the package root, linking the README, the skill and
+  UPGRADING.md.
+- The package now ships `skills/`, `llms.txt`, `UPGRADING.md` and
+  `CHANGELOG.md`. "Using with AI assistants" in the README says how to install
+  the skill.
+
 ## 1.10.0
 
 ### Added

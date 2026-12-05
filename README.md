@@ -62,6 +62,31 @@ attributes on non-Safari browsers:
 </Glass>
 ```
 
+## Using with AI assistants
+
+The package ships an agent skill, in the Agent Skills format, that tells
+coding assistants how to use the library: which component to reach for, the
+rules that keep the glass blur and the adaptive text working, the
+accessibility props, and the deprecated APIs to avoid. It is in
+`skills/glasslikeui/`, with prop tables in `skills/glasslikeui/references/`.
+
+To install it, copy the folder into your assistant's skills folder. For
+example, for Claude Code:
+
+```sh
+mkdir -p .claude/skills
+cp -R node_modules/glasslikeui/skills/glasslikeui .claude/skills/
+```
+
+Other assistants that read Agent Skills (Codex, Cursor and others) take the
+same folder in their own skills location. For an assistant without skill
+support, point it at `node_modules/glasslikeui/skills/glasslikeui/SKILL.md`
+from its rules or instructions file. Copy the folder again after upgrading
+the package, so the skill matches the version you run.
+
+`llms.txt` at the package root follows the llmstxt.org format and links the
+README, the skill, its references and UPGRADING.md.
+
 ## Variants and intensity
 
 `Glass` (and its consumers: `GlassCard`, `GlassSection`, `List`,
