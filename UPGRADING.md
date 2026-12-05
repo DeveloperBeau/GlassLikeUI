@@ -1,7 +1,8 @@
-# Upgrading to the next release (unreleased)
+# Upgrading to v1.10
 
-No exports, props, classes or tokens were removed or renamed. Check these if
-you relied on the old behaviour:
+No exports, props, classes or tokens were removed or renamed. Some props,
+tokens and one filter are deprecated: see the CHANGELOG. Check these if you
+relied on the old behaviour:
 
 - Text on `Glass`, and on components built on it, follows the backdrop. It is
   black or white where it was `#1d1d1f` or `#f5f5f7`, and flips where the
@@ -24,6 +25,48 @@ you relied on the old behaviour:
   attributes need updating.
 - If your app swaps what is behind fixed glass with script, call
   `refreshAdaptiveTone()` after the swap.
+- `Toggle` is the iOS 26 switch by default: 63 by 28 with a glass capsule
+  knob, 12px wider and 3px shorter than before. Pass `appearance="classic"` for
+  the old size, colours and shape. Screenshot tests and layouts sized around the
+  old switch need checking.
+- `Sheet` defaults to `inset={true}`: it floats 8px in from the sides and
+  bottom and sits in a new `.sheet-inset-frame`. Pass `inset={false}` for the
+  edge to edge sheet. Page CSS that positions `.sheet-container` against the
+  backdrop needs checking. The header divider is gone and the close button is
+  a glass button.
+- A `Sheet` with more than one detent and dragging on has a new first Tab stop,
+  the grabber.
+- `List` draws its rows on an opaque card and no longer renders a `Glass`
+  inside, so `.glass-content` is gone from lists. Rules that styled list glass
+  need moving to the `--glass-list-*` tokens. `ListRow` is 44px tall (52px with
+  a subtitle).
+- `ListRow`'s `swipeActions`, `swipeEdge`, `allowsFullSwipe` and `onFullSwipe`
+  are deprecated but keep working. Move to `leadingSwipeActions` and
+  `trailingSwipeActions`. The deprecated strip now follows a right to left
+  layout. A mouse swipe no longer also activates the row, and a tap on an open
+  row closes it.
+- `NavigationBar` has no background, blur or border at rest. It shows a scroll
+  edge effect once content scrolls under it, watching the window scroll. Pass
+  `scrolled` if your content scrolls in its own container. `transparent` is
+  deprecated and changes nothing but its class.
+- `Menu` and `ActionSheet` take the iOS 26 layout with no prop changes. An
+  unanchored or compact `ActionSheet` is centred, and its `data-placement` is
+  `centered` instead of `bottom`, so selectors on `[data-placement='bottom']`
+  stop matching. `--glass-action-sheet-radius` now defaults to 40px.
+- The default `TabView` bar is fixed to the bottom of the viewport (or the top
+  with `position="top"`), and its content is padded to scroll clear of it. Page
+  padding you added to clear the bar can go. With a search tab, a
+  `bottomAccessory` or a `minimizeBehavior`, position `.tab-dock` instead of
+  `.tab-bar-container`. The content panel is now a Tab stop.
+- Glass in Chromium now blurs the page behind it and paints its fill once, so it
+  reads lighter than before. The rim is the same on all four sides. Do not put
+  opacity, filter, clip-path or mask on a glass surface, or a blend mode on
+  `.glass-content`: any of them stops the blur. Screenshot tests of glass need
+  updating.
+- The `Alert` title and message lead from the inline start. Pressed glass
+  buttons grow 4% and bounce. `SegmentedControl` sets `touch-action: pan-y`, so
+  a horizontal swipe that starts on it no longer scrolls a scroller around it.
+- Disabled `Button`s without `href` render at 50% opacity.
 
 # Upgrading to v1.9.1
 

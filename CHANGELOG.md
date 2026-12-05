@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.10.0
 
 ### Added
 
@@ -204,9 +204,9 @@
   Screenshot tests of glass chrome need updating. Pass `tone="theme"`, or put
   `data-glass-adaptive="off"` on `<html>`, to keep the theme colours.
 - Text and glyphs on glass read `--glass-fg` before their theme colour: the
-  `Sheet` title and close button, the `Alert` text, the `glass` `Button` and
-  `IconButton` labels and the `SegmentedControl` labels. Unset, nothing
-  changes. It lets them follow the tone of the backdrop behind the glass, as
+  `Sheet` title and close button, the `Alert` text and the `SegmentedControl`
+  labels. Unset, nothing changes. Glass `Button` and `IconButton` labels read it
+  too, but they reset it on themselves, so they keep the theme label. It lets them follow the tone of the backdrop behind the glass, as
   on iOS 26, once that token is set.
 - **Behaviour change:** `SegmentedControl` sets `touch-action: pan-y`, so a
   sideways drag can move its thumb. A horizontal swipe that starts on the
@@ -353,9 +353,6 @@
   - `displacementScale` in `INTENSITY_CONFIG`.
   - The `--glass-displacement-scale` token, which nothing reads.
   - The `--glass-shadow-inner` token.
-
-### Deprecated
-
 - `ListRow`'s `swipeActions`, `swipeEdge`, `allowsFullSwipe` and
   `onFullSwipe`. Use `leadingSwipeActions` or `trailingSwipeActions`. They keep
   working: the snippet fills its edge when that edge has no snippet of its own,
