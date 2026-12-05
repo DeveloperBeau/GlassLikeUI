@@ -44,7 +44,7 @@
 		/**
 		 * Floats the sheet in from the screen edges with rounded bottom corners, as
 		 * iOS 26 shows sheets below full height. At a full height detent (`large`
-		 * or taller) it meets the edges and turns more opaque. Default `false`.
+		 * or taller) it meets the edges and turns more opaque. Default `true`.
 		 */
 		inset?: boolean;
 		/**
@@ -110,7 +110,7 @@
 		interactiveDismissDisabled = false,
 		closePlacement = 'leading',
 		modal = true,
-		inset = false,
+		inset = true,
 		labels,
 		class: className = ''
 	}: SheetProps<D> = $props();
@@ -535,15 +535,14 @@
 	.sheet-header {
 		padding: 0 var(--spacing-md);
 		height: 56px;
-		border-bottom: 1px solid var(--glass-divider);
 		display: grid;
 		grid-template-columns: 36px minmax(0, 1fr) 36px;
 		align-items: center;
 		gap: var(--spacing-sm);
 		/* The library does not set --color-text, so fall back to the theme's own
 		   text colour: unset, the header took the page's, black by default, onto
-		   a dark sheet. The close button glyph follows it through currentColor. */
-		color: var(--color-text, var(--glass-text-color-default, #f5f5f7));
+		   a dark sheet. The close button glyph uses the same colour. */
+		color: var(--glass-fg, var(--color-text, var(--glass-text-color-default, #f5f5f7)));
 	}
 
 	/* Grid lines are logical: column 1 is the inline start, so a leading close
@@ -574,7 +573,14 @@
 		justify-self: start;
 	}
 
+	/* The close button is the iOS 26 glass button, as on a toolbar. Sheet is a
+	   primitive and cannot import IconButton, so these rules repeat the plain
+	   glass IconButton's, with its glass variant values set here rather than
+	   inline. A test keeps the two the same. */
 	.sheet-close-btn {
+		--btn-glass-blur: 10px;
+		--btn-glass-saturation: 1.4;
+		--btn-glass-opacity: 0.3;
 		display: inline-flex;
 		align-items: center;
 		justify-content: center;
@@ -583,16 +589,131 @@
 		padding: 0;
 		border: none;
 		border-radius: 50%;
-		/* currentColor, so the glyph and its tint follow the text colour even when
-		   the page defines no --color-text token. */
-		background: color-mix(in srgb, currentColor 10%, transparent);
-		color: var(--color-text-secondary, currentColor);
+		position: relative;
+		background: transparent;
+		/* The theme's text colour when the page sets no --color-text. */
+		color: var(--glass-fg, var(--color-text, var(--glass-text-color-default, #f5f5f7)));
+		isolation: isolate;
 		cursor: pointer;
-		transition: background var(--transition-fast), opacity var(--transition-fast);
+		/* Named properties rather than all, which the sheet never animates. */
+		transition:
+			background var(--transition-fast),
+			opacity var(--transition-fast),
+			scale 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
 	}
 
-	.sheet-close-btn:hover {
-		background: color-mix(in srgb, currentColor 16%, transparent);
+	.sheet-close-btn::before {
+		content: '';
+		position: absolute;
+		inset: 0;
+		z-index: -1;
+		border-radius: inherit;
+		background: var(--glass-button-fill, rgba(62, 62, 64, 0.75));
+		backdrop-filter: blur(var(--btn-glass-blur)) saturate(var(--btn-glass-saturation));
+		-webkit-backdrop-filter: blur(var(--btn-glass-blur)) saturate(var(--btn-glass-saturation));
+		pointer-events: none;
+	}
+
+	.sheet-close-btn::after {
+		content: '';
+		position: absolute;
+		inset: 0;
+		z-index: -1;
+		border-radius: inherit;
+		pointer-events: none;
+		border: var(--glass-border-width) solid var(--glass-border);
+		box-shadow: inset 0 1px 0 0 var(--glass-highlight);
+	}
+
+	.sheet-close-btn > :global(*) {
+		position: relative;
+		z-index: 2;
+	}
+
+	.sheet-close-btn:hover::before {
+		background: var(--glass-button-fill-hover, var(--glass-button-fill, rgba(50, 50, 52, 0.75)));
+	}
+
+	.sheet-close-btn:active::before {
+		background: var(--glass-button-fill-active, var(--glass-button-fill, rgba(38, 38, 40, 0.75)));
+	}
+
+	/* Pressed, glass grows a little and settles back with a small overshoot, as
+	   iOS 26 glass scales and bounces (WWDC25 323). Not under reduced motion. */
+	.sheet-close-btn:active {
+		scale: 1.04;
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.sheet-close-btn:active {
+			scale: none;
+		}
+	}
+	:global(:where([data-reduced-motion='true'])) .sheet-close-btn:active {
+		scale: none;
+	}
+
+	:global(:where(:root[data-theme='light'])) .sheet-close-btn::before {
+		background: var(--glass-button-fill, rgba(255, 255, 255, 0.55));
+	}
+
+	:global(:where(:root[data-theme='light'])) .sheet-close-btn:hover::before {
+		background: var(--glass-button-fill-hover, var(--glass-button-fill, rgba(255, 255, 255, 0.65)));
+	}
+
+	:global(:where(:root[data-theme='light'])) .sheet-close-btn:active::before {
+		background: var(--glass-button-fill-active, var(--glass-button-fill, rgba(255, 255, 255, 0.75)));
+	}
+
+	@media (prefers-reduced-transparency: reduce) {
+		.sheet-close-btn::before {
+			content: none;
+		}
+		.sheet-close-btn {
+			background: color-mix(
+				in srgb,
+				white calc(var(--btn-glass-opacity) * 93%),
+				rgb(var(--glass-surface-color, 28, 28, 30))
+			);
+		}
+		.sheet-close-btn:hover {
+			background: color-mix(
+				in srgb,
+				white calc(var(--btn-glass-opacity) * 76%),
+				rgb(var(--glass-surface-color, 28, 28, 30))
+			);
+		}
+		.sheet-close-btn:active {
+			background: color-mix(
+				in srgb,
+				white calc(var(--btn-glass-opacity) * 60%),
+				rgb(var(--glass-surface-color, 28, 28, 30))
+			);
+		}
+	}
+	:global(:where([data-reduced-transparency='true'])) .sheet-close-btn::before {
+		content: none;
+	}
+	:global(:where([data-reduced-transparency='true'])) .sheet-close-btn {
+		background: color-mix(
+			in srgb,
+			white calc(var(--btn-glass-opacity) * 93%),
+			rgb(var(--glass-surface-color, 28, 28, 30))
+		);
+	}
+	:global(:where([data-reduced-transparency='true'])) .sheet-close-btn:hover {
+		background: color-mix(
+			in srgb,
+			white calc(var(--btn-glass-opacity) * 76%),
+			rgb(var(--glass-surface-color, 28, 28, 30))
+		);
+	}
+	:global(:where([data-reduced-transparency='true'])) .sheet-close-btn:active {
+		background: color-mix(
+			in srgb,
+			white calc(var(--btn-glass-opacity) * 60%),
+			rgb(var(--glass-surface-color, 28, 28, 30))
+		);
 	}
 
 	.sheet-close-btn:focus-visible {
@@ -606,7 +727,7 @@
 	.sheet-title {
 		font-size: 17px;
 		font-weight: 600;
-		color: var(--color-text, var(--glass-text-color-default, #f5f5f7));
+		color: var(--glass-fg, var(--color-text, var(--glass-text-color-default, #f5f5f7)));
 		text-align: center;
 		font-family: var(--font-system);
 		margin: 0;

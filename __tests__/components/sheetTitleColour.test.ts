@@ -34,7 +34,7 @@ const PAGES = {
 } as const;
 
 const rules = componentRules(sheetSource);
-const FALLBACK = /^var\(--color-text, var\(--glass-text-color-default, (#[0-9a-f]{6})\)\)$/i;
+const FALLBACK = /^var\(--glass-fg, var\(--color-text, var\(--glass-text-color-default, (#[0-9a-f]{6})\)\)\)$/i;
 
 /** The colour an expression resolves to on a page that sets no --color-text. */
 function withoutPageText(expression: string, theme: 'dark' | 'light'): Rgb {
@@ -45,8 +45,8 @@ function withoutPageText(expression: string, theme: 'dark' | 'light'): Rgb {
 }
 
 describe('Sheet title colour', () => {
-	it('reads --color-text first, so a page that sets it keeps its colour', () => {
-		expect(declarationsOf(rules, '.sheet-title')?.color).toMatch(/^var\(--color-text,/);
+	it('reads --glass-fg, then --color-text, so a page that sets either keeps its colour', () => {
+		expect(declarationsOf(rules, '.sheet-title')?.color).toMatch(/^var\(--glass-fg, var\(--color-text,/);
 	});
 
 	it.each(['dark', 'light'] as const)(
@@ -57,12 +57,12 @@ describe('Sheet title colour', () => {
 		}
 	);
 
-	it('gives the header the same colour, so the close button glyph, which falls back to currentColor, follows it', () => {
+	it('gives the header and the glass close button glyph the same colour as the title', () => {
 		expect(declarationsOf(rules, '.sheet-header')?.color).toBe(
 			declarationsOf(rules, '.sheet-title')?.color
 		);
 		expect(declarationsOf(rules, '.sheet-close-btn')?.color).toBe(
-			'var(--color-text-secondary, currentColor)'
+			declarationsOf(rules, '.sheet-title')?.color
 		);
 	});
 

@@ -67,7 +67,7 @@
 		font-weight: 600;
 		letter-spacing: -0.02em;
 		margin-bottom: var(--spacing-xs);
-		background: var(--glass-text-gradient);
+		background: var(--glass-text-gradient, linear-gradient(currentColor, currentColor));
 		-webkit-background-clip: text;
 		-webkit-text-fill-color: transparent;
 		background-clip: text;
@@ -78,5 +78,13 @@
 		color: var(--color-text-secondary);
 		max-width: 600px;
 		margin: 0 auto;
+	}
+
+	/* Forced colours drop the background image, so paint the text plainly. */
+	@media (forced-colors: active) {
+		.section-title {
+			background: none;
+			-webkit-text-fill-color: currentColor;
+		}
 	}
 </style>

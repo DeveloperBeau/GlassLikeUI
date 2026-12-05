@@ -176,6 +176,11 @@ the shared intensity tokens rather than duplicating them.
 iOS 26 toolbar glass buttons. It is already a circle at every size, and its
 glass layers are the same rules as the glass `Button`.
 
+Pressed, a `glass` or `glassProminent` `Button` or `IconButton`, and the
+`Sheet` close button, grows by 4% and settles back with a small overshoot on
+release, as iOS 26 glass does. The fill still deepens as before. Under
+`prefers-reduced-motion` or `data-reduced-motion="true"` it does not grow.
+
 ## Progress
 
 `ProgressView` mirrors SwiftUI's `ProgressView`. Leave `value` unset for an
@@ -355,7 +360,10 @@ and a `#8e8e93` divider. With forced colours it is `Canvas` with a
 ```
 
 A sheet with a `title` shows a header with the title centred and an icon-only
-close button (`aria-label="Close"`) at the leading side, as on iOS 26 sheets.
+glass close button (`aria-label="Close"`) at the leading side, as on iOS 26
+sheets. The header has no divider under it. The close button has the same
+glass layers and fills as a `glass` `IconButton`, including the
+`--glass-button-fill` tokens and the reduced transparency fill.
 The sheet is a modal `dialog`, labelled by its title (or by an `aria-label`
 when there is none).
 
@@ -366,8 +374,8 @@ when there is none).
   either way. The header carries `data-close-placement` with the value in use.
   Either way the button sits 4px in from the header's padding, so the two
   placements are mirror images.
-- The title and the close button glyph use `--color-text` and
-  `--color-text-secondary` when the page sets them. Unset, they fall back to
+- The title and the close button glyph use `--color-text` when the page sets
+  it. Unset, they fall back to
   `--glass-text-color-default`: `#f5f5f7` in the dark theme and `#1d1d1f` in
   the light one.
 
@@ -410,14 +418,16 @@ when there is none).
   trapped, the page is not made inert or scroll locked, Escape closes it only
   while focus is inside it, and focus returns to the opener on close only if
   it was still in the sheet.
-- `inset` floats the sheet in from the sides and bottom of the screen with
-  rounded lower corners below full height, as on iOS 26. At `large` or taller
-  it meets the edges and turns more opaque. Tune it with `--glass-sheet-inset`
-  (8px), `--glass-sheet-inset-radius` (`--glass-radius-xl`) and
+- `inset` (default `true`) floats the sheet in from the sides and bottom of
+  the screen with rounded lower corners below full height, as on iOS 26. At
+  `large` or taller it meets the edges and turns more opaque. Pass
+  `inset={false}` for an edge to edge sheet, the default before this
+  release. Tune it with `--glass-sheet-inset` (8px),
+  `--glass-sheet-inset-radius` (`--glass-radius-xl`) and
   `--glass-sheet-full-height-alpha` (0.94).
 
 ```svelte
-<Sheet bind:isOpen title="Directions" modal={false} inset>
+<Sheet bind:isOpen title="Directions" modal={false}>
   {#snippet children()}...{/snippet}
 </Sheet>
 ```
@@ -555,6 +565,16 @@ one value. To switch between views with their own content, use `TabView`.
   choose the focused segment.
 - The thumb slides with `--transition-spring`, so reduced motion makes it jump.
   Under reduced transparency the track drops its blur and turns solid.
+- Holding the chosen segment turns the thumb into Liquid Glass, as on iOS 26
+  and like the `Slider` knob: it grows a little and gains the lens blur and
+  rim. Dragging it moves the thumb across the segments, skipping disabled
+  ones, and the selection moves on release, so `onchange` fires once. A
+  cancelled drag puts the thumb back. The thumb keeps 90% of its colour so the
+  label holds 4.5:1. It does not grow under reduced motion and stays solid
+  under reduced transparency. The control sets `touch-action: pan-y`, so a
+  sideways drag moves the thumb instead of the page. The drag captures its
+  pointer, so a release outside the window still ends it, and only the
+  pointer that started it moves the thumb.
 - Restyle with `--glass-segmented-track` and `--glass-segmented-thumb`. The
   defaults are `#636366` (dark) and `#ffffff` (light) for the thumb, where the
   default labels hold at least 4.5:1.
@@ -819,6 +839,9 @@ interface AlertAction {
 - `Alert` is a modal `alertdialog`, named by its title and described by its
   message. The page behind is inert, Tab stays inside, and focus returns to
   the element that had it when the alert closes.
+- As in iOS 26, the alert's bold title and its message lead from the inline
+  start (the left in LTR, the right in RTL), and the text field is a capsule
+  like the buttons. The button labels stay centred.
 - One or two short buttons sit in a row, the cancel button leading. Three or
   more, or a label longer than 14 characters, stack, with the cancel button
   last. With no actions the alert shows a single OK button.
@@ -1136,6 +1159,7 @@ These are unset by default, so you can set them on `:root` or on any ancestor.
 | `--glass-sheet-inset-radius` | Lower corner radius of an `inset` `Sheet`.     | `--glass-radius-xl`   |
 | `--glass-sheet-full-height-alpha` | Least background alpha of an `inset` `Sheet` at full height. | `0.94` |
 | `--color-text`            | Text, including the `Sheet` title and header.     | the page's; the `Sheet` header falls back to `--glass-text-color-default` (`#f5f5f7` dark, `#1d1d1f` light) |
+| `--glass-text-gradient`   | The `GlassSection` title and `Text` with `gradient`. Set in `glasslikeui.css`. | `#ffffff` to `#c7c7cc` dark, `#1d1d1f` to `#48484a` light |
 | `--glass-button-fill`     | The resting fill of the plain `glass` `Button`. You own its contrast. | see below |
 | `--glass-button-fill-hover` | Its hover fill.                                 | `--glass-button-fill`, else the library hover fill |
 | `--glass-button-fill-active` | Its pressed fill.                              | `--glass-button-fill`, else the library pressed fill |

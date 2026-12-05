@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import fc from 'fast-check';
 import {
 	isSegmentSelectable,
+	segmentAtPoint,
 	segmentKeyTarget,
 	segmentTabStop,
 	type SegmentState
@@ -139,6 +140,92 @@ describe('segmentKeyTarget', () => {
 					const stop = segmentTabStop(list, value ?? undefined, off);
 					const any = !off && list.some((s) => !s.disabled);
 					return any ? list[stop] !== undefined && !list[stop]!.disabled : stop === -1;
+				}),
+				{ seed: FUZZ_SEED, numRuns: 1000 }
+			);
+		});
+	});
+});
+
+describe('segmentAtPoint', () => {
+	// Three 100px segments side by side, from 10 to 310.
+	const spans = [
+		{ left: 10, right: 110 },
+		{ left: 110, right: 210 },
+		{ left: 210, right: 310 }
+	];
+
+	it('finds the segment under the pointer', () => {
+		expect(segmentAtPoint(60, spans, abc, false)).toBe(0);
+		expect(segmentAtPoint(150, spans, abc, false)).toBe(1);
+		expect(segmentAtPoint(309, spans, abc, false)).toBe(2);
+	});
+
+	it('takes the start edge of a segment as inside it, and the earlier one on a shared edge', () => {
+		expect(segmentAtPoint(10, spans, abc, false)).toBe(0);
+		expect(segmentAtPoint(110, spans, abc, false)).toBe(0);
+		expect(segmentAtPoint(110.5, spans, abc, false)).toBe(1);
+	});
+
+	it('keeps to the nearest end segment once the pointer leaves the control', () => {
+		expect(segmentAtPoint(-500, spans, abc, false)).toBe(0);
+		expect(segmentAtPoint(9, spans, abc, false)).toBe(0);
+		expect(segmentAtPoint(311, spans, abc, false)).toBe(2);
+		expect(segmentAtPoint(5000, spans, abc, false)).toBe(2);
+	});
+
+	it('works in a right to left layout, where the first segment is on the right', () => {
+		const rtl = [...spans].reverse();
+		expect(segmentAtPoint(60, rtl, abc, false)).toBe(2);
+		expect(segmentAtPoint(5000, rtl, abc, false)).toBe(0);
+	});
+
+	it('gives null over a disabled segment or in a disabled control', () => {
+		expect(segmentAtPoint(150, spans, bDisabled, false)).toBeNull();
+		expect(segmentAtPoint(60, spans, abc, true)).toBeNull();
+	});
+
+	it('gives null with no segments, or more spans than segments', () => {
+		expect(segmentAtPoint(60, [], [], false)).toBeNull();
+		expect(segmentAtPoint(60, [], abc, false)).toBeNull();
+		expect(segmentAtPoint(250, spans, [{ value: 'a' }, { value: 'b' }], false)).toBeNull();
+	});
+
+	describe(`fuzz (fast-check seed ${FUZZ_SEED})`, () => {
+		const layout = fc
+			.array(fc.record({ width: fc.integer({ min: 1, max: 200 }), disabled: fc.boolean() }), {
+				minLength: 1,
+				maxLength: 8
+			})
+			.map((parts) => {
+				let left = 0;
+				const spans = parts.map(({ width }) => {
+					const span = { left, right: left + width };
+					left += width;
+					return span;
+				});
+				const segments = parts.map(({ disabled }, i) => ({ value: String(i), disabled }));
+				return { spans, segments };
+			});
+
+		it('never picks a segment that cannot be chosen', () => {
+			fc.assert(
+				fc.property(layout, fc.double({ min: -1000, max: 3000, noNaN: true }), fc.boolean(), ({ spans, segments }, x, off) => {
+					const index = segmentAtPoint(x, spans, segments, off);
+					return index === null || isSegmentSelectable(segments[index], off);
+				}),
+				{ seed: FUZZ_SEED, numRuns: 1000 }
+			);
+		});
+
+		it('always picks the selectable segment the pointer is strictly inside', () => {
+			fc.assert(
+				fc.property(layout, fc.nat(), fc.double({ min: 0.01, max: 0.99, noNaN: true }), ({ spans, segments }, raw, t) => {
+					const i = raw % spans.length;
+					const span = spans[i]!;
+					const x = span.left + t * (span.right - span.left);
+					const index = segmentAtPoint(x, spans, segments, false);
+					return segments[i]!.disabled ? index === null : index === i;
 				}),
 				{ seed: FUZZ_SEED, numRuns: 1000 }
 			);

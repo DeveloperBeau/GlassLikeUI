@@ -333,9 +333,10 @@
 	/* Glass variants (SwiftUI .glass / .glassProminent) */
 	.button.is-glass {
 		background: transparent;
+		transition: all var(--transition-fast), scale 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
 		/* The theme's text colour when the page sets no --color-text, rather than
 		   whatever the page inherits, which may be dark on the dark glass. */
-		color: var(--color-text, var(--glass-text-color-default, #f5f5f7));
+		color: var(--glass-fg, var(--color-text, var(--glass-text-color-default, #f5f5f7)));
 		isolation: isolate;
 	}
 
@@ -383,6 +384,21 @@
 
 	.button.is-glass:active::before {
 		background: var(--glass-button-fill-active, var(--glass-button-fill, rgba(38, 38, 40, 0.75)));
+	}
+
+	/* Pressed, glass grows a little and settles back with a small overshoot, as
+	   iOS 26 glass scales and bounces (WWDC25 323). Not under reduced motion. */
+	.button.is-glass:active {
+		scale: 1.04;
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.button.is-glass:active {
+			scale: none;
+		}
+	}
+	:global(:where([data-reduced-motion='true'])) .button.is-glass:active {
+		scale: none;
 	}
 
 	/* The light theme has a dark label, so its white fill is opaque enough to hold

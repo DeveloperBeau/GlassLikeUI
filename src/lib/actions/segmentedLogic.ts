@@ -57,3 +57,34 @@ export function segmentKeyTarget(
 	});
 	return target === null ? null : selectable[target]!;
 }
+
+/** A segment's horizontal extent on screen. */
+export interface SegmentSpan {
+	left: number;
+	right: number;
+}
+
+/**
+ * The index of the segment a dragged thumb is over at `x`: the one whose span
+ * holds it, else the nearest, so the thumb stays at the end once the pointer
+ * leaves the control. A shared edge counts for the earlier segment. Null when
+ * that segment cannot be chosen, or there is none.
+ */
+export function segmentAtPoint(
+	x: number,
+	spans: readonly SegmentSpan[],
+	segments: readonly SegmentState[],
+	controlDisabled: boolean
+): number | null {
+	let nearest = -1;
+	let nearestGap = Infinity;
+	spans.forEach((span, index) => {
+		// How far x lies outside the span, 0 inside it or on an edge.
+		const gap = Math.max(span.left - x, x - span.right, 0);
+		if (gap < nearestGap) {
+			nearest = index;
+			nearestGap = gap;
+		}
+	});
+	return isSegmentSelectable(segments[nearest], controlDisabled) ? nearest : null;
+}

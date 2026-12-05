@@ -4,6 +4,12 @@
 
 ### Added
 
+- `SegmentedControl`: holding the chosen segment turns the thumb into Liquid
+  Glass, as on iOS 26 (WWDC25 284 and 323), with the `Slider` lens blur and
+  rim. Dragging it slides the thumb across the segments and selects where it
+  is released, firing `onchange` once. The decision lives in the new internal
+  `segmentAtPoint`. The thumb does not grow under reduced motion and stays
+  solid under reduced transparency.
 - `ListRow` takes swipe actions on both edges at once, mirroring SwiftUI's
   `.swipeActions(edge:)`: `leadingSwipeActions` and `trailingSwipeActions`,
   with `leadingAllowsFullSwipe` and `trailingAllowsFullSwipe` (both on by
@@ -168,6 +174,15 @@
 
 ### Changed
 
+- Text and glyphs on glass read `--glass-fg` before their theme colour: the
+  `Sheet` title and close button, the `Alert` text, the `glass` `Button` and
+  `IconButton` labels and the `SegmentedControl` labels. Unset, nothing
+  changes. It lets them follow the tone of the backdrop behind the glass, as
+  on iOS 26, once that token is set.
+- **Behaviour change:** `SegmentedControl` sets `touch-action: pan-y`, so a
+  sideways drag can move its thumb. A horizontal swipe that starts on the
+  control no longer scrolls a carousel or other horizontal scroller around
+  it. Vertical scrolling is unchanged.
 - **Visible change:** `List` draws its rows on an opaque card, the iOS 26
   grouped background (`#1c1c1e` dark, `#ffffff` light), instead of Liquid
   Glass, which the HIG keeps out of the content layer. It no longer renders a
@@ -231,6 +246,26 @@
   tree.
 - **Visible change:** disabled `Button`s (without `href`) render at 50%
   opacity (see Fixed).
+- **Visible change:** `Sheet` now defaults to `inset={true}`, as iOS 26 insets
+  sheets below full height on Liquid Glass (WWDC25 323). The sheet floats 8px
+  in from the sides and bottom with rounded lower corners, and meets the edges
+  at a full height detent. Pass `inset={false}` to keep the edge to edge sheet.
+  Screenshot tests and page CSS that positions `.sheet-container` against the
+  backdrop need checking: the sheet now sits in a `.sheet-inset-frame`.
+- **Visible change:** the `Sheet` header has no divider line under it, as on
+  iOS 26.
+- **Visible change:** the `Sheet` close button is a glass button, with the same
+  layers and fills as a `glass` `IconButton`, in place of a flat grey circle.
+  Its glyph uses `--color-text` (or `--glass-text-color-default`) and no longer
+  reads `--color-text-secondary`.
+- **Visible change:** the `Alert` title is bold (700, was 600), and the title
+  and message lead from the inline start instead of the centre, as on iOS 26
+  (WWDC25 356). The text field is a capsule, like the buttons. Button labels
+  stay centred.
+- **Visible change:** a pressed `glass` or `glassProminent` `Button` or
+  `IconButton`, and the `Sheet` close button, grows by 4% and bounces back on
+  release, as iOS 26 glass scales and bounces under a touch (WWDC25 323). It
+  used to only darken. Not under reduced motion.
 - **Visible change, both themes:** `Toggle` is now the iOS 26 switch by
   default: a 63 by 28 track (was 51 by 31), a 37 by 24 capsule knob (was a
   27px circle) that slides with `--transition-spring`, an off track in the
@@ -358,6 +393,13 @@
 - Two modal surfaces open at once (a `Sheet` and an `Alert`, say) no longer
   leave the page usable behind the second when the first closes first. Each
   element made inert is now counted per surface and freed by the last one.
+- The `GlassSection` title and `Text` with `gradient` were invisible in both
+  themes. They clip a background to the text and make the fill transparent,
+  but the background read `--glass-text-gradient`, which no stylesheet
+  defined. The token is now defined (`#ffffff` to `#c7c7cc` dark, `#1d1d1f` to
+  `#48484a` light, each stop at 4.5:1 or more on the theme's page colours).
+  Without the token the text falls back to its own colour, and under forced
+  colours it is painted plainly.
 
 ## 1.9.1
 
