@@ -19,6 +19,13 @@
   before. Binding a prop that is not bindable now fails type checking, as it
   already failed at runtime. `FOCUSABLE_SELECTOR` is typed `string`, not
   `any`.
+- The generated types for `BUTTON_ROLE_ALIASES` and `BUTTON_GLASS_STYLE`
+  now match the source. They were `Record<string, any>` and
+  `Record<string, GlassButtonStyle>`, which made `ButtonRoleInput` and
+  `GlassButtonVariant` accept any string. `ButtonRoleInput` is now a
+  `ButtonRole` or `'primary'`, and `GlassButtonVariant` is `'glass'` or
+  `'glassProminent'`, as the docs already said. Code that passed another
+  string now fails type checking.
 
 ## 1.10.0
 
