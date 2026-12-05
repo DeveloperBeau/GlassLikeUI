@@ -12,6 +12,7 @@ All tests live in `__tests__/` at the repo root, outside `src/lib`, so none of t
 - `__tests__/helpers/` holds test-only code: colour and contrast maths, and readers for the compiled component CSS and its cascade. Layering and contrast are asserted on the compiled CSS, because jsdom does not paint.
 - `__tests__/architecture/` holds the architecture check (see [Dependency rings](rings.md)) and `gateGlobs.test.ts`, which checks the Stryker and mutation Vitest globs against the real tree (see [Stryker](stryker.md)). `__tests__/helpers/globMatch.ts` reads those globs.
 - `__tests__/publicSurface.test.ts` checks that internals stay off the public barrel. `__tests__/smoke.test.ts` checks the barrel exports the core components.
+- `__tests__/agentSkill.test.ts` keeps the shipped agent skill in `skills/glasslikeui/` and `llms.txt` honest: every component, type, function and stylesheet they name is exported, every component is covered, every deprecated name is in a CHANGELOG Deprecated section, and every link resolves.
 
 `vitest.config.ts` runs everything under `__tests__/` in jsdom with the Svelte plugin, and `src/lib/test-setup.ts` adds the jest-dom matchers and cleans up after each test.
 
