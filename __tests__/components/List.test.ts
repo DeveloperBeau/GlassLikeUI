@@ -35,19 +35,19 @@ describe('List Component', () => {
 			expect(container.querySelector('.list-insetGrouped')).toBeNull();
 		});
 
-		// plain renders a bare div; every other style wraps in Glass.
-		it('should not wrap a plain list in glass', () => {
-			const { container } = render(ListWrapper, { props: { style: 'plain' } });
-			expect(container.querySelector('.glass-content')).toBeNull();
-		});
-
-		it.each(['inset', 'grouped', 'insetGrouped'] as const)(
-			'should wrap the %s style in glass',
+		// Rows are content, so no style draws them on glass (HIG Materials).
+		it.each(['plain', 'inset', 'grouped', 'insetGrouped'] as const)(
+			'should not wrap the %s style in glass',
 			(style) => {
 				const { container } = render(ListWrapper, { props: { style } });
-				expect(container.querySelector('.glass-content')).toBeInTheDocument();
+				expect(container.querySelector('.glass-content')).toBeNull();
 			}
 		);
+
+		it('should render the rows directly inside the list element', () => {
+			const { container } = render(ListWrapper, { props: { text: 'Row content' } });
+			expect(container.querySelector('.list')?.textContent?.trim()).toBe('Row content');
+		});
 	});
 
 	describe('Custom Props', () => {

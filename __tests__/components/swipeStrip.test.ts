@@ -37,16 +37,19 @@ const find = (selector: string) =>
 	rules.find((r) => split(r.selector).some((part) => unscope(part) === selector));
 
 describe('swipe strip compiled CSS', () => {
-	it('stretches the strip to the revealed distance with min-width', () => {
-		const strip = find('.swipe-actions');
-		expect(declaration(strip!.body, 'min-width')).toBe('var(--swipe-reveal, 0px)');
-		// A fixed width would pin the strip and reopen the gap.
-		expect(declaration(strip!.body, 'width')).toBeUndefined();
+	it('stretches each strip to the distance revealed on its edge with min-width', () => {
+		for (const edge of ['leading', 'trailing']) {
+			const strip = find(`.swipe-actions[data-swipe-edge='${edge}']`);
+			expect(declaration(strip!.body, 'min-width')).toBe(`var(--swipe-reveal-${edge}, 0px)`);
+			// A fixed width would pin the strip and reopen the gap.
+			expect(declaration(strip!.body, 'width')).toBeUndefined();
+		}
+		expect(declaration(find('.swipe-actions')!.body, 'width')).toBeUndefined();
 	});
 
 	it('pins the strip to the edge it reveals from', () => {
-		expect(declaration(find(".swipe-actions[data-swipe-edge='trailing']")!.body, 'right')).toBe('0');
-		expect(declaration(find(".swipe-actions[data-swipe-edge='leading']")!.body, 'left')).toBe('0');
+		expect(declaration(find(".swipe-actions[data-swipe-edge='trailing']")!.body, 'inset-inline-end')).toBe('0');
+		expect(declaration(find(".swipe-actions[data-swipe-edge='leading']")!.body, 'inset-inline-start')).toBe('0');
 	});
 
 	it('slides the content by the same --swipe-x the wrapper carries', () => {
@@ -74,7 +77,10 @@ describe('swipe strip compiled CSS', () => {
 	});
 
 	it('only grows the edge-most action, not its neighbours', () => {
-		expect(rules.some((r) => /:nth-child|:not\(:last-child\)|> \*/.test(r.selector))).toBe(false);
+		const grows = rules.filter((r) => r.selector.includes('swipe-actions') && declaration(r.body, 'flex'));
+		expect(grows).toHaveLength(1);
+		for (const r of grows) expect(r.selector).toMatch(/> :(last|first)-child/);
+		expect(rules.some((r) => /:nth-child|:not\(:last-child\)/.test(r.selector))).toBe(false);
 	});
 
 	it('animates the content and the strip together, but not while dragging', () => {
@@ -152,6 +158,9 @@ describe('swipe strip DOM wiring', () => {
 		const reveal = parseFloat(wrapper.style.getPropertyValue('--swipe-reveal'));
 		expect(Math.abs(x)).toBeGreaterThan(80);
 		expect(reveal).toBe(Math.abs(x));
+		// The trailing strip reads its own edge's distance; the leading one stays shut.
+		expect(wrapper.style.getPropertyValue('--swipe-reveal-trailing')).toBe(`${reveal}px`);
+		expect(wrapper.style.getPropertyValue('--swipe-reveal-leading')).toBe('0px');
 		expect(wrapper).toHaveAttribute('data-swipe-dragging', 'true');
 		// the content reads the same offset
 		expect(content.style.getPropertyValue('--swipe-x')).toBe(wrapper.style.getPropertyValue('--swipe-x'));
@@ -207,7 +216,10 @@ describe('swipe strip DOM wiring', () => {
 					expect(travelled).toBeLessThanOrEqual(row + 1e-9);
 				}
 			),
-			{ seed: FUZZ_SEED, numRuns: 100 }
+			{ seed: FUZZ_SEED, numRuns: 50 }
 		);
-	});
+		// Each run renders a row and reads its computed direction, which jsdom
+		// works out from every stylesheet: slow here, cheap in a browser. The
+		// action level property in swipeOverdrag covers the geometry at 300 runs.
+	}, 10_000);
 });

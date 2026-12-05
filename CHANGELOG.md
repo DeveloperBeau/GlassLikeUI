@@ -4,6 +4,26 @@
 
 ### Added
 
+- `ListRow` takes swipe actions on both edges at once, mirroring SwiftUI's
+  `.swipeActions(edge:)`: `leadingSwipeActions` and `trailingSwipeActions`,
+  with `leadingAllowsFullSwipe` and `trailingAllowsFullSwipe` (both on by
+  default, as in SwiftUI) and `onLeadingFullSwipe` and `onTrailingFullSwipe`.
+  The drag direction picks the edge, a right to left layout (`dir="rtl"` or
+  CSS `direction: rtl`) swaps the sides, and a full swipe runs the edge's
+  edge-most action unless a callback is given, then springs back closed unless
+  the callback returns `true`. Only one row is open at a time. A tap on an open
+  row closes it, and the click after a swipe never reaches the row.
+- The `swipeActions` action takes `leading` and `trailing` edge options and a
+  `direction`, writes `--swipe-reveal-leading`, `--swipe-reveal-trailing`,
+  `data-swipe-open-edge` and `data-swipe-direction`, captures the pointer once
+  it claims a drag, and exports `edgeForOffset`, `edgeMostAction`,
+  `readDirection` and the `SwipeDirection` and `SwipeEdgeActions` types.
+  `edgeSign` takes an optional direction and `SwipeGeometry` an optional
+  `direction`.
+- Tokens `--glass-list-background`, `--glass-list-separator`,
+  `--glass-list-row-highlight`, `--glass-list-inset`, `--glass-list-radius` and
+  `--glass-nav-edge-fade`. All are unset by default.
+
 - `ProgressView`, mirroring SwiftUI's `ProgressView`: the iOS spinner, a
   linear bar and a ring, determinate or indeterminate, with an optional label,
   a current value label, three sizes and an optional glass platter. It is a
@@ -148,6 +168,43 @@
 
 ### Changed
 
+- **Visible change:** `List` draws its rows on an opaque card, the iOS 26
+  grouped background (`#1c1c1e` dark, `#ffffff` light), instead of Liquid
+  Glass, which the HIG keeps out of the content layer. It no longer renders a
+  `Glass` inside, so `.glass-content` is gone from lists. `insetGrouped` is
+  inset 16px with 26px corners, `grouped` runs edge to edge with square
+  corners, and `inset` is inset 16px with `--glass-radius-sm` corners.
+- **Visible change:** `ListRow` is 44px tall (52px with a subtitle), with a
+  17px title and a 13px subtitle, inset 16px. The separator starts at the text,
+  after any leading icon, in the iOS separator colour. A pressed interactive
+  row fills with the iOS cell highlight. Text aligns to the reading start. The
+  title and the library subtitle colour hold 4.5:1 on the card and the
+  highlight. A page `--color-text-secondary` may not hold it on the highlight.
+- **Visible change:** swipe actions are separate capsules, inset from the row
+  with 8px gaps, as in iOS 26, in place of a full height block flush with the
+  edge. The edge-most capsule stretches on a full swipe. The capsule rules use
+  `:where()`, so your own button styles win. Forced colours outline each
+  capsule.
+- **Visible change:** the deprecated single edge `swipeActions` now follows a
+  right to left layout, so a `swipeEdge="leading"` strip sits on the right and
+  opens with a drag to the left under `dir="rtl"`. Before, it ignored the
+  direction.
+- **Behaviour change:** a mouse swipe on a row with an `onclick` or `href` no
+  longer also activates the row, and a tap on an open row closes it instead of
+  activating it.
+- **Visible change:** `NavigationBar` has no background, blur or bottom border
+  of its own, as in iOS 26. A scroll edge effect (a blur and a
+  `--glass-nav-bg` tint that fade out below the bar) shows only while content
+  scrolls under it. The bar now watches the window scroll position for this.
+  Pass `scrolled` for content that scrolls in its own container. With more
+  contrast the effect is a 98% opaque bar with no blur and a `#8e8e93`
+  divider. Its titles
+  read `--glass-fg` first, then `--color-text`, then
+  `--glass-text-color-default`.
+- **Accessibility change:** swipe actions are no longer `aria-hidden`. They
+  follow the row in the reading order, leading actions first, and focus on one
+  opens its edge, so the keyboard and screen readers reach them with no swipe.
+
 - **Layout change:** with a search tab, a `bottomAccessory` or a
   `minimizeBehavior` other than `'never'`, the `TabView` bar is placed by a new
   `.tab-dock` wrapper. Page CSS that repositions `.tab-bar-container` no longer
@@ -229,8 +286,25 @@
   - The `--glass-displacement-scale` token, which nothing reads.
   - The `--glass-shadow-inner` token.
 
+### Deprecated
+
+- `ListRow`'s `swipeActions`, `swipeEdge`, `allowsFullSwipe` and
+  `onFullSwipe`. Use `leadingSwipeActions` or `trailingSwipeActions`. They keep
+  working: the snippet fills its edge when that edge has no snippet of its own,
+  and its full swipe stays off by default.
+- `NavigationBar`'s `transparent`. The bar is transparent at rest by default
+  now, so the prop changes nothing but the `transparent` class.
+
 ### Fixed
 
+- `List` `grouped` and `insetGrouped` no longer look the same, and an `inset`
+  list no longer widens the page past the viewport (it kept `width: 100%`
+  under its margins).
+- A swipe action strip no longer shows through its row at rest. Only the part
+  the row has uncovered is drawn.
+- A mouse drag on a swipeable row no longer selects the row's text.
+- A swipeable row in a `List` card no longer paints the page's `--color-bg`
+  over the card. It slides on the card colour.
 - `Toggle` mirrors under `dir="rtl"`: the knob starts at the right and turns
   the switch on when it slides, or is dragged, to the left. It used to stay
   left to right.
