@@ -1,3 +1,30 @@
+# Upgrading to the next release (unreleased)
+
+No exports, props, classes or tokens were removed or renamed. Check these if
+you relied on the old behaviour:
+
+- Text on `Glass`, and on components built on it, follows the backdrop. It is
+  black or white where it was `#1d1d1f` or `#f5f5f7`, and flips where the
+  backdrop does not suit the theme. Screenshot tests of glass chrome need
+  updating. To keep the theme colours, pass `tone="theme"` to a `Glass`, or put
+  `data-glass-adaptive="off"` on `<html>` or the element around it.
+- Plain `IconButton`s, `SymbolImage`s and `TabView` tabs on glass read the new
+  `--glass-fg` tokens. If you set `color` on them yourself, your rule still wins.
+  If you set `--color-text` or `--color-text-secondary` to colour them on glass,
+  set `--glass-fg` and `--glass-fg-secondary` too, or use `tone="theme"`.
+- The selected `TabView` tab on glass reads `--glass-fg-accent`, the accent
+  mixed toward black or white as far as needed to hold 4.5:1. If you set
+  `--color-accent-text` for it, that now applies only off glass. Set
+  `--glass-fg-accent` on the bar to choose the colour yourself.
+- Images, video, canvas and inline SVG behind glass are not read. If glass sits
+  over them, mark them or their section with `data-glass-backdrop="light"` or
+  `"dark"`, or the glass keeps the theme colours there.
+- `Glass` now carries `data-glass-tone`, `data-glass-tone-secondary`,
+  `data-glass-tone-accent` and `data-glass-tone-ready`. Tests that snapshot its
+  attributes need updating.
+- If your app swaps what is behind fixed glass with script, call
+  `refreshAdaptiveTone()` after the swap.
+
 # Upgrading to v1.9.1
 
 No exports, props, classes or tokens were removed or renamed. One token was

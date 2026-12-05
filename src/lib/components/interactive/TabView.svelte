@@ -498,7 +498,8 @@
 		left: 0;
 		width: 0;
 		border-radius: var(--glass-radius-full);
-		background: var(--glass-active-bg);
+		/* On a toned bar with no accent left, a pill that leans away from the label (see adaptiveTone). */
+		background: var(--glass-tone-active-bg, var(--glass-active-bg));
 		pointer-events: none;
 		opacity: 0;
 		z-index: 0;
@@ -527,7 +528,8 @@
 		background: transparent;
 		border: none;
 		border-radius: var(--glass-radius-full);
-		color: var(--color-text-secondary);
+		/* The bar's adaptive tone (see adaptiveTone), or the theme colour. */
+		color: var(--glass-fg-secondary, var(--color-text-secondary));
 		font-size: 0.75rem;
 		font-weight: 500;
 		cursor: pointer;
@@ -567,11 +569,13 @@
 	}
 
 	.tab-item:not(.active):hover {
-		color: var(--color-text);
+		color: var(--glass-fg, var(--color-text));
 	}
 
+	/* On a toned bar, the accent that still holds 4.5:1 over the backdrop
+	   (see adaptiveTone). */
 	.tab-item.active {
-		color: var(--_accent-text);
+		color: var(--glass-fg-accent, var(--_accent-text));
 	}
 
 	.tab-icon,
@@ -729,7 +733,7 @@
 	}
 
 	.tab-item.search.active {
-		background: var(--glass-active-bg);
+		background: var(--glass-tone-active-bg, var(--glass-active-bg));
 	}
 
 	/* The tab badge: the notification red of iOS, white text at 4.7:1 on the

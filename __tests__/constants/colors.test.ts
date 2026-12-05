@@ -18,6 +18,13 @@ describe('Color Constants', () => {
 			expect(TEXT_COLORS.accent).toContain('var(--color-accent');
 		});
 
+		it('follows the adaptive glass tone, with the theme colour as the fallback', () => {
+			expect(TEXT_COLORS.primary).toBe('var(--glass-fg, var(--color-text))');
+			expect(TEXT_COLORS.secondary).toBe('var(--glass-fg-secondary, var(--color-text-secondary))');
+			expect(TEXT_COLORS.tertiary).toBe('var(--glass-fg-secondary, var(--color-text-tertiary))');
+			expect(TEXT_COLORS.accent).toBe('var(--color-accent)');
+		});
+
 		it('should have white as hex value', () => {
 			expect(TEXT_COLORS.white).toBe('#ffffff');
 		});

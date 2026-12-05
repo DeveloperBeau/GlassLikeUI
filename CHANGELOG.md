@@ -4,6 +4,24 @@
 
 ### Added
 
+- Adaptive text on glass, as on iOS 26. `Glass` flips its text between dark
+  and light to suit the backdrop behind it, estimated from the colours under
+  it, the glass fill and, where the browser paints `backdrop-filter`, the glass
+  saturation. Over plain colours it aims for 4.5:1. Over a backdrop that runs
+  from dark to light under one surface it can fall short: see "Adaptive text
+  on glass" in the README for the limits. The surface gets
+  `data-glass-tone="light|dark"` (with `data-glass-tone-secondary` and
+  `data-glass-tone-accent`), and `glasslikeui.css` turns that into the new
+  tokens `--glass-fg`, `--glass-fg-secondary` and `--glass-fg-accent`, which
+  text on glass reads with the theme colour as the fallback. `Glass` accepts
+  `tone` (`'auto'`, the default, `'light'`, `'dark'` or `'theme'`). A forced
+  `light` or `dark` is in the rendered markup, so it holds before any script
+  runs. The new `adaptiveTone` action, `refreshAdaptiveTone()` and the
+  `GlassTone` type are exported. Authors mark images, video, canvas and inline
+  SVG, or the sections holding them, with `data-glass-backdrop="light|dark"`,
+  and turn the feature off for a page or part of one with
+  `data-glass-adaptive="off"`. Backdrops it cannot see are listed under
+  "Adaptive text on glass" in the README.
 - `SegmentedControl`: holding the chosen segment turns the thumb into Liquid
   Glass, as on iOS 26 (WWDC25 284 and 323), with the `Slider` lens blur and
   rim. Dragging it slides the thumb across the segments and selects where it
@@ -174,6 +192,17 @@
 
 ### Changed
 
+- **Visible change:** text on `Glass` and on everything built on it (the
+  `TabView` bar, `ToolbarItemGroup` capsules, `GlassCard`, `GlassSection`,
+  `List`) follows the backdrop instead of the theme. Over a backdrop that suits
+  the theme it is black or white where it was `#1d1d1f` or `#f5f5f7`. Over one
+  that does not, as a light theme bar over a black section, it flips. Plain
+  `IconButton`s, `SymbolImage`s and `TabView` tabs read the tone of the glass
+  they sit on. The selected `TabView` tab keeps as much of the accent as still
+  holds 4.5:1 over the backdrop, and turns black or white where none does.
+  Glass and filled `Button`s and `IconButton`s keep their theme label.
+  Screenshot tests of glass chrome need updating. Pass `tone="theme"`, or put
+  `data-glass-adaptive="off"` on `<html>`, to keep the theme colours.
 - Text and glyphs on glass read `--glass-fg` before their theme colour: the
   `Sheet` title and close button, the `Alert` text, the `glass` `Button` and
   `IconButton` labels and the `SegmentedControl` labels. Unset, nothing

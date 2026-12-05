@@ -1,0 +1,1773 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { adaptiveTone, refreshAdaptiveTone } from '../../src/lib/actions/adaptiveTone';
+
+/**
+ * jsdom does not paint or hit test, so the page is described to the action
+ * through mocks: elementsFromPoint returns a stack, front first, and
+ * getComputedStyle returns the styles each element is given here.
+ */
+
+interface FakeStyle {
+	backgroundColor?: string;
+	backgroundImage?: string;
+	opacity?: string;
+	colorScheme?: string;
+	position?: string;
+	/** The --color-accent custom property. */
+	accent?: string;
+	/** The --glass-active-bg custom property. */
+	selection?: string;
+	backdropFilter?: string;
+	webkitBackdropFilter?: string;
+}
+
+let styles: Map<Element, FakeStyle>;
+let pseudoStyles: Map<string, FakeStyle>;
+let stack: (x: number, y: number) => Element[];
+let frames: Array<FrameRequestCallback>;
+let media: Map<string, { matches: boolean; listeners: Set<() => void> }>;
+/** Listeners added for an event other than change, which nothing fires. */
+let strayListeners: number;
+let intersections: FakeIntersectionObserver[];
+let resizes: FakeResizeObserver[];
+let cleanups: Array<() => void>;
+let elementsFromPoint: ReturnType<typeof vi.fn>;
+
+class FakeIntersectionObserver {
+	observed = new Set<Element>();
+	disconnected = false;
+	constructor(public callback: (records: Array<{ target: Element; isIntersecting: boolean }>) => void) {
+		intersections.push(this);
+	}
+	observe(el: Element) {
+		this.observed.add(el);
+	}
+	unobserve(el: Element) {
+		this.observed.delete(el);
+	}
+	disconnect() {
+		this.observed.clear();
+		this.disconnected = true;
+	}
+}
+
+class FakeResizeObserver {
+	observed = new Set<Element>();
+	disconnected = false;
+	constructor(public callback: (records: Array<{ target: Element }>) => void) {
+		resizes.push(this);
+	}
+	observe(el: Element) {
+		this.observed.add(el);
+	}
+	unobserve(el: Element) {
+		this.observed.delete(el);
+	}
+	disconnect() {
+		this.observed.clear();
+		this.disconnected = true;
+	}
+}
+
+function styleFor(el: Element, pseudo?: string | null): CSSStyleDeclaration {
+	const own = pseudo ? pseudoStyles.get(`${(el as HTMLElement).id}${pseudo}`) : styles.get(el);
+	return {
+		backgroundColor: own?.backgroundColor ?? 'rgba(0, 0, 0, 0)',
+		backgroundImage: own?.backgroundImage ?? 'none',
+		opacity: own?.opacity ?? '1',
+		colorScheme: own?.colorScheme ?? 'normal',
+		position: own?.position ?? 'static',
+		backdropFilter: own?.backdropFilter ?? '',
+		getPropertyValue: (name: string) =>
+			({
+				'--color-accent': own?.accent,
+				'--glass-active-bg': own?.selection,
+				'-webkit-backdrop-filter': own?.webkitBackdropFilter
+			})[name] ?? ''
+	} as unknown as CSSStyleDeclaration;
+}
+
+function el(tag = 'div', style: FakeStyle = {}, parent: Element = document.body): HTMLElement {
+	const node = document.createElement(tag);
+	parent.appendChild(node);
+	styles.set(node, style);
+	return node;
+}
+
+/** A floating glass surface, as a toolbar is: fixed, so scrolling moves the page under it. */
+function glass(fill = 'rgba(28, 28, 30, 0.3)', width = 200, height = 44): HTMLElement {
+	const node = el('div', { backgroundColor: fill, position: 'fixed' });
+	node.id = `glass${Math.random().toString(36).slice(2)}`;
+	node.getBoundingClientRect = () =>
+		({ left: 0, top: 0, width, height, right: width, bottom: height, x: 0, y: 0 }) as DOMRect;
+	return node;
+}
+
+function attach(node: HTMLElement, tone?: 'auto' | 'light' | 'dark' | 'theme') {
+	const action = adaptiveTone(node, tone === undefined ? undefined : { tone });
+	cleanups.push(() => action.destroy());
+	// The frame that marks the surface ready, so tests start with none queued.
+	runFrames();
+	return action;
+}
+
+function runFrames() {
+	const pending = frames;
+	frames = [];
+	for (const callback of pending) callback(0);
+}
+
+const tone = (node: Element) => node.getAttribute('data-glass-tone');
+const secondary = (node: Element) => node.getAttribute('data-glass-tone-secondary');
+
+beforeEach(() => {
+	styles = new Map();
+	pseudoStyles = new Map();
+	frames = [];
+	media = new Map();
+	strayListeners = 0;
+	intersections = [];
+	resizes = [];
+	cleanups = [];
+	stack = () => [];
+	elementsFromPoint = vi.fn((x: number, y: number) => stack(x, y));
+	Object.defineProperty(document, 'elementsFromPoint', { value: elementsFromPoint, configurable: true, writable: true });
+	vi.stubGlobal('getComputedStyle', (node: Element, pseudo?: string | null) => styleFor(node, pseudo));
+	vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => frames.push(callback));
+	vi.stubGlobal('cancelAnimationFrame', () => {
+		frames = [];
+	});
+	vi.stubGlobal('IntersectionObserver', FakeIntersectionObserver);
+	vi.stubGlobal('ResizeObserver', FakeResizeObserver);
+	vi.stubGlobal('matchMedia', (query: string) => {
+		if (!media.has(query)) media.set(query, { matches: false, listeners: new Set() });
+		const entry = media.get(query)!;
+		return {
+			get matches() {
+				return entry.matches;
+			},
+			addEventListener: (type: string, fn: () => void) => {
+				if (type === 'change') entry.listeners.add(fn);
+				else strayListeners++;
+			},
+			removeEventListener: (type: string, fn: () => void) => {
+				if (type === 'change') entry.listeners.delete(fn);
+			}
+		};
+	});
+	window.innerWidth = 1000;
+	window.innerHeight = 800;
+});
+
+afterEach(() => {
+	for (const cleanup of cleanups) cleanup();
+	document.body.innerHTML = '';
+	document.documentElement.removeAttribute('data-theme');
+	document.documentElement.removeAttribute('data-glass-adaptive');
+	vi.unstubAllGlobals();
+	vi.useRealTimers();
+	// jsdom has no elementsFromPoint of its own.
+	Reflect.deleteProperty(document, 'elementsFromPoint');
+});
+
+describe('adaptiveTone: detection', () => {
+	it('gives dark text over a white section, in either theme fill', () => {
+		for (const [fill, step] of [
+			['rgba(28, 28, 30, 0.3)', '60'],
+			['rgba(255, 255, 255, 0.22)', '60']
+		] as const) {
+			const section = el('section', { backgroundColor: 'rgb(255, 255, 255)' });
+			const node = glass(fill);
+			stack = () => [node, section, document.body, document.documentElement];
+			attach(node);
+			expect(tone(node)).toBe('light');
+			expect(secondary(node)).toBe(step);
+		}
+	});
+
+	it('gives light text over a black section, in either theme fill', () => {
+		for (const fill of ['rgba(28, 28, 30, 0.3)', 'rgba(255, 255, 255, 0.22)']) {
+			const section = el('section', { backgroundColor: 'rgb(0, 0, 0)' });
+			const node = glass(fill);
+			stack = () => [node, section];
+			attach(node);
+			expect(tone(node)).toBe('dark');
+		}
+	});
+
+	it('samples three points across a toolbar', () => {
+		const section = el('section', { backgroundColor: 'rgb(255, 255, 255)' });
+		const node = glass();
+		stack = () => [node, section];
+		attach(node);
+		expect(elementsFromPoint.mock.calls).toEqual([
+			[30, 22],
+			[100, 22],
+			[170, 22]
+		]);
+	});
+
+	it('skips the surface, its own content, and anything in front of it', () => {
+		const section = el('section', { backgroundColor: 'rgb(0, 0, 0)' });
+		const node = glass();
+		const label = el('span', { backgroundColor: 'rgb(255, 255, 255)' }, node);
+		const overlay = el('div', { backgroundColor: 'rgb(255, 255, 255)' });
+		stack = () => [overlay, label, node, section];
+		attach(node);
+		expect(tone(node)).toBe('dark');
+	});
+
+	it('reads the whole stack when the surface is not hit', () => {
+		const section = el('section', { backgroundColor: 'rgb(255, 255, 255)' });
+		const node = glass();
+		stack = () => [section];
+		attach(node);
+		expect(tone(node)).toBe('light');
+	});
+
+	it('paints see-through layers over each other and the canvas', () => {
+		// Black at 90% over white is near black.
+		const scrim = el('div', { backgroundColor: 'rgba(0, 0, 0, 0.9)' });
+		const page = el('main', { backgroundColor: 'rgb(255, 255, 255)' });
+		const node = glass('rgba(0, 0, 0, 0)');
+		stack = () => [node, scrim, page];
+		attach(node);
+		expect(tone(node)).toBe('dark');
+	});
+
+	it('stops reading styles at the first opaque layer', () => {
+		const page = el('main', { backgroundColor: 'rgb(255, 255, 255)' });
+		const below = el('div', { backgroundColor: 'rgb(0, 0, 0)' });
+		const node = glass();
+		stack = () => [node, page, below];
+		const spy = vi.fn(styleFor);
+		vi.stubGlobal('getComputedStyle', spy);
+		attach(node);
+		expect(spy.mock.calls.some(([target]) => target === below)).toBe(false);
+		expect(tone(node)).toBe('light');
+	});
+
+	it("multiplies a layer's colour by its opacity", () => {
+		const faded = el('div', { backgroundColor: 'rgb(0, 0, 0)', opacity: '0.1' });
+		const page = el('main', { backgroundColor: 'rgb(255, 255, 255)' });
+		const node = glass('rgba(0, 0, 0, 0)');
+		stack = () => [node, faded, page];
+		attach(node);
+		expect(tone(node)).toBe('light');
+	});
+
+	it('treats an unreadable opacity as 1', () => {
+		const layer = el('div', { backgroundColor: 'rgb(0, 0, 0)', opacity: '' });
+		const page = el('main', { backgroundColor: 'rgb(255, 255, 255)' });
+		const node = glass('rgba(0, 0, 0, 0)');
+		stack = () => [node, layer, page];
+		attach(node);
+		expect(tone(node)).toBe('dark');
+	});
+
+	it("follows the surface's own fill when it is solid, as under reduced transparency", () => {
+		const section = el('section', { backgroundColor: 'rgb(0, 0, 0)' });
+		const node = glass('rgb(255, 255, 255)');
+		stack = () => [node, section];
+		attach(node);
+		expect(tone(node)).toBe('light');
+	});
+
+	it('includes a fill drawn on ::before or ::after', () => {
+		const section = el('section', { backgroundColor: 'rgb(0, 0, 0)' });
+		const node = glass('rgba(0, 0, 0, 0)');
+		pseudoStyles.set(`${node.id}::before`, { backgroundColor: 'rgb(255, 255, 255)' });
+		stack = () => [node, section];
+		attach(node);
+		expect(tone(node)).toBe('light');
+
+		const other = glass('rgba(0, 0, 0, 0)');
+		pseudoStyles.set(`${other.id}::after`, { backgroundColor: 'rgb(250, 250, 250)' });
+		stack = () => [other, section];
+		attach(other);
+		expect(tone(other)).toBe('light');
+	});
+
+	it('shows the canvas where the page paints nothing: dark for a dark color-scheme', () => {
+		const node = glass('rgba(0, 0, 0, 0)');
+		styles.set(document.documentElement, { colorScheme: 'dark' });
+		stack = () => [node];
+		attach(node);
+		expect(tone(node)).toBe('dark');
+	});
+
+	it('shows a light canvas by default and for light dark when the system is light', () => {
+		const node = glass('rgba(0, 0, 0, 0)');
+		styles.set(document.documentElement, { colorScheme: 'light dark' });
+		stack = () => [node];
+		attach(node);
+		expect(tone(node)).toBe('light');
+	});
+
+	it('shows a dark canvas for light dark when the system is dark', () => {
+		media.set('(prefers-color-scheme: dark)', { matches: true, listeners: new Set() });
+		const node = glass('rgba(0, 0, 0, 0)');
+		styles.set(document.documentElement, { colorScheme: 'light dark' });
+		stack = () => [node];
+		attach(node);
+		expect(tone(node)).toBe('dark');
+	});
+
+	it('reads the stops of a gradient background', () => {
+		const hero = el('section', {
+			backgroundImage: 'linear-gradient(rgb(10, 10, 40), rgb(40, 10, 60))',
+			backgroundColor: 'rgb(255, 255, 255)'
+		});
+		const node = glass();
+		stack = () => [node, hero];
+		attach(node);
+		expect(tone(node)).toBe('dark');
+	});
+});
+
+describe('adaptiveTone: images, video and canvas', () => {
+	it.each(['img', 'video', 'canvas', 'iframe', 'picture', 'object', 'embed'])('keeps the theme colours over an unmarked %s', (tag) => {
+		const media = el(tag);
+		const node = glass();
+		stack = () => [node, media, document.body];
+		attach(node);
+		expect(tone(node)).toBeNull();
+		expect(secondary(node)).toBeNull();
+	});
+
+	it('keeps the theme colours over a background image', () => {
+		const hero = el('section', { backgroundImage: 'url("photo.jpg")', backgroundColor: 'rgb(255, 255, 255)' });
+		const node = glass();
+		stack = () => [node, hero];
+		attach(node);
+		expect(tone(node)).toBeNull();
+	});
+
+	it('keeps the theme colours over a colour it cannot read', () => {
+		const odd = el('section', { backgroundColor: 'oklch(0.5 0.1 200)' });
+		const node = glass();
+		stack = () => [node, odd];
+		attach(node);
+		expect(tone(node)).toBeNull();
+	});
+
+	it('uses a hint on the media itself', () => {
+		const photo = el('img');
+		photo.setAttribute('data-glass-backdrop', 'dark');
+		const node = glass('rgba(255, 255, 255, 0.22)');
+		stack = () => [node, photo];
+		attach(node);
+		expect(tone(node)).toBe('dark');
+	});
+
+	it('uses a hint on a section that holds the media', () => {
+		const section = el('section');
+		section.setAttribute('data-glass-backdrop', 'light');
+		const video = el('video', {}, section);
+		const node = glass();
+		stack = () => [node, video, section];
+		attach(node);
+		expect(tone(node)).toBe('light');
+	});
+
+	it("lets an author's hint override a plain colour", () => {
+		const section = el('section', { backgroundColor: 'rgb(0, 0, 0)' });
+		section.setAttribute('data-glass-backdrop', 'light');
+		const node = glass();
+		stack = () => [node, section];
+		attach(node);
+		expect(tone(node)).toBe('light');
+	});
+
+	it('ignores a hint that is not light or dark', () => {
+		const photo = el('img');
+		photo.setAttribute('data-glass-backdrop', 'bright');
+		const node = glass();
+		stack = () => [node, photo];
+		attach(node);
+		expect(tone(node)).toBeNull();
+	});
+
+	it('uses the points it can read and skips the rest', () => {
+		const photo = el('img');
+		const section = el('section', { backgroundColor: 'rgb(0, 0, 0)' });
+		const node = glass();
+		stack = (x) => (x < 50 ? [node, photo] : [node, section]);
+		attach(node);
+		expect(tone(node)).toBe('dark');
+	});
+});
+
+describe('adaptiveTone: when it re-checks', () => {
+	function scene() {
+		const white = el('section', { backgroundColor: 'rgb(255, 255, 255)' });
+		const black = el('section', { backgroundColor: 'rgb(0, 0, 0)' });
+		const node = glass();
+		let behind: Element = white;
+		stack = () => [node, behind];
+		attach(node);
+		return { node, white, black, setBehind: (next: Element) => (behind = next) };
+	}
+
+	it('re-checks once per frame on scroll, and only then', () => {
+		const { node, black, setBehind } = scene();
+		runFrames();
+		expect(tone(node)).toBe('light');
+		setBehind(black);
+		elementsFromPoint.mockClear();
+		window.dispatchEvent(new Event('scroll'));
+		window.dispatchEvent(new Event('scroll'));
+		document.body.dispatchEvent(new Event('scroll'));
+		expect(frames).toHaveLength(1);
+		expect(tone(node)).toBe('light');
+		runFrames();
+		expect(tone(node)).toBe('dark');
+		expect(elementsFromPoint).toHaveBeenCalledTimes(3);
+		// Nothing moves, so nothing is queued.
+		expect(frames).toHaveLength(0);
+	});
+
+	it('re-checks on resize', () => {
+		const { node, black, setBehind } = scene();
+		runFrames();
+		setBehind(black);
+		window.dispatchEvent(new Event('resize'));
+		runFrames();
+		expect(tone(node)).toBe('dark');
+	});
+
+	it('re-checks when the surface itself resizes', () => {
+		const { node, black, setBehind } = scene();
+		runFrames();
+		setBehind(black);
+		resizes[0]!.callback([{ target: node }, { target: document.body }]);
+		runFrames();
+		expect(tone(node)).toBe('dark');
+	});
+
+	it('does no work for a surface off screen, and re-checks it when it returns', () => {
+		const { node, black, setBehind } = scene();
+		runFrames();
+		const observer = intersections[0]!;
+		expect(observer.observed.has(node)).toBe(true);
+		observer.callback([{ target: node, isIntersecting: false }, { target: document.body, isIntersecting: true }]);
+		setBehind(black);
+		elementsFromPoint.mockClear();
+		window.dispatchEvent(new Event('scroll'));
+		resizes[0]!.callback([{ target: node }]);
+		runFrames();
+		expect(elementsFromPoint).not.toHaveBeenCalled();
+		expect(tone(node)).toBe('light');
+		observer.callback([{ target: node, isIntersecting: true }]);
+		runFrames();
+		expect(tone(node)).toBe('dark');
+	});
+
+	it('drops a queued check when the surface goes off screen first', () => {
+		const { node, black, setBehind } = scene();
+		runFrames();
+		setBehind(black);
+		window.dispatchEvent(new Event('scroll'));
+		intersections[0]!.callback([{ target: node, isIntersecting: false }]);
+		runFrames();
+		expect(tone(node)).toBe('light');
+	});
+
+	it('re-checks on a theme change, and again once fills have faded', async () => {
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+		const { node, black, setBehind } = scene();
+		runFrames();
+		setBehind(black);
+		document.documentElement.setAttribute('data-theme', 'light');
+		await new Promise<void>((resolve) => queueMicrotask(resolve));
+		expect(frames).toHaveLength(1);
+		runFrames();
+		expect(tone(node)).toBe('dark');
+		vi.advanceTimersByTime(399);
+		expect(frames).toHaveLength(0);
+		vi.advanceTimersByTime(1);
+		expect(frames).toHaveLength(1);
+	});
+
+	it.each([
+		'(prefers-color-scheme: dark)',
+		'(prefers-reduced-transparency: reduce)',
+		'(prefers-contrast: more)',
+		'(forced-colors: active)'
+	])('re-checks when %s changes', (query) => {
+		const { node, black, setBehind } = scene();
+		runFrames();
+		setBehind(black);
+		for (const listener of media.get(query)!.listeners) listener();
+		runFrames();
+		expect(tone(node)).toBe('dark');
+	});
+
+	it('holds the tone at the threshold instead of flickering', () => {
+		const grey = el('section', { backgroundColor: 'rgb(117, 117, 117)' });
+		const { node, black, white, setBehind } = scene();
+		// The surface fill moves the backdrop, so measure with a clear one.
+		styles.set(node, { backgroundColor: 'rgba(0, 0, 0, 0)', position: 'fixed' });
+		runFrames();
+		expect(tone(node)).toBe('light');
+		setBehind(grey);
+		window.dispatchEvent(new Event('scroll'));
+		runFrames();
+		expect(tone(node)).toBe('light');
+		setBehind(black);
+		window.dispatchEvent(new Event('scroll'));
+		runFrames();
+		expect(tone(node)).toBe('dark');
+		setBehind(grey);
+		window.dispatchEvent(new Event('scroll'));
+		runFrames();
+		expect(tone(node)).toBe('dark');
+		setBehind(white);
+		window.dispatchEvent(new Event('scroll'));
+		runFrames();
+		expect(tone(node)).toBe('light');
+	});
+
+	it('keeps its tone while the surface is outside the viewport or not laid out', () => {
+		const { node, black, setBehind } = scene();
+		setBehind(black);
+		node.getBoundingClientRect = () => ({ left: 0, top: 2000, width: 200, height: 44 }) as DOMRect;
+		window.dispatchEvent(new Event('scroll'));
+		runFrames();
+		expect(tone(node)).toBe('light');
+	});
+
+	it('does not touch a surface that has left the document', () => {
+		const { node, black, setBehind } = scene();
+		setBehind(black);
+		node.remove();
+		window.dispatchEvent(new Event('scroll'));
+		runFrames();
+		expect(tone(node)).toBe('light');
+	});
+
+	it('does not rewrite attributes that have not changed', () => {
+		const { node } = scene();
+		runFrames();
+		const spy = vi.spyOn(node, 'setAttribute');
+		window.dispatchEvent(new Event('scroll'));
+		runFrames();
+		expect(spy).not.toHaveBeenCalled();
+	});
+});
+
+describe('adaptiveTone: options and opting out', () => {
+	it.each(['light', 'dark'] as const)('forces %s without measuring', (forced) => {
+		const node = glass();
+		attach(node, forced);
+		expect(tone(node)).toBe(forced);
+		expect(secondary(node)).toBeNull();
+		expect(elementsFromPoint).not.toHaveBeenCalled();
+		window.dispatchEvent(new Event('scroll'));
+		expect(frames).toHaveLength(0);
+	});
+
+	it('writes nothing for theme', () => {
+		const node = glass();
+		attach(node, 'theme');
+		expect(tone(node)).toBeNull();
+		expect(elementsFromPoint).not.toHaveBeenCalled();
+	});
+
+	it('defaults to auto, and reads an unknown tone as auto', () => {
+		const section = el('section', { backgroundColor: 'rgb(0, 0, 0)' });
+		const node = glass();
+		stack = () => [node, section];
+		attach(node);
+		expect(tone(node)).toBe('dark');
+		const other = glass();
+		stack = () => [other, section];
+		attach(other, 'bogus' as never);
+		expect(tone(other)).toBe('dark');
+	});
+
+	it('switches between modes on update', () => {
+		const section = el('section', { backgroundColor: 'rgb(0, 0, 0)' });
+		const node = glass();
+		stack = () => [node, section];
+		const action = attach(node, 'light');
+		expect(tone(node)).toBe('light');
+		action.update({ tone: 'auto' });
+		expect(tone(node)).toBe('dark');
+		expect(secondary(node)).toBe('60');
+		action.update({ tone: 'theme' });
+		expect(tone(node)).toBeNull();
+		expect(secondary(node)).toBeNull();
+		elementsFromPoint.mockClear();
+		window.dispatchEvent(new Event('scroll'));
+		runFrames();
+		expect(elementsFromPoint).not.toHaveBeenCalled();
+		action.update();
+		expect(tone(node)).toBe('dark');
+	});
+
+	it('does nothing on an update that keeps the mode', () => {
+		const node = glass();
+		const action = attach(node, 'dark');
+		node.setAttribute('data-glass-tone', 'light');
+		action.update({ tone: 'dark' });
+		expect(tone(node)).toBe('light');
+	});
+
+	it('cleans up on destroy, and stops listening once the last surface goes', () => {
+		const section = el('section', { backgroundColor: 'rgb(0, 0, 0)' });
+		const node = glass();
+		stack = () => [node, section];
+		const removed = vi.spyOn(window, 'removeEventListener');
+		const action = adaptiveTone(node);
+		const intersection = intersections[0]!;
+		expect(tone(node)).toBe('dark');
+		window.dispatchEvent(new Event('scroll'));
+		action.destroy();
+		expect(tone(node)).toBeNull();
+		expect(secondary(node)).toBeNull();
+		expect(intersection.observed.size).toBe(0);
+		expect(removed).toHaveBeenCalledWith('scroll', expect.any(Function), { capture: true, passive: true });
+		expect(frames).toHaveLength(0);
+		elementsFromPoint.mockClear();
+		window.dispatchEvent(new Event('scroll'));
+		runFrames();
+		expect(elementsFromPoint).not.toHaveBeenCalled();
+		for (const entry of media.values()) expect(entry.listeners.size).toBe(0);
+		action.destroy();
+	});
+
+	it('keeps shared listeners while another surface is still watched', () => {
+		const section = el('section', { backgroundColor: 'rgb(0, 0, 0)' });
+		const first = glass();
+		const second = glass();
+		stack = (x) => [x >= 0 ? first : second, section];
+		const a = adaptiveTone(first);
+		attach(second);
+		a.destroy();
+		elementsFromPoint.mockClear();
+		window.dispatchEvent(new Event('scroll'));
+		runFrames();
+		expect(elementsFromPoint).toHaveBeenCalled();
+	});
+
+	it('watches a surface once even when attached twice', () => {
+		const node = glass();
+		attach(node);
+		attach(node);
+		expect(intersections).toHaveLength(1);
+		expect(intersections[0]!.observed.size).toBe(1);
+	});
+
+	it('turns off inside data-glass-adaptive="off"', async () => {
+		const section = el('section', { backgroundColor: 'rgb(0, 0, 0)' });
+		const node = glass();
+		stack = () => [node, section];
+		attach(node);
+		expect(tone(node)).toBe('dark');
+		document.documentElement.setAttribute('data-glass-adaptive', 'off');
+		await Promise.resolve();
+		runFrames();
+		expect(tone(node)).toBeNull();
+		expect(secondary(node)).toBeNull();
+	});
+
+	it('turns off under forced colours, so system colours win', () => {
+		media.set('(forced-colors: active)', { matches: true, listeners: new Set() });
+		const section = el('section', { backgroundColor: 'rgb(0, 0, 0)' });
+		const node = glass();
+		stack = () => [node, section];
+		attach(node);
+		expect(tone(node)).toBeNull();
+	});
+
+	it('does nothing where the browser cannot hit test', () => {
+		Reflect.deleteProperty(document, 'elementsFromPoint');
+		const node = glass();
+		expect(() => attach(node)).not.toThrow();
+		expect(tone(node)).toBeNull();
+		expect(intersections).toHaveLength(0);
+	});
+
+	it('does nothing without requestAnimationFrame', () => {
+		vi.stubGlobal('requestAnimationFrame', undefined);
+		const node = glass();
+		attach(node);
+		expect(tone(node)).toBeNull();
+	});
+
+	it('works without the observers or matchMedia', () => {
+		vi.stubGlobal('IntersectionObserver', undefined);
+		vi.stubGlobal('ResizeObserver', undefined);
+		vi.stubGlobal('MutationObserver', undefined);
+		vi.stubGlobal('matchMedia', undefined);
+		const section = el('section', { backgroundColor: 'rgb(0, 0, 0)' });
+		const node = glass();
+		stack = () => [node, section];
+		attach(node);
+		expect(tone(node)).toBe('dark');
+		section.remove();
+		const white = el('section', { backgroundColor: 'rgb(255, 255, 255)' });
+		stack = () => [node, white];
+		window.dispatchEvent(new Event('scroll'));
+		runFrames();
+		expect(tone(node)).toBe('light');
+	});
+});
+
+describe('adaptiveTone: details', () => {
+	it('paints a translucent layer over the dark canvas', () => {
+		// White at 60% over the dark canvas (18) is 160: light.
+		const veil = el('div', { backgroundColor: 'rgba(255, 255, 255, 0.6)' });
+		const node = glass('rgba(0, 0, 0, 0)');
+		styles.set(document.documentElement, { colorScheme: 'dark' });
+		stack = () => [node, veil];
+		attach(node);
+		expect(tone(node)).toBe('light');
+	});
+
+	it.each([
+		['light', true],
+		['normal', true],
+		['light dark', false]
+	] as const)('uses the light canvas for color-scheme %s when the system is dark: %s', (scheme, isLight) => {
+		media.set('(prefers-color-scheme: dark)', { matches: true, listeners: new Set() });
+		const node = glass('rgba(0, 0, 0, 0)');
+		styles.set(document.documentElement, { colorScheme: scheme });
+		stack = () => [node];
+		attach(node);
+		expect(tone(node)).toBe(isLight ? 'light' : 'dark');
+	});
+
+	it('uses the light canvas for light dark without matchMedia', () => {
+		vi.stubGlobal('matchMedia', undefined);
+		const node = glass('rgba(0, 0, 0, 0)');
+		styles.set(document.documentElement, { colorScheme: 'light dark' });
+		stack = () => [node];
+		attach(node);
+		expect(tone(node)).toBe('light');
+	});
+
+	it('multiplies a light layer by its opacity too', () => {
+		// White at 20% over black is 51: dark. Dividing would make it light.
+		const faded = el('div', { backgroundColor: 'rgb(255, 255, 255)', opacity: '0.2' });
+		const page = el('main', { backgroundColor: 'rgb(0, 0, 0)' });
+		const node = glass('rgba(0, 0, 0, 0)');
+		stack = () => [node, faded, page];
+		attach(node);
+		expect(tone(node)).toBe('dark');
+	});
+
+	it('fades gradient stops by the opacity of their element', () => {
+		const hero = el('section', { backgroundImage: 'linear-gradient(rgb(255, 255, 255), rgb(255, 255, 255))', opacity: '0.2' });
+		const page = el('main', { backgroundColor: 'rgb(0, 0, 0)' });
+		const node = glass('rgba(0, 0, 0, 0)');
+		stack = () => [node, hero, page];
+		attach(node);
+		expect(tone(node)).toBe('dark');
+	});
+
+	it('skips a fill layer it cannot read', () => {
+		const section = el('section', { backgroundColor: 'rgb(0, 0, 0)' });
+		const node = glass('rgba(0, 0, 0, 0)');
+		pseudoStyles.set(`${node.id}::before`, { backgroundColor: 'oklch(0.9 0 0)' });
+		stack = () => [node, section];
+		attach(node);
+		expect(tone(node)).toBe('dark');
+	});
+
+	it.each([
+		['a hint', (below: HTMLElement) => {
+			const hinted = el('section');
+			hinted.setAttribute('data-glass-backdrop', 'dark');
+			return [hinted, below];
+		}],
+		['an unknown image', (below: HTMLElement) => [el('img'), below]],
+		['an opaque gradient', (below: HTMLElement) => [el('section', { backgroundImage: 'linear-gradient(rgb(0, 0, 0), rgb(9, 9, 9))' }), below]]
+	])('stops reading styles at %s', (_name, build) => {
+		const below = el('div', { backgroundColor: 'rgb(255, 255, 255)' });
+		const node = glass();
+		const layers = build(below);
+		stack = () => [node, ...layers];
+		const spy = vi.fn(styleFor);
+		vi.stubGlobal('getComputedStyle', spy);
+		attach(node);
+		expect(spy.mock.calls.some(([target]) => target === below)).toBe(false);
+	});
+
+	it('reads on through a see-through layer', () => {
+		const scrim = el('div', { backgroundColor: 'rgba(0, 0, 0, 0.2)' });
+		const below = el('div', { backgroundColor: 'rgb(255, 255, 255)' });
+		const node = glass();
+		stack = () => [node, scrim, below];
+		const spy = vi.fn(styleFor);
+		vi.stubGlobal('getComputedStyle', spy);
+		attach(node);
+		expect(spy.mock.calls.some(([target]) => target === below)).toBe(true);
+	});
+
+	it.each(['data-theme', 'class', 'style', 'data-reduced-transparency', 'data-contrast', 'data-glass-adaptive'])(
+		're-checks when <html> changes %s',
+		async (name) => {
+			const node = glass();
+			attach(node);
+			document.documentElement.setAttribute(name, 'x');
+			await new Promise<void>((resolve) => queueMicrotask(resolve));
+			expect(frames).toHaveLength(1);
+			document.documentElement.removeAttribute(name);
+		}
+	);
+
+	it('re-checks when <body> changes its class', async () => {
+		const node = glass();
+		attach(node);
+		document.body.className = 'dark';
+		await new Promise<void>((resolve) => queueMicrotask(resolve));
+		expect(frames).toHaveLength(1);
+		document.body.className = '';
+	});
+
+	it('ignores other attributes on <html>', async () => {
+		const node = glass();
+		attach(node);
+		document.documentElement.setAttribute('data-other', 'x');
+		await new Promise<void>((resolve) => queueMicrotask(resolve));
+		expect(frames).toHaveLength(0);
+		document.documentElement.removeAttribute('data-other');
+	});
+
+	it('works in a document with no <body>', () => {
+		const body = document.body;
+		body.remove();
+		try {
+			const node = document.createElement('div');
+			document.documentElement.appendChild(node);
+			styles.set(node, { backgroundColor: 'rgba(0, 0, 0, 0)', position: 'fixed' });
+			expect(() => attach(node)).not.toThrow();
+			cleanups.pop()!();
+			node.remove();
+		} finally {
+			document.documentElement.appendChild(body);
+		}
+	});
+
+	it('restarts the settle timer on each theme change', async () => {
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+		const node = glass();
+		attach(node);
+		const flushMutations = () => new Promise<void>((resolve) => queueMicrotask(resolve));
+		document.documentElement.setAttribute('data-theme', 'light');
+		await flushMutations();
+		runFrames();
+		vi.advanceTimersByTime(200);
+		document.documentElement.setAttribute('data-theme', 'dark');
+		await flushMutations();
+		runFrames();
+		vi.advanceTimersByTime(200);
+		expect(frames).toHaveLength(0);
+		vi.advanceTimersByTime(200);
+		expect(frames).toHaveLength(1);
+	});
+
+	it('drops the settle timer when the last surface goes', async () => {
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+		const node = glass();
+		const action = adaptiveTone(node);
+		document.documentElement.setAttribute('data-theme', 'light');
+		await new Promise<void>((resolve) => queueMicrotask(resolve));
+		action.destroy();
+		attach(glass());
+		frames = [];
+		vi.advanceTimersByTime(500);
+		expect(frames).toHaveLength(0);
+	});
+
+	it('only re-checks the surfaces that asked', () => {
+		const section = el('section', { backgroundColor: 'rgb(0, 0, 0)' });
+		const a = glass();
+		const b = glass();
+		stack = (x) => [x >= 0 ? a : b, section];
+		attach(a);
+		attach(b);
+		window.dispatchEvent(new Event('scroll'));
+		runFrames();
+		elementsFromPoint.mockClear();
+		resizes[0]!.callback([{ target: b }]);
+		runFrames();
+		expect(elementsFromPoint).toHaveBeenCalledTimes(3);
+	});
+
+	it('forgets a queued check for a surface that is destroyed', () => {
+		const section = el('section', { backgroundColor: 'rgb(0, 0, 0)' });
+		const a = glass();
+		const b = glass();
+		stack = () => [section];
+		const first = adaptiveTone(a);
+		attach(b);
+		window.dispatchEvent(new Event('scroll'));
+		first.destroy();
+		elementsFromPoint.mockClear();
+		runFrames();
+		expect(tone(a)).toBeNull();
+		expect(elementsFromPoint).toHaveBeenCalledTimes(3);
+	});
+
+	it('measures a surface once when attached twice', () => {
+		const node = glass();
+		attach(node);
+		attach(node);
+		expect(elementsFromPoint).toHaveBeenCalledTimes(3);
+	});
+
+	it('sets up the shared observers once for many surfaces', () => {
+		attach(glass());
+		attach(glass());
+		expect(intersections).toHaveLength(1);
+		expect(resizes).toHaveLength(1);
+		expect(intersections[0]!.observed.size).toBe(2);
+	});
+
+	it('listens passively, and catches scrolls in any scroller', () => {
+		const added = vi.spyOn(window, 'addEventListener');
+		attach(glass());
+		expect(added).toHaveBeenCalledWith('scroll', expect.any(Function), { capture: true, passive: true });
+		expect(added).toHaveBeenCalledWith('resize', expect.any(Function), { passive: true });
+		expect(strayListeners).toBe(0);
+		for (const entry of media.values()) expect(entry.listeners.size).toBe(1);
+		const scroller = el('div');
+		scroller.dispatchEvent(new Event('scroll'));
+		expect(frames).toHaveLength(1);
+	});
+
+	it('stops listening for resize when the last surface goes', () => {
+		const action = adaptiveTone(glass());
+		action.destroy();
+		window.dispatchEvent(new Event('resize'));
+		expect(frames).toHaveLength(0);
+	});
+
+	it('reads on through a gradient with any see-through stop', () => {
+		const hero = el('section', { backgroundImage: 'radial-gradient(rgb(0, 0, 0), rgba(0, 0, 0, 0.5))' });
+		const below = el('div', { backgroundColor: 'rgb(255, 255, 255)' });
+		const node = glass();
+		stack = () => [node, hero, below];
+		const spy = vi.fn(styleFor);
+		vi.stubGlobal('getComputedStyle', spy);
+		attach(node);
+		expect(spy.mock.calls.some(([target]) => target === below)).toBe(true);
+	});
+
+	it('disconnects every observer when the last surface goes', () => {
+		const disconnect = vi.spyOn(MutationObserver.prototype, 'disconnect');
+		const action = adaptiveTone(glass());
+		action.destroy();
+		expect(intersections[0]!.disconnected).toBe(true);
+		expect(resizes[0]!.disconnected).toBe(true);
+		expect(disconnect).toHaveBeenCalledTimes(1);
+		disconnect.mockRestore();
+	});
+});
+
+describe('adaptiveTone: floating surfaces and stale backdrops', () => {
+	/** A glass surface that is not fixed, inside the given parent. */
+	function inlineGlass(parent: Element = document.body): HTMLElement {
+		const node = el('div', { backgroundColor: 'rgba(28, 28, 30, 0.3)' }, parent);
+		node.getBoundingClientRect = () => ({ left: 0, top: 0, width: 200, height: 44 }) as DOMRect;
+		return node;
+	}
+
+	function swap() {
+		const white = el('section', { backgroundColor: 'rgb(255, 255, 255)' });
+		const black = el('section', { backgroundColor: 'rgb(0, 0, 0)' });
+		let behind: Element = white;
+		stack = () => [behind];
+		return { black, white, setBehind: (next: Element) => (behind = next) };
+	}
+
+	it('re-checks a surface in the page flow on resize, not on scroll', () => {
+		const { black, setBehind } = swap();
+		const node = inlineGlass();
+		attach(node);
+		expect(tone(node)).toBe('light');
+		setBehind(black);
+		window.dispatchEvent(new Event('scroll'));
+		expect(frames).toHaveLength(0);
+		window.dispatchEvent(new Event('resize'));
+		runFrames();
+		expect(tone(node)).toBe('dark');
+	});
+
+	it.each(['fixed', 'sticky'])('re-checks on scroll inside a %s element', (position) => {
+		const { black, setBehind } = swap();
+		const bar = el('header', { position });
+		const node = inlineGlass(bar);
+		attach(node);
+		setBehind(black);
+		window.dispatchEvent(new Event('scroll'));
+		runFrames();
+		expect(tone(node)).toBe('dark');
+	});
+
+	it('learns that a surface became fixed when it resizes', () => {
+		const { black, setBehind } = swap();
+		const node = inlineGlass();
+		attach(node);
+		styles.set(node, { backgroundColor: 'rgba(28, 28, 30, 0.3)', position: 'fixed' });
+		resizes[0]!.callback([{ target: node }]);
+		runFrames();
+		setBehind(black);
+		window.dispatchEvent(new Event('scroll'));
+		runFrames();
+		expect(tone(node)).toBe('dark');
+	});
+
+	it('ignores a resize record for a surface it does not watch', () => {
+		const node = inlineGlass();
+		attach(node);
+		resizes[0]!.callback([{ target: document.createElement('div') }]);
+		expect(frames).toHaveLength(0);
+	});
+
+	it('checks floating surfaces on screen every 500ms, for backdrops that change by themselves', () => {
+		vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+		Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true });
+		const { black, setBehind } = swap();
+		const floating = glass();
+		const inline = inlineGlass();
+		stack = () => [black];
+		attach(floating);
+		attach(inline);
+		setBehind(black);
+		elementsFromPoint.mockClear();
+		vi.advanceTimersByTime(499);
+		expect(frames).toHaveLength(0);
+		vi.advanceTimersByTime(1);
+		runFrames();
+		// Three points, on the floating surface only.
+		expect(elementsFromPoint).toHaveBeenCalledTimes(3);
+		// Off screen: no work.
+		intersections[0]!.callback([{ target: floating, isIntersecting: false }]);
+		runFrames();
+		vi.advanceTimersByTime(500);
+		expect(frames).toHaveLength(0);
+		Reflect.deleteProperty(document, 'visibilityState');
+	});
+
+	it('stops polling when the last floating surface goes, though others stay', () => {
+		vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+		Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true });
+		const floating = adaptiveTone(glass());
+		attach(inlineGlass());
+		runFrames();
+		expect(vi.getTimerCount()).toBe(1);
+		floating.destroy();
+		expect(vi.getTimerCount()).toBe(0);
+		Reflect.deleteProperty(document, 'visibilityState');
+	});
+
+	it('does not poll while the page is hidden, nor after the last surface goes', () => {
+		vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+		Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true });
+		const action = adaptiveTone(glass());
+		runFrames();
+		vi.advanceTimersByTime(1000);
+		expect(frames).toHaveLength(0);
+		Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true });
+		action.destroy();
+		vi.advanceTimersByTime(1000);
+		expect(frames).toHaveLength(0);
+		Reflect.deleteProperty(document, 'visibilityState');
+	});
+
+	it.each(['transitionend', 'animationend', 'animationiteration'])(
+		're-checks every surface when a %s fires on the page',
+		(type) => {
+			const { black, setBehind } = swap();
+			const node = inlineGlass();
+			attach(node);
+			setBehind(black);
+			black.dispatchEvent(new Event(type, { bubbles: false }));
+			runFrames();
+			expect(tone(node)).toBe('dark');
+		}
+	);
+
+	it('ignores a transition on glass itself, such as its own text fading', () => {
+		const node = inlineGlass();
+		const label = el('span', {}, node);
+		attach(node);
+		label.dispatchEvent(new Event('transitionend'));
+		node.dispatchEvent(new Event('transitionend'));
+		expect(frames).toHaveLength(0);
+		window.dispatchEvent(new Event('transitionend'));
+		expect(frames).toHaveLength(0);
+	});
+
+	it.each(['popstate', 'hashchange'])('re-checks every surface on %s', (type) => {
+		const { black, setBehind } = swap();
+		const node = inlineGlass();
+		attach(node);
+		setBehind(black);
+		window.dispatchEvent(new Event(type));
+		runFrames();
+		expect(tone(node)).toBe('dark');
+	});
+
+	it('re-checks every surface when the page calls refreshAdaptiveTone', () => {
+		const { black, setBehind } = swap();
+		const node = inlineGlass();
+		attach(node);
+		setBehind(black);
+		refreshAdaptiveTone();
+		runFrames();
+		expect(tone(node)).toBe('dark');
+	});
+
+	it('does nothing on refresh with no glass', () => {
+		expect(() => refreshAdaptiveTone()).not.toThrow();
+		expect(frames).toHaveLength(0);
+	});
+
+	it('stops listening for the change events when the last surface goes', () => {
+		const action = adaptiveTone(inlineGlass());
+		runFrames();
+		action.destroy();
+		document.body.dispatchEvent(new Event('animationend'));
+		window.dispatchEvent(new Event('popstate'));
+		window.dispatchEvent(new Event('hashchange'));
+		expect(frames).toHaveLength(0);
+	});
+
+	it('measures again on the next frame after switching to auto', () => {
+		const { black, setBehind } = swap();
+		const node = inlineGlass();
+		const action = attach(node, 'light');
+		setBehind(black);
+		action.update({ tone: 'auto' });
+		expect(tone(node)).toBe('dark');
+		// A framework clearing the forced tone from the markup after this runs.
+		node.removeAttribute('data-glass-tone');
+		runFrames();
+		expect(tone(node)).toBe('dark');
+	});
+
+	it('does not queue a check when switching away from auto', () => {
+		const node = inlineGlass();
+		const action = attach(node);
+		action.update({ tone: 'dark' });
+		// Only the frame that marks it ready again: no check.
+		expect(frames.map((f) => f.name)).toEqual(['ready']);
+	});
+});
+
+describe('adaptiveTone: first paint', () => {
+	it('marks the surface ready a frame after its first tone, so only later flips fade', () => {
+		const section = el('section', { backgroundColor: 'rgb(0, 0, 0)' });
+		const node = glass();
+		stack = () => [node, section];
+		const action = adaptiveTone(node);
+		expect(tone(node)).toBe('dark');
+		expect(node.hasAttribute('data-glass-tone-ready')).toBe(false);
+		runFrames();
+		expect(node.hasAttribute('data-glass-tone-ready')).toBe(true);
+		action.destroy();
+		expect(node.hasAttribute('data-glass-tone-ready')).toBe(false);
+	});
+
+	it('does not mark a surface that was destroyed before the frame', () => {
+		attach(glass());
+		const node = glass();
+		const action = adaptiveTone(node);
+		action.destroy();
+		runFrames();
+		expect(node.hasAttribute('data-glass-tone-ready')).toBe(false);
+	});
+
+	it('writes the ready mark empty, as a plain flag', () => {
+		const node = glass();
+		attach(node);
+		expect(node.getAttribute('data-glass-tone-ready')).toBe('');
+	});
+
+	it.each(['light', 'dark', 'theme'] as const)('marks a %s surface ready too, so its transitions run', (forced) => {
+		const node = glass();
+		const action = attach(node, forced);
+		expect(node.hasAttribute('data-glass-tone-ready')).toBe(true);
+		action.update({ tone: 'auto' });
+		expect(node.hasAttribute('data-glass-tone-ready')).toBe(true);
+	});
+
+	it('marks the surface ready at once without requestAnimationFrame', () => {
+		vi.stubGlobal('requestAnimationFrame', undefined);
+		const node = glass();
+		attach(node, 'dark');
+		expect(node.hasAttribute('data-glass-tone-ready')).toBe(true);
+	});
+});
+
+describe('adaptiveTone: accent text', () => {
+	const accent = (node: Element) => node.getAttribute('data-glass-tone-accent');
+
+	it('writes how much accent the text may keep over the backdrop', () => {
+		const white = el('section', { backgroundColor: 'rgb(255, 255, 255)' });
+		const node = el('div', { backgroundColor: 'rgba(0, 0, 0, 0)', accent: 'rgb(0, 113, 227)' });
+		node.getBoundingClientRect = () => ({ left: 0, top: 0, width: 200, height: 44 }) as DOMRect;
+		stack = () => [node, white];
+		attach(node);
+		expect(accent(node)).toBe('100');
+	});
+
+	it('steps the accent toward the tone where the full accent fails', () => {
+		const black = el('section', { backgroundColor: 'rgb(0, 0, 0)' });
+		const node = el('div', { backgroundColor: 'rgba(0, 0, 0, 0)', accent: 'rgb(0, 113, 227)' });
+		node.getBoundingClientRect = () => ({ left: 0, top: 0, width: 200, height: 44 }) as DOMRect;
+		stack = () => [node, black];
+		attach(node);
+		expect(accent(node)).toBe('75');
+	});
+
+	it('writes no step without an opaque accent, so the defaults apply', () => {
+		for (const value of ['', 'rgba(0, 113, 227, 0.5)', 'not a colour']) {
+			const white = el('section', { backgroundColor: 'rgb(255, 255, 255)' });
+			const node = el('div', { backgroundColor: 'rgba(0, 0, 0, 0)', accent: value });
+			node.getBoundingClientRect = () => ({ left: 0, top: 0, width: 200, height: 44 }) as DOMRect;
+			stack = () => [node, white];
+			vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+			attach(node);
+			expect(tone(node)).toBe('light');
+			expect(accent(node)).toBeNull();
+		}
+	});
+
+	it('clears the step with the tone', () => {
+		const white = el('section', { backgroundColor: 'rgb(255, 255, 255)' });
+		const node = el('div', { backgroundColor: 'rgba(0, 0, 0, 0)', accent: 'rgb(0, 113, 227)' });
+		node.getBoundingClientRect = () => ({ left: 0, top: 0, width: 200, height: 44 }) as DOMRect;
+		stack = () => [node, white];
+		const action = attach(node);
+		action.destroy();
+		expect(accent(node)).toBeNull();
+	});
+});
+
+describe('adaptiveTone: what it reads', () => {
+	it('opens up an open shadow root, and reads what is inside', () => {
+		const host = el('div');
+		const root = host.attachShadow({ mode: 'open' });
+		const inner = document.createElement('section');
+		root.appendChild(inner);
+		styles.set(inner, { backgroundColor: 'rgb(0, 0, 0)' });
+		const stray = el('div', { backgroundColor: 'rgb(255, 255, 255)' });
+		Object.defineProperty(root, 'elementsFromPoint', { value: () => [stray, inner], configurable: true });
+		const white = el('section', { backgroundColor: 'rgb(255, 255, 255)' });
+		const node = glass();
+		stack = () => [node, host, white];
+		attach(node);
+		expect(tone(node)).toBe('dark');
+	});
+
+	it('treats inline SVG as an image: the hint around it, or unknown', () => {
+		const ns = 'http://www.w3.org/2000/svg';
+		const wrap = el('section');
+		const svg = document.createElementNS(ns, 'svg');
+		const shape = document.createElementNS(ns, 'rect');
+		svg.appendChild(shape);
+		wrap.appendChild(svg);
+		const white = el('section', { backgroundColor: 'rgb(255, 255, 255)' });
+		const node = glass();
+		stack = () => [node, shape, svg, white];
+		attach(node);
+		expect(tone(node)).toBeNull();
+		wrap.setAttribute('data-glass-backdrop', 'dark');
+		refreshAdaptiveTone();
+		runFrames();
+		expect(tone(node)).toBe('dark');
+	});
+
+	it('reads a linear gradient at each point', () => {
+		const hero = el('section', { backgroundImage: 'linear-gradient(to right, rgb(0, 0, 0) 50%, rgb(255, 255, 255) 50%)' });
+		hero.getBoundingClientRect = () => ({ left: 0, top: 0, width: 1000, height: 800 }) as DOMRect;
+		const left = glass('rgba(0, 0, 0, 0)');
+		const right = glass('rgba(0, 0, 0, 0)');
+		right.getBoundingClientRect = () => ({ left: 700, top: 0, width: 200, height: 44 }) as DOMRect;
+		stack = () => [hero];
+		attach(left);
+		attach(right);
+		expect(tone(left)).toBe('dark');
+		expect(tone(right)).toBe('light');
+	});
+
+	it('paints a linear gradient over its element background, faded by opacity', () => {
+		const hero = el('section', {
+			backgroundImage: 'linear-gradient(rgba(0, 0, 0, 0), rgba(0, 0, 0, 0))',
+			backgroundColor: 'rgb(0, 0, 0)',
+			opacity: '0.5'
+		});
+		hero.getBoundingClientRect = () => ({ left: 0, top: 0, width: 1000, height: 800 }) as DOMRect;
+		const node = glass('rgba(0, 0, 0, 0)');
+		stack = () => [hero];
+		attach(node);
+		// Black at half opacity over the white canvas is mid grey, nearer white for text.
+		expect(tone(node)).toBe('light');
+		styles.set(hero, { backgroundImage: 'linear-gradient(rgba(0, 0, 0, 0), rgba(0, 0, 0, 0))', backgroundColor: 'rgb(0, 0, 0)' });
+		refreshAdaptiveTone();
+		runFrames();
+		expect(tone(node)).toBe('dark');
+	});
+
+	it('reads each element once per frame, however many points land on it', () => {
+		const section = el('section', { backgroundColor: 'rgb(0, 0, 0)' });
+		const node = glass();
+		stack = () => [node, section];
+		const spy = vi.fn(styleFor);
+		vi.stubGlobal('getComputedStyle', spy);
+		attach(node);
+		expect(spy.mock.calls.filter(([target]) => target === section)).toHaveLength(1);
+		refreshAdaptiveTone();
+		runFrames();
+		expect(spy.mock.calls.filter(([target]) => target === section)).toHaveLength(2);
+	});
+
+	it('reads every surface before it writes any', () => {
+		const section = el('section', { backgroundColor: 'rgb(0, 0, 0)' });
+		const a = glass();
+		const b = glass();
+		stack = () => [section];
+		attach(a);
+		attach(b);
+		const log: string[] = [];
+		elementsFromPoint.mockImplementation(() => {
+			log.push('read');
+			return [document.querySelector('section')!];
+		});
+		section.remove();
+		const white = el('section', { backgroundColor: 'rgb(255, 255, 255)' });
+		elementsFromPoint.mockImplementation(() => {
+			log.push('read');
+			return [white];
+		});
+		for (const node of [a, b]) {
+			const set = node.setAttribute.bind(node);
+			node.setAttribute = (name: string, value: string) => {
+				log.push('write');
+				set(name, value);
+			};
+		}
+		refreshAdaptiveTone();
+		runFrames();
+		expect(log.indexOf('write')).toBeGreaterThan(log.lastIndexOf('read'));
+		expect(log.filter((x) => x === 'read')).toHaveLength(6);
+	});
+});
+
+describe('adaptiveTone: colours beyond sRGB', () => {
+	async function fresh() {
+		vi.resetModules();
+		return (await import('../../src/lib/actions/adaptiveTone')).adaptiveTone;
+	}
+
+	function fakeContext(paint: Record<string, [number, number, number, number]>) {
+		let style = '#000000';
+		let pending: [number, number, number, number] = [0, 0, 0, 0];
+		const ctx = {
+			get fillStyle() {
+				return style;
+			},
+			set fillStyle(value: string) {
+				if (value === '#000000' || value === '#ffffff' || value in paint) style = value;
+			},
+			clearRect: vi.fn(),
+			fillRect: vi.fn(() => {
+				pending = paint[style] ?? [1, 2, 3, 255];
+			}),
+			getImageData: vi.fn(() => ({ data: pending }))
+		};
+		return ctx;
+	}
+
+	it('paints oklch on a canvas and reads it back, once per colour', async () => {
+		const adapt = await fresh();
+		const ctx = fakeContext({ 'oklch(0.2 0 0)': [0, 0, 0, 255] });
+		const getContext = vi
+			.spyOn(HTMLCanvasElement.prototype, 'getContext')
+			.mockReturnValue(ctx as unknown as CanvasRenderingContext2D);
+		const section = el('section', { backgroundColor: 'oklch(0.2 0 0)' });
+		const node = glass();
+		stack = () => [node, section];
+		const action = adapt(node);
+		expect(tone(node)).toBe('dark');
+		action.destroy();
+		const again = adapt(node);
+		expect(tone(node)).toBe('dark');
+		again.destroy();
+		expect(getContext).toHaveBeenCalledTimes(1);
+		expect(ctx.getImageData).toHaveBeenCalledTimes(1);
+		getContext.mockRestore();
+	});
+
+	it('reads a colour the canvas takes, and asks for a context it can read from often', async () => {
+		const adapt = await fresh();
+		const ctx = fakeContext({ 'lab(5 0 0)': [10, 10, 10, 255] });
+		const getContext = vi
+			.spyOn(HTMLCanvasElement.prototype, 'getContext')
+			.mockReturnValue(ctx as unknown as CanvasRenderingContext2D);
+		const section = el('section', { backgroundColor: 'lab(5 0 0)' });
+		const node = glass();
+		stack = () => [node, section];
+		const action = adapt(node);
+		expect(tone(node)).toBe('dark');
+		expect(getContext).toHaveBeenCalledWith('2d', { willReadFrequently: true });
+		// Cleared first, so a see-through colour is not painted over the last one.
+		expect(ctx.clearRect).toHaveBeenCalledWith(0, 0, 1, 1);
+		expect(ctx.clearRect.mock.invocationCallOrder[0]!).toBeLessThan(ctx.fillRect.mock.invocationCallOrder[0]!);
+		action.destroy();
+	});
+
+	it('reads oklch stops in a gradient', async () => {
+		const adapt = await fresh();
+		const ctx = fakeContext({ 'oklch(0.98 0 0)': [250, 250, 250, 255] });
+		vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(ctx as unknown as CanvasRenderingContext2D);
+		const hero = el('section', { backgroundImage: 'radial-gradient(oklch(0.98 0 0), oklch(0.98 0 0))' });
+		const node = glass();
+		stack = () => [node, hero];
+		const action = adapt(node);
+		expect(tone(node)).toBe('light');
+		action.destroy();
+	});
+
+	it('treats a colour the canvas refuses as unknown', async () => {
+		const adapt = await fresh();
+		const ctx = fakeContext({});
+		vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(ctx as unknown as CanvasRenderingContext2D);
+		const section = el('section', { backgroundColor: 'nonsense(1)' });
+		const node = glass('rgba(0, 0, 0, 0)');
+		stack = () => [node, section];
+		const action = adapt(node);
+		// Unknown, so every point is skipped and the theme colours stay.
+		expect(tone(node)).toBeNull();
+		action.destroy();
+	});
+
+	it('treats such a colour as unknown without a canvas', async () => {
+		const adapt = await fresh();
+		vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+		const section = el('section', { backgroundColor: 'oklch(0.2 0 0)' });
+		const node = glass('rgba(0, 0, 0, 0)');
+		stack = () => [node, section];
+		const action = adapt(node);
+		expect(tone(node)).toBeNull();
+		action.destroy();
+	});
+});
+
+describe('adaptiveTone: selection fills', () => {
+	function over(colour: string, own: FakeStyle = {}) {
+		const section = el('section', { backgroundColor: colour });
+		const node = el('div', { backgroundColor: 'rgba(0, 0, 0, 0)', position: 'fixed', ...own });
+		node.id = `sat${Math.random().toString(36).slice(2)}`;
+		node.getBoundingClientRect = () => ({ left: 0, top: 0, width: 200, height: 44 }) as DOMRect;
+		stack = () => [node, section];
+		attach(node);
+		return node;
+	}
+
+	it('measures accent text on the selection fill too, as the selected tab sits on it', () => {
+		const accent = (node: Element) => node.getAttribute('data-glass-tone-accent');
+		// The system blue holds 4.68:1 on white, but not on the 8% black of a
+		// light theme selection fill, so it steps toward black.
+		expect(accent(over('rgb(255, 255, 255)', { accent: 'rgb(0, 113, 227)' }))).toBe('100');
+		expect(accent(over('rgb(255, 255, 255)', { accent: 'rgb(0, 113, 227)', selection: 'rgba(0, 0, 0, 0.08)' }))).toBe('75');
+		expect(accent(over('rgb(255, 255, 255)', { accent: 'rgb(0, 113, 227)', selection: 'rgba(0, 0, 0, 0)' }))).toBe('100');
+	});
+});
+
+describe('adaptiveTone: details of reading', () => {
+	it('reads styles afresh on each frame', () => {
+		const section = el('section', { backgroundColor: 'rgb(0, 0, 0)' });
+		const node = glass();
+		stack = () => [node, section];
+		attach(node);
+		expect(tone(node)).toBe('dark');
+		styles.set(section, { backgroundColor: 'rgb(255, 255, 255)' });
+		refreshAdaptiveTone();
+		runFrames();
+		expect(tone(node)).toBe('light');
+		styles.set(section, { backgroundColor: 'rgb(0, 0, 0)' });
+		refreshAdaptiveTone();
+		runFrames();
+		expect(tone(node)).toBe('dark');
+	});
+
+	it('reads the stops of a radial gradient', () => {
+		const hero = el('section', { backgroundImage: 'radial-gradient(rgb(0, 0, 0), rgb(10, 10, 10))' });
+		const node = glass('rgba(0, 0, 0, 0)');
+		stack = () => [node, hero];
+		attach(node);
+		expect(tone(node)).toBe('dark');
+	});
+
+	it('listens for the change events in the capture phase, passively', () => {
+		const added = vi.spyOn(document, 'addEventListener');
+		attach(glass());
+		for (const type of ['transitionend', 'animationend', 'animationiteration']) {
+			expect(added).toHaveBeenCalledWith(type, expect.any(Function), { capture: true, passive: true });
+		}
+	});
+
+	it('stops the 500ms check when the last surface goes', () => {
+		vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+		const action = adaptiveTone(glass());
+		expect(vi.getTimerCount()).toBe(1);
+		action.destroy();
+		expect(vi.getTimerCount()).toBe(0);
+	});
+});
+
+describe('adaptiveTone: round 3', () => {
+	function surface(own: FakeStyle = {}, parent: Element = document.body): HTMLElement {
+		const node = el('div', { backgroundColor: 'rgba(0, 0, 0, 0)', ...own }, parent);
+		node.id = `r3${Math.random().toString(36).slice(2)}`;
+		node.getBoundingClientRect = () => ({ left: 0, top: 0, width: 200, height: 44 }) as DOMRect;
+		return node;
+	}
+
+	it('measures an in-flow surface that came on screen before any sample point did, on the next scroll', () => {
+		const black = el('section', { backgroundColor: 'rgb(0, 0, 0)' });
+		const node = surface();
+		let top = 820;
+		node.getBoundingClientRect = () => ({ left: 0, top, width: 200, height: 100 }) as DOMRect;
+		stack = () => [node, black];
+		attach(node);
+		expect(tone(node)).toBeNull();
+		// The first pixel crossed the viewport edge: every point is still below it.
+		intersections[0]!.callback([{ target: node, isIntersecting: true }]);
+		runFrames();
+		expect(tone(node)).toBeNull();
+		top = 600;
+		window.dispatchEvent(new Event('scroll'));
+		runFrames();
+		expect(tone(node)).toBe('dark');
+		// Measured now, so a further scroll leaves it alone.
+		window.dispatchEvent(new Event('scroll'));
+		expect(frames).toHaveLength(0);
+	});
+
+	it('does not chase a pending surface that is off screen', () => {
+		const node = surface();
+		node.getBoundingClientRect = () => ({ left: 0, top: 2000, width: 200, height: 44 }) as DOMRect;
+		attach(node);
+		intersections[0]!.callback([{ target: node, isIntersecting: false }]);
+		runFrames();
+		window.dispatchEvent(new Event('scroll'));
+		expect(frames).toHaveLength(0);
+	});
+
+	it('watches several visibility thresholds, so a surface is checked as more of it shows', () => {
+		const seen: unknown[] = [];
+		class Recording extends FakeIntersectionObserver {
+			constructor(cb: (records: Array<{ target: Element; isIntersecting: boolean }>) => void, options?: unknown) {
+				super(cb);
+				seen.push(options);
+			}
+		}
+		vi.stubGlobal('IntersectionObserver', Recording);
+		attach(surface());
+		expect(seen).toEqual([{ threshold: [0, 0.25, 0.5, 0.75, 1] }]);
+	});
+
+	it('re-checks glass over an inner scroller when it scrolls, but not glass inside it', () => {
+		const scroller = el('div');
+		const inside = surface({}, scroller);
+		const over = surface();
+		const white = el('section', { backgroundColor: 'rgb(255, 255, 255)' });
+		stack = () => [white];
+		attach(inside);
+		attach(over);
+		const black = el('section', { backgroundColor: 'rgb(0, 0, 0)' });
+		stack = () => [black];
+		scroller.dispatchEvent(new Event('scroll'));
+		runFrames();
+		expect(tone(over)).toBe('dark');
+		expect(tone(inside)).toBe('light');
+	});
+
+	/** Says which backdrop-filter properties the engine paints. */
+	function paints(...properties: string[]) {
+		vi.stubGlobal('CSS', {
+			supports: (property: string, value: string) => properties.includes(property) && /^saturate\(/.test(value)
+		});
+	}
+
+	it('measures the saturated painting where the engine paints backdrop-filter', () => {
+		paints('backdrop-filter');
+		const navy = el('section', { backgroundColor: 'rgb(0, 0, 120)' });
+		const plain = surface();
+		stack = () => [plain, navy];
+		attach(plain);
+		expect(secondary(plain)).toBe('60');
+		const saturated = surface();
+		pseudoStyles.set(`${saturated.id}::before`, { backdropFilter: 'blur(20px) saturate(1.8)' });
+		stack = () => [saturated, navy];
+		attach(saturated);
+		// Saturated, the navy is rgb(0, 0, 209), where 60% white fails.
+		expect(tone(saturated)).toBe('dark');
+		expect(secondary(saturated)).toBe('80');
+	});
+
+	it('reads the -webkit- filter, and an engine that paints only that form', () => {
+		paints('-webkit-backdrop-filter');
+		const navy = el('section', { backgroundColor: 'rgb(0, 0, 120)' });
+		const webkit = surface();
+		pseudoStyles.set(`${webkit.id}::before`, { webkitBackdropFilter: 'saturate(180%)' });
+		stack = () => [webkit, navy];
+		attach(webkit);
+		expect(secondary(webkit)).toBe('80');
+	});
+
+	it('decides by the saturated painting alone, even where the plain one wants the other tone', () => {
+		// Plain, the glass over this red is a dark red (white text). Saturated it
+		// is pure red, where white is 4:1 and black 5.3:1.
+		const red = el('section', { backgroundColor: 'rgb(220, 0, 0)' });
+		const make = () => {
+			const node = surface();
+			pseudoStyles.set(`${node.id}::before`, { backdropFilter: 'saturate(1.8)' });
+			stack = () => [node, red];
+			attach(node);
+			return node;
+		};
+		paints();
+		expect(tone(make())).toBe('dark');
+		paints('backdrop-filter');
+		expect(tone(make())).toBe('light');
+	});
+
+	it('measures the plain painting where the engine paints no backdrop-filter', () => {
+		const navy = el('section', { backgroundColor: 'rgb(0, 0, 120)' });
+		const node = surface();
+		pseudoStyles.set(`${node.id}::before`, { backdropFilter: 'saturate(1.8)' });
+		stack = () => [node, navy];
+		vi.stubGlobal('CSS', undefined);
+		attach(node);
+		expect(secondary(node)).toBe('60');
+		const other = surface();
+		pseudoStyles.set(`${other.id}::before`, { backdropFilter: 'saturate(1.8)' });
+		stack = () => [other, navy];
+		vi.stubGlobal('CSS', {});
+		attach(other);
+		expect(secondary(other)).toBe('60');
+	});
+
+	it('runs the 500ms check only while a floating surface is on screen and the page is shown', () => {
+		vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+		Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true });
+		const inline = surface();
+		attach(inline);
+		expect(vi.getTimerCount()).toBe(0);
+		const floating = surface({ position: 'fixed' });
+		attach(floating);
+		expect(vi.getTimerCount()).toBe(1);
+		intersections[0]!.callback([{ target: floating, isIntersecting: false }]);
+		expect(vi.getTimerCount()).toBe(0);
+		intersections[0]!.callback([{ target: floating, isIntersecting: true }]);
+		expect(vi.getTimerCount()).toBe(1);
+		Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true });
+		document.dispatchEvent(new Event('visibilitychange'));
+		expect(vi.getTimerCount()).toBe(0);
+		Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true });
+		document.dispatchEvent(new Event('visibilitychange'));
+		expect(vi.getTimerCount()).toBe(1);
+		// A resize that makes it static stops the check too.
+		styles.set(floating, { backgroundColor: 'rgba(0, 0, 0, 0)' });
+		resizes[0]!.callback([{ target: floating }]);
+		expect(vi.getTimerCount()).toBe(0);
+		Reflect.deleteProperty(document, 'visibilityState');
+	});
+
+	it('keeps the check while another floating surface stays, and stops it with the last', () => {
+		vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+		Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true });
+		const a = adaptiveTone(surface({ position: 'fixed' }));
+		const b = adaptiveTone(surface({ position: 'fixed' }));
+		a.destroy();
+		expect(vi.getTimerCount()).toBe(1);
+		b.destroy();
+		expect(vi.getTimerCount()).toBe(0);
+		Reflect.deleteProperty(document, 'visibilityState');
+	});
+
+	it('reads through a clear plain element, which is not a custom element', () => {
+		const white = el('section', { backgroundColor: 'rgb(255, 255, 255)' });
+		const node = surface();
+		stack = () => [node, el('div'), white];
+		attach(node);
+		expect(tone(node)).toBe('light');
+	});
+
+	it('treats a custom element with no open shadow root and no paint of its own as unknown', () => {
+		const white = el('section', { backgroundColor: 'rgb(255, 255, 255)' });
+		const host = el('x-card');
+		const node = surface();
+		stack = () => [node, host, white];
+		attach(node);
+		expect(tone(node)).toBeNull();
+		host.setAttribute('data-glass-backdrop', 'dark');
+		refreshAdaptiveTone();
+		runFrames();
+		expect(tone(node)).toBe('dark');
+	});
+
+	it('reads a custom element that paints a background, or has an open root', () => {
+		const white = el('section', { backgroundColor: 'rgb(255, 255, 255)' });
+		const painted = el('x-panel', { backgroundColor: 'rgb(0, 0, 0)' });
+		const a = surface();
+		stack = () => [a, painted, white];
+		attach(a);
+		expect(tone(a)).toBe('dark');
+		const open = el('x-open');
+		open.attachShadow({ mode: 'open' });
+		Object.defineProperty(open.shadowRoot!, 'elementsFromPoint', { value: () => [], configurable: true });
+		const b = surface();
+		stack = () => [b, open, white];
+		attach(b);
+		expect(tone(b)).toBe('light');
+		const gradient = el('x-grad', { backgroundImage: 'radial-gradient(rgb(0, 0, 0), rgb(0, 0, 0))' });
+		const c = surface();
+		stack = () => [c, gradient, white];
+		attach(c);
+		expect(tone(c)).toBe('dark');
+	});
+
+	it('marks the surface ready again after a tone change', () => {
+		const node = surface();
+		const action = attach(node, 'dark');
+		node.removeAttribute('data-glass-tone-ready');
+		action.update({ tone: 'auto' });
+		runFrames();
+		expect(node.getAttribute('data-glass-tone-ready')).toBe('');
+	});
+
+	it('marks a forced tone ready at once where there is no requestAnimationFrame', () => {
+		vi.stubGlobal('requestAnimationFrame', undefined);
+		const node = surface();
+		const action = adaptiveTone(node, { tone: 'dark' });
+		expect(node.getAttribute('data-glass-tone-ready')).toBe('');
+		node.removeAttribute('data-glass-tone-ready');
+		action.update({ tone: 'light' });
+		expect(tone(node)).toBe('light');
+		expect(node.getAttribute('data-glass-tone-ready')).toBe('');
+		action.destroy();
+	});
+
+	it('treats a custom element whose background cannot be read as unknown unless hinted', () => {
+		const white = el('section', { backgroundColor: 'rgb(255, 255, 255)' });
+		const host = el('x-odd', { backgroundColor: 'color(unknown-space 1 2 3)' });
+		const node = surface();
+		stack = () => [node, host, white];
+		attach(node);
+		expect(tone(node)).toBeNull();
+		host.setAttribute('data-glass-backdrop', 'dark');
+		refreshAdaptiveTone();
+		runFrames();
+		expect(tone(node)).toBe('dark');
+	});
+});

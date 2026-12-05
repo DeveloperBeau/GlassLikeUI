@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { Glass } from '$lib';
-	import type { GlassVariant, GlassIntensity, GlassShape } from '$lib';
+	import type { GlassVariant, GlassIntensity, GlassShape, GlassTone } from '$lib';
 
 	interface Props {
 		content?: string;
@@ -13,6 +13,7 @@
 		shadow?: boolean;
 		interactive?: boolean;
 		motion?: boolean;
+		tone?: GlassTone;
 		class?: string;
 		style?: string;
 	}
@@ -28,6 +29,7 @@
 		shadow = true,
 		interactive = false,
 		motion = false,
+		tone = 'auto',
 		class: className = '',
 		style = ''
 	}: Props = $props();
@@ -43,6 +45,7 @@
 	{shadow}
 	{interactive}
 	{motion}
+	{tone}
 	class={className}
 	{style}
 >

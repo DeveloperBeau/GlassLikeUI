@@ -172,6 +172,125 @@
 }
 
 /* ========================================
+   Adaptive tone: text on glass that follows the backdrop
+   The adaptiveTone action, which every Glass runs, marks a surface
+   data-glass-tone="light" over a light backdrop and "dark" over a dark one.
+   These rules turn that into --glass-fg, --glass-fg-secondary and
+   --glass-fg-accent, which text on glass reads with the theme colour as the
+   fallback:
+     color: var(--glass-fg, var(--color-text));
+   Black and white are the widest contrast there is: one of them holds 4.5:1
+   over any plain backdrop. Secondary text is the primary colour at 60%, as on
+   iOS, and the action raises that to 80% or 100% when the backdrop nears the
+   middle (data-glass-tone-secondary), so it holds 4.5:1 too. Accent text keeps
+   as much of the accent as still holds 4.5:1 (data-glass-tone-accent).
+   ======================================== */
+
+/* A surface with its own fill and no tone of its own starts afresh, so it does
+   not take the tone of the glass it sits in: an untoned Glass, glass and filled
+   buttons, whose fill holds the theme label over any backdrop, and the menus,
+   lists, popovers, tooltips and dialogs that float above the page. */
+:where(
+	.glass-surface,
+	.button.is-glass,
+	.button.variant-filled,
+	.button.variant-destructive,
+	.icon-button.is-glass,
+	.icon-button.variant-filled,
+	[popover],
+	[role='dialog'],
+	[role='alertdialog'],
+	[role='menu'],
+	[role='listbox'],
+	[role='tooltip']
+) {
+	--glass-fg: initial;
+	--glass-fg-secondary: initial;
+	--glass-fg-accent: initial;
+	--glass-tone-active-bg: initial;
+}
+
+/* The tone. :where keeps it at zero specificity, so a page's own --glass-fg
+   wins. It comes after the reset, so a toned menu or dialog keeps its tone.
+   The accent defaults are for a tone set by hand, which nothing measures. */
+:where([data-glass-tone='light']) {
+	--glass-fg: #000000;
+	--glass-fg-secondary: color-mix(in srgb, #000000 60%, transparent);
+	--glass-fg-accent: color-mix(in srgb, var(--color-accent) 75%, #000000);
+}
+:where([data-glass-tone='dark']) {
+	--glass-fg: #ffffff;
+	--glass-fg-secondary: color-mix(in srgb, #ffffff 60%, transparent);
+	--glass-fg-accent: color-mix(in srgb, var(--color-accent) 25%, #ffffff);
+}
+:where([data-glass-tone='light'][data-glass-tone-secondary='80']) {
+	--glass-fg-secondary: color-mix(in srgb, #000000 80%, transparent);
+}
+:where([data-glass-tone='dark'][data-glass-tone-secondary='80']) {
+	--glass-fg-secondary: color-mix(in srgb, #ffffff 80%, transparent);
+}
+:where([data-glass-tone][data-glass-tone-secondary='100']) {
+	--glass-fg-secondary: var(--glass-fg);
+}
+:where([data-glass-tone='light'][data-glass-tone-accent='100']) {
+	--glass-fg-accent: var(--color-accent);
+}
+:where([data-glass-tone='light'][data-glass-tone-accent='75']) {
+	--glass-fg-accent: color-mix(in srgb, var(--color-accent) 75%, #000000);
+}
+:where([data-glass-tone='light'][data-glass-tone-accent='50']) {
+	--glass-fg-accent: color-mix(in srgb, var(--color-accent) 50%, #000000);
+}
+:where([data-glass-tone='light'][data-glass-tone-accent='25']) {
+	--glass-fg-accent: color-mix(in srgb, var(--color-accent) 25%, #000000);
+}
+:where([data-glass-tone='light'][data-glass-tone-accent='0']) {
+	--glass-fg-accent: var(--glass-fg);
+}
+:where([data-glass-tone='dark'][data-glass-tone-accent='100']) {
+	--glass-fg-accent: var(--color-accent);
+}
+:where([data-glass-tone='dark'][data-glass-tone-accent='75']) {
+	--glass-fg-accent: color-mix(in srgb, var(--color-accent) 75%, #ffffff);
+}
+:where([data-glass-tone='dark'][data-glass-tone-accent='50']) {
+	--glass-fg-accent: color-mix(in srgb, var(--color-accent) 50%, #ffffff);
+}
+:where([data-glass-tone='dark'][data-glass-tone-accent='25']) {
+	--glass-fg-accent: color-mix(in srgb, var(--color-accent) 25%, #ffffff);
+}
+:where([data-glass-tone='dark'][data-glass-tone-accent='0']) {
+	--glass-fg-accent: var(--glass-fg);
+}
+
+/* Where no accent holds 4.5:1, the selected label is black or white, and the
+   selection pill under it leans the other way, so the label stands out from
+   the pill too. Read by the TabView indicator. */
+:where([data-glass-tone='light'][data-glass-tone-accent='0']) {
+	--glass-tone-active-bg: rgba(255, 255, 255, 0.4);
+}
+:where([data-glass-tone='dark'][data-glass-tone-accent='0']) {
+	--glass-tone-active-bg: rgba(0, 0, 0, 0.3);
+}
+
+/* The first tone is written before the first paint, after the theme colours
+   were already worked out. Until the next frame nothing on the surface
+   transitions, so the text does not fade in from the theme colour. */
+:where([data-glass-tone]:not([data-glass-tone-ready])),
+:where([data-glass-tone]:not([data-glass-tone-ready])) * {
+	transition: none !important;
+}
+
+/* Forced colours: the system's text colour, whatever the tone. */
+@media (forced-colors: active) {
+	:where([data-glass-tone]) {
+		--glass-fg: CanvasText;
+		--glass-fg-secondary: CanvasText;
+		--glass-fg-accent: LinkText;
+	}
+}
+
+/* ========================================
    Light mode overrides
    ======================================== */
 :root[data-theme='light'] {

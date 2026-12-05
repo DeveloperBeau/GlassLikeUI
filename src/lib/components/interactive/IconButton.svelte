@@ -69,11 +69,13 @@
 		cursor: pointer;
 		transition: all var(--transition-fast);
 		background: transparent;
-		color: var(--color-text-secondary);
+		/* The adaptive tone of the glass it sits on (see adaptiveTone), or the
+		   theme colour. */
+		color: var(--glass-fg-secondary, var(--color-text-secondary));
 	}
 
 	.icon-button:hover {
-		color: var(--color-text);
+		color: var(--glass-fg, var(--color-text));
 	}
 
 	/* Shared focus ring. :where keeps it at zero specificity, so a page's own

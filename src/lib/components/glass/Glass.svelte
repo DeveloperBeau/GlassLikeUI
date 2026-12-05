@@ -16,6 +16,7 @@
 	} from '../../constants/shapes';
 	import { fromAction } from 'svelte/attachments';
 	import { deviceMotion } from '../../actions/deviceMotion';
+	import { adaptiveTone, type GlassTone } from '../../actions/adaptiveTone';
 
 	interface Props {
 		children: Snippet;
@@ -29,6 +30,13 @@
 		shadow?: boolean;
 		interactive?: boolean;
 		motion?: boolean;
+		/**
+		 * How the text on the glass picks its colour. `auto` flips it between
+		 * dark and light to suit the backdrop, as iOS 26 does. `light` and `dark`
+		 * force the tone for a backdrop of that kind. `theme` keeps the theme's
+		 * text colours.
+		 */
+		tone?: GlassTone;
 		class?: string;
 		style?: string;
 	}
@@ -44,6 +52,7 @@
 		shadow = true,
 		interactive = false,
 		motion = false,
+		tone = 'auto',
 		class: className = '',
 		style: customStyle = ''
 	}: Props = $props();
@@ -54,6 +63,9 @@
 	const vcfg = $derived(VARIANT_CONFIG[variant] ?? VARIANT_CONFIG[DEFAULT_VARIANT]);
 	const shapeStyle = $derived(glassShapeStyle(shape, cornerRadius));
 	// Marks a surface that shows the tint, not a background of the page's own.
+	// A forced tone is in the markup, so it is there before any script runs,
+	// ready, as nothing will measure it.
+	const forcedTone = $derived(tone === 'light' || tone === 'dark' ? tone : undefined);
 	const hasTint = $derived(
 		!!tint && !/(^|;)\s*background(-color|-image)?\s*:/i.test(customStyle)
 	);
@@ -63,11 +75,14 @@
 	<div
 		class="glass-surface {variant} {className}"
 		data-glass-shape={shape}
+		data-glass-tone={forcedTone}
+		data-glass-tone-ready={forcedTone ? '' : undefined}
 		class:has-lensing={cfg.displacementScale > 0}
 		class:has-tint={hasTint}
 		class:has-shadow={shadow}
 		class:is-interactive={interactive}
 		{@attach fromAction(deviceMotion, () => ({}))}
+		{@attach fromAction(adaptiveTone, () => ({ tone }))}
 		style="
 			--glass-blur: {cfg.blur}px;
 			--glass-saturation: {cfg.saturation};
@@ -88,10 +103,13 @@
 	<div
 		class="glass-surface {variant} {className}"
 		data-glass-shape={shape}
+		data-glass-tone={forcedTone}
+		data-glass-tone-ready={forcedTone ? '' : undefined}
 		class:has-lensing={cfg.displacementScale > 0}
 		class:has-tint={hasTint}
 		class:has-shadow={shadow}
 		class:is-interactive={interactive}
+		{@attach fromAction(adaptiveTone, () => ({ tone }))}
 		style="
 			--glass-blur: {cfg.blur}px;
 			--glass-saturation: {cfg.saturation};
@@ -122,8 +140,17 @@
 		background: var(--glass-surface-bg);
 		border-radius: var(--glass-radius, var(--glass-radius-lg));
 		overflow: hidden;
-		color: inherit;
+		/* The adaptive tone (see adaptiveTone), or the colour around it. On
+		   the color property currentColor is the inherited colour. The text
+		   cross-fades as the tone flips, and switches at once under reduced
+		   motion, where --transition is 0s. */
+		color: var(--glass-fg, currentColor);
 		font-family: var(--font-system);
+	}
+
+	/* Fades only once the first tone is in (see adaptiveTone). */
+	.glass-surface:global([data-glass-tone-ready]) {
+		transition: color var(--transition);
 	}
 
 	.glass-surface::before {
@@ -220,6 +247,9 @@
 	.glass-surface.is-interactive {
 		cursor: pointer;
 		transition: transform var(--transition-fast), box-shadow var(--transition-fast);
+	}
+	.glass-surface.is-interactive:global([data-glass-tone-ready]) {
+		transition: transform var(--transition-fast), box-shadow var(--transition-fast), color var(--transition);
 	}
 	.glass-surface.is-interactive:hover {
 		transform: scale(calc(1 + 0.01 * var(--glass-motion-enabled)));

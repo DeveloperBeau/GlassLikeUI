@@ -145,6 +145,118 @@ Buttons get the same treatment through the `glass` and
 `glassProminent` variants, which read their blur and saturation from
 the shared intensity tokens rather than duplicating them.
 
+## Adaptive text on glass
+
+Glass is see-through, so text on it must suit what is behind it, not only the
+theme. As on iOS 26, `Glass` flips its text between dark and light to suit the
+backdrop: dark glyphs over a white page, light glyphs over a dark photo. Every
+component built on `Glass` gets this, including the `TabView` bar and
+`ToolbarItemGroup` capsules.
+
+```svelte
+<Glass>...</Glass>                <!-- tone="auto", the default -->
+<Glass tone="dark">...</Glass>    <!-- the backdrop is dark: light text -->
+<Glass tone="light">...</Glass>   <!-- the backdrop is light: dark text -->
+<Glass tone="theme">...</Glass>   <!-- the theme's text colours, as before -->
+```
+
+`auto` is the default because Liquid Glass is chrome that floats over content
+it does not control. Use `theme` for a surface whose own fill is opaque enough,
+or `light` and `dark` when you know the backdrop. A forced `light` or `dark` is
+written into the markup, so server-rendered pages have it before any script
+runs.
+
+How it works:
+
+- The surface gets `data-glass-tone="light"` over a light backdrop and
+  `data-glass-tone="dark"` over a dark one. `glasslikeui.css` turns that into
+  `--glass-fg` (black or white), `--glass-fg-secondary` (the same at 60%, as
+  iOS secondary labels) and `--glass-fg-accent` (the accent, mixed toward black
+  or white as far as it must be to hold 4.5:1). Read them for text of your own
+  on glass, with the theme colour as the fallback:
+  `color: var(--glass-fg, var(--color-text))`. Outside a toned surface the
+  fallback is used, so nothing changes where the feature is off.
+- A page cannot read the pixels behind an element, so the backdrop is
+  estimated. A few points on the surface are hit tested with
+  `elementsFromPoint`, open shadow roots included. The surface and its content
+  are skipped, the background colours below it are painted together, alpha and
+  opacity included, and the surface's own fill is painted on top. A linear
+  gradient is read at each point; other gradients are read as their stops.
+  Colours in any CSS colour space (`oklch()`, `lab()` and the rest) are
+  converted to sRGB. The tone is the one whose text holds 4.5:1 over the result.
+- The glass `saturate()` backdrop filter is modelled. Chromium saturates the
+  fill and the page under it together, which clips channels and changes how
+  light a colour is: dark glass over red shows pure red, and over green a
+  darker green. This is checked by pixel in Chromium. Safari and Firefox,
+  which also paint `backdrop-filter`, are taken to paint it the same way. Where `CSS.supports()` reports `backdrop-filter` or
+  `-webkit-backdrop-filter`, the tone is measured over that saturated painting.
+  Where neither is supported, the page shows through with the fill over it,
+  and that is what is measured.
+- Accent text is measured over the glass and over the glass under the
+  selection fill (`--glass-active-bg`), as the selected tab sits on it. Where
+  no accent holds, the selected label is black or white and the selection
+  pill leans the other way (`--glass-tone-active-bg`), so the label stands out
+  from the pill too.
+- `data-glass-tone-secondary` is `80` or `100` when 60% would not hold 4.5:1,
+  and `data-glass-tone-accent` holds how much accent the selected `TabView` tab
+  keeps (`100`, `75`, `50`, `25` or `0`).
+- It does not flicker. A tone is kept while its text still holds 4.5:1, so a
+  backdrop near the middle does not flip it back and forth.
+- It re-checks floating surfaces (fixed or sticky, or inside a fixed or sticky
+  element) on scroll, once per frame at most, and every 500ms while one of them
+  is on screen and the page is shown. A scroll inside an element also
+  re-checks every surface outside it, such as a bar positioned over an inner
+  scroller. A surface in the page flow is re-checked as more of it comes on
+  screen. Every surface is re-checked on resize, on a change to its own size,
+  on a theme or preference change, when a CSS transition or animation on the
+  page ends, on `popstate` and `hashchange`, and when you call
+  `refreshAdaptiveTone()`. Only surfaces on screen do work. Reads for every
+  surface come before any write, so a check forces one layout at most.
+- The first tone is written before the first paint, and the text does not fade
+  into it. A forced tone is ready in the markup, so its transitions run
+  without script. Later flips cross-fade, and switch at once under reduced motion.
+- Under reduced transparency or more contrast the fill is solid, so the tone
+  follows the fill. Under forced colours the tone is off and the system colours
+  win.
+- To turn the automatic tone off for a whole page, or a part of it, put
+  `data-glass-adaptive="off"` on `<html>` or the element around it.
+- Untoned `Glass`, glass and filled `Button`s and `IconButton`s, and floating
+  layers (`[popover]`, `role="dialog"`, `role="alertdialog"`, `role="menu"`,
+  `role="listbox"`, `role="tooltip"`) start afresh, so they do not take the tone
+  of glass they sit in. A glass button's smoked fill already holds its theme
+  label at 4.5:1 over any backdrop.
+
+What it cannot see, and what to do:
+
+- Images, video, canvas, iframes and inline SVG are not read: the browser does
+  not expose their pixels cheaply, and not at all across origins. Mark them, or
+  a section that holds them, with `data-glass-backdrop="light"` or `"dark"`. A
+  point over an unmarked one is skipped, and a surface with nothing readable
+  keeps the theme colours. A hint covers a range: `dark` is anything from black
+  to a dark grey (`#444444`), and `light` anything from white to a light grey
+  (`#aaaaaa`), so lighter patches in a dark photo still get readable text.
+  Text holds 4.5:1 over images inside those ranges. An image between
+  `#444444` and `#aaaaaa` fits neither hint: leave it unmarked, and the
+  surface keeps the theme colours.
+- Elements with `pointer-events: none` are invisible to hit testing, so an
+  overlay like that (a scrim, a decorative layer) is not seen. Put
+  `data-glass-backdrop` on the element under it that the hit test does reach,
+  such as its section.
+- A closed shadow root cannot be read. A custom element with no open shadow
+  root and no background of its own is treated as unknown, so give it, or its
+  section, a `data-glass-backdrop` hint.
+- A backdrop changed by script with nothing scrolling, and no transition or
+  animation ending, waits for the next 500ms check on a floating surface. Call
+  `refreshAdaptiveTone()` after such a change, such as a route swap.
+- Blur and `mix-blend-mode` are not modelled. The estimate is of the colours
+  at a few points, which blur averages. A backdrop that runs from dark to light
+  under one surface, such as a black to white gradient across a toolbar, or
+  busy stripes, has no single tone that holds 4.5:1 everywhere. The tone that
+  does best is used. Give such a surface a fill of its own, or `tone="theme"`.
+
+The `adaptiveTone` action is exported for surfaces of your own:
+`<div use:adaptiveTone={{ tone: 'auto' }}>`.
+
 ## Button sizes, shapes, roles and loading
 
 `Button` mirrors SwiftUI's `controlSize`, `buttonBorderShape` and
@@ -930,6 +1042,7 @@ interface AlertAction {
 | `startSheetExit`                 | Slide a sheet down and out, then report completion.    |
 | `swipeActions`                   | Swipe a row aside to reveal actions.                   |
 | `refreshable`                    | Pull-to-refresh gesture.                               |
+| `adaptiveTone`                   | Flips text on glass between dark and light to suit the backdrop. Used by `Glass`. `refreshAdaptiveTone()` re-checks every surface. |
 | `deviceMotion`                   | Ties the glass highlight angle to device tilt.         |
 | `withGlassTransition`            | Wraps a DOM update in a view transition.               |
 | `syncAccessibilityPreferences`   | Bridges `prefers-*` media to data-attrs at `:root`.    |
@@ -998,6 +1111,7 @@ Native preference handling with zero config:
 - `prefers-reduced-transparency` -- surfaces go opaque, blur off
 - `prefers-contrast: more` -- thicker borders, higher opacity
 - `prefers-reduced-motion` -- transitions and motion highlights off
+- `forced-colors: active` -- the adaptive tone on glass is off, so system colours win
 
 Cross-browser fallback attributes (flip at `:root`):
 
@@ -1171,6 +1285,9 @@ These are unset by default, so you can set them on `:root` or on any ancestor.
 | `--glass-sheet-inset-radius` | Lower corner radius of an `inset` `Sheet`.     | `--glass-radius-xl`   |
 | `--glass-sheet-full-height-alpha` | Least background alpha of an `inset` `Sheet` at full height. | `0.94` |
 | `--color-text`            | Text, including the `Sheet` title and header.     | the page's; the `Sheet` header falls back to `--glass-text-color-default` (`#f5f5f7` dark, `#1d1d1f` light) |
+| `--glass-fg`              | Text on a toned glass surface (see Adaptive text on glass). Set by `data-glass-tone`. | `#000000` on `light`, `#ffffff` on `dark`, unset elsewhere |
+| `--glass-fg-secondary`    | Secondary text on a toned glass surface.          | `--glass-fg` at 60%, or 80% or 100% near a mid backdrop |
+| `--glass-fg-accent`       | Accent text on a toned glass surface, such as the selected tab. | `--color-accent` mixed toward `--glass-fg` until it holds 4.5:1 |
 | `--glass-text-gradient`   | The `GlassSection` title and `Text` with `gradient`. Set in `glasslikeui.css`. | `#ffffff` to `#c7c7cc` dark, `#1d1d1f` to `#48484a` light |
 | `--glass-button-fill`     | The resting fill of the plain `glass` `Button`. You own its contrast. | see below |
 | `--glass-button-fill-hover` | Its hover fill.                                 | `--glass-button-fill`, else the library hover fill |
