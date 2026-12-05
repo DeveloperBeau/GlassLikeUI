@@ -4,19 +4,20 @@
 
 ### Added
 
-- An agent skill for coding assistants, `skills/glasslikeui/SKILL.md` in the
-  Agent Skills format, with prop tables in
-  `skills/glasslikeui/references/components.md`. It covers setup, which
-  component to use, the glass and adaptive tone rules, accessibility, the
-  deprecated APIs and common mistakes. A test checks that every component,
-  type, function and stylesheet it names is exported, that every component is
-  covered, and that every deprecated name it lists is in a CHANGELOG
-  Deprecated section.
-- `llms.txt` at the package root, linking the README, the skill and
+- An agent skill for coding assistants in `skills/glasslikeui/`, in the Agent
+  Skills format. `SKILL.md` is a short entry point with the rules that always
+  apply and an index. Topic files cover setup (including the page colours the
+  library leaves to the app), the glass rules, adaptive tone, accessibility
+  and the deprecated APIs. `components/` has one file per component with every
+  prop, its type and default, examples and common mistakes.
+- `llms.txt` at the package root, linking the README, the skill files and
   UPGRADING.md.
-- The package now ships `skills/`, `llms.txt`, `UPGRADING.md` and
-  `CHANGELOG.md`. "Using with AI assistants" in the README says how to install
-  the skill.
+- The package now ships `skills/`, `llms.txt` and `UPGRADING.md`. "Using with
+  AI assistants" in the README says how to install the skill.
+- A test keeps the skill in step with the library: every documented prop,
+  type and default matches the component source, every example compiles under
+  svelte-check, and every component, function, stylesheet, token, `data-*`
+  attribute and deprecated name it gives exists.
 
 ## 1.10.0
 
