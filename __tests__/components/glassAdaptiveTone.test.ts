@@ -260,7 +260,11 @@ describe('controls on glass read the tone', () => {
 
 	it('a glass IconButton keeps its theme label, which its smoked fill holds over any backdrop', () => {
 		const icon = componentRules(iconButtonSource);
-		expect(declarationsOf(icon, '.icon-button.is-glass')!['color']).not.toContain('--glass-fg');
+		// It may read --glass-fg first, but the glass button resets that token on
+		// itself (the RESET list above), so the label falls back to the theme colour.
+		expect(declarationsOf(icon, '.icon-button.is-glass')!['color']).toMatch(
+			/^(var\(--glass-fg, )?var\(--color-text, var\(--glass-text-color-default, #f5f5f7\)\)\)?$/
+		);
 	});
 });
 
