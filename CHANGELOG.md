@@ -227,6 +227,10 @@
   changes.
 - The `TabView` panel takes its name from the selected tab's label text, so a
   badge on the tab is not part of the panel's name.
+- **Visible change:** the default `TabView` bar floats over the page at the
+  bottom of the viewport, and the tab content is padded so its end scrolls
+  clear of the bar. With `position="top"` the bar floats at the top instead
+  (see Fixed).
 - **Keyboard change:** the `TabView` content panel takes `tabindex="0"`, so
   the keyboard can reach it, as the tabs pattern recommends. The panel sits
   before the bar in the markup, matching what is on screen and the iOS reading
@@ -386,6 +390,19 @@
 - A disabled `Button` rendered as a `<button>` is now dimmed to 50% opacity
   and ignores the pointer, as a disabled `Button` link and a disabled
   `IconButton` already were. It used to look exactly like an enabled one.
+- The default `TabView` bar is fixed to the bottom of the viewport,
+  centred, and stays there as the page scrolls. Glass's own
+  `position: relative` outranked the bar's `position: fixed`, so the bar sat
+  in the page flow and scrolled away. `Glass` and `lens.css` now set
+  `position: relative` inside `:where()`, so any class passed to `Glass`, by a
+  component or by your own CSS, can set its position.
+- The fixed `TabView` bar no longer covers the end of the tab content. The
+  content is padded by the bar's measured height, its gap and the safe area
+  inset, and the bar keeps clear of the safe area too. The dock (a search tab,
+  a bottom accessory or a minimising bar) is unchanged.
+- `TabView`'s `position="top"` places the fixed bar at the top of the
+  viewport, below the top safe area, and pads the content at the top. It had
+  no effect on the fixed bar.
 - `Sheet` leaves an Escape that something inside it already handled (its
   `defaultPrevented` is set), such as a menu or a popover closing, and marks
   the Escape it handles itself. Before, Escape in a menu inside a sheet closed

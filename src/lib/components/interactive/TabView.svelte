@@ -181,10 +181,19 @@
 	let trailEl = $state<HTMLDivElement | undefined>();
 	let leadWidth = $state(0);
 	let trailWidth = $state(0);
+	// The height of the single fixed capsule, so the content can end clear of
+	// it. The dock and an inline bar pad nothing.
+	let barHeight = $state(0);
+
+	/** The single fixed capsule, or null for the dock and an inline bar. */
+	function fixedBar(): HTMLElement | null {
+		return dock || inline ? null : (wrapperEl?.closest<HTMLElement>('.tab-bar-container') ?? null);
+	}
 
 	function measure() {
 		leadWidth = leadEl?.offsetWidth ?? 0;
 		trailWidth = trailEl?.offsetWidth ?? 0;
+		barHeight = fixedBar()?.offsetHeight ?? 0;
 		const wrapper = wrapperEl;
 		const btn = buttonEls[activeTab];
 		// A selected search tab sits in its own circle: the pill stays hidden.
@@ -231,6 +240,10 @@
 		if (typeof ResizeObserver === 'undefined' || !wrapperEl) return;
 		const ro = new ResizeObserver(() => measure());
 		ro.observe(wrapperEl);
+		// The bar itself too, border box included: page CSS that pads or
+		// borders it changes its height without resizing the wrapper.
+		const bar = fixedBar();
+		if (bar) ro.observe(bar, { box: 'border-box' });
 		if (leadEl) ro.observe(leadEl);
 		if (trailEl) ro.observe(trailEl);
 		return () => ro.disconnect();
@@ -319,7 +332,10 @@
 <div
 	class="tab-view {className}"
 	class:position-bottom={position === 'bottom' && !inline}
+	class:position-top={position === 'top' && !inline}
+	class:fixed-bar={!dock && !inline}
 	class:inline
+	style:--_tab-bar-height={barHeight ? `${barHeight}px` : undefined}
 	data-minimized={minimizeBehavior === 'never' ? undefined : String(minimized)}
 >
 	{#if children}
@@ -432,10 +448,27 @@
 
 	:global(.tab-bar-container) {
 		position: fixed;
-		bottom: var(--spacing-md);
+		bottom: calc(var(--spacing-md) + env(safe-area-inset-bottom, 0px));
 		left: 50%;
 		transform: translateX(-50%);
 		z-index: 50;
+	}
+
+	.tab-view.position-top > :global(.tab-bar-container) {
+		top: calc(var(--spacing-md) + env(safe-area-inset-top, 0px));
+		bottom: auto;
+	}
+
+	/* The fixed bar floats over the page, so the content ends clear of it and
+	   its last line can scroll into view. Until the bar is measured (before
+	   hydration, or with no script) the fallback is the default bar's height,
+	   an icon over a label. */
+	.tab-view.fixed-bar.position-bottom > .tab-content {
+		padding-bottom: calc(var(--_tab-bar-height, 4.8125rem) + var(--spacing-md) + env(safe-area-inset-bottom, 0px));
+	}
+
+	.tab-view.fixed-bar.position-top > .tab-content {
+		padding-top: calc(var(--_tab-bar-height, 4.8125rem) + var(--spacing-md) + env(safe-area-inset-top, 0px));
 	}
 
 	:global(.tab-bar-container-inline) {
