@@ -10,7 +10,7 @@ All tests live in `__tests__/` at the repo root, outside `src/lib`, so none of t
 - `__tests__/components/` renders the components with Testing Library in jsdom.
 - `__tests__/wrappers/` holds small Svelte components that pass snippets and bindings, so components that use Svelte 5 runes can be rendered under test.
 - `__tests__/helpers/` holds test-only code: colour and contrast maths, and readers for the compiled component CSS and its cascade. Layering and contrast are asserted on the compiled CSS, because jsdom does not paint.
-- `__tests__/architecture/` holds the architecture check (see [Dependency rings](rings.md)) and `gateGlobs.test.ts`, which checks the Stryker and mutation Vitest globs against the real tree (see [Stryker](stryker.md)). `__tests__/helpers/globMatch.ts` reads those globs.
+- `__tests__/architecture/` holds the architecture check (see [Dependency rings](rings.md)) and `gateGlobs.test.ts`, which checks the Stryker and mutation Vitest globs against the real tree (see [Stryker](stryker.md)). `__tests__/helpers/globMatch.ts` reads those globs. `exactVersions.test.ts` checks that every dev dependency and override in `package.json` is pinned to an exact version, and that the `svelte` peer dependency stays a caret range. `.npmrc` sets `save-exact` so npm writes pins.
 - `__tests__/publicSurface.test.ts` checks that internals stay off the public barrel. `__tests__/smoke.test.ts` checks the barrel exports the core components.
 
 `vitest.config.ts` runs everything under `__tests__/` in jsdom with the Svelte plugin, and `src/lib/test-setup.ts` adds the jest-dom matchers and cleans up after each test.
