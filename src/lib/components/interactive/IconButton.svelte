@@ -1,14 +1,15 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
+	import type { HTMLButtonAttributes } from 'svelte/elements';
 	import { fitFocusRing } from '../../actions/focusRingFit';
 	import { glassButtonVars } from '../../constants/variants';
+	import { ariaLabelFor, warnIfUnnamed } from '../../actions/accessibleName';
 
-	interface Props {
+	interface BaseProps {
 		children: Snippet;
 		/** `glass` and `glassProminent` are the iOS 26 toolbar glass buttons. */
 		variant?: 'plain' | 'filled' | 'glass' | 'glassProminent';
 		size?: 'sm' | 'md' | 'lg';
-		label?: string | undefined;
 		onclick?: ((e: MouseEvent) => void) | undefined;
 		disabled?: boolean;
 		/** Native button type. Left unset, a button inside a form submits it (browser default). */
@@ -16,15 +17,51 @@
 		class?: string;
 	}
 
+	/**
+	 * An icon-only button needs a name. Give `label`, which is also the tooltip,
+	 * or `aria-label`, or `aria-labelledby` pointing at visible text.
+	 */
+	type NameProps =
+		| {
+				/** The accessible name and tooltip. */
+				label: string;
+				'aria-label'?: string | undefined;
+				'aria-labelledby'?: string | undefined;
+		  }
+		| {
+				label?: string | undefined;
+				/** The accessible name, when it should differ from the tooltip or there is none. */
+				'aria-label': string;
+				'aria-labelledby'?: string | undefined;
+		  }
+		| {
+				label?: string | undefined;
+				'aria-label'?: string | undefined;
+				/** The id of the element whose text names the button. */
+				'aria-labelledby': string;
+		  };
+
+	/**
+	 * Any other button attribute, such as aria-expanded, aria-controls, id or a
+	 * data attribute, is passed to the button.
+	 */
+	type RestProps = Omit<HTMLButtonAttributes, keyof BaseProps | keyof NameProps | 'style'>;
+
+	type Props = BaseProps & NameProps & RestProps;
+
 	let {
 		children,
 		variant = 'plain',
 		size = 'md',
-		label = '',
+		label,
+		'aria-label': ariaLabel,
+		'aria-labelledby': ariaLabelledby,
 		onclick,
 		disabled = false,
 		type,
-		class: className = ''
+		class: className = '',
+		title: ownTitle,
+		...rest
 	}: Props = $props();
 
 	// null for plain and filled, so they emit no backdrop layer.
@@ -35,6 +72,14 @@
 			: ''
 	);
 
+	// An empty aria-label would name the button with nothing, so leave it out.
+	const accessibleLabel = $derived(ariaLabelFor({ label, ariaLabel }));
+	const tooltip = $derived(ownTitle ?? (label?.trim() ? label : undefined));
+
+	$effect(() => {
+		warnIfUnnamed('IconButton', { label, ariaLabel, ariaLabelledby });
+	});
+
 	const sizeMap = {
 		sm: 32,
 		md: 40,
@@ -43,9 +88,11 @@
 </script>
 
 <button
+	{...rest}
 	class="icon-button variant-{variant} size-{size} {className}"
-	aria-label={label}
-	title={label}
+	aria-label={accessibleLabel}
+	aria-labelledby={ariaLabelledby}
+	title={tooltip}
 	{onclick}
 	{disabled}
 	{type}
