@@ -2,15 +2,20 @@
 
 > Svelte 5 component library that mirrors Apple's iOS 26 Liquid Glass controls and materials. Published on npm as `glasslikeui`. Components are named after their SwiftUI counterparts (`VStack`, `Toggle`, `Sheet`, `TabView`).
 
-Import `glasslikeui/glasslikeui.css` and `glasslikeui/lens.css` and mount `LensFilters` once at the app root. Text on glass adapts to the backdrop: read `--glass-fg` instead of hard-coding a colour. Never put opacity, filter, clip-path or mask on a glass surface.
+Import `glasslikeui/glasslikeui.css` and `glasslikeui/lens.css`, mount `LensFilters` once at the app root, and set the page background and text colours yourself. Text on glass adapts to the backdrop: read `--glass-fg` instead of hard-coding a colour. Never put opacity, filter, clip-path or mask on a glass surface.
 
 ## Docs
 
 - [README](README.md): setup, every component, theming tokens and accessibility
-- [Agent skill](skills/glasslikeui/SKILL.md): concise rules for coding assistants: which component to use, glass and adaptive tone rules, deprecated APIs, common mistakes
-- [Component props](skills/glasslikeui/references/components.md): props and defaults for every component
+- [Agent skill](skills/glasslikeui/SKILL.md): entry point for coding assistants, with the rules that always apply and an index of the files below
+- [Setup](skills/glasslikeui/setup.md): install, stylesheets, page colours, themes
+- [Glass rules](skills/glasslikeui/glass-rules.md): what breaks the blur and how to restyle
+- [Adaptive tone](skills/glasslikeui/adaptive-tone.md): text colour on glass and backdrop hints
+- [Accessibility](skills/glasslikeui/accessibility.md): names, keyboard, focus, preferences
+- [Deprecated APIs](skills/glasslikeui/deprecated.md): what to stop using and the migration
+- [Components](skills/glasslikeui/components/): one file per component with every prop, its type and default
 - [Upgrading](UPGRADING.md): what to check when moving between versions
 
 ## Optional
 
-- [Changelog](CHANGELOG.md): every change by version, including the Deprecated sections
+- [Changelog](https://github.com/DeveloperBeau/GlassLikeUI/blob/release/CHANGELOG.md): every change by version

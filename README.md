@@ -65,10 +65,13 @@ attributes on non-Safari browsers:
 ## Using with AI assistants
 
 The package ships an agent skill, in the Agent Skills format, that tells
-coding assistants how to use the library: which component to reach for, the
-rules that keep the glass blur and the adaptive text working, the
-accessibility props, and the deprecated APIs to avoid. It is in
-`skills/glasslikeui/`, with prop tables in `skills/glasslikeui/references/`.
+coding assistants how to use the library. It is in `skills/glasslikeui/`:
+
+- `SKILL.md`: the entry point, with the rules that always apply and an index.
+- `setup.md`, `glass-rules.md`, `adaptive-tone.md`, `accessibility.md` and
+  `deprecated.md`: one topic each.
+- `components/`: one file per component (the stacks share `Stacks.md`), with
+  every prop, its type and default, examples and common mistakes.
 
 To install it, copy the folder into your assistant's skills folder. For
 example, for Claude Code:
@@ -85,7 +88,7 @@ from its rules or instructions file. Copy the folder again after upgrading
 the package, so the skill matches the version you run.
 
 `llms.txt` at the package root follows the llmstxt.org format and links the
-README, the skill, its references and UPGRADING.md.
+README, the skill files and UPGRADING.md.
 
 ## Variants and intensity
 
