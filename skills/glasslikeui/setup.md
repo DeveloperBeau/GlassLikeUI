@@ -3,7 +3,7 @@
 ## Install
 
 ```sh
-npm install glasslikeui   # peer dependency: svelte ^5.0.0
+npm install glasslikeui   # peer dependency: svelte ^5.32.0
 ```
 
 ## Root layout
