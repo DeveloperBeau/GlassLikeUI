@@ -3,6 +3,7 @@ import { render, screen } from '@testing-library/svelte';
 import type { Component, ComponentProps, Snippet } from 'svelte';
 import { IconButton, Button } from '../../src/lib';
 import AnyComponentWrapper from '../wrappers/AnyComponentWrapper.svelte';
+import IconButtonForwardWrapper from '../wrappers/IconButtonForwardWrapper.svelte';
 
 /**
  * IconButton wrote aria-label="" when given no label, so it shipped an
@@ -150,16 +151,36 @@ describe('IconButton types', () => {
 	type Props = ComponentProps<typeof IconButton>;
 	const children = (() => {}) as unknown as Snippet;
 
-	it('accepts any one name, and refuses none', () => {
-		const named: Props[] = [
+	it('accepts each way of naming it, and what wrappers forward', () => {
+		const optionalLabel = undefined as string | undefined;
+		const attributes: Record<string, string> = { 'aria-label': 'Share', 'data-kind': 'toolbar' };
+		const accepted: Props[] = [
 			{ children, label: 'Share' },
 			{ children, 'aria-label': 'Share' },
 			{ children, 'aria-labelledby': 'heading' },
-			{ children, label: 'Share', 'aria-expanded': true, 'aria-controls': 'menu' }
+			{ children, label: 'Share', 'aria-expanded': true, 'aria-controls': 'menu' },
+			// A wrapper forwarding its own optional label, as on 1.10.
+			{ children, label: optionalLabel },
+			// A record of attributes spread onto the button, as on 1.10.
+			{ children, ...attributes }
 		];
-		// @ts-expect-error an IconButton needs label, aria-label or aria-labelledby
-		const unnamed: Props = { children };
-		expect(named).toHaveLength(4);
-		expect(unnamed).toBeDefined();
+		expect(accepted).toHaveLength(6);
+	});
+});
+
+describe('IconButton in a wrapper', () => {
+	it('compiles and renders a forwarded label, and warns when the forwarded label is missing', () => {
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		render(IconButtonForwardWrapper, { props: { label: 'Star', attributes: { 'aria-label': 'Add' } } });
+		expect(screen.getByRole('button', { name: 'Star' })).toBeInTheDocument();
+		expect(screen.getByRole('button', { name: 'Add' })).toBeInTheDocument();
+		expect(warn).not.toHaveBeenCalled();
+	});
+
+	it('warns at run time for a forwarded undefined label, since the type cannot catch it', () => {
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		render(IconButtonForwardWrapper, { props: { attributes: { 'aria-label': 'Add' } } });
+		expect(warn).toHaveBeenCalledTimes(1);
+		expect(warn).toHaveBeenCalledWith(expect.stringContaining('IconButton: the button has no accessible name'));
 	});
 });

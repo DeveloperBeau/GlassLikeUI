@@ -18,28 +18,20 @@
 	}
 
 	/**
-	 * An icon-only button needs a name. Give `label`, which is also the tooltip,
-	 * or `aria-label`, or `aria-labelledby` pointing at visible text.
+	 * An icon-only button needs a name: `label`, which is also the tooltip,
+	 * `aria-label`, or `aria-labelledby` pointing at visible text. All three are
+	 * optional in the type, so a wrapper can forward an optional label and a
+	 * page can spread a record of attributes. A button left without any of them
+	 * logs a warning in development.
 	 */
-	type NameProps =
-		| {
-				/** The accessible name and tooltip. */
-				label: string;
-				'aria-label'?: string | undefined;
-				'aria-labelledby'?: string | undefined;
-		  }
-		| {
-				label?: string | undefined;
-				/** The accessible name, when it should differ from the tooltip or there is none. */
-				'aria-label': string;
-				'aria-labelledby'?: string | undefined;
-		  }
-		| {
-				label?: string | undefined;
-				'aria-label'?: string | undefined;
-				/** The id of the element whose text names the button. */
-				'aria-labelledby': string;
-		  };
+	interface NameProps {
+		/** The accessible name and tooltip. */
+		label?: string | undefined;
+		/** The accessible name, when it should differ from the tooltip or there is none. */
+		'aria-label'?: string | undefined;
+		/** The id of the element whose text names the button. */
+		'aria-labelledby'?: string | undefined;
+	}
 
 	/**
 	 * Any other button attribute, such as aria-expanded, aria-controls, id or a
