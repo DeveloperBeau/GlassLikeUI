@@ -429,7 +429,8 @@
 	     backdrop-filter, or an opacity under 1, is the backdrop root of
 	     everything inside it, so a sheet inside the blurred backdrop blurred
 	     only the dimmed backdrop and the page showed sharp through it. The
-	     wrapper has no box, so it adds nothing to the layout it is mounted in. -->
+	     wrapper is a fixed layer over the viewport that takes no pointer, so
+	     each open sheet, with its backdrop, stacks over the one before. -->
 	<div class="sheet-root" bind:this={rootEl}>
 		<div
 			class="sheet-backdrop"
@@ -437,7 +438,6 @@
 			data-sheet-state={sheetState}
 			data-modal={modal ? 'true' : 'false'}
 			onclick={handleBackdropClick}
-			onkeydown={(e) => e.key === 'Escape' && !e.defaultPrevented && close()}
 			role="presentation"
 		></div>
 		{#if inset}
@@ -454,10 +454,16 @@
 {/if}
 
 <style>
-	/* No box: the backdrop and the sheet are fixed to the viewport, so the
-	   wrapper must not take a place in a flex or grid parent. */
+	/* One layer per sheet, over the viewport, at --glass-sheet-z: a second
+	   sheet's backdrop covers the first sheet. Fixed, so it takes no place in
+	   the layout it is mounted in. Neither position nor z-index makes it a
+	   backdrop root, so the sheet inside still blurs the page. It ignores the
+	   pointer; the modal backdrop and the sheet take it back. */
 	.sheet-root {
-		display: contents;
+		position: fixed;
+		inset: 0;
+		z-index: var(--glass-sheet-z, 1000);
+		pointer-events: none;
 	}
 
 	.sheet-backdrop {
@@ -466,8 +472,9 @@
 		background: rgba(0, 0, 0, 0.4);
 		backdrop-filter: blur(var(--glass-backdrop-blur, 4px));
 		-webkit-backdrop-filter: blur(var(--glass-backdrop-blur, 4px));
-		/* The sheet is a sibling one layer up. Move both with --glass-sheet-z. */
-		z-index: var(--glass-sheet-z, 1000);
+		/* Under the sheet in the sheet's layer. Move the layer with --glass-sheet-z. */
+		z-index: 0;
+		pointer-events: auto;
 		opacity: 0;
 		visibility: hidden;
 		/* The fade runs in step with the sheet's slide, and stops with it under
@@ -490,6 +497,8 @@
 
 	.sheet-container {
 		--sheet-y: 100vh;
+		/* The layer around it ignores the pointer. */
+		pointer-events: auto;
 		position: fixed;
 		left: 0;
 		right: 0;
@@ -506,7 +515,7 @@
 		flex-direction: column;
 		transform: translateY(var(--sheet-y));
 		transition: transform var(--transition-spring, 0.4s cubic-bezier(0.32, 0.72, 0, 1));
-		z-index: calc(var(--glass-sheet-z, 1000) + 1);
+		z-index: 1;
 		border-top: 1px solid var(--glass-border);
 		box-shadow:
 			0 -8px 32px -8px var(--glass-shadow),
@@ -832,7 +841,7 @@
 		border-radius: 0 0 var(--glass-sheet-inset-radius, var(--glass-radius-xl))
 			var(--glass-sheet-inset-radius, var(--glass-radius-xl));
 		pointer-events: none;
-		z-index: calc(var(--glass-sheet-z, 1000) + 1);
+		z-index: 1;
 		transition:
 			left var(--transition-spring, 0.4s cubic-bezier(0.32, 0.72, 0, 1)),
 			right var(--transition-spring, 0.4s cubic-bezier(0.32, 0.72, 0, 1)),
