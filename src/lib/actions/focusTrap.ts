@@ -148,12 +148,10 @@ export function trapTab(event: KeyboardEvent, container: HTMLElement): void {
 		if (focusFirstOf(order, doc)) event.preventDefault();
 		return;
 	}
-	const view = doc.defaultView;
-	if (!view) return;
-	view.setTimeout(() => {
-		if (!container.isConnected) return;
-		const now = doc.activeElement;
-		if (now && now !== doc.body && container.contains(now)) return;
+	// The browser moves focus after this handler; look once it has.
+	setTimeout(() => {
+		// Inside, or a container that has gone, whose controls cannot take focus.
+		if (container.contains(doc.activeElement)) return;
 		focusFirstOf(stepOrder(tabbable, active!, direction), doc);
 	}, 0);
 }
@@ -177,5 +175,7 @@ function stepOrder(tabbable: readonly HTMLElement[], active: Element, direction:
 	const ordered = forward ? tabbable : [...tabbable].reverse();
 	const mask = forward ? Node.DOCUMENT_POSITION_FOLLOWING : Node.DOCUMENT_POSITION_PRECEDING;
 	const ahead = ordered.filter((element) => (active.compareDocumentPosition(element) & mask) !== 0);
-	return [...ahead, ...ordered.filter((element) => !ahead.includes(element))];
+	// Then all of them from the other end, for the wrap. Those ahead come up
+	// twice; trying one again costs nothing.
+	return [...ahead, ...ordered];
 }

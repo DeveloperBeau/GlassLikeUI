@@ -358,6 +358,16 @@ describe('trapTab, when the browser cannot be trusted with the step', () => {
 		expect(document.activeElement).toBe(q('#b0'));
 	});
 
+	it('brings Shift+Tab back to the nearest control behind, not the first', () => {
+		vi.useFakeTimers();
+		build('<button id="outside">o</button><div id="box" tabindex="-1"><button id="b0">0</button><button id="b1">1</button><button id="b2">2</button><button id="b3">3</button></div>');
+		q('#b2').focus();
+		trapTab(tabEvent(true), q('#box'));
+		q('#outside').focus();
+		vi.runAllTimers();
+		expect(document.activeElement).toBe(q('#b1'));
+	});
+
 	it('leaves a step the browser kept inside alone', () => {
 		vi.useFakeTimers();
 		const box = sheet();
@@ -441,5 +451,24 @@ describe('trapTab, when the browser cannot be trusted with the step', () => {
 		expect(nextFocusTarget(mixed, q('#box'), 'backward')?.id).toBe('d');
 		expect(nextFocusTarget(mixed, q('#b'), 'forward')).toBeNull();
 		expect(nextFocusTarget(mixed, q('#c'), 'forward')).toBeNull();
+		// Only radios form a group: named text inputs and checkboxes are a stop each,
+		// and a text input of the same name does not stand in for the group.
+		build(`<div id="box" tabindex="-1"><input name="g" id="t1"><input type="checkbox" name="g" id="k1"><input type="checkbox" name="g" id="k2">
+			<input type="radio" name="g" id="q1"><input type="radio" name="g" id="q2"><input name="g" id="t2"></div>`);
+		const named = [...q('#box').querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)];
+		expect(nextFocusTarget(named, q('#t2'), 'forward')?.id).toBe('t1');
+		expect(nextFocusTarget(named, q('#t1'), 'backward')?.id).toBe('t2');
+		// The trap's ends are those stops: from the last it wraps to t1, and
+		// Shift+Tab from the container goes to t2.
+		q('#t2').focus();
+		trapTab(tabEvent(), q('#box'));
+		expect(document.activeElement).toBe(q('#t1'));
+		q('#box').focus();
+		trapTab(tabEvent(true), q('#box'));
+		expect(document.activeElement).toBe(q('#t2'));
+		// A group made only of unchecked radios after a same-name text input keeps its first radio.
+		build(`<div id="box" tabindex="-1"><input name="g" id="u0"><input type="radio" name="g" id="u1"><input type="radio" name="g" id="u2"></div>`);
+		const tail = [...q('#box').querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)];
+		expect(nextFocusTarget(tail, q('#box'), 'backward')?.id).toBe('u1');
 	});
 });

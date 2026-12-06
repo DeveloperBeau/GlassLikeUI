@@ -1273,6 +1273,33 @@ describe('swipeActions: reachable with Safari default Tab', () => {
 		expect(after.hasAttribute('tabindex')).toBe(false);
 	});
 
+	it('marks a control added deep inside a strip', async () => {
+		const node = makeNode();
+		const trailing = strip('<div><span id="slot"></span></div>');
+		const handle = swipeActions(node, { trailing: { actionsElement: trailing } });
+		const deep = document.createElement('button');
+		document.getElementById('slot')!.appendChild(deep);
+		await Promise.resolve();
+		expect(deep.getAttribute('tabindex')).toBe('0');
+		handle.destroy();
+	});
+
+	it('still marks what is there where there is no MutationObserver', () => {
+		const real = globalThis.MutationObserver;
+		// @ts-expect-error simulating an engine without MutationObserver
+		delete globalThis.MutationObserver;
+		try {
+			const node = makeNode();
+			const trailing = strip('<button id="pin">Pin</button>');
+			const handle = swipeActions(node, { trailing: { actionsElement: trailing } });
+			expect(document.getElementById('pin')!.getAttribute('tabindex')).toBe('0');
+			handle.destroy();
+			expect(document.getElementById('pin')!.hasAttribute('tabindex')).toBe(false);
+		} finally {
+			globalThis.MutationObserver = real;
+		}
+	});
+
 	it('marks no hidden input', () => {
 		const node = makeNode();
 		const trailing = strip('<input id="h" type="hidden"><input id="t">');
