@@ -1,0 +1,42 @@
+# ActionSheet
+
+A confirmation dialog, as SwiftUI's `.confirmationDialog` on iOS 26. With an `anchor` on a regular width it grows out of that control. Otherwise it is centred with Cancel last.
+
+## Props
+
+- `isOpen` (`boolean`), default `false`. Bindable.
+- `title` (`string | undefined`), no default.
+- `message` (`string | undefined`), no default.
+- `actions` (`readonly AlertAction[]`), required.
+- `anchor` (`HTMLElement | null | undefined`), default `null`.
+- `label` (`string | undefined`), default `'Actions'`.
+- `onClose` (`(() => void) | undefined`), no default.
+- `class` (`string | undefined`), default `''`.
+
+Takes the same `AlertAction` objects as [Alert](Alert.md).
+
+## Behaviour
+
+- Escape and a click outside run the cancel action, or just close it when there is none.
+- Anchored, Cancel is not drawn but stays for screen readers and the keyboard.
+- When every visible action is destructive, focus starts on the sheet itself, so one Return never deletes.
+
+## Accessibility
+
+A modal `alertdialog` named by `title`, else by `label` (default `'Actions'`). Give it a `title` or a meaningful `label`.
+
+## Example
+
+```svelte
+<button bind:this={source} type="button" onclick={() => (isOpen = true)}>Discard</button>
+<ActionSheet
+  bind:isOpen
+  anchor={source}
+  title="Discard this draft?"
+  actions={[
+    { label: 'Discard Draft', role: 'destructive', onclick: discard },
+    { label: 'Save Draft', onclick: save },
+    { label: 'Cancel', role: 'cancel' }
+  ]}
+/>
+```
