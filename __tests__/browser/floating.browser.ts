@@ -1,0 +1,119 @@
+import { describe, it, expect, afterEach } from 'vitest';
+import { mount, unmount, flushSync, tick } from 'svelte';
+import FloatingHarness from './FloatingHarness.svelte';
+
+let app: ReturnType<typeof mount> | null = null;
+
+function render(props: { cardTop?: number } = {}) {
+	const target = document.createElement('div');
+	document.body.append(target);
+	app = mount(FloatingHarness, { target, props });
+	flushSync();
+	return target;
+}
+
+afterEach(() => {
+	if (app) unmount(app);
+	app = null;
+	document.body.innerHTML = '';
+	window.scrollTo(0, 0);
+});
+
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** Whether the point is painted by `el` or one of its descendants. */
+function paints(el: Element, x: number, y: number): boolean {
+	const hit = document.elementFromPoint(x, y);
+	return hit !== null && el.contains(hit);
+}
+
+async function openMenu() {
+	document.querySelector<HTMLButtonElement>('.glass-menu-trigger')!.click();
+	await tick();
+	// The grow from the button runs 400ms.
+	await wait(500);
+	return document.querySelector<HTMLElement>('.glass-menu-panel')!;
+}
+
+describe('Menu in a real browser', () => {
+	it('floats in the top layer, over and past a clipping glass card', async () => {
+		render();
+		const panel = await openMenu();
+		expect(panel.matches(':popover-open')).toBe(true);
+		const card = document.querySelector('.clip-card')!.getBoundingClientRect();
+		const box = panel.getBoundingClientRect();
+		// Taller than the room left in the card, so it reaches past the card's bottom.
+		expect(box.bottom).toBeGreaterThan(card.bottom + 20);
+		// Every part of it is drawn, the part past the card included, above the card's text.
+		const x = box.left + box.width / 2;
+		expect(paints(panel, x, box.top + 12)).toBe(true);
+		expect(paints(panel, x, box.bottom - 6)).toBe(true);
+		expect(paints(panel, x, (card.bottom + box.bottom) / 2)).toBe(true);
+	});
+
+	it('opens below its button, 8px under it', async () => {
+		render();
+		const panel = await openMenu();
+		const trigger = document.querySelector('.glass-menu-trigger')!.getBoundingClientRect();
+		expect(panel.dataset.side).toBe('bottom');
+		expect(Math.round(panel.getBoundingClientRect().top - trigger.bottom)).toBe(8);
+	});
+
+	it('flips above its button when there is no room below', async () => {
+		render({ cardTop: window.innerHeight - 130 });
+		const panel = await openMenu();
+		const trigger = document.querySelector('.glass-menu-trigger')!.getBoundingClientRect();
+		expect(panel.dataset.side).toBe('top');
+		expect(panel.getBoundingClientRect().bottom).toBeLessThanOrEqual(trigger.top);
+		expect(panel.getBoundingClientRect().top).toBeGreaterThanOrEqual(0);
+	});
+
+	it('keeps an opened submenu inside the floating panel and on screen', async () => {
+		render();
+		const panel = await openMenu();
+		const before = panel.getBoundingClientRect().height;
+		document.querySelector<HTMLButtonElement>('.menu-submenu-trigger')!.click();
+		await tick();
+		await wait(100);
+		const sub = document.querySelector<HTMLElement>('.menu-submenu-panel')!;
+		expect(panel.getBoundingClientRect().height).toBeGreaterThan(before);
+		const box = sub.getBoundingClientRect();
+		expect(box.bottom).toBeLessThanOrEqual(window.innerHeight);
+		expect(paints(sub, box.left + box.width / 2, box.bottom - 6)).toBe(true);
+	});
+
+	it('closes on Escape and on a press outside, and gives focus back', async () => {
+		render();
+		const panel = await openMenu();
+		expect(panel.contains(document.activeElement)).toBe(true);
+		panel.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+		await tick();
+		expect(document.querySelector('.glass-menu-panel')).toBeNull();
+		expect(document.activeElement).toBe(document.querySelector('.glass-menu-trigger'));
+		await openMenu();
+		document.querySelector('.card-text')!.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+		await tick();
+		expect(document.querySelector('.glass-menu-panel')).toBeNull();
+	});
+});
+
+describe('inset Sheet in a real browser', () => {
+	it('slides up to its detent with its title showing, and the frame never scrolls', async () => {
+		render();
+		const opener = document.querySelector<HTMLButtonElement>('.open-sheet')!;
+		opener.scrollIntoView({ block: 'center' });
+		opener.focus();
+		opener.click();
+		await tick();
+		// The slide runs 400ms. WebKit scrolled the frame after it.
+		await wait(900);
+		const frame = document.querySelector<HTMLElement>('.sheet-inset-frame')!;
+		const sheet = document.querySelector<HTMLElement>('.sheet-container')!;
+		expect(frame.scrollTop).toBe(0);
+		// The medium detent: the sheet's top edge sits half way down the viewport.
+		expect(Math.abs(sheet.getBoundingClientRect().top - window.innerHeight / 2)).toBeLessThan(2);
+		const title = document.querySelector('.sheet-title')!.getBoundingClientRect();
+		expect(title.top).toBeGreaterThan(window.innerHeight / 2);
+		expect(paints(sheet, title.left + title.width / 2, title.top + title.height / 2)).toBe(true);
+	});
+});

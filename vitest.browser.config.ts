@@ -1,0 +1,35 @@
+import { defineConfig } from 'vitest/config';
+import { svelte } from '@sveltejs/vite-plugin-svelte';
+import { playwright } from '@vitest/browser-playwright';
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+
+/**
+ * Real browser tests: what jsdom cannot see, such as the top layer, clipping
+ * and painted geometry. They run in Chromium and in WebKit, the engine behind
+ * Safari, where both bugs these tests guard were seen. Files end in
+ * .browser.ts, so the jsdom and mutation runs never pick them up.
+ */
+export default defineConfig({
+	plugins: [svelte()],
+	test: {
+		include: ['__tests__/browser/**/*.browser.ts'],
+		browser: {
+			enabled: true,
+			headless: true,
+			provider: playwright(),
+			instances: [
+				{ browser: 'chromium', viewport: { width: 390, height: 844 } },
+				{ browser: 'webkit', viewport: { width: 390, height: 844 } }
+			]
+		}
+	},
+	resolve: {
+		alias: {
+			$lib: path.resolve(__dirname, './src/lib'),
+			'$lib/liquidglass': path.resolve(__dirname, './src/lib')
+		}
+	}
+});
