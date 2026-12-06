@@ -1,3 +1,4 @@
+/// <reference types="@vitest/browser-playwright" />
 import { describe, it, expect, afterEach } from 'vitest';
 import { userEvent, cdp, page } from 'vitest/browser';
 import { mount, unmount, flushSync, tick } from 'svelte';
