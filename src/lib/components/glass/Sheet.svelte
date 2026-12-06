@@ -803,7 +803,13 @@
 		left: var(--_sheet-lift);
 		right: var(--_sheet-lift);
 		margin: 0 auto;
+		/* clip, not hidden: a hidden box is a scroll container, and WebKit
+		   scrolled it to bring the focused sheet into view while it was still
+		   below the frame, which left the sheet drawn up to a viewport too high
+		   and its content off the top. clip cannot scroll. hidden stays for
+		   engines without clip. */
 		overflow: hidden;
+		overflow: clip;
 		border-radius: 0 0 var(--glass-sheet-inset-radius, var(--glass-radius-xl))
 			var(--glass-sheet-inset-radius, var(--glass-radius-xl));
 		pointer-events: none;
