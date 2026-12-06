@@ -4,7 +4,7 @@ import { mount, unmount, flushSync, tick } from 'svelte';
 import GlassHarness from './GlassHarness.svelte';
 import { syncAccessibilityPreferences } from '$lib';
 
-type Scene = 'sheet' | 'sheet-flush' | 'sheet-nonmodal' | 'action-sheet' | 'action-sheet-anchored' | 'alert' | 'popover' | 'glass-in-glass' | 'buttons' | 'swipe';
+type Scene = 'sheet' | 'sheet-flush' | 'sheet-nonmodal' | 'action-sheet' | 'action-sheet-anchored' | 'alert' | 'popover' | 'glass-in-glass' | 'buttons' | 'swipe' | 'tone';
 
 let app: ReturnType<typeof mount> | null = null;
 
@@ -238,4 +238,56 @@ describe('swipe actions from the keyboard', () => {
 		app = null;
 		expect(pin.hasAttribute('tabindex')).toBe(false);
 	});
+});
+
+describe('adaptive tone follows the fill the engine paints', () => {
+	function channels(colour: string): number[] {
+		const parts = colour.match(/[\d.]+/g)!.map(Number);
+		// color(srgb r g b / a) is 0 to 1, rgb() and rgba() are 0 to 255.
+		if (colour.startsWith('color(')) return [parts[0]! * 255, parts[1]! * 255, parts[2]! * 255, parts[3] ?? 1];
+		return [parts[0]!, parts[1]!, parts[2]!, parts[3] ?? 1];
+	}
+
+	function luminance([r, g, b]: number[]): number {
+		const lin = (v: number) => {
+			const c = v / 255;
+			return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+		};
+		return 0.2126 * lin(r!) + 0.7152 * lin(g!) + 0.0722 * lin(b!);
+	}
+
+	function contrast(a: number[], b: number[]): number {
+		const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+		return (hi! + 0.05) / (lo! + 0.05);
+	}
+
+	// 0.3 is the default dark fill. 0.55 is a heavier one a page sets for an
+	// engine, as the showcase does for WebKit, which paints a mid grey over a
+	// light backdrop: the tone must read it from the computed style.
+	for (const fill of [0.3, 0.55]) {
+		for (const more of [false, true]) {
+			it(`holds 4.5:1 over a light backdrop in the dark theme, fill ${fill}${more ? ', more contrast' : ''}`, async () => {
+				document.documentElement.setAttribute('data-theme', 'dark');
+				if (more) document.documentElement.setAttribute('data-contrast', 'more');
+				const override = document.createElement('style');
+				// Outranks the library's more contrast value, as the showcase rule does.
+				override.textContent = `:root:root:root { --glass-opacity: ${fill}; }`;
+				document.head.append(override);
+				try {
+					await render('tone');
+					const surface = document.querySelector<HTMLElement>('.tone-glass')!;
+					await until(() => surface.hasAttribute('data-glass-tone'));
+					await settled();
+					const [r, g, b, a] = channels(getComputedStyle(surface).backgroundColor);
+					expect(a).toBeCloseTo(fill, 2);
+					const stage = channels(getComputedStyle(document.querySelector('.tone-stage')!).backgroundColor);
+					const painted = [0, 1, 2].map((i) => [r, g, b][i]! * a! + stage[i]! * (1 - a!));
+					const text = channels(getComputedStyle(document.querySelector('.tone-title')!).color);
+					expect(contrast(text, painted)).toBeGreaterThanOrEqual(4.5);
+				} finally {
+					override.remove();
+				}
+			});
+		}
+	}
 });

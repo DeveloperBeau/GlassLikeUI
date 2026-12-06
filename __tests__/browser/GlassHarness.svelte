@@ -4,7 +4,7 @@
 
 	interface Props {
 		/** Which floating surface to show. */
-		scene: 'sheet' | 'sheet-flush' | 'sheet-nonmodal' | 'action-sheet' | 'action-sheet-anchored' | 'alert' | 'popover' | 'glass-in-glass' | 'buttons' | 'swipe';
+		scene: 'sheet' | 'sheet-flush' | 'sheet-nonmodal' | 'action-sheet' | 'action-sheet-anchored' | 'alert' | 'popover' | 'glass-in-glass' | 'buttons' | 'swipe' | 'tone';
 	}
 
 	let { scene }: Props = $props();
@@ -43,6 +43,10 @@
 		<Button variant="glassProminent" class="probe">Prominent</Button>
 		<IconButton variant="glass" label="Close" class="probe">x</IconButton>
 		<IconButton variant="glassProminent" label="Add" class="probe">+</IconButton>
+	{:else if scene === 'tone'}
+		<div class="tone-stage">
+			<Glass tone="auto" class="tone-glass"><span class="tone-title">Over a light backdrop</span></Glass>
+		</div>
 	{:else if scene === 'swipe'}
 		<button type="button" class="before-list">Before</button>
 		<List>
@@ -74,6 +78,12 @@
 		min-height: 900px;
 		padding: 16px;
 		background: repeating-linear-gradient(90deg, #000 0 3px, #fff 3px 6px);
+	}
+
+	/* A light backdrop, solid so the painted colour is known exactly. */
+	.tone-stage {
+		padding: 24px;
+		background: #e9ebee;
 	}
 
 	.page-text {
