@@ -524,8 +524,9 @@ reached the actions. A swipe row now gives its own button or link and every
 control in its action strips `tabindex="0"`, unless the control already has a
 `tabindex`, and takes it back when the row goes. Tab from the row reaches the
 trailing actions and Shift+Tab reaches the leading ones, in Safari, Chrome and
-Firefox alike. The `swipeActions` action does the same for the node and the
-strips you give it.
+Firefox alike. The `swipeActions` action does the same for the node it is on,
+the node itself included when it is a button or link, and the strips you give
+it. Controls added to the row or a strip later are marked as they arrive.
 
 `swipeActions` with `swipeEdge` and `allowsFullSwipe` still works and is
 deprecated. It fills its edge when that edge has no snippet of its own. Its full
@@ -1238,8 +1239,9 @@ Native preference handling with zero config, where the browser reports the
 preference:
 
 - `prefers-reduced-transparency` -- surfaces go opaque, blur off. Chrome and
-  Edge report it. Safari (WebKit 27.2) and Firefox 159 do not: the query never
-  matches there, whatever the system setting. Offer an in-app setting that sets
+  Edge report it from 118. Safari (WebKit 27.2) and Firefox 159 do not (Firefox
+  has it behind the `layout.css.prefers-reduced-transparency.enabled` pref):
+  the query never matches there, whatever the system setting. Offer an in-app setting that sets
   `data-reduced-transparency="true"` for those browsers.
 - `prefers-contrast: more` -- thicker borders, higher opacity
 - `prefers-reduced-motion` -- transitions and motion highlights off
@@ -1256,23 +1258,35 @@ writes each attribute from its media query and follows changes. A preference
 the browser does not report is left alone: its attribute is neither set nor
 removed, so an attribute your page set, from an in-app setting or rendered on
 the server, stays. Reduced transparency in Safari and Firefox is that case.
+Where the browser does report it, the attribute mirrors the system setting:
+in Chrome, with no system preference, the call removes a
+`data-reduced-transparency` your page set, and later system changes set or
+remove it again. For an in-app setting that should win there
+too, set the attribute after the call and again from your own change
+handler, or do not call it.
 
 `Sheet` is a modal dialog unless you pass `modal={false}`. While it is open or sliding out, the siblings of the
 sheet and of each ancestor up to `body` get the `inert` attribute, and are
 restored exactly when it closes. Ancestors are never made inert, and anything
 you had already made inert stays inert. Tab and Shift+Tab wrap inside the
-sheet, and focus returns to the element that opened it. The trap takes every
-step itself, not only the wrap at either end, so Safari's default Tab, which
-skips buttons and links, cannot step out of the sheet. `Alert`,
-`ActionSheet` and the compact `Popover` use the same trap.
+sheet, and focus returns to the element that opened it. The trap wraps at
+either end and leaves the steps between to the browser, so its own Tab order
+holds: one stop per radio group, a scrollable region's stop, controls in open
+shadow roots. A control the browser does not draw, such as one in a closed
+`<details>`, is passed over at the ends. Safari's default Tab skips buttons
+and links, so its step can leave the sheet; when focus ends up outside, the
+trap brings it back to the next control inside. `Alert`, `ActionSheet` and the
+compact `Popover` use the same trap.
 
-The dimmed backdrop and the sheet are siblings inside a `.sheet-root` wrapper
-(`display: contents`), not the sheet inside the backdrop. The backdrop has a
-`backdrop-filter` and fades its `opacity`, and either makes an element the
-backdrop root of everything inside it, so a sheet inside it blurred only the
-dimmed backdrop and the page showed through sharp. Both sit at
-`--glass-sheet-z` (default `1000`), the sheet one above. Set that token to
-move them, not `z-index` on `.sheet-backdrop`.
+The dimmed backdrop and the sheet are siblings inside a `.sheet-root` wrapper,
+not the sheet inside the backdrop. The backdrop has a `backdrop-filter` and
+fades its `opacity`, and either makes an element the backdrop root of
+everything inside it, so a sheet inside it blurred only the dimmed backdrop
+and the page showed through sharp. The wrapper is a fixed layer over the
+viewport at `--glass-sheet-z` (default `1000`) that ignores the pointer; the
+modal backdrop and the sheet take it back. Each open sheet is one such layer,
+so a sheet opened from another covers it with its own backdrop. Set the token
+to move the layer, not `z-index` on `.sheet-backdrop`.
 
 Under reduced transparency (the media query, or
 `data-reduced-transparency="true"` on `:root` or on any element around the
@@ -1430,6 +1444,7 @@ These are unset by default, so you can set them on `:root` or on any ancestor.
 | `--color-on-accent`       | Labels on accent fills: filled `Button`, filled `IconButton` and `glassProminent`. | `white` |
 | `--color-on-danger`       | The `destructive` `Button` label.                 | `white`               |
 | `--glass-sheet-max-width` | `Sheet` width cap on viewports from 769px.        | `900px`               |
+| `--glass-sheet-z`         | Stacking of each open `Sheet` and its backdrop.   | `1000`                |
 | `--glass-sheet-inset`     | Gap around an `inset` `Sheet` below full height.  | `8px`                 |
 | `--glass-sheet-inset-radius` | Lower corner radius of an `inset` `Sheet`.     | `--glass-radius-xl`   |
 | `--glass-sheet-full-height-alpha` | Least background alpha of an `inset` `Sheet` at full height. | `0.94` |
@@ -1568,7 +1583,8 @@ press and wash colours keep the root's colour, which can put your label below
 
 | Browser             | Support |
 | ------------------- | ------- |
-| Chrome / Edge 114+  | Full. Reports `prefers-reduced-transparency`. |
+| Chrome / Edge 118+  | Full. Reports `prefers-reduced-transparency` (from 118). |
+| Chrome / Edge 114+  | Full, except `prefers-reduced-transparency`, which is not reported before 118. |
 | Chrome / Edge 111+  | Full, except that `Menu`, `Alert`, `ActionSheet` and `Popover` are not shown in the top layer (no `popover` before 114): they sit at a high `z-index` and a clipping or isolated ancestor can cut them off. |
 | Safari 17+          | Full, except `prefers-reduced-transparency`, which Safari does not report (checked in WebKit 27.2): set `data-reduced-transparency="true"` from an in-app setting. |
 | Safari 16.2+        | As 17, without the top layer (no `popover` before 17). |
@@ -1578,9 +1594,11 @@ press and wash colours keep the root's colour, which can put your label below
 | Older               | `color-mix()` (Chrome 111, Safari 16.2, Firefox 113) shades buttons, badges and focus rings; without it those colours are dropped. Without `backdrop-filter`, surfaces fall back to near opaque through `@supports not`. |
 | SSR                 | All actions guard `typeof window`. |
 
-The full height `Sheet` uses relative colours (`rgb(from ...)`, Chrome 119,
-Safari 16.4, Firefox 128) to raise its opacity, and keeps `--glass-sheet-bg`
-where they are missing.
+The full height `Sheet` uses relative colours (`rgb(from ...)` with
+`max(alpha, ...)`, Chrome 119, Safari 18, Firefox 128) to raise its opacity,
+and keeps `--glass-sheet-bg` where they are missing. Safari 16.4 to 17 parse an
+older form of the syntax whose channel calculations do not work, so the full
+height opacity there may not rise.
 
 ### Nested glass
 

@@ -28,11 +28,11 @@ A bottom sheet with detents and drag to snap, as a SwiftUI `.sheet` with `presen
 - Every close path slides the sheet out. `isOpen` turns false and `onClose` fires when the close starts.
 - Drag below the smallest detent, or flick down, to dismiss, unless `interactiveDismissDisabled`.
 - With more than one detent the grabber is a keyboard `slider` and the first Tab stop. `labels` translates its words.
-- The dimmed backdrop is a sibling of the sheet, not its parent, so the sheet blurs the page. Both sit in a `.sheet-root` wrapper with `display: contents`. Move them with `--glass-sheet-z` (default `1000`; the sheet is one above).
+- The dimmed backdrop is a sibling of the sheet, not its parent, so the sheet blurs the page. Both sit in a `.sheet-root` wrapper, a fixed layer over the viewport at `--glass-sheet-z` (default `1000`) that ignores the pointer. A sheet opened from another covers it.
 
 ## Accessibility
 
-A modal `dialog` named by its title (pass `title`). While open, the rest of the page is `inert`, Tab is trapped (every step, so Safari's default Tab cannot leave), and focus returns to the opener. `modal={false}` keeps the page usable: no trap, no inert, Escape only while focus is inside.
+A modal `dialog` named by its title (pass `title`). While open, the rest of the page is `inert`, Tab is trapped (a step that leaves, as Safari's default Tab does, is brought back), and focus returns to the opener. `modal={false}` keeps the page usable: no trap, no inert, Escape only while focus is inside.
 
 ## Example
 

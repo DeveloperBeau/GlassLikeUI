@@ -15,7 +15,7 @@ The blur comes from a `backdrop-filter` layer inside each surface. These rules k
 
 - A `Glass` inside a `Glass` blurs the page: `Glass` blurs on its `::before`, so the outer surface is not a backdrop root.
 - Glass inside a floating panel that blurs on its own element (`Sheet`, `Menu`, `Popover`, `Alert`, the centred `ActionSheet`) blurs the panel's fill, not the page. The panel is already blurred, so this reads as a stronger fill. Expected, not a bug.
-- `Sheet` draws its dimmed backdrop beside the sheet, in a `.sheet-root` wrapper. Do not style `.sheet-backdrop .sheet-container`: the sheet is not inside the backdrop. Move both with `--glass-sheet-z`, not `z-index` on `.sheet-backdrop`.
+- `Sheet` draws its dimmed backdrop beside the sheet, in a `.sheet-root` wrapper that is a fixed layer per sheet. Do not style `.sheet-backdrop .sheet-container`: the sheet is not inside the backdrop. Move the layer with `--glass-sheet-z`, not `z-index` on `.sheet-backdrop`.
 - While an overlay fades in, its `opacity` is under 1, so its glass reaches full blur when the fade ends.
 
 ## Restyle through tokens

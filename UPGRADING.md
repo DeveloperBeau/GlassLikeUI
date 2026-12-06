@@ -3,23 +3,33 @@
 No exports, props or classes were removed or renamed. Check these:
 
 - `Sheet`: the dimmed backdrop no longer wraps the sheet. Both are children of
-  a new `.sheet-root` wrapper (`display: contents`), the backdrop first. CSS or
-  tests that select `.sheet-backdrop .sheet-container`,
-  `.sheet-backdrop > .sheet-inset-frame`, or expect the sheet's parent to be
-  `.sheet-backdrop`, need updating. A `z-index` you set on `.sheet-backdrop`
-  now moves only the backdrop, so the sheet can end up under it: set
-  `--glass-sheet-z` instead, which moves both. The sheet no longer fades with
-  the backdrop on close; it only slides.
+  a new `.sheet-root` wrapper, the backdrop first. The wrapper is
+  `position: fixed; inset: 0` at `z-index: var(--glass-sheet-z, 1000)` with
+  `pointer-events: none`; inside it the backdrop is at `z-index: 0` and the
+  sheet, or its inset frame, at `1`. CSS or tests that need updating:
+  - selectors that put the backdrop straight under the sheet's mount point,
+    such as `.app > .sheet-backdrop`, or the sheet in the backdrop, such as
+    `.sheet-backdrop .sheet-container` or `.sheet-backdrop > .sheet-inset-frame`;
+  - tests that expect the sheet's parent to be `.sheet-backdrop`;
+  - a `z-index` you set on `.sheet-backdrop` or `.sheet-container`, which now
+    places it only inside the sheet's layer: set `--glass-sheet-z` instead;
+  - `pointer-events` you set on `.sheet-backdrop`: the layer around it ignores
+    the pointer, so the backdrop takes it only where it sets its own.
+  The sheet no longer fades with the backdrop on close; it only slides. A sheet
+  opened from another now covers it with its own backdrop, where both shared
+  one stacking level before.
 - A `ListRow` with swipe actions, and an element using the `swipeActions`
-  action, gets `tabindex="0"` on its button or link and on each control in its
-  action strips that has no `tabindex`. Snapshot tests of that markup need
+  action, gets `tabindex="0"` on its button or link (the node itself, when it
+  is one) and on each control in its action strips that has no `tabindex`,
+  including controls added later. Snapshot tests of that markup need
   updating. Set a `tabindex` of your own to keep it out.
-- The modal focus trap now moves focus on every Tab inside a modal `Sheet`,
-  compact `Popover` or a `trapTab` container, and calls `preventDefault`, where
-  it used to leave steps between the first and last element to the browser.
-  `Alert` and `ActionSheet` use the same trap.
-  The order is document order; positive `tabindex` values inside the
-  container are not honoured.
+- The modal focus trap (`Sheet`, `Alert`, `ActionSheet`, compact `Popover`,
+  `trapTab`) still leaves steps between the ends to the browser, but when a
+  step lands outside the container, as Safari's default Tab does, it moves
+  focus back to the next control inside on the next task. At the ends it
+  passes over controls that are not drawn and counts a named radio group as
+  one stop, as the browser does, and it no longer calls `preventDefault` when
+  no control takes focus. `nextFocusTarget` gives the same answers.
 - `syncAccessibilityPreferences()` no longer removes `data-reduced-transparency`
   in Safari and Firefox, which do not report the preference. If you relied on
   it to clear the attribute there, clear it yourself.
