@@ -1,4 +1,4 @@
-# Upgrading to the next release
+# Upgrading to v1.11
 
 No exports, props, classes or tokens were removed or renamed. Check these:
 
@@ -16,6 +16,22 @@ No exports, props, classes or tokens were removed or renamed. Check these:
 - Behaviour that 1.10.0 shipped broken now works, so check it the first time:
   automatic tone on `Glass`, `Sheet` detent snapping, one open `ListRow` at a
   time, `TabView` minimise on scroll and the `TabView` height animation.
+- Text on glass looks different where it now follows the tone:
+  - `Text` colours `primary`, `secondary`, `tertiary` and `accent` read the
+    glass tone tokens first, as `Label` and `SymbolImage` already did, so
+    `Text` on toned glass flips with the backdrop instead of keeping the theme
+    colour. `white` and `danger` do not change.
+  - Inactive `NavigationLink`s, the default `Badge`, `ProgressView` and the
+    `GlassSection` subtitle follow the tone too.
+  - Secondary and accent text on toned glass can be a step stronger, so it
+    holds 4.5:1 as the browser paints the glass.
+- `GlassDimLayer` dims an `img`, `video` or `canvas` beside it only with the
+  new `media` prop. Without it the layer behaves as in 1.10, for a container
+  whose media is its background image.
+- `IconButton` no longer writes an empty `aria-label`. Name it with `label`,
+  `aria-label` or `aria-labelledby`; an unnamed one warns in development.
+- `Text` `alignment` `leading` and `trailing` are now `start` and `end`, so
+  they mirror under `dir="rtl"`.
 
 # Upgrading to v1.10
 
