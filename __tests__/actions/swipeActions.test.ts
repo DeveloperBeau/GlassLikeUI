@@ -1241,6 +1241,38 @@ describe('swipeActions: reachable with Safari default Tab', () => {
 		handle.destroy();
 	});
 
+	it('marks the node itself when it is a control', () => {
+		const button = document.createElement('button');
+		document.body.appendChild(button);
+		const trailing = strip('<button id="pin">Pin</button>');
+		const handle = swipeActions(button, { trailing: { actionsElement: trailing } });
+		expect(button.getAttribute('tabindex')).toBe('0');
+		handle.destroy();
+		expect(button.hasAttribute('tabindex')).toBe(false);
+	});
+
+	it('marks a control added after mount, and stops watching on destroy', async () => {
+		const node = makeNode();
+		const trailing = strip('<button id="pin">Pin</button>');
+		const handle = swipeActions(node, { trailing: { actionsElement: trailing } });
+		const late = document.createElement('div');
+		late.innerHTML = '<button id="late">Late</button>';
+		trailing.appendChild(late);
+		const direct = document.createElement('a');
+		direct.href = '#d';
+		node.appendChild(direct);
+		trailing.appendChild(document.createTextNode('text'));
+		await Promise.resolve();
+		expect(document.getElementById('late')!.getAttribute('tabindex')).toBe('0');
+		expect(direct.getAttribute('tabindex')).toBe('0');
+		handle.destroy();
+		expect(document.getElementById('late')!.hasAttribute('tabindex')).toBe(false);
+		const after = document.createElement('button');
+		trailing.appendChild(after);
+		await Promise.resolve();
+		expect(after.hasAttribute('tabindex')).toBe(false);
+	});
+
 	it('marks no hidden input', () => {
 		const node = makeNode();
 		const trailing = strip('<input id="h" type="hidden"><input id="t">');
