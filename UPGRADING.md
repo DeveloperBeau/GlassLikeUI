@@ -16,8 +16,7 @@ No exports, props or classes were removed or renamed. Check these:
   - `pointer-events` you set on `.sheet-backdrop`: the layer around it ignores
     the pointer, so the backdrop takes it only where it sets its own.
   The sheet no longer fades with the backdrop on close; it only slides. A sheet
-  opened from another now covers it with its own backdrop, where both shared
-  one stacking level before.
+  opened from another still covers it with its own backdrop, as in 1.11.
 - A `ListRow` with swipe actions, and an element using the `swipeActions`
   action, gets `tabindex="0"` on its button or link (the node itself, when it
   is one) and on each control in its action strips that has no `tabindex`,
