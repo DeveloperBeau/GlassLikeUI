@@ -5,7 +5,7 @@ import { mount, unmount, flushSync, tick } from 'svelte';
 import GlassHarness from './GlassHarness.svelte';
 import { syncAccessibilityPreferences } from '$lib';
 
-type Scene = 'sheet' | 'sheet-flush' | 'sheet-nonmodal' | 'action-sheet' | 'action-sheet-anchored' | 'alert' | 'popover' | 'glass-in-glass' | 'buttons' | 'swipe' | 'tone';
+type Scene = 'sheet' | 'sheet-flush' | 'sheet-nonmodal' | 'action-sheet' | 'action-sheet-anchored' | 'alert' | 'popover' | 'glass-in-glass' | 'buttons' | 'swipe' | 'tone' | 'two-sheets' | 'trap-radios' | 'trap-details' | 'trap-shadow' | 'trap-scroller';
 
 let app: ReturnType<typeof mount> | null = null;
 
@@ -291,4 +291,122 @@ describe('adaptive tone follows the fill the engine paints', () => {
 			});
 		}
 	}
+});
+
+/** The focused element, looking into open shadow roots, named by its first class. */
+function focusedName(): string {
+	let element: Element | null = document.activeElement;
+	while (element?.shadowRoot?.activeElement) element = element.shadowRoot.activeElement;
+	if (!element || element === document.body) return 'body';
+	return element.classList[0] ?? element.tagName.toLowerCase();
+}
+
+/** Focuses `start`, then presses Tab `count` times, listing where focus is after each. */
+async function tabSequence(start: string, count: number, shift = false): Promise<string[]> {
+	document.querySelector<HTMLElement>(start)!.focus();
+	const seen = [focusedName()];
+	for (let i = 0; i < count; i++) {
+		await userEvent.keyboard(shift ? '{Shift>}{Tab}{/Shift}' : '{Tab}');
+		// The Safari guard runs a task after the key.
+		await wait(30);
+		seen.push(focusedName());
+	}
+	return seen;
+}
+
+async function openTrap(scene: Scene) {
+	await render(scene);
+	const sheet = document.querySelector<HTMLElement>('.sheet-container')!;
+	await until(() => Math.abs(sheet.getBoundingClientRect().top - window.innerHeight / 2) < 2);
+	await settled();
+	return sheet;
+}
+
+const isWebKit = /Version\/[\d.]+ Safari/.test(userAgent) && !/Chrome\//.test(userAgent);
+
+describe('the modal trap keeps the browser order', () => {
+	it('one stop per radio group, as the browser gives', async () => {
+		await openTrap('trap-radios');
+		expect(await tabSequence('.before', 6)).toEqual(['before', 'r1', 'after', 'sheet-close-btn', 'before', 'r1', 'after']);
+		expect(await tabSequence('.before', 4, true)).toEqual(['before', 'sheet-close-btn', 'after', 'r1', 'before']);
+	});
+
+	it('passes over a button in a closed details instead of sticking on the summary', async () => {
+		await openTrap('trap-details');
+		expect(await tabSequence('.sum', 6)).toEqual(['sum', 'after', 'last', 'sheet-close-btn', 'sum', 'after', 'last']);
+		const back = await tabSequence('.sum', 4, true);
+		expect(back.slice(0, 3)).toEqual(['sum', 'sheet-close-btn', 'last']);
+		expect(back).not.toContain('hid');
+	});
+
+	it('reaches controls in an open shadow root where the browser does', async () => {
+		await openTrap('trap-shadow');
+		const forward = await tabSequence('.before', 6);
+		// Safari's default Tab skips buttons, shadow ones too: the guard brings it to the next one in the light tree.
+		expect(forward).toEqual(
+			isWebKit
+				? ['before', 'after', 'sheet-close-btn', 'before', 'after', 'sheet-close-btn', 'before']
+				: ['before', 's1', 's2', 'after', 'sheet-close-btn', 'before', 's1']
+		);
+	});
+
+	it('keeps the Tab stop of a scrollable region with no controls where the browser has one', async () => {
+		await openTrap('trap-scroller');
+		const forward = await tabSequence('.before', 3);
+		// WebKit gives a scroller no Tab stop of its own.
+		expect(forward).toEqual(isWebKit ? ['before', 'after', 'sheet-close-btn', 'before'] : ['before', 'scroller', 'after', 'sheet-close-btn']);
+	});
+
+	for (const [scene, container] of [
+		['sheet', '.sheet-container'],
+		['alert', '.glass-alert'],
+		['action-sheet', '.glass-action-sheet'],
+		['popover', '[role="dialog"]']
+	] as const) {
+		it(`${scene}: Tab never leaves and reaches every control inside, with the engine defaults`, async () => {
+			await render(scene);
+			await settled();
+			const box = document.querySelector<HTMLElement>(container)!;
+			expect(box).not.toBeNull();
+			const controls = [...box.querySelectorAll<HTMLElement>('button:not(:disabled), [tabindex="0"]')].filter((el) => el.checkVisibility?.() ?? true);
+			expect(controls.length).toBeGreaterThan(0);
+			const reached = new Set<Element>();
+			for (const shift of [false, true]) {
+				for (let i = 0; i < controls.length * 2 + 2; i++) {
+					await userEvent.keyboard(shift ? '{Shift>}{Tab}{/Shift}' : '{Tab}');
+					await wait(30);
+					expect(box.contains(document.activeElement), `${shift ? 'Shift+Tab' : 'Tab'} ${i}: ${focusedName()}`).toBe(true);
+					reached.add(document.activeElement!);
+				}
+			}
+			for (const control of controls) expect(reached.has(control), control.className).toBe(true);
+		});
+	}
+});
+
+describe('two open sheets', () => {
+	it('the second sheet and its backdrop cover the first', async () => {
+		await render('two-sheets');
+		await until(() => document.querySelector('.sheet-b') !== null);
+		const b = document.querySelector<HTMLElement>('.sheet-b')!;
+		await until(() => Math.abs(b.getBoundingClientRect().top - window.innerHeight / 2) < 2);
+		await settled();
+		const a = document.querySelector<HTMLElement>('.sheet-a')!;
+		// At 30% height sheet A is under the point, above sheet B: B's backdrop must
+		// paint over it. Sheet A is inert, and hit testing passes over inert
+		// elements whatever paints there, so lift inert to read the paint order.
+		const inert = [...document.querySelectorAll('[inert]')];
+		for (const element of inert) element.removeAttribute('inert');
+		const hit = document.elementFromPoint(window.innerWidth / 2, window.innerHeight * 0.3);
+		for (const element of inert) element.setAttribute('inert', '');
+		expect(a.contains(hit)).toBe(false);
+		const backdrops = [...document.querySelectorAll('.sheet-backdrop')];
+		expect(hit).toBe(backdrops[1]);
+		// Sheet B paints over everything below it.
+		const box = b.getBoundingClientRect();
+		expect(b.contains(document.elementFromPoint(box.left + box.width / 2, box.top + 60))).toBe(true);
+		// Neither sheet's blur sits inside another backdrop root.
+		expect(backdropRootAncestors(a)).toEqual([]);
+		expect(backdropRootAncestors(b)).toEqual([]);
+	});
 });

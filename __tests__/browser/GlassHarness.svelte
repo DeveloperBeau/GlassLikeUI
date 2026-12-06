@@ -4,11 +4,29 @@
 
 	interface Props {
 		/** Which floating surface to show. */
-		scene: 'sheet' | 'sheet-flush' | 'sheet-nonmodal' | 'action-sheet' | 'action-sheet-anchored' | 'alert' | 'popover' | 'glass-in-glass' | 'buttons' | 'swipe' | 'tone';
+		scene: 'sheet' | 'sheet-flush' | 'sheet-nonmodal' | 'action-sheet' | 'action-sheet-anchored' | 'alert' | 'popover' | 'glass-in-glass' | 'buttons' | 'swipe' | 'tone' | 'two-sheets' | 'trap-radios' | 'trap-details' | 'trap-shadow' | 'trap-scroller';
 	}
 
 	let { scene }: Props = $props();
 	let open = $state(true);
+	// The second sheet opens from the first, after it is up, as a page would.
+	let second = $state(false);
+	$effect(() => {
+		if (scene !== 'two-sheets') return;
+		const timer = setTimeout(() => (second = true), 600);
+		return () => clearTimeout(timer);
+	});
+	if (typeof customElements !== 'undefined' && !customElements.get('x-shadow-pair')) {
+		customElements.define(
+			'x-shadow-pair',
+			class extends HTMLElement {
+				constructor() {
+					super();
+					this.attachShadow({ mode: 'open' }).innerHTML = '<button class="s1">S1</button><button class="s2">S2</button>';
+				}
+			}
+		);
+	}
 	let anchor = $state<HTMLElement | null>(null);
 	const actions = [
 		{ label: 'Delete', role: 'destructive' as const },
@@ -31,7 +49,7 @@
 		<Alert bind:isOpen={open} title="Alert" message="Message" actions={[{ label: 'OK' }]} />
 	{:else if scene === 'popover'}
 		{#if anchor}
-			<Popover bind:isOpen={open} {anchor} title="Popover"><p>Popover body</p></Popover>
+			<Popover bind:isOpen={open} {anchor} title="Popover"><p>Popover body</p><button type="button" class="in-popover">In the popover</button></Popover>
 		{/if}
 	{:else if scene === 'glass-in-glass'}
 		<Glass class="outer-glass" padding="lg">
@@ -65,7 +83,32 @@
 	{/if}
 </div>
 
-{#if scene === 'sheet' || scene === 'sheet-flush' || scene === 'sheet-nonmodal'}
+{#if scene === 'two-sheets'}
+	<Sheet bind:isOpen={open} title="A" detents={['large']} initialDetent="large" class="sheet-a"><p>A body</p></Sheet>
+	<Sheet bind:isOpen={second} title="B" detents={['medium']} class="sheet-b"><p>B body</p></Sheet>
+{:else if scene.startsWith('trap-')}
+	<Sheet bind:isOpen={open} title="Trap" showHandle={false}>
+		{#if scene === 'trap-radios'}
+			<button type="button" class="before">before</button>
+			<label><input type="radio" name="g" class="r1" checked />1</label>
+			<label><input type="radio" name="g" class="r2" />2</label>
+			<label><input type="radio" name="g" class="r3" />3</label>
+			<button type="button" class="after">after</button>
+		{:else if scene === 'trap-details'}
+			<details><summary class="sum">More</summary><button type="button" class="hid">hidden</button></details>
+			<button type="button" class="after">after</button>
+			<button type="button" class="last">last</button>
+		{:else if scene === 'trap-shadow'}
+			<button type="button" class="before">before</button>
+			<x-shadow-pair class="host"></x-shadow-pair>
+			<button type="button" class="after">after</button>
+		{:else}
+			<button type="button" class="before">before</button>
+			<div class="scroller" style="height: 60px; overflow: auto"><p style="height: 400px">Long text with no controls</p></div>
+			<button type="button" class="after">after</button>
+		{/if}
+	</Sheet>
+{:else if scene === 'sheet' || scene === 'sheet-flush' || scene === 'sheet-nonmodal'}
 	<Sheet bind:isOpen={open} title="Sheet" inset={scene !== 'sheet-flush'} modal={scene !== 'sheet-nonmodal'}>
 		<p class="sheet-text">Body</p>
 		<Button variant="glass" class="in-sheet">In the sheet</Button>
