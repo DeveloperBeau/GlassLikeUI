@@ -151,6 +151,23 @@ describe('Menu in the top layer', () => {
 		expect(shown).toEqual([panel]);
 	});
 
+	it('focuses the first item without scrolling while floating', async () => {
+		fakeLayout(TRIGGER);
+		const focus = vi.spyOn(HTMLElement.prototype, 'focus');
+		render(MenuWrapper);
+		await openMenu();
+		expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+	});
+
+	it('lets focus scroll the first item into view where the panel cannot float', async () => {
+		delete proto.showPopover;
+		fakeLayout(TRIGGER);
+		const focus = vi.spyOn(HTMLElement.prototype, 'focus');
+		render(MenuWrapper);
+		await openMenu();
+		expect(focus).toHaveBeenCalledWith({ preventScroll: false });
+	});
+
 	it('stays absolutely positioned under its trigger where the browser has no popover support', async () => {
 		delete proto.showPopover;
 		fakeLayout(TRIGGER);
@@ -171,7 +188,9 @@ describe('Menu in the top layer', () => {
 		expect(d.inset).toBe('auto');
 		expect(d.margin).toBe('0');
 		expect(d.color).toBe('inherit');
-		expect(d['max-height']).toBe('calc(100vh - 16px)');
+		// 100dvh follows the iOS toolbars; 100vh stays for engines without dvh.
+		expect(d['max-height']).toBe('calc(100dvh - 16px)');
+		expect(menuSource).toMatch(/max-height: calc\(100vh - 16px\);\s*max-height: calc\(100dvh - 16px\);/);
 		expect(d['overflow-y']).toBe('auto');
 		// The absolute placement stays as the fallback.
 		const base = declarationsOf(rules, '.glass-menu-panel')!;

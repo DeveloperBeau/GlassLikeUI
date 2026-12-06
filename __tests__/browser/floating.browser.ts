@@ -93,6 +93,38 @@ describe('Menu in a real browser', () => {
 		expect(Math.round(panel.getBoundingClientRect().top - document.querySelector('.glass-menu-trigger')!.getBoundingClientRect().bottom)).toBe(8);
 	});
 
+	it('sets up its listeners once while open, not again every frame', async () => {
+		render();
+		const RealObserver = window.ResizeObserver;
+		let observers = 0;
+		window.ResizeObserver = class extends RealObserver {
+			constructor(callback: ResizeObserverCallback) {
+				super(callback);
+				observers++;
+			}
+		};
+		const realAdd = window.addEventListener.bind(window);
+		let listeners = 0;
+		window.addEventListener = ((...args: Parameters<typeof window.addEventListener>) => {
+			if (args[0] === 'scroll' || args[0] === 'resize') listeners++;
+			return realAdd(...args);
+		}) as typeof window.addEventListener;
+		try {
+			await openMenu();
+			const settledObservers = observers;
+			const settledListeners = listeners;
+			// At most one set while opening: a resize observer and two listeners.
+			expect(settledObservers).toBeLessThanOrEqual(1);
+			expect(settledListeners).toBeLessThanOrEqual(2);
+			await wait(500);
+			expect(observers - settledObservers).toBe(0);
+			expect(listeners - settledListeners).toBe(0);
+		} finally {
+			window.ResizeObserver = RealObserver;
+			window.addEventListener = realAdd;
+		}
+	});
+
 	it('keeps an opened submenu inside the floating panel and on screen', async () => {
 		render();
 		const panel = await openMenu();

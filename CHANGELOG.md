@@ -15,6 +15,13 @@
   the viewport's edge. Focus, Escape, the press
   outside, the keys, `morph` and reduced motion work as before. Without
   popover support it stays absolutely positioned at `z-index` 200.
+- Check custom styling of `.glass-menu-panel`. With popover support it now
+  renders in the top layer with `popover="manual"`, `data-floating`,
+  `data-side`, `position: fixed` and inline `top`, `left` and
+  `transform-origin`. CSS that set its `top`, `left`, `right` or `z-index`,
+  and end-to-end tests that expect it inside its container, need updating.
+  jsdom has no `showPopover`, so unit tests there see the fallback. See
+  UPGRADING.md.
 - The inset `Sheet` showed in Safari as an empty block at the top of the
   viewport. Its frame was `overflow: hidden`, which makes a scroll container,
   and WebKit scrolled it to the focused sheet while the sheet was still below

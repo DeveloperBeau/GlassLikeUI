@@ -1037,6 +1037,9 @@ and pass the element as `anchor`, then open it with `bind:isOpen`.
   trigger clips it, and it follows the trigger as the page scrolls, off
   screen too when the trigger leaves the viewport. Elsewhere
   it sits under its trigger at `z-index` 200, inside the trigger's container.
+- On a viewport too short for the panel on either side of its trigger, the
+  panel is kept inside the viewport and may cover the trigger. It scrolls,
+  and Escape or a press outside closes it.
 
 ## Alert and ActionSheet
 

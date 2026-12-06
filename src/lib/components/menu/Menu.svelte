@@ -118,9 +118,11 @@
 	async function openMenu() {
 		open = true;
 		await tick();
-		if (panelEl && triggerEl) float(panelEl, triggerEl);
+		const floated = panelEl && triggerEl ? float(panelEl, triggerEl) : false;
 		if (morph && panelEl && triggerEl) playGrow(panelEl, triggerEl, prefersReducedMotion());
-		menuItems()[0]?.focus({ preventScroll: true });
+		// A floating panel is already placed on screen. The fallback panel sits in
+		// the page, so focus scrolls its first item into view, as before.
+		menuItems()[0]?.focus({ preventScroll: floated });
 	}
 
 	function closeMenu(focusTrigger = false) {
@@ -156,11 +158,16 @@
 		}
 	}
 
+	// Whether the panel floats in the top layer. The follow effect below keys on
+	// this, not on placement: position() writes a new placement on every run, and
+	// keying on it would tear the listeners down and set them up again each frame.
+	const floating = $derived(placement !== null);
+
 	// A floating panel follows its trigger as the page scrolls or resizes, and
 	// stays on screen as a submenu opens inside it.
 	$effect(() => {
 		const panel = panelEl;
-		if (!panel || !placement) return;
+		if (!panel || !floating) return;
 		let frame = 0;
 		const schedule = () => {
 			cancelAnimationFrame(frame);
@@ -297,6 +304,7 @@
 		margin: 0;
 		color: inherit;
 		max-height: calc(100vh - 16px);
+		max-height: calc(100dvh - 16px);
 		overflow-y: auto;
 	}
 

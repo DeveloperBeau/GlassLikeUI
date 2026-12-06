@@ -1,3 +1,18 @@
+# Upgrading to v1.11.1
+
+No exports, props, classes or tokens were removed or renamed. Check this:
+
+- `Menu` now floats in the top layer where the browser supports the
+  `popover` attribute. `.glass-menu-panel` gets `popover="manual"`,
+  `data-floating="true"`, `data-side` (`bottom` or `top`) and
+  `position: fixed`, with inline `top`, `left` and `transform-origin` set
+  against the viewport. CSS of yours that set the panel's `top`, `left`,
+  `right` or `z-index` no longer applies there; place it with `align`
+  instead. End-to-end tests that look for the panel inside the trigger's
+  container, or expect a container to clip it, need updating. Without
+  popover support, and in jsdom (no `showPopover`), the panel keeps the old
+  absolute placement under its trigger.
+
 # Upgrading to v1.11
 
 No exports, props, classes or tokens were removed or renamed. Check these:
