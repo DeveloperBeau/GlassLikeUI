@@ -1,3 +1,29 @@
+# Upgrading to v1.12
+
+No exports, props or classes were removed or renamed. Check these:
+
+- `Sheet`: the dimmed backdrop no longer wraps the sheet. Both are children of
+  a new `.sheet-root` wrapper (`display: contents`), the backdrop first. CSS or
+  tests that select `.sheet-backdrop .sheet-container`,
+  `.sheet-backdrop > .sheet-inset-frame`, or expect the sheet's parent to be
+  `.sheet-backdrop`, need updating. A `z-index` you set on `.sheet-backdrop`
+  now moves only the backdrop, so the sheet can end up under it: set
+  `--glass-sheet-z` instead, which moves both. The sheet no longer fades with
+  the backdrop on close; it only slides.
+- A `ListRow` with swipe actions, and an element using the `swipeActions`
+  action, gets `tabindex="0"` on its button or link and on each control in its
+  action strips that has no `tabindex`. Snapshot tests of that markup need
+  updating. Set a `tabindex` of your own to keep it out.
+- The modal focus trap now moves focus on every Tab inside a modal `Sheet`,
+  compact `Popover` or a `trapTab` container, and calls `preventDefault`, where
+  it used to leave steps between the first and last element to the browser.
+  `Alert` and `ActionSheet` use the same trap.
+  The order is document order; positive `tabindex` values inside the
+  container are not honoured.
+- `syncAccessibilityPreferences()` no longer removes `data-reduced-transparency`
+  in Safari and Firefox, which do not report the preference. If you relied on
+  it to clear the attribute there, clear it yourself.
+
 # Upgrading to v1.11.1
 
 No exports, props, classes or tokens were removed or renamed. Check this:

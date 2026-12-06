@@ -18,6 +18,7 @@ As on iOS 26, text and glyphs on glass flip between dark and light to suit what 
 - Mark media, or the section that holds it, with `data-glass-backdrop="dark"` (black to `#444444`) or `data-glass-backdrop="light"` (white to `#aaaaaa`). Leave a mid-grey image unmarked.
 - Elements with `pointer-events: none` (scrims, `GlassDimLayer`) are invisible to it. Put the hint on the element under them, such as their section.
 - After script swaps what is behind fixed glass with nothing scrolling, such as a route change or a new hero image, call `refreshAdaptiveTone()`.
+- The surface's fill is read from its computed style, so a heavier fill you set for one engine (for example `--glass-opacity` on `:root` for Safari) is in the estimate. Do not then override the tone with theme text for more contrast or reduced transparency: a page rule that outranks the library's near opaque value under those preferences leaves the glass see-through, and theme text on it can fall under 4.5:1. Leave the colour to `--glass-fg`, or keep the glass opaque under those preferences.
 
 ## Controls
 

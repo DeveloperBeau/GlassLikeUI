@@ -37,7 +37,7 @@ also still defines the deprecated `#glass-lens-refract` filter, which `Glass`
 no longer applies.
 
 Optional: wire browser accessibility prefs into the library's fallback
-attributes on non-Safari browsers:
+attributes (see Accessibility for which browsers report which preference):
 
 ```svelte
 <script>
@@ -231,6 +231,17 @@ it does not control. Use `theme` for a surface whose own fill is opaque enough,
 or `light` and `dark` when you know the backdrop. A forced `light` or `dark` is
 written into the markup, so server-rendered pages have it before any script
 runs.
+
+The estimate reads the fill each surface has in the computed style, its
+background and its `::before` and `::after`, so it follows the fill the
+engine paints, including a heavier one you set for one engine, such as
+`--glass-opacity: 0.55` on `:root` for Safari. Leave the text colour to
+`--glass-fg` under `prefers-contrast: more` and reduced transparency too. The
+library makes glass near opaque there through `--glass-opacity` on `:root`; a
+page rule that outranks it keeps the glass see-through, and theme text forced
+over it can fall under 4.5:1 (a dark theme glass at 0.55 over a light backdrop
+is mid grey, where white text reaches 4.0 to 4.4:1 and the adaptive black
+4.8 to 5.1:1).
 
 How it works:
 
@@ -506,6 +517,15 @@ The actions need no swipe. They follow the row in the reading order (leading
 first, then the row, then trailing), so a screen reader reads them and Tab
 reaches them. Focus on an action opens its edge, so it is on screen, and the
 edge closes when focus leaves.
+
+Safari's default Tab stops only on text fields and on elements with an
+explicit `tabindex`, so it skipped the row's buttons and links and never
+reached the actions. A swipe row now gives its own button or link and every
+control in its action strips `tabindex="0"`, unless the control already has a
+`tabindex`, and takes it back when the row goes. Tab from the row reaches the
+trailing actions and Shift+Tab reaches the leading ones, in Safari, Chrome and
+Firefox alike. The `swipeActions` action does the same for the node and the
+strips you give it.
 
 `swipeActions` with `swipeEdge` and `allowsFullSwipe` still works and is
 deprecated. It fills its edge when that edge has no snippet of its own. Its full
@@ -1214,9 +1234,13 @@ registerIcons({
 
 ## Accessibility
 
-Native preference handling with zero config:
+Native preference handling with zero config, where the browser reports the
+preference:
 
-- `prefers-reduced-transparency` -- surfaces go opaque, blur off
+- `prefers-reduced-transparency` -- surfaces go opaque, blur off. Chrome and
+  Edge report it. Safari (WebKit 27.2) and Firefox 159 do not: the query never
+  matches there, whatever the system setting. Offer an in-app setting that sets
+  `data-reduced-transparency="true"` for those browsers.
 - `prefers-contrast: more` -- thicker borders, higher opacity
 - `prefers-reduced-motion` -- transitions and motion highlights off
 - `forced-colors: active` -- the adaptive tone on glass is off, so system colours win
@@ -1227,13 +1251,28 @@ Cross-browser fallback attributes (flip at `:root`):
 - `data-contrast="more"`
 - `data-reduced-motion="true"`
 
-Call `syncAccessibilityPreferences()` to manage these automatically.
+Call `syncAccessibilityPreferences()` to manage these automatically. It
+writes each attribute from its media query and follows changes. A preference
+the browser does not report is left alone: its attribute is neither set nor
+removed, so an attribute your page set, from an in-app setting or rendered on
+the server, stays. Reduced transparency in Safari and Firefox is that case.
 
 `Sheet` is a modal dialog unless you pass `modal={false}`. While it is open or sliding out, the siblings of the
 sheet and of each ancestor up to `body` get the `inert` attribute, and are
 restored exactly when it closes. Ancestors are never made inert, and anything
 you had already made inert stays inert. Tab and Shift+Tab wrap inside the
-sheet, and focus returns to the element that opened it.
+sheet, and focus returns to the element that opened it. The trap takes every
+step itself, not only the wrap at either end, so Safari's default Tab, which
+skips buttons and links, cannot step out of the sheet. `Alert`,
+`ActionSheet` and the compact `Popover` use the same trap.
+
+The dimmed backdrop and the sheet are siblings inside a `.sheet-root` wrapper
+(`display: contents`), not the sheet inside the backdrop. The backdrop has a
+`backdrop-filter` and fades its `opacity`, and either makes an element the
+backdrop root of everything inside it, so a sheet inside it blurred only the
+dimmed backdrop and the page showed through sharp. Both sit at
+`--glass-sheet-z` (default `1000`), the sheet one above. Set that token to
+move them, not `z-index` on `.sheet-backdrop`.
 
 Under reduced transparency (the media query, or
 `data-reduced-transparency="true"` on `:root` or on any element around the
@@ -1258,7 +1297,9 @@ parts, in both themes):
 
 The empty `::before` layer is removed from `Glass` and glass `Button`s, so a
 `::before` rule of your own for the fill cannot cover the solid one, and
-contrast checkers can read the background. A tinted `Glass` keeps the layer to
+contrast checkers can read the background. Glass `Button`s, `IconButton`s and
+the sheet close button also clear its `backdrop-filter`, so the computed style
+reports no blur and a rule that gives the layer content back draws none. A tinted `Glass` keeps the layer to
 paint its tint, so a checker may report its text as incomplete.
 
 On an element inside the page, the attribute also makes `--glass-surface-bg`
@@ -1525,13 +1566,46 @@ press and wash colours keep the root's colour, which can put your label below
 
 ## Browser support
 
-| Browser                | Support                                               |
-| ---------------------- | ----------------------------------------------------- |
-| Chrome / Edge 111+     | Full.                                                 |
-| Safari 16.4+           | Full, including native `prefers-reduced-transparency`.|
-| Firefox 103+           | Full. A `.glass-squircle` glass surface keeps rounded corners. |
-| Older                  | Opaque fallback via `@supports not`.                  |
-| SSR                    | All actions guard `typeof window`.                    |
+| Browser             | Support |
+| ------------------- | ------- |
+| Chrome / Edge 114+  | Full. Reports `prefers-reduced-transparency`. |
+| Chrome / Edge 111+  | Full, except that `Menu`, `Alert`, `ActionSheet` and `Popover` are not shown in the top layer (no `popover` before 114): they sit at a high `z-index` and a clipping or isolated ancestor can cut them off. |
+| Safari 17+          | Full, except `prefers-reduced-transparency`, which Safari does not report (checked in WebKit 27.2): set `data-reduced-transparency="true"` from an in-app setting. |
+| Safari 16.2+        | As 17, without the top layer (no `popover` before 17). |
+| Firefox 125+        | Full, except `prefers-reduced-transparency` (not reported in Firefox 159, as in Safari). A `.glass-squircle` glass surface keeps rounded corners. |
+| Firefox 121+        | As 125, without the top layer (no `popover` before 125). |
+| Firefox 113 to 120  | No `:has()`, so a `Glass` holding one short label does not centre it, `MenuSection` draws no separator before a following item, and a minimised `TabView` keeps its labels. |
+| Older               | `color-mix()` (Chrome 111, Safari 16.2, Firefox 113) shades buttons, badges and focus rings; without it those colours are dropped. Without `backdrop-filter`, surfaces fall back to near opaque through `@supports not`. |
+| SSR                 | All actions guard `typeof window`. |
+
+The full height `Sheet` uses relative colours (`rgb(from ...)`, Chrome 119,
+Safari 16.4, Firefox 128) to raise its opacity, and keeps `--glass-sheet-bg`
+where they are missing.
+
+### Nested glass
+
+An element with `backdrop-filter`, `filter`, `opacity` under 1, `mask`,
+`clip-path` or a `mix-blend-mode` is the backdrop root of everything inside
+it: a blur inside it sees only what that element paints, not the page behind.
+Chrome, Safari and Firefox all follow this rule. The library keeps every blur
+it draws out of such an element:
+
+- `Glass` blurs on its `::before`, not on the surface, so a `Glass` inside a
+  `Glass` blurs the page through both.
+- The `Sheet` backdrop is drawn beside the sheet, not around it.
+- A floating panel that blurs on its own element (`Sheet`, `Menu`, `Popover`,
+  `Alert`, the centred `ActionSheet`) is the backdrop root of its content, so
+  glass inside it, such as the sheet close button or a `Glass` card, blurs the
+  panel's own fill rather than the page. The panel itself is already blurred,
+  so this reads as a slightly stronger fill.
+
+What the library cannot control is your markup: a `backdrop-filter`, `filter`,
+`opacity`, `mask` or `clip-path` on any ancestor of a glass surface (a page
+panel of your own with a blur, a fading route wrapper, a masked scroller) stops
+the blur of every surface inside it. Put such a panel's blur on a pseudo
+element or a sibling layer, as `Glass` does, or make the panel a `Glass`. While
+an overlay fades in, its `opacity` is under 1, so its glass reaches full blur
+when the fade ends.
 
 ## Build / test
 
