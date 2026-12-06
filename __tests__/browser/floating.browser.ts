@@ -21,6 +21,17 @@ afterEach(() => {
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
+/** Polls until `check` holds, or gives up after `timeout` ms. Slow CI engines finish motion late. */
+async function until(check: () => boolean, timeout = 5000): Promise<void> {
+	const end = performance.now() + timeout;
+	while (!check() && performance.now() < end) await wait(50);
+}
+
+/** Waits for every animation on the element to finish. */
+async function settled(el: Element): Promise<void> {
+	await Promise.all(el.getAnimations().map((animation) => animation.finished.catch(() => undefined)));
+}
+
 /** Whether the point is painted by `el` or one of its descendants. */
 function paints(el: Element, x: number, y: number): boolean {
 	const hit = document.elementFromPoint(x, y);
@@ -30,9 +41,11 @@ function paints(el: Element, x: number, y: number): boolean {
 async function openMenu() {
 	document.querySelector<HTMLButtonElement>('.glass-menu-trigger')!.click();
 	await tick();
+	await until(() => document.querySelector<HTMLElement>('.glass-menu-panel')?.dataset.floating === 'true');
+	const panel = document.querySelector<HTMLElement>('.glass-menu-panel')!;
 	// The grow from the button runs 400ms.
-	await wait(500);
-	return document.querySelector<HTMLElement>('.glass-menu-panel')!;
+	await settled(panel);
+	return panel;
 }
 
 describe('Menu in a real browser', () => {
@@ -105,13 +118,16 @@ describe('inset Sheet in a real browser', () => {
 		opener.focus();
 		opener.click();
 		await tick();
-		// The slide runs 400ms. WebKit scrolled the frame after it.
-		await wait(900);
 		const frame = document.querySelector<HTMLElement>('.sheet-inset-frame')!;
 		const sheet = document.querySelector<HTMLElement>('.sheet-container')!;
+		// The medium detent: the sheet's top edge settles half way down the
+		// viewport. With the frame scrolled, WebKit drew it far above that.
+		const atDetent = () => Math.abs(sheet.getBoundingClientRect().top - window.innerHeight / 2) < 2;
+		await until(atDetent);
+		// WebKit scrolled the frame a moment after the slide, so look again.
+		await wait(300);
 		expect(frame.scrollTop).toBe(0);
-		// The medium detent: the sheet's top edge sits half way down the viewport.
-		expect(Math.abs(sheet.getBoundingClientRect().top - window.innerHeight / 2)).toBeLessThan(2);
+		expect(atDetent()).toBe(true);
 		const title = document.querySelector('.sheet-title')!.getBoundingClientRect();
 		expect(title.top).toBeGreaterThan(window.innerHeight / 2);
 		expect(paints(sheet, title.left + title.width / 2, title.top + title.height / 2)).toBe(true);
