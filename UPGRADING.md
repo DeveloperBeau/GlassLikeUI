@@ -1,3 +1,22 @@
+# Upgrading to the next release
+
+No exports, props, classes or tokens were removed or renamed. Check these:
+
+- Svelte 5.32.0 or newer is required. The declared range was `^5.0.0`, but
+  the library has not built on Svelte before 5.32 since 1.3, so an app that
+  builds today already meets it.
+- The component types are stricter, and an app that type checks its
+  dependencies may see new errors:
+  - `bind:` on a prop that is not bindable is a type error. It already threw
+    at runtime.
+  - A `buttonRole` held in a `string` no longer type checks. Type it as
+    `ButtonRoleInput`.
+  - A glass button variant held in a `string` no longer type checks. Type it
+    as `GlassButtonVariant`, or narrow it with `isGlassButtonVariant` first.
+- Behaviour that 1.10.0 shipped broken now works, so check it the first time:
+  automatic tone on `Glass`, `Sheet` detent snapping, one open `ListRow` at a
+  time, `TabView` minimise on scroll and the `TabView` height animation.
+
 # Upgrading to v1.10
 
 No exports, props, classes or tokens were removed or renamed. Some props,

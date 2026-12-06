@@ -34,6 +34,8 @@ export default defineConfig({
 	resolve: {
 		conditions: ['browser'],
 		alias: {
+			// From 5.4 the real package loads a .svelte file, which needs the plugin. See the stub.
+			'@testing-library/svelte': path.resolve(__dirname, './__tests__/helpers/testingLibraryStub.ts'),
 			$lib: path.resolve(__dirname, './src/lib'),
 			'$lib/liquidglass': path.resolve(__dirname, './src/lib')
 		}
