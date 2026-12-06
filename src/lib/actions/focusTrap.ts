@@ -51,7 +51,38 @@ function tabbableWith(element: HTMLElement, hidden: Map<Element, boolean>): bool
 
 function tabbableAmong(elements: readonly HTMLElement[]): HTMLElement[] {
 	const hidden = new Map<Element, boolean>();
-	return elements.filter((element) => tabbableWith(element, hidden));
+	return oneStopPerRadioGroup(elements.filter((element) => tabbableWith(element, hidden) && rendered(element)));
+}
+
+/**
+ * Whether the element is drawn, where the browser can tell: not inside a
+ * closed `<details>` or under `content-visibility: hidden`, which leave its
+ * display alone but stop it taking focus.
+ */
+function rendered(element: HTMLElement): boolean {
+	return typeof element.checkVisibility !== 'function' || element.checkVisibility();
+}
+
+/**
+ * Keeps one radio button per named group, as the browser's Tab order does:
+ * the checked one, or the first when none is checked.
+ */
+function oneStopPerRadioGroup(elements: readonly HTMLElement[]): HTMLElement[] {
+	// A group is a name within one form, or within no form.
+	const groups = new Map<HTMLFormElement | null, Map<string, HTMLInputElement>>();
+	for (const element of elements) {
+		if (!isNamedRadio(element)) continue;
+		const byName = groups.get(element.form) ?? new Map<string, HTMLInputElement>();
+		groups.set(element.form, byName);
+		const kept = byName.get(element.name);
+		if (!kept || (element.checked && !kept.checked)) byName.set(element.name, element);
+	}
+	const kept = new Set<HTMLElement>([...groups.values()].flatMap((byName) => [...byName.values()]));
+	return elements.filter((element) => !isNamedRadio(element) || kept.has(element));
+}
+
+function isNamedRadio(element: HTMLElement): element is HTMLInputElement {
+	return element instanceof HTMLInputElement && element.type === 'radio' && element.name !== '';
 }
 
 /**
@@ -91,7 +122,11 @@ function edgeTarget(
 
 /**
  * Handles a Tab keydown for a modal container: wraps focus at either end, and
- * keeps it on the container when nothing inside can take it.
+ * keeps it on the container when nothing inside can take it. Between the ends
+ * the browser takes the step, so its own order holds: one stop per radio
+ * group, scrollable regions, controls in open shadow roots. Safari's default
+ * Tab skips buttons and links, so its step can leave the container; when it
+ * does, focus is brought back to the next control inside.
  */
 export function trapTab(event: KeyboardEvent, container: HTMLElement): void {
 	if (event.key !== 'Tab' || event.defaultPrevented) return;
@@ -103,25 +138,44 @@ export function trapTab(event: KeyboardEvent, container: HTMLElement): void {
 		container.focus({ preventScroll: true });
 		return;
 	}
-	const active = container.ownerDocument.activeElement;
-	// Between the ends the step is taken here too, not left to the browser:
-	// Safari's default Tab skips buttons and links, so its own step from the
-	// first control could leave the container. edgeTarget answers whenever
-	// there is no active element, so stepTarget always has one.
-	const target = edgeTarget(tabbable, active, direction) ?? stepTarget(tabbable, active!, direction);
-	event.preventDefault();
-	target.focus({ preventScroll: true });
+	const doc = container.ownerDocument;
+	const active = doc.activeElement;
+	const edge = edgeTarget(tabbable, active, direction);
+	if (edge) {
+		// From the end Tab is moving away from, in order, until one takes focus.
+		// None does: leave the key to the browser.
+		const order = edge === tabbable[0] ? tabbable : [...tabbable].reverse();
+		if (focusFirstOf(order, doc)) event.preventDefault();
+		return;
+	}
+	const view = doc.defaultView;
+	if (!view) return;
+	view.setTimeout(() => {
+		if (!container.isConnected) return;
+		const now = doc.activeElement;
+		if (now && now !== doc.body && container.contains(now)) return;
+		focusFirstOf(stepOrder(tabbable, active!, direction), doc);
+	}, 0);
+}
+
+/** Focuses the first of `candidates` that takes focus. False when none does. */
+function focusFirstOf(candidates: readonly HTMLElement[], doc: Document): boolean {
+	for (const candidate of candidates) {
+		candidate.focus({ preventScroll: true });
+		if (doc.activeElement === candidate) return true;
+	}
+	return false;
 }
 
 /**
- * The tabbable element one step from `active` in document order. Only asked
- * when edgeTarget has not answered: `active` is then in the list and not at
- * the end Tab is moving to, or strictly between the first and the last, so
- * there is always one.
+ * The elements a step from `active` can land on, nearest first: those after it
+ * in the direction of travel, then the rest from the other end, so a step that
+ * finds nothing ahead wraps.
  */
-function stepTarget(tabbable: readonly HTMLElement[], active: Element, direction: TabDirection): HTMLElement {
+function stepOrder(tabbable: readonly HTMLElement[], active: Element, direction: TabDirection): HTMLElement[] {
 	const forward = direction === 'forward';
-	const candidates = forward ? tabbable : [...tabbable].reverse();
+	const ordered = forward ? tabbable : [...tabbable].reverse();
 	const mask = forward ? Node.DOCUMENT_POSITION_FOLLOWING : Node.DOCUMENT_POSITION_PRECEDING;
-	return candidates.find((element) => (active.compareDocumentPosition(element) & mask) !== 0)!;
+	const ahead = ordered.filter((element) => (active.compareDocumentPosition(element) & mask) !== 0);
+	return [...ahead, ...ordered.filter((element) => !ahead.includes(element))];
 }

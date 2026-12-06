@@ -195,38 +195,13 @@ describe('trapTab', () => {
 		expect(document.activeElement).toBe(q('#b2'));
 	});
 
-	it('takes a step in the middle itself, so a browser that skips buttons cannot leave', () => {
+	it('leaves a step in the middle alone', () => {
 		const box = dialog(3);
 		q('#b1').focus();
 		const event = tabEvent();
 		trapTab(event, box);
-		expect(event.defaultPrevented).toBe(true);
-		expect(document.activeElement).toBe(q('#b2'));
-		const back = tabEvent(true);
-		trapTab(back, box);
-		expect(back.defaultPrevented).toBe(true);
+		expect(event.defaultPrevented).toBe(false);
 		expect(document.activeElement).toBe(q('#b1'));
-		trapTab(tabEvent(true), box);
-		expect(document.activeElement).toBe(q('#b0'));
-	});
-
-	it('does nothing past the ends from an element that is not in the list', () => {
-		build('<div id="box" tabindex="-1"><button id="b0">0</button><span id="mid" tabindex="-1">m</span><button id="b2">2</button></div>');
-		q('#b2').focus();
-		trapTab(tabEvent(), q('#box'));
-		expect(document.activeElement).toBe(q('#b0'));
-	});
-
-	it('steps over an element inside that is not tabbable', () => {
-		build('<div id="box" tabindex="-1"><button id="b0">0</button><button id="dis" disabled>x</button><span id="mid" tabindex="-1">m</span><button id="b2">2</button></div>');
-		q('#mid').focus();
-		const event = tabEvent();
-		trapTab(event, q('#box'));
-		expect(event.defaultPrevented).toBe(true);
-		expect(document.activeElement).toBe(q('#b2'));
-		q('#mid').focus();
-		trapTab(tabEvent(true), q('#box'));
-		expect(document.activeElement).toBe(q('#b0'));
 	});
 
 	it('keeps focus on the container when nothing inside can take it', () => {
@@ -349,3 +324,122 @@ describe('the work one Tab press costs', () => {
 	});
 });
 
+describe('trapTab, when the browser cannot be trusted with the step', () => {
+	afterEach(() => {
+		document.body.innerHTML = '';
+		vi.useRealTimers();
+	});
+
+	function sheet(): HTMLElement {
+		build('<button id="outside">o</button><div id="box" tabindex="-1"><button id="b0">0</button><button id="b1">1</button><button id="b2">2</button></div>');
+		return q('#box');
+	}
+
+	it('brings focus back to the next control when the browser step leaves, as Safari default Tab does', () => {
+		vi.useFakeTimers();
+		const box = sheet();
+		q('#b0').focus();
+		const event = tabEvent();
+		trapTab(event, box);
+		expect(event.defaultPrevented).toBe(false);
+		// Safari skipped b1 and b2 and left the sheet.
+		(document.activeElement as HTMLElement).blur();
+		vi.runAllTimers();
+		expect(document.activeElement).toBe(q('#b1'));
+	});
+
+	it('brings Shift+Tab back to the previous control, and wraps when nothing is ahead', () => {
+		vi.useFakeTimers();
+		const box = sheet();
+		q('#b1').focus();
+		trapTab(tabEvent(true), box);
+		q('#outside').focus();
+		vi.runAllTimers();
+		expect(document.activeElement).toBe(q('#b0'));
+	});
+
+	it('leaves a step the browser kept inside alone', () => {
+		vi.useFakeTimers();
+		const box = sheet();
+		q('#b0').focus();
+		trapTab(tabEvent(), box);
+		q('#b2').focus();
+		vi.runAllTimers();
+		expect(document.activeElement).toBe(q('#b2'));
+	});
+
+	it('does nothing once the container has gone', () => {
+		vi.useFakeTimers();
+		const box = sheet();
+		q('#b0').focus();
+		trapTab(tabEvent(), box);
+		box.remove();
+		vi.runAllTimers();
+		expect(document.activeElement).toBe(document.body);
+	});
+
+	it('wraps to the next control that takes focus, and leaves the key alone when none does', () => {
+		const box = sheet();
+		const refuse = (el: HTMLElement) => (el.focus = () => {});
+		refuse(q('#b0'));
+		q('#b2').focus();
+		const event = tabEvent();
+		trapTab(event, box);
+		expect(event.defaultPrevented).toBe(true);
+		expect(document.activeElement).toBe(q('#b1'));
+		// From the container itself, with no control taking focus, the key is left alone.
+		refuse(q('#b1'));
+		refuse(q('#b2'));
+		box.focus();
+		const none = tabEvent();
+		trapTab(none, box);
+		expect(none.defaultPrevented).toBe(false);
+		expect(document.activeElement).toBe(box);
+	});
+
+	it('skips a control the browser does not draw, such as one in a closed details', () => {
+		build('<div id="box" tabindex="-1"><button id="b0">0</button><button id="hid">h</button></div>');
+		(q('#hid') as HTMLElement & { checkVisibility: () => boolean }).checkVisibility = () => false;
+		q('#b0').focus();
+		const event = tabEvent();
+		trapTab(event, q('#box'));
+		// b0 is now the only stop, so it is both ends: Tab wraps to it.
+		expect(event.defaultPrevented).toBe(true);
+		expect(document.activeElement).toBe(q('#b0'));
+	});
+
+	it('counts a named radio group as one stop, on its checked radio', () => {
+		build(`<div id="box">
+			<button id="first">f</button>
+			<input type="radio" name="g" id="r1"><input type="radio" name="g" id="r2" checked><input type="radio" name="g" id="r3">
+			<input type="radio" name="h" id="h1"><input type="radio" name="h" id="h2">
+			<form id="f1"><input type="radio" name="g" id="fg"></form>
+			<input type="radio" id="loose">
+		</div>`);
+		const all = [...q('#box').querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)];
+		// Shift+Tab from the first goes to the last stop, the unnamed radio.
+		expect(nextFocusTarget(all, q('#first'), 'backward')?.id).toBe('loose');
+		q('#loose').focus();
+		const event = tabEvent();
+		trapTab(event, q('#box'));
+		expect(document.activeElement).toBe(q('#first'));
+		// Tab from the container lands on the first stop; Shift+Tab, with the
+		// last stop a group, lands on its checked radio.
+		build(`<div id="box" tabindex="-1"><button id="first">f</button>
+			<input type="radio" name="g" id="r1"><input type="radio" name="g" id="r2" checked><input type="radio" name="g" id="r3"></div>`);
+		const radios = [...q('#box').querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)];
+		expect(nextFocusTarget(radios, q('#box'), 'backward')?.id).toBe('r2');
+		build(`<div id="box" tabindex="-1"><button id="first">f</button>
+			<input type="radio" name="g" id="n1"><input type="radio" name="g" id="n2"></div>`);
+		const unchecked = [...q('#box').querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)];
+		expect(nextFocusTarget(unchecked, q('#box'), 'backward')?.id).toBe('n1');
+		// Another form, or no name, is another stop.
+		build(`<div id="box" tabindex="-1"><input type="radio" name="g" id="a" checked>
+			<form><input type="radio" name="g" id="b"></form><input type="radio" id="c"><input type="radio" id="d"></div>`);
+		const mixed = [...q('#box').querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)];
+		expect(nextFocusTarget(mixed, q('#box'), 'forward')?.id).toBe('a');
+		expect(nextFocusTarget(mixed, q('#box'), 'backward')?.id).toBe('d');
+		expect(nextFocusTarget(mixed, q('#b'), 'forward')).toBeNull();
+		expect(nextFocusTarget(mixed, q('#c'), 'forward')).toBeNull();
+	});
+});
