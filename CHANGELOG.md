@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.11.0
 
 ### Added
 
@@ -289,7 +289,7 @@
   close focus goes back to the opener only if it was still in the sheet. The
   close button and drag to dismiss still close it.
 - `Sheet` accepts `inset` (default `true`; this entry first said `false`,
-  corrected in the next release to match the code and the Changed entry
+  corrected in 1.11.0 to match the code and the Changed entry
   below): below full height the sheet
   floats `--glass-sheet-inset` (8px) in from the sides and bottom of the
   screen with rounded lower corners (`--glass-sheet-inset-radius`, default
@@ -519,7 +519,7 @@
 - **Visible change:** the backdrop layer of `Glass` (and everything built on
   it: `GlassCard`, `GlassSection`, `TabView`, `Toolbar` and the rest) no
   longer carries `filter: url(#glass-lens-refract)`, a fractal noise
-  displacement. (Corrected in the next release: this entry said the filter
+  displacement. (Corrected in 1.11.0: this entry said the filter
   drew a wobbly dark band inside the right and bottom edges in Chromium.
   Chrome 156 draws 1.9.1 with clean edges. The band appears only in
   Playwright's bundled chrome-headless-shell 159, which also drops the blur
