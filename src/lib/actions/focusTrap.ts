@@ -106,26 +106,22 @@ export function trapTab(event: KeyboardEvent, container: HTMLElement): void {
 	const active = container.ownerDocument.activeElement;
 	// Between the ends the step is taken here too, not left to the browser:
 	// Safari's default Tab skips buttons and links, so its own step from the
-	// first control could leave the container.
-	const target = edgeTarget(tabbable, active, direction) ?? stepTarget(tabbable, active, direction);
-	if (!target) return;
+	// first control could leave the container. edgeTarget answers whenever
+	// there is no active element, so stepTarget always has one.
+	const target = edgeTarget(tabbable, active, direction) ?? stepTarget(tabbable, active!, direction);
 	event.preventDefault();
 	target.focus({ preventScroll: true });
 }
 
 /**
- * The tabbable element one step from `active` in document order, for an
- * active element between the first and the last. Null when there is none,
- * which edgeTarget has already ruled out.
+ * The tabbable element one step from `active` in document order. Only asked
+ * when edgeTarget has not answered: `active` is then in the list and not at
+ * the end Tab is moving to, or strictly between the first and the last, so
+ * there is always one.
  */
-function stepTarget(
-	tabbable: readonly HTMLElement[],
-	active: Element | null,
-	direction: TabDirection
-): HTMLElement | null {
-	if (!active) return null;
+function stepTarget(tabbable: readonly HTMLElement[], active: Element, direction: TabDirection): HTMLElement {
 	const forward = direction === 'forward';
 	const candidates = forward ? tabbable : [...tabbable].reverse();
 	const mask = forward ? Node.DOCUMENT_POSITION_FOLLOWING : Node.DOCUMENT_POSITION_PRECEDING;
-	return candidates.find((element) => element !== active && (active.compareDocumentPosition(element) & mask) !== 0) ?? null;
+	return candidates.find((element) => (active.compareDocumentPosition(element) & mask) !== 0)!;
 }
