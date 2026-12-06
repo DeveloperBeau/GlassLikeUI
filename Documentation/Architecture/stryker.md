@@ -19,6 +19,8 @@ The break threshold in `stryker.config.json` is a ratchet just under the achieve
 
 `vitest.mutation.config.ts` runs without the Svelte plugin, so each mutant is fast and the Stryker child process does not hit a Vite dependency optimisation failure. It keeps jsdom, because the actions need a DOM. It includes every `__tests__/**/*.test.ts` and excludes the tests that need the Svelte compiler: the `__tests__/components/` folder, `smoke.test.ts` and `publicSurface.test.ts`. A test in a new folder is picked up with no config edit. The architecture test reads the real `src/lib` through a raw `import.meta.glob`, which needs no Svelte plugin, so it runs in the mutation config too.
 
+The shared test setup imports `cleanup` from `@testing-library/svelte`. From version 5.4 that package loads a `.svelte` file when it is imported, which cannot load without the plugin. The mutation config aliases the package to `__tests__/helpers/testingLibraryStub.ts`, a no-op `cleanup`, because no test under mutation renders a component.
+
 ## Gate globs
 
 `__tests__/architecture/gateGlobs.test.ts` lists the real tree and checks the globs against it:

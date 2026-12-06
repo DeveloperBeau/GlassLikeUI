@@ -12,7 +12,7 @@ Svelte 5 only. MPL-2.0 licensed.
 npm install glasslikeui
 ```
 
-Peer dependency: `svelte ^5.0.0`.
+Peer dependency: `svelte ^5.32.0`.
 
 ## Setup
 

@@ -15,6 +15,34 @@
 
 ### Fixed
 
+- The published 1.10.0 JavaScript was lowered to ES5, so every `for...of`
+  loop and spread over a `Map`, a `Set` or an iterator did nothing. The
+  package now ships the ES2025 that `tsconfig.json` asks for. In 1.10.0:
+  - Automatic tone on `Glass` never ran. Each pass copied the queue of
+    surfaces to measure, a `Set`, into an empty list, so no `tone="auto"`
+    surface was ever measured. Re-measuring on scroll, resize, theme change,
+    the floating surface poll, `popstate` and `hashchange`, and through
+    `refreshAdaptiveTone()`, did nothing either. A forced `tone="light"` or
+    `"dark"` was not affected.
+  - `Sheet` detent snapping always picked the first detent.
+    `nearestDetentIndex(0.95, [0.25, 0.5, 1])` returned 0, not 2.
+  - The glass saturation used for adaptive tone was always 1.
+    `readSaturation('blur(10px) saturate(180%)')` returned 1, not 1.8.
+  - `TabView` scroll-to-minimise: `restart()` did not restart the scroll
+    runs, and runs for scrollers that had left the page were never dropped.
+  - `ListRow` swipe actions: opening a row did not close the row already
+    open.
+  - `TabView` did not animate its height when the selected tab changed.
+- The published 1.10.0 component types failed a consumer's `svelte-check`
+  under `skipLibCheck: false`, with 38 errors of the form
+  `Type 'string' does not satisfy the constraint '"" | keyof Props'`. Each
+  component's bindings now name the props that accept `bind:`, such as
+  `Component<Props, {}, "checked">` for `Toggle`. `FOCUSABLE_SELECTOR` is
+  typed `string`, not `any`. `BUTTON_ROLE_ALIASES` and `BUTTON_GLASS_STYLE`
+  get their real types in place of `Record<string, any>` and
+  `Record<string, GlassButtonStyle>`. So `ButtonRoleInput` is a `ButtonRole`
+  or `'primary'`, and `GlassButtonVariant` is `'glass'` or
+  `'glassProminent'`, where both had widened to `string`. See UPGRADING.md.
 - **Visible change:** `Text` follows the tone of the glass behind it. Its
   `primary`, `secondary`, `tertiary` and `accent` colours read
   `--glass-fg`, `--glass-fg-secondary` and `--glass-fg-accent` first, with
@@ -65,14 +93,11 @@
 - `adaptiveTone` re-checks surfaces on screen 100ms after the page stops
   changing size, so in-flow glass is toned again when content loads or moves
   under it with nothing scrolling.
-- The published 1.10.0 JavaScript was ES5: `@sveltejs/package` 2 did not know
-  the `es2025` target and fell back. Spreading a `Set` gave an empty array and
-  `for...of` over a `Map` never ran, so `adaptiveTone` measured each surface
-  once and never again: in-flow glass that scrolled into view stayed untoned.
-  The build fix is the `@sveltejs/package` 3 upgrade. A new check of the built
-  `dist` (`__tests__/package`, run in CI after `npm run package` with
-  `REQUIRE_DIST=1`) fails on ES5 helpers and checks that a surface is toned
-  again after load.
+- A check of the built `dist` (`__tests__/package`, run in CI after
+  `npm run package` with `REQUIRE_DIST=1`) fails on ES5 iteration and spread
+  helpers, and imports `adaptiveTone` from `dist` to check that a surface is
+  toned again after load, on scroll and when the page size settles. It guards
+  the ES5 fix above against a future tooling change.
 - CHANGELOG: the 1.10.0 entry on the removed `#glass-lens-refract` filter
   blamed it for a wobbly dark band inside glass edges in Chromium. Chrome 156
   draws 1.9.1 with clean edges in both themes. The band, and a strip where the
@@ -83,6 +108,18 @@
   card since 1.10), and "Where GlassDimLayer goes" says what to put it in and
   why. The 1.10.0 entry for `Sheet` `inset` now gives the right default,
   `true`.
+
+### Changed
+
+- The `svelte` peer dependency is now `^5.32.0`. This corrects the declared
+  range to what the library has needed since 1.3: `{@attach}` arrived in
+  Svelte 5.29, and `fromAction` from `svelte/attachments` builds from 5.32.0.
+  Svelte 5.0 to 5.31 never built it.
+- Internal tooling upgrade. The dev dependencies move to their latest
+  releases, including `@sveltejs/package` 3, Vitest 5 and
+  `@testing-library/jest-dom` 8, and each is pinned to an exact version.
+  TypeScript stays on 6.0.3, because `svelte-check` and `svelte-package` do
+  not support TypeScript 7 yet.
 
 ## 1.10.0
 
