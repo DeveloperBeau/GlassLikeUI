@@ -229,12 +229,14 @@ describe('Tab stays inside the sheet', () => {
 		expect(document.activeElement).toBe(last);
 	});
 
-	it('leaves a step between two inner elements to the browser', () => {
+	it('takes a step between two inner elements itself', () => {
 		render(SheetButtonsWrapper, { props: { count: 2 } });
-		const [, middle] = focusables();
+		const all = focusables();
+		const [, middle] = all;
 		middle!.focus();
-		expect(tab().defaultPrevented).toBe(false);
-		expect(tab(true).defaultPrevented).toBe(false);
+		expect(tab().defaultPrevented).toBe(true);
+		expect(document.activeElement).toBe(all[2]);
+		expect(tab(true).defaultPrevented).toBe(true);
 		expect(document.activeElement).toBe(middle);
 	});
 

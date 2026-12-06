@@ -195,13 +195,38 @@ describe('trapTab', () => {
 		expect(document.activeElement).toBe(q('#b2'));
 	});
 
-	it('leaves a step in the middle alone', () => {
+	it('takes a step in the middle itself, so a browser that skips buttons cannot leave', () => {
 		const box = dialog(3);
 		q('#b1').focus();
 		const event = tabEvent();
 		trapTab(event, box);
-		expect(event.defaultPrevented).toBe(false);
+		expect(event.defaultPrevented).toBe(true);
+		expect(document.activeElement).toBe(q('#b2'));
+		const back = tabEvent(true);
+		trapTab(back, box);
+		expect(back.defaultPrevented).toBe(true);
 		expect(document.activeElement).toBe(q('#b1'));
+		trapTab(tabEvent(true), box);
+		expect(document.activeElement).toBe(q('#b0'));
+	});
+
+	it('does nothing past the ends from an element that is not in the list', () => {
+		build('<div id="box" tabindex="-1"><button id="b0">0</button><span id="mid" tabindex="-1">m</span><button id="b2">2</button></div>');
+		q('#b2').focus();
+		trapTab(tabEvent(), q('#box'));
+		expect(document.activeElement).toBe(q('#b0'));
+	});
+
+	it('steps over an element inside that is not tabbable', () => {
+		build('<div id="box" tabindex="-1"><button id="b0">0</button><button id="dis" disabled>x</button><span id="mid" tabindex="-1">m</span><button id="b2">2</button></div>');
+		q('#mid').focus();
+		const event = tabEvent();
+		trapTab(event, q('#box'));
+		expect(event.defaultPrevented).toBe(true);
+		expect(document.activeElement).toBe(q('#b2'));
+		q('#mid').focus();
+		trapTab(tabEvent(true), q('#box'));
+		expect(document.activeElement).toBe(q('#b0'));
 	});
 
 	it('keeps focus on the container when nothing inside can take it', () => {
@@ -323,3 +348,4 @@ describe('the work one Tab press costs', () => {
 		expect(ancestors.map(([, count]) => count)).toEqual(ancestors.map(() => 1));
 	});
 });
+
