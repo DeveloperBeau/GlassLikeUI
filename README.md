@@ -255,9 +255,10 @@ How it works:
 - An app that scrolls an inner element rather than the page, or swaps what is
   under in-flow glass by script, should call `refreshAdaptiveTone()` after the
   change. The page size may not change, so nothing else tells the action.
-- Secondary and accent text are checked over the glass as modelled and over the
+- Secondary and accent text are checked over the glass as modelled, over the
   same surface lit by the rim glow and sheen, which Chrome paints up to 5%
-  lighter, so the painted text holds 4.5:1 too.
+  lighter, and over the same surface up to 3% darker, as it can paint away
+  from the rim, so the painted text holds 4.5:1 too.
 - The first tone is written before the first paint, and the text does not fade
   into it. A forced tone is ready in the markup, so its transitions run
   without script. Later flips cross-fade, and switch at once under reduced motion.

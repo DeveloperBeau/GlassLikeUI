@@ -85,11 +85,13 @@
   its text and icons over the layer.
 - **Visible change:** secondary and accent text on toned glass keep 4.5:1 as
   Chrome paints it. The steps were chosen against the glass as one flat fill,
-  but the rim glow and sheen make it up to 5% lighter. Over mid grey
-  backdrops in the dark theme, secondary text painted at 4.25 to 4.48. The
-  steps now also hold over the surface with that glow laid on, so secondary
-  text over mid greys is often the full tone colour, and accent text keeps
-  less of the accent near the middle.
+  but the rim glow and sheen make it up to 5% lighter, and away from the rim
+  it can paint up to 3% darker. Over mid grey backdrops in the dark theme,
+  secondary text painted at 4.25 to 4.48, and dark secondary text near the
+  bottom of a tall surface over a white page at 4.46. The steps now also hold
+  over the surface with that glow or that shade laid on, so secondary text
+  over mid greys is often the full tone colour, and accent text keeps less of
+  the accent near the middle and over white.
 - `adaptiveTone` re-checks surfaces on screen 100ms after the page stops
   changing size, so in-flow glass is toned again when content loads or moves
   under it with nothing scrolling.

@@ -5,7 +5,7 @@ import { TEXT_STYLE_ALIGNMENTS, TEXT_STYLE_COLORS } from '../../src/lib/constant
 import { parseRules, resolveToken, type PageState } from '../helpers/cssCascade';
 import { colour, over } from '../helpers/colourMath';
 import { contrast, type Rgb } from '../helpers/contrast';
-import { accentStep, chooseTone, secondaryStep, withGlow, type BackdropTone } from '../../src/lib/actions/glassToneLogic';
+import { accentStep, chooseTone, secondaryStep, paintedRange, type BackdropTone } from '../../src/lib/actions/glassToneLogic';
 
 /**
  * Text read the theme colours only, so on glass toned for the backdrop (see
@@ -100,8 +100,9 @@ describe('Text colours', () => {
 			const accent = accentStep(tone, colour(accentText).rgb, [surface]);
 			const tokens = { ...PAGE_TEXT[theme], ...toneTokens(tone, step, accent), '--color-accent': accentText };
 			// Over the flat glass and over the glass with its rim glow and sheen,
-			// which Chrome paints up to 5% lighter.
-			for (const lit of withGlow([surface]).map((c) => [...c] as Rgb)) {
+			// which Chrome paints up to 5% lighter, and with the shade it can take on
+			// away from the rim, up to 3% darker.
+			for (const lit of paintedRange([surface]).map((c) => [...c] as Rgb)) {
 				for (const key of ['primary', 'secondary', 'tertiary', 'accent'] as const) {
 					const ink = colour(TEXT_STYLE_COLORS[key], tokens);
 					expect(contrast(over(ink, lit), lit), `${key} over ${name}`).toBeGreaterThanOrEqual(4.5);

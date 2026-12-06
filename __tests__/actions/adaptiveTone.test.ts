@@ -173,7 +173,7 @@ afterEach(() => {
 describe('adaptiveTone: detection', () => {
 	it('gives dark text over a white section, in either theme fill', () => {
 		for (const [fill, step] of [
-			['rgba(28, 28, 30, 0.3)', '60'],
+			['rgba(28, 28, 30, 0.3)', '80'],
 			['rgba(255, 255, 255, 0.22)', '60']
 		] as const) {
 			const section = el('section', { backgroundColor: 'rgb(255, 255, 255)' });
@@ -1087,6 +1087,10 @@ describe('adaptiveTone: floating surfaces and stale backdrops', () => {
 		setBehind(black);
 		resizes[0]!.callback([{ target: document.documentElement }]);
 		action.destroy();
+		// A surface mounted before the old check would have fired is measured
+		// once on mount, and not again by the dropped check.
+		attach(inlineGlass());
+		runFrames();
 		vi.advanceTimersByTime(100);
 		expect(frames).toHaveLength(0);
 	});
@@ -1273,7 +1277,7 @@ describe('adaptiveTone: accent text', () => {
 
 	it('writes how much accent the text may keep over the backdrop', () => {
 		const white = el('section', { backgroundColor: 'rgb(255, 255, 255)' });
-		const node = el('div', { backgroundColor: 'rgba(0, 0, 0, 0)', accent: 'rgb(0, 113, 227)' });
+		const node = el('div', { backgroundColor: 'rgba(0, 0, 0, 0)', accent: 'rgb(0, 104, 214)' });
 		node.getBoundingClientRect = () => ({ left: 0, top: 0, width: 200, height: 44 }) as DOMRect;
 		stack = () => [node, white];
 		attach(node);
@@ -1538,9 +1542,9 @@ describe('adaptiveTone: selection fills', () => {
 		const accent = (node: Element) => node.getAttribute('data-glass-tone-accent');
 		// The system blue holds 4.68:1 on white, but not on the 8% black of a
 		// light theme selection fill, so it steps toward black.
-		expect(accent(over('rgb(255, 255, 255)', { accent: 'rgb(0, 113, 227)' }))).toBe('100');
-		expect(accent(over('rgb(255, 255, 255)', { accent: 'rgb(0, 113, 227)', selection: 'rgba(0, 0, 0, 0.08)' }))).toBe('75');
-		expect(accent(over('rgb(255, 255, 255)', { accent: 'rgb(0, 113, 227)', selection: 'rgba(0, 0, 0, 0)' }))).toBe('100');
+		expect(accent(over('rgb(255, 255, 255)', { accent: 'rgb(0, 104, 214)' }))).toBe('100');
+		expect(accent(over('rgb(255, 255, 255)', { accent: 'rgb(0, 104, 214)', selection: 'rgba(0, 0, 0, 0.08)' }))).toBe('75');
+		expect(accent(over('rgb(255, 255, 255)', { accent: 'rgb(0, 104, 214)', selection: 'rgba(0, 0, 0, 0)' }))).toBe('100');
 	});
 });
 

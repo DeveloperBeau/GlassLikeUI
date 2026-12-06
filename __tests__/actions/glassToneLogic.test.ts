@@ -22,8 +22,9 @@ import {
 	resolveGlassTone,
 	samplePoints,
 	secondaryStep,
-	withGlow,
+	paintedRange,
 	GLASS_GLOW,
+	GLASS_SHADE,
 	SECONDARY_STEPS,
 	SWITCH_MARGIN,
 	TEXT_CONTRAST,
@@ -294,13 +295,27 @@ describe('chooseTone', () => {
 	});
 });
 
-describe('withGlow', () => {
-	it('adds each surface lightened 5% of the way to white, after the originals', () => {
+describe('paintedRange', () => {
+	it('adds each surface lightened 5% toward white, then darkened 3% toward black, after the originals', () => {
 		expect(GLASS_GLOW).toEqual({ rgb: [255, 255, 255], alpha: 0.05 });
-		const out = withGlow([BLACK, grey(128)]);
+		expect(GLASS_SHADE).toEqual({ rgb: [0, 0, 0], alpha: 0.03 });
+		const out = paintedRange([BLACK, grey(128)]);
+		expect(out).toHaveLength(6);
 		expect(out.slice(0, 2)).toEqual([BLACK, grey(128)]);
 		expect(out[2]!.map((c) => Math.round(c * 100) / 100)).toEqual([12.75, 12.75, 12.75]);
 		expect(out[3]!.map((c) => Math.round(c * 100) / 100)).toEqual([134.35, 134.35, 134.35]);
+		expect(out[4]!.map((c) => Math.round(c * 100) / 100)).toEqual([0, 0, 0]);
+		expect(out[5]!.map((c) => Math.round(c * 100) / 100)).toEqual([124.16, 124.16, 124.16]);
+	});
+
+	it('keeps dark secondary text at 4.5:1 over light glass that paints darker than the model', () => {
+		// Dark theme glass over a white page paints near 187 in the model; in
+		// Chrome it measured 182 near the bottom of a tall surface, where the
+		// step chosen against the flat model gave 4.46:1.
+		const surface = grey(187);
+		const step = secondaryStep('light', [surface]);
+		const darker = grey(182);
+		expect(referenceContrast(asTuple(textOver('light', darker, step)), asTuple(darker))).toBeGreaterThanOrEqual(TEXT_CONTRAST);
 	});
 
 	it('gives white secondary text the full colour over glass on mid grey, where the glow costs the most', () => {
@@ -719,7 +734,13 @@ describe('accentMix and accentStep', () => {
 	});
 
 	it('keeps the full accent where it holds 4.5:1', () => {
-		expect(accentStep('light', BLUE, [WHITE])).toBe(100);
+		// 7.56:1 on white, and 7.08:1 on white with the glass shade.
+		expect(accentStep('light', [0, 64, 221], [WHITE])).toBe(100);
+	});
+
+	it('steps back an accent that holds on the flat glass but not on its shade', () => {
+		// 4.70:1 on white, but 4.40:1 on white 3% darker.
+		expect(accentStep('light', BLUE, [WHITE])).toBe(75);
 	});
 
 	it('steps toward the tone colour until it holds 4.5:1', () => {
@@ -740,8 +761,8 @@ describe('accentMix and accentStep', () => {
 				const tone = chooseTone(ss, null)!;
 				const step = accentStep(tone, accent as Rgb, ss);
 				expect(ACCENT_STEPS).toContain(step);
-				// Held over the surfaces and over the same with the glass glow on them.
-				const lit = withGlow(ss);
+				// Held over the surfaces and over the same with the glass glow or shade on them.
+				const lit = paintedRange(ss);
 				if (step !== 0) {
 					for (const s of lit) expect(contrastRatio(accentMix(tone, accent as Rgb, step), s)).toBeGreaterThanOrEqual(TEXT_CONTRAST);
 				}
@@ -838,9 +859,9 @@ describe('glass tone properties (seed 20261204)', () => {
 		fc.assert(
 			fc.property(colour, fc.constantFrom<BackdropTone>('light', 'dark'), (surface, tone) => {
 				const step = secondaryStep(tone, [surface]);
-				// Over the surface and over the same with the glass glow on it.
+				// Over the surface and over the same with the glass glow or shade on it.
 				const passes = (s: number) =>
-					withGlow([surface]).every((lit) => referenceContrast(asTuple(textOver(tone, lit, s)), asTuple(lit)) >= TEXT_CONTRAST);
+					paintedRange([surface]).every((lit) => referenceContrast(asTuple(textOver(tone, lit, s)), asTuple(lit)) >= TEXT_CONTRAST);
 				const dimmerPasses = SECONDARY_STEPS.filter((s) => s < step).some(passes);
 				return !dimmerPasses && (step === 100 || passes(step));
 			}),
