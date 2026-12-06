@@ -1,0 +1,36 @@
+# Menu
+
+A pull-down menu, as SwiftUI's `Menu` with the iOS 26 layout. Fill it with [MenuItem](MenuItem.md), [MenuSection](MenuSection.md) and [MenuSubmenu](MenuSubmenu.md).
+
+## Props
+
+- `label` (`Snippet`), required.
+- `children` (`Snippet`), required.
+- `align` (`'start' | 'end'`), default `'start'`.
+- `morph` (`boolean`), default `false`.
+- `class` (`string`), default `''`.
+
+`label` is the content of the trigger button. `class` goes on the trigger. `morph` grows the panel out of the trigger.
+
+## Accessibility
+
+The trigger has `aria-haspopup="menu"`. The panel is a `menu` with arrow key movement. Escape closes it. Make the `label` content say what the menu is, or put text in it next to any icon.
+
+## Example
+
+```svelte
+<Menu morph>
+  {#snippet label()}Options{/snippet}
+  <MenuSection title="Edit" size="medium">
+    <MenuItem icon="doc.on.doc" onclick={copy}>Copy</MenuItem>
+    <MenuItem icon="trash" destructive onclick={remove}>Delete</MenuItem>
+  </MenuSection>
+  <MenuSection>
+    <MenuItem checked={grid} onclick={() => (grid = !grid)}>Show grid</MenuItem>
+    <MenuSubmenu label="Sort by">
+      <MenuItem checked={sort === 'name'} onclick={() => (sort = 'name')}>Name</MenuItem>
+      <MenuItem checked={sort === 'date'} onclick={() => (sort = 'date')}>Date</MenuItem>
+    </MenuSubmenu>
+  </MenuSection>
+</Menu>
+```
