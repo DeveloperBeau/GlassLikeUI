@@ -35,7 +35,7 @@ describe('Sheet inset default', () => {
 		render(SheetWrapper, { props: { inset: false } });
 		await tick();
 		expect(frame()).toBeNull();
-		expect(document.querySelector('[role="dialog"]')?.parentElement).toHaveClass('sheet-backdrop');
+		expect(document.querySelector('[role="dialog"]')?.parentElement).toHaveClass('sheet-root');
 	});
 });
 
