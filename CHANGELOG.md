@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+### Added
+
+- `GlassDimLayer` accepts `media`. With it the layer dims an `img`, `video` or
+  `canvas` in the same container: it sits at `z-index: 0`, over in-flow
+  content before it and under positioned content after it, such as the clear
+  `Glass`. Without it nothing changes. See "Where GlassDimLayer goes" in the
+  README for the markup.
+- Tokens `--glass-fg-gradient` (gradient text on toned glass) and
+  `--glass-fg-wash` (a faint fill that leans away from the text on toned
+  glass, read by the default `Badge`). Both are set only on toned glass.
+
 ### Fixed
 
 - **Visible change:** `Text` follows the tone of the glass behind it. Its
@@ -19,7 +30,10 @@
 - **Visible change:** `NavigationLink` (when not active), the default `Badge`,
   `ProgressView` (label, value and spinner), the `GlassSection` subtitle and
   `SymbolImage color="accent"` read the tone tokens first, so they flip with
-  the glass they sit on. The `ProgressView` glass platter starts afresh, so
+  the glass they sit on. On toned glass the default `Badge` fill is
+  `--glass-fg-wash`, which leans away from the text. Its theme fill (white
+  in the dark theme) leaned toward white text and cut its contrast to about
+  3:1 over mid grey backdrops. The `ProgressView` glass platter starts afresh, so
   its text keeps the theme colour its own fill was made for.
 - **Visible change:** the opaque `List` card (every style but `plain`) starts
   afresh, as filled buttons do, so a `Toggle` label or other text in a list on
@@ -27,21 +41,30 @@
 - `Text` `alignment` uses the logical `start` and `end` for `leading` and
   `trailing`, so it mirrors under `dir="rtl"`. It wrote `left` and `right`.
 - `IconButton` no longer writes an empty `aria-label` when it has no `label`.
-  It takes its name from `label`, `aria-label` or `aria-labelledby`, the types
-  require one of them, and in development it warns when it has none. Valid
-  usage with `label` is unchanged.
+  It takes its name from `label`, `aria-label` or `aria-labelledby`, and in
+  development it warns when it has none. The props stay optional in the type,
+  so a wrapper that forwards an optional `label` and a spread record of
+  attributes still compile. A button with no name is caught at run time by the
+  warning, not by the type.
 - `IconButton` and `Button` pass other attributes, such as `aria-expanded`,
   `aria-controls`, `id` and `data-*`, to the element they render. `Button`
   keeps a passed `aria-label`, `aria-busy`, `aria-disabled`, `role` or
   `tabindex` except while loading or disabled sets its own.
-- `GlassDimLayer` dims media beside it. At `z-index: -1` it painted under an
-  `img` or `video` in the same container, so it dimmed nothing. Next to a
-  direct `img`, `picture`, `video`, `canvas`, `svg` or `iframe` it now sits at
-  `z-index: 0`, over the media and under the `Glass` after it. A container
-  whose media is its background image keeps `-1`. The README shows the markup.
-- `adaptiveTone` re-checks surfaces on screen when the page changes size, so
-  in-flow glass is toned again when content loads or moves under it with
-  nothing scrolling.
+- `GlassDimLayer` could not dim an `img` or `video` beside it. At
+  `z-index: -1` it painted under in-flow media in the same container, so it
+  dimmed nothing. Pass the new `media` prop for that layout. The default keeps
+  the 1.10 layering, so a container whose media is its background image keeps
+  its text and icons over the layer.
+- **Visible change:** secondary and accent text on toned glass keep 4.5:1 as
+  Chrome paints it. The steps were chosen against the glass as one flat fill,
+  but the rim glow and sheen make it up to 5% lighter. Over mid grey
+  backdrops in the dark theme, secondary text painted at 4.25 to 4.48. The
+  steps now also hold over the surface with that glow laid on, so secondary
+  text over mid greys is often the full tone colour, and accent text keeps
+  less of the accent near the middle.
+- `adaptiveTone` re-checks surfaces on screen 100ms after the page stops
+  changing size, so in-flow glass is toned again when content loads or moves
+  under it with nothing scrolling.
 - The published 1.10.0 JavaScript was ES5: `@sveltejs/package` 2 did not know
   the `es2025` target and fell back. Spreading a `Set` gave an empty array and
   `for...of` over a `Map` never ran, so `adaptiveTone` measured each surface

@@ -87,30 +87,39 @@ clipped.
 
 ### Where GlassDimLayer goes
 
-`GlassDimLayer` is `position: absolute; inset: 0`, with no pointer events.
-It covers its nearest positioned ancestor, so put it inside the element that
-holds the media and give that element `position: relative`. Place it after
-the media and before the clear `Glass`:
+`GlassDimLayer` is `position: absolute; inset: 0`, with no pointer events. It
+covers its nearest positioned ancestor, so put it inside the element that holds
+the media and give that element `position: relative`. Without a positioned
+container it stretches over the nearest positioned ancestor instead, which may
+be the whole page.
+
+Over an `img`, `video` or `canvas`, pass `media` and place the layer after the
+media and before the clear `Glass`:
 
 ```svelte
 <div class="hero" style="position: relative">
   <img src="/lake.jpg" alt="A lake at dawn" />
-  <GlassDimLayer />
+  <GlassDimLayer media />
   <Glass variant="clear">...</Glass>
 </div>
 ```
 
-Next to a direct `img`, `picture`, `video`, `canvas`, `svg` or `iframe` child,
-the layer sits at `z-index: 0`. That paints it over the media, which is in-flow
-content, and under the `Glass` that follows it, which is positioned. So the
-glass blurs the dimmed media and its controls stay legible. Without a positioned
-container the layer stretches over the nearest positioned ancestor instead,
-which may be the whole page.
+With `media` the layer sits at `z-index: 0`. That paints it over in-flow
+content before it, such as the image, and under positioned content after it,
+such as the `Glass`, so the glass blurs the dimmed media. Two things follow:
 
-Where the media is the container's own `background-image`, the layer stays at
-`z-index: -1`. There, give the container `isolation: isolate` (or any other
-stacking context), so the layer paints over its background and under the text
-in it. Without one it drops behind the container's background and dims nothing.
+- The media must be in flow before the layer, or positioned under it. Media
+  nested in a positioned wrapper that comes later, or has its own `z-index`
+  above 0, is painted over the layer and is not dimmed.
+- In-flow content after the layer, such as a caption that is not positioned,
+  is painted under the layer too, so it is dimmed. Position it, or put it in
+  the `Glass`.
+
+Without `media` (the default) the layer stays at `z-index: -1`, as in 1.10. Use
+that where the media is the container's own `background-image`. Give the
+container `isolation: isolate` (or any other stacking context), so the layer
+paints over its background and under the text and icons in it. Without one it
+drops behind the container's background and dims nothing.
 
 ## Components
 
@@ -239,8 +248,16 @@ How it works:
   screen. Every surface is re-checked on resize, on a change to its own size,
   on a theme or preference change, when a CSS transition or animation on the
   page ends, on `popstate` and `hashchange`, and when you call
-  `refreshAdaptiveTone()`. Only surfaces on screen do work. Reads for every
-  surface come before any write, so a check forces one layout at most.
+  `refreshAdaptiveTone()`. Surfaces on screen are re-checked 100ms after the
+  page stops changing size, as when content loads above them. Only surfaces on
+  screen do work. Reads for every surface come before any write, so a check
+  forces one layout at most.
+- An app that scrolls an inner element rather than the page, or swaps what is
+  under in-flow glass by script, should call `refreshAdaptiveTone()` after the
+  change. The page size may not change, so nothing else tells the action.
+- Secondary and accent text are checked over the glass as modelled and over the
+  same surface lit by the rim glow and sheen, which Chrome paints up to 5%
+  lighter, so the painted text holds 4.5:1 too.
 - The first tone is written before the first paint, and the text does not fade
   into it. A forced tone is ready in the markup, so its transitions run
   without script. Later flips cross-fade, and switch at once under reduced motion.
@@ -257,8 +274,9 @@ How it works:
   label at 4.5:1 over any backdrop.
 - The library's text follows the tone: `Text` (`primary`, `secondary`,
   `tertiary` and `accent`; `white` and `danger` stay as set), `Label`,
-  `SymbolImage`, a plain `IconButton`, `NavigationLink`, the default `Badge`,
-  `ProgressView`, `Toggle`, `TabView`, menus and dialogs. Gradient text (`Text`
+  `SymbolImage`, a plain `IconButton`, `NavigationLink`, the default `Badge`
+  (its fill too, through `--glass-fg-wash`), `ProgressView`, `Toggle`,
+  `TabView`, menus and dialogs. Gradient text (`Text`
   with `gradient` and the `GlassSection` title) reads `--glass-fg-gradient`,
   which runs from `--glass-fg` to `--glass-fg-secondary`, so it does not vanish
   when the backdrop is the opposite of the theme.
@@ -332,8 +350,9 @@ glass layers are the same rules as the glass `Button`.
 
 An `IconButton` shows only a glyph, so it needs a name. Give `label`, which is
 also its tooltip, or `aria-label`, or `aria-labelledby` pointing at visible
-text. The types require one of them, an empty name is never written, and in
-development a button with none logs a warning. Other attributes, such as
+text. An empty name is never written, and in development a button with none
+logs a warning. The props stay optional in the type, so a wrapper can forward
+an optional `label` and a page can spread a record of attributes. Other attributes, such as
 `aria-expanded`, `aria-controls`, `id` or `data-*`, are passed to the button.
 `Button` passes them on too, to its button or link.
 
@@ -1340,6 +1359,7 @@ These are unset by default, so you can set them on `:root` or on any ancestor.
 | `--glass-fg-secondary`    | Secondary text on a toned glass surface.          | `--glass-fg` at 60%, or 80% or 100% near a mid backdrop |
 | `--glass-fg-accent`       | Accent text on a toned glass surface, such as the selected tab. | `--color-accent` mixed toward `--glass-fg` until it holds 4.5:1 |
 | `--glass-fg-gradient`     | Gradient text on a toned glass surface. Read before `--glass-text-gradient`. | `--glass-fg` to `--glass-fg-secondary`, unset elsewhere |
+| `--glass-fg-wash`         | Faint fill for a small part with text on toned glass, such as the default `Badge`. Leans away from `--glass-fg`. | `rgba(255, 255, 255, 0.12)` on `light`, `rgba(0, 0, 0, 0.12)` on `dark`, unset elsewhere |
 | `--glass-text-gradient`   | The `GlassSection` title and `Text` with `gradient`. Set in `glasslikeui.css`. | `#ffffff` to `#c7c7cc` dark, `#1d1d1f` to `#48484a` light |
 | `--glass-button-fill`     | The resting fill of the plain `glass` `Button`. You own its contrast. | see below |
 | `--glass-button-fill-hover` | Its hover fill.                                 | `--glass-button-fill`, else the library hover fill |
