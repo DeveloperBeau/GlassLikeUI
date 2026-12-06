@@ -5,7 +5,7 @@ The library implements the ARIA roles and keyboard patterns. Give it names and d
 ## Names
 
 - Required by the types: `Toggle` `label`, `Slider` `label`, `SegmentedControl` `label`, `Toolbar` `label`, `Alert` `title`, `MenuSubmenu` `label`.
-- Always pass, though the types allow leaving them out: `IconButton` `label` (it defaults to `''`, an empty name), `TabView` `label`, `Sheet` `title`, `Popover` `title`.
+- Always pass, though the types allow leaving them out: `IconButton` `label` (or `aria-label` or `aria-labelledby`; without any it has no name and warns in development), `TabView` `label`, `Sheet` `title`, `Popover` `title`.
 - Name meaningfully where a generic fallback exists: `ActionSheet` falls back to `'Actions'` and `ProgressView` to "Loading". Give a `title` or `label` that says what it is.
 - `Badge` with `count` or `dot`: `label` is what is read aloud.
 - Images in your content need `alt`. `SymbolImage` is decorative: name the control around it.

@@ -73,9 +73,11 @@ describe.each(PARTS)('$name', ({ rules, selector }) => {
 
 	// A page that does not import the token stylesheet still sees the text:
 	// the fallback paints the glyphs in the current text colour.
-	it('falls back to the current text colour when the token is unset', () => {
+	// On toned glass --glass-fg-gradient is set and wins, so the ink follows the
+	// tone. Off glass the theme gradient is used.
+	it('reads the tone gradient, then the theme gradient, then the current text colour', () => {
 		expect(declarationsOf(rules, selector)?.background).toBe(
-			'var(--glass-text-gradient, linear-gradient(currentColor, currentColor))'
+			'var(--glass-fg-gradient, var(--glass-text-gradient, linear-gradient(currentColor, currentColor)))'
 		);
 	});
 

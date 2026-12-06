@@ -173,7 +173,7 @@ afterEach(() => {
 describe('adaptiveTone: detection', () => {
 	it('gives dark text over a white section, in either theme fill', () => {
 		for (const [fill, step] of [
-			['rgba(28, 28, 30, 0.3)', '60'],
+			['rgba(28, 28, 30, 0.3)', '80'],
 			['rgba(255, 255, 255, 0.22)', '60']
 		] as const) {
 			const section = el('section', { backgroundColor: 'rgb(255, 255, 255)' });
@@ -1028,6 +1028,73 @@ describe('adaptiveTone: floating surfaces and stale backdrops', () => {
 		expect(frames).toHaveLength(0);
 	});
 
+	it('tones a surface in the page flow when it scrolls into view after load', () => {
+		const black = el('section', { backgroundColor: 'rgb(0, 0, 0)' });
+		const node = el('div', { backgroundColor: 'rgba(28, 28, 30, 0.3)' });
+		let top = 1600;
+		node.getBoundingClientRect = () => ({ left: 0, top, width: 300, height: 120 }) as DOMRect;
+		stack = () => [node, black];
+		attach(node);
+		// Below the fold at load: nothing to sample, so no tone yet.
+		expect(tone(node)).toBeNull();
+		intersections[0]!.callback([{ target: node, isIntersecting: false }]);
+		runFrames();
+		expect(tone(node)).toBeNull();
+		// Scrolled into view: the observer reports it and the next frame tones it.
+		top = 300;
+		intersections[0]!.callback([{ target: node, isIntersecting: true }]);
+		runFrames();
+		expect(tone(node)).toBe('dark');
+	});
+
+	it('watches the page size, and re-checks surfaces on screen once it settles', () => {
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+		const { black, setBehind } = swap();
+		const node = inlineGlass();
+		const away = inlineGlass();
+		attach(node);
+		attach(away);
+		expect(resizes[0]!.observed.has(document.documentElement)).toBe(true);
+		intersections[0]!.callback([{ target: away, isIntersecting: false }]);
+		runFrames();
+		setBehind(black);
+		// Content loads above the surface in bursts and moves what is under it.
+		resizes[0]!.callback([{ target: document.documentElement }]);
+		vi.advanceTimersByTime(60);
+		resizes[0]!.callback([{ target: document.documentElement }]);
+		vi.advanceTimersByTime(99);
+		// Still changing: nothing is queued yet.
+		expect(frames).toHaveLength(0);
+		vi.advanceTimersByTime(1);
+		expect(frames).toHaveLength(1);
+		runFrames();
+		expect(tone(node)).toBe('dark');
+		// The surface off screen is left for the observer to bring back.
+		expect(tone(away)).toBe('light');
+		// With every surface off screen, a page resize queues no work at all.
+		intersections[0]!.callback([{ target: node, isIntersecting: false }]);
+		runFrames();
+		resizes[0]!.callback([{ target: document.documentElement }]);
+		vi.advanceTimersByTime(100);
+		expect(frames).toHaveLength(0);
+	});
+
+	it('drops a pending page resize check when the last surface goes', () => {
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+		const { black, setBehind } = swap();
+		const node = inlineGlass();
+		const action = attach(node);
+		setBehind(black);
+		resizes[0]!.callback([{ target: document.documentElement }]);
+		action.destroy();
+		// A surface mounted before the old check would have fired is measured
+		// once on mount, and not again by the dropped check.
+		attach(inlineGlass());
+		runFrames();
+		vi.advanceTimersByTime(100);
+		expect(frames).toHaveLength(0);
+	});
+
 	it('checks floating surfaces on screen every 500ms, for backdrops that change by themselves', () => {
 		vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
 		Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true });
@@ -1210,7 +1277,7 @@ describe('adaptiveTone: accent text', () => {
 
 	it('writes how much accent the text may keep over the backdrop', () => {
 		const white = el('section', { backgroundColor: 'rgb(255, 255, 255)' });
-		const node = el('div', { backgroundColor: 'rgba(0, 0, 0, 0)', accent: 'rgb(0, 113, 227)' });
+		const node = el('div', { backgroundColor: 'rgba(0, 0, 0, 0)', accent: 'rgb(0, 104, 214)' });
 		node.getBoundingClientRect = () => ({ left: 0, top: 0, width: 200, height: 44 }) as DOMRect;
 		stack = () => [node, white];
 		attach(node);
@@ -1475,9 +1542,9 @@ describe('adaptiveTone: selection fills', () => {
 		const accent = (node: Element) => node.getAttribute('data-glass-tone-accent');
 		// The system blue holds 4.68:1 on white, but not on the 8% black of a
 		// light theme selection fill, so it steps toward black.
-		expect(accent(over('rgb(255, 255, 255)', { accent: 'rgb(0, 113, 227)' }))).toBe('100');
-		expect(accent(over('rgb(255, 255, 255)', { accent: 'rgb(0, 113, 227)', selection: 'rgba(0, 0, 0, 0.08)' }))).toBe('75');
-		expect(accent(over('rgb(255, 255, 255)', { accent: 'rgb(0, 113, 227)', selection: 'rgba(0, 0, 0, 0)' }))).toBe('100');
+		expect(accent(over('rgb(255, 255, 255)', { accent: 'rgb(0, 104, 214)' }))).toBe('100');
+		expect(accent(over('rgb(255, 255, 255)', { accent: 'rgb(0, 104, 214)', selection: 'rgba(0, 0, 0, 0.08)' }))).toBe('75');
+		expect(accent(over('rgb(255, 255, 255)', { accent: 'rgb(0, 104, 214)', selection: 'rgba(0, 0, 0, 0)' }))).toBe('100');
 	});
 });
 

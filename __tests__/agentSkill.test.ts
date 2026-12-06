@@ -256,7 +256,8 @@ function normaliseDefault(raw: string): { value: string; bindable: boolean } {
 /** The props a component source declares, from its Props interface and its $props() destructuring. */
 function sourceProps(source: string): Map<string, PropFact> {
 	const props = new Map<string, PropFact>();
-	const body = /interface \w*Props(?:<[^>]*>)?\s*\{\n([\s\S]*?)\n\t\}/.exec(source)?.[1] ?? '';
+	// A component may split its props over several interfaces, such as IconButton's name props.
+	const body = [...source.matchAll(/interface \w*Props(?:<[^>]*>)?\s*\{\n([\s\S]*?)\n\t\}/g)].map((m) => m[1]).join('\n');
 	const destructured = /let \{([\s\S]*?)\}\s*:\s*\w+(?:<[^>]*>)?\s*=\s*\$props\(\)/.exec(source)?.[1] ?? '';
 	const defaults = new Map<string, string>();
 	for (const part of splitTopLevel(destructured)) {
@@ -329,11 +330,13 @@ function dimLayerZIndex(): number {
 }
 
 /**
- * Whether an example takes its image out of the flow below the dim layer. A negative z-index
- * layer paints before in-flow content in its stacking context, so an in-flow <img> would paint
- * over the scrim and never be dimmed.
+ * Whether an example's media ends up under the scrim. A negative z-index layer paints before
+ * in-flow content in its stacking context, so an in-flow <img> would paint over the scrim and
+ * never be dimmed, unless the layer is given `media`, which raises it over the media, or the
+ * image is taken out of the flow below it, or is the container's background.
  */
 function mediaBelowDimLayer(example: string, dimZ: number): boolean {
+	if (/<GlassDimLayer\b[^>]*\smedia\b/.test(example)) return true;
 	if (/background-image\s*:/.test(example)) return true;
 	const rule = /\bimg\s*\{([^}]*)\}/.exec(example)?.[1] ?? '';
 	const z = Number(/z-index:\s*(-?\d+)/.exec(rule)?.[1] ?? Number.NaN);
@@ -430,7 +433,7 @@ describe('agent skill on the real docs', () => {
 		expect(packageJson.files).toEqual(['dist', 'skills', 'llms.txt', 'UPGRADING.md']);
 	});
 
-	it('layers the GlassDimLayer example image below the scrim, so it is dimmed', () => {
+	it('puts the GlassDimLayer example image under the scrim, so it is dimmed', () => {
 		expect(dimLayerZIndex()).toBe(-1);
 		const doc = SKILL_DOCS[`${ROOT}components/GlassDimLayer.md`] ?? '';
 		const examples = codeBlocks(doc).filter((block) => block.includes('<GlassDimLayer'));
@@ -535,6 +538,9 @@ describe('agent skill checks on planted docs', () => {
 		expect(mediaBelowDimLayer('.media img { z-index: -2; }', -1)).toBe(false);
 		expect(mediaBelowDimLayer('.media img { position: absolute; inset: 0; z-index: -2; }', -1)).toBe(true);
 		expect(mediaBelowDimLayer('.media { background-image: url(a.jpg); }', -1)).toBe(true);
+		expect(mediaBelowDimLayer('<div class="media"><img src={hero} alt="" /><GlassDimLayer media /></div>', -1)).toBe(true);
+		expect(mediaBelowDimLayer('<div class="media"><img src={hero} alt="" /><GlassDimLayer opacity={0.4} media /></div>', -1)).toBe(true);
+		expect(mediaBelowDimLayer('<div class="media"><img src={hero} alt="" /><GlassDimLayer mediaish /></div>', -1)).toBe(false);
 	});
 
 	it('reports a broken link, and a folder link with no file in it', () => {

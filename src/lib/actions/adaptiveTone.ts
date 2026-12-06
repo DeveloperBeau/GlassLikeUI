@@ -79,6 +79,12 @@ const CANVAS_DARK: Rgb = [18, 18, 18];
 /** Settles a theme change whose fills cross-fade, after the longest transition. */
 const SETTLE_DELAY = 400;
 
+/**
+ * How long the page size must stay still before surfaces are checked again. A
+ * page that loads content in bursts changes size many times in a row.
+ */
+const PAGE_RESIZE_DELAY = 100;
+
 /** How often a floating surface on screen is checked with nothing moving. */
 const POLL_INTERVAL = 500;
 
@@ -114,6 +120,7 @@ const entries = new Map<HTMLElement, Entry>();
 const dirty = new Set<HTMLElement>();
 let frame = 0;
 let settle: ReturnType<typeof setTimeout> | undefined;
+let pageSettle: ReturnType<typeof setTimeout> | undefined;
 let poll: ReturnType<typeof setInterval> | undefined;
 let intersection: IntersectionObserver | undefined;
 let resize: ResizeObserver | undefined;
@@ -148,6 +155,16 @@ function onScroll(event: Event) {
  */
 export function refreshAdaptiveTone(): void {
 	scheduleAll();
+}
+
+/** The page changed size: re-check every surface on screen. */
+function onPageResize() {
+	clearTimeout(pageSettle);
+	pageSettle = setTimeout(scheduleVisible, PAGE_RESIZE_DELAY);
+}
+
+function scheduleVisible() {
+	for (const [node, entry] of entries) if (entry.visible) schedule(node);
 }
 
 function onThemeChange() {
@@ -444,6 +461,12 @@ function start() {
 		const observer = new ResizeObserver((records) => {
 			for (const record of records) {
 				const node = record.target as HTMLElement;
+				// The page changed size: content loaded or moved, so what is under a
+				// surface in the page flow may have changed with nothing scrolling.
+				if (node === document.documentElement) {
+					onPageResize();
+					continue;
+				}
 				const entry = entries.get(node);
 				if (!entry) continue;
 				entry.floating = isFloating(node);
@@ -452,6 +475,7 @@ function start() {
 			updatePoll();
 		});
 		resize = observer;
+		observer.observe(document.documentElement);
 		teardown.push(() => observer.disconnect());
 	}
 	if (typeof MutationObserver === 'function') {
@@ -480,6 +504,7 @@ function stop() {
 	cancelAnimationFrame(frame);
 	frame = 0;
 	clearTimeout(settle);
+	clearTimeout(pageSettle);
 	clearInterval(poll);
 	poll = undefined;
 }

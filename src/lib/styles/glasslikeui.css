@@ -184,12 +184,14 @@
    iOS, and the action raises that to 80% or 100% when the backdrop nears the
    middle (data-glass-tone-secondary), so it holds 4.5:1 too. Accent text keeps
    as much of the accent as still holds 4.5:1 (data-glass-tone-accent).
+   Gradient text reads --glass-fg-gradient, which runs between the two.
    ======================================== */
 
 /* A surface with its own fill and no tone of its own starts afresh, so it does
    not take the tone of the glass it sits in: an untoned Glass, glass and filled
-   buttons, whose fill holds the theme label over any backdrop, and the menus,
-   lists, popovers, tooltips and dialogs that float above the page. */
+   buttons, whose fill holds the theme label over any backdrop, the ProgressView
+   glass platter, the opaque List card, and the menus, lists, popovers, tooltips
+   and dialogs that float above the page. */
 :where(
 	.glass-surface,
 	.button.is-glass,
@@ -197,6 +199,8 @@
 	.button.variant-destructive,
 	.icon-button.is-glass,
 	.icon-button.variant-filled,
+	.progress-view.is-glass,
+	.list.list-card,
 	[popover],
 	[role='dialog'],
 	[role='alertdialog'],
@@ -207,6 +211,8 @@
 	--glass-fg: initial;
 	--glass-fg-secondary: initial;
 	--glass-fg-accent: initial;
+	--glass-fg-gradient: initial;
+	--glass-fg-wash: initial;
 	--glass-tone-active-bg: initial;
 }
 
@@ -222,6 +228,25 @@
 	--glass-fg: #ffffff;
 	--glass-fg-secondary: color-mix(in srgb, #ffffff 60%, transparent);
 	--glass-fg-accent: color-mix(in srgb, var(--color-accent) 25%, #ffffff);
+}
+/* Gradient text (Text with gradient, the GlassSection title) on toned glass
+   runs from the tone's primary to its secondary colour. Each stop holds 4.5:1
+   wherever those two do, so the theme gradient, light ink in the dark theme,
+   does not vanish on glass over a light backdrop. The var() calls resolve on
+   the toned surface, after any secondary step below has applied. */
+:where([data-glass-tone]) {
+	--glass-fg-gradient: linear-gradient(180deg, var(--glass-fg) 0%, var(--glass-fg-secondary) 100%);
+}
+
+/* A faint fill for a small part with text on toned glass, such as the default
+   Badge. It leans away from the text colour, so the text holds at least the
+   contrast it has on the glass. The theme's own fill (white on the dark theme)
+   leans toward white text and cost up to a third of the contrast. */
+:where([data-glass-tone='light']) {
+	--glass-fg-wash: rgba(255, 255, 255, 0.12);
+}
+:where([data-glass-tone='dark']) {
+	--glass-fg-wash: rgba(0, 0, 0, 0.12);
 }
 :where([data-glass-tone='light'][data-glass-tone-secondary='80']) {
 	--glass-fg-secondary: color-mix(in srgb, #000000 80%, transparent);

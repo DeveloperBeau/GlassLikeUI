@@ -141,7 +141,10 @@
 		flex-direction: column;
 		align-items: center;
 		gap: 6px;
-		color: var(--color-text, var(--glass-text-color-default, #f5f5f7));
+		/* The adaptive tone of the glass it sits on (see adaptiveTone), or the
+		   theme colour. The glass platter starts afresh (glasslikeui.css), so it
+		   keeps the theme colour its own fill was made for. */
+		color: var(--glass-fg, var(--color-text, var(--glass-text-color-default, #f5f5f7)));
 		font-size: 0.9375rem;
 		box-sizing: border-box;
 		position: relative;
@@ -155,11 +158,11 @@
 	}
 
 	.progress-label {
-		color: var(--color-text, var(--glass-text-color-default, #f5f5f7));
+		color: var(--glass-fg, var(--color-text, var(--glass-text-color-default, #f5f5f7)));
 	}
 
 	.progress-value-label {
-		color: var(--color-text-secondary, var(--glass-text-color-default, #f5f5f7));
+		color: var(--glass-fg-secondary, var(--color-text-secondary, var(--glass-text-color-default, #f5f5f7)));
 		font-size: 0.8125rem;
 		font-variant-numeric: tabular-nums;
 	}
@@ -221,7 +224,7 @@
 
 	/* The iOS activity indicator: grey spokes, stepping round once a second. */
 	.progress-spinner {
-		color: var(--progress-spinner-color, var(--color-text-secondary, var(--glass-text-color-default, #f5f5f7)));
+		color: var(--progress-spinner-color, var(--glass-fg-secondary, var(--color-text-secondary, var(--glass-text-color-default, #f5f5f7))));
 		animation: progress-spin 1s steps(8, end) infinite;
 	}
 

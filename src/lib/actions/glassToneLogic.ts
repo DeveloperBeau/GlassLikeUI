@@ -30,6 +30,37 @@ export interface Rgba {
 /** WCAG 2.2 AA for text. */
 export const TEXT_CONTRAST = 4.5;
 
+/**
+ * The light the glass adds over its flat fill: the rim glow inside every edge
+ * and the sheen across it. The model paints the glass as one flat fill, but
+ * measured in Chrome 156 over mid greys the real surface under text was up to
+ * 5% of the way to white lighter. A secondary step the flat model put at 4.5
+ * painted at 4.25, and one at 4.88 painted at 4.48.
+ */
+export const GLASS_GLOW: Rgba = { rgb: [255, 255, 255], alpha: 0.05 };
+
+/**
+ * The shade the glass can take on instead, away from its rim: near the bottom
+ * of a tall surface over a white page, Chrome 156 painted it at 182 where the
+ * flat model gave 187, and secondary text there measured 4.46:1.
+ */
+export const GLASS_SHADE: Rgba = { rgb: [0, 0, 0], alpha: 0.03 };
+
+/**
+ * The surfaces as modelled, the same with the glass glow laid over them, and
+ * the same with the glass shade laid over them. The secondary and accent steps
+ * hold over all three, so the painted text keeps 4.5:1 whether the real glass
+ * paints a little lighter or a little darker than the flat model. Primary
+ * text, black or white, has room to spare.
+ */
+export function paintedRange(surfaces: readonly Rgb[]): Rgb[] {
+	return [
+		...surfaces,
+		...surfaces.map((surface) => paintOver(GLASS_GLOW, surface)),
+		...surfaces.map((surface) => paintOver(GLASS_SHADE, surface))
+	];
+}
+
 /** WCAG 2.2 AA for glyphs and other non-text parts. */
 export const GLYPH_CONTRAST = 3;
 
@@ -244,11 +275,13 @@ export function chooseTone(
 
 /**
  * The dimmest secondary step whose text still holds TEXT_CONTRAST over every
- * surface. Falls back to 100, the primary colour, when none does.
+ * surface, as modelled and with the glass glow or shade. Falls back to 100, the primary
+ * colour, when none does.
  */
 export function secondaryStep(tone: BackdropTone, surfaces: readonly Rgb[]): SecondaryStep {
+	const lit = paintedRange(surfaces);
 	for (const step of SECONDARY_STEPS) {
-		if (toneContrast(tone, surfaces, step) >= TEXT_CONTRAST) return step;
+		if (toneContrast(tone, lit, step) >= TEXT_CONTRAST) return step;
 	}
 	return 100;
 }
@@ -536,11 +569,15 @@ export function accentMix(tone: BackdropTone, accent: Rgb, percent: number): Rgb
 	return [0, 1, 2].map((i) => share * accent[i]! + (1 - share) * fg[i]!) as unknown as Rgb;
 }
 
-/** The most accent the text can keep and still hold TEXT_CONTRAST over every surface. */
+/**
+ * The most accent the text can keep and still hold TEXT_CONTRAST over every
+ * surface, as modelled and with the glass glow or shade.
+ */
 export function accentStep(tone: BackdropTone, accent: Rgb, surfaces: readonly Rgb[]): AccentStep {
+	const lit = paintedRange(surfaces);
 	for (const step of ACCENT_STEPS) {
 		const colour = accentMix(tone, accent, step);
-		if (surfaces.every((s) => contrastRatio(colour, s) >= TEXT_CONTRAST)) return step;
+		if (lit.every((s) => contrastRatio(colour, s) >= TEXT_CONTRAST)) return step;
 	}
 	return 0;
 }

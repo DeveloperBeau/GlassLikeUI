@@ -47,6 +47,7 @@ npx svelte-check --tsconfig ./tsconfig.json
 npm run test:coverage
 npm run test:mutation
 npm run package
+REQUIRE_DIST=1 npx vitest run __tests__/package
 ```
 
 CI runs the same steps on every pull request. See [Test layout](Documentation/Architecture/test-layout.md).

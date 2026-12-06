@@ -4,6 +4,14 @@
 
 ### Added
 
+- `GlassDimLayer` accepts `media`. With it the layer dims an `img`, `video` or
+  `canvas` in the same container: it sits at `z-index: 0`, over in-flow
+  content before it and under positioned content after it, such as the clear
+  `Glass`. Without it nothing changes. See "Where GlassDimLayer goes" in the
+  README for the markup.
+- Tokens `--glass-fg-gradient` (gradient text on toned glass) and
+  `--glass-fg-wash` (a faint fill that leans away from the text on toned
+  glass, read by the default `Badge`). Both are set only on toned glass.
 - An agent skill for coding assistants in `skills/glasslikeui/`, in the Agent
   Skills format. `SKILL.md` is a short entry point with the rules that always
   apply and an index. Topic files cover setup (including the page colours the
@@ -49,6 +57,73 @@
   `Record<string, GlassButtonStyle>`. So `ButtonRoleInput` is a `ButtonRole`
   or `'primary'`, and `GlassButtonVariant` is `'glass'` or
   `'glassProminent'`, where both had widened to `string`. See UPGRADING.md.
+- **Visible change:** `Text` follows the tone of the glass behind it. Its
+  `primary`, `secondary`, `tertiary` and `accent` colours read
+  `--glass-fg`, `--glass-fg-secondary` and `--glass-fg-accent` first, with
+  the theme colour as the fallback, as `Label` and `SymbolImage` do. On glass
+  over a backdrop that is the opposite of the theme, such as dark theme glass
+  over a white page, it was theme ink and fell well below 4.5:1. Off glass
+  nothing changes. `white` and `danger` stay as set.
+- **Visible change:** gradient text on toned glass (`Text` with `gradient`
+  and the `GlassSection` title) runs from `--glass-fg` to
+  `--glass-fg-secondary`, through the new `--glass-fg-gradient`, so it does
+  not vanish when the tone is the opposite of the theme. Untoned, it is the
+  theme gradient as before.
+- **Visible change:** `NavigationLink` (when not active), the default `Badge`,
+  `ProgressView` (label, value and spinner), the `GlassSection` subtitle and
+  `SymbolImage color="accent"` read the tone tokens first, so they flip with
+  the glass they sit on. On toned glass the default `Badge` fill is
+  `--glass-fg-wash`, which leans away from the text. Its theme fill (white
+  in the dark theme) leaned toward white text and cut its contrast to about
+  3:1 over mid grey backdrops. The `ProgressView` glass platter starts afresh, so
+  its text keeps the theme colour its own fill was made for.
+- **Visible change:** the opaque `List` card (every style but `plain`) starts
+  afresh, as filled buttons do, so a `Toggle` label or other text in a list on
+  toned glass keeps the theme colour of the card instead of the glass tone.
+- `Text` `alignment` uses the logical `start` and `end` for `leading` and
+  `trailing`, so it mirrors under `dir="rtl"`. It wrote `left` and `right`.
+- `IconButton` no longer writes an empty `aria-label` when it has no `label`.
+  It takes its name from `label`, `aria-label` or `aria-labelledby`, and in
+  development it warns when it has none. The props stay optional in the type,
+  so a wrapper that forwards an optional `label` and a spread record of
+  attributes still compile. A button with no name is caught at run time by the
+  warning, not by the type.
+- `IconButton` and `Button` pass other attributes, such as `aria-expanded`,
+  `aria-controls`, `id` and `data-*`, to the element they render. `Button`
+  keeps a passed `aria-label`, `aria-busy`, `aria-disabled`, `role` or
+  `tabindex` except while loading or disabled sets its own.
+- `GlassDimLayer` could not dim an `img` or `video` beside it. At
+  `z-index: -1` it painted under in-flow media in the same container, so it
+  dimmed nothing. Pass the new `media` prop for that layout. The default keeps
+  the 1.10 layering, so a container whose media is its background image keeps
+  its text and icons over the layer.
+- **Visible change:** secondary and accent text on toned glass keep 4.5:1 as
+  Chrome paints it. The steps were chosen against the glass as one flat fill,
+  but the rim glow and sheen make it up to 5% lighter, and away from the rim
+  it can paint up to 3% darker. Over mid grey backdrops in the dark theme,
+  secondary text painted at 4.25 to 4.48, and dark secondary text near the
+  bottom of a tall surface over a white page at 4.46. The steps now also hold
+  over the surface with that glow or that shade laid on, so secondary text
+  over mid greys is often the full tone colour, and accent text keeps less of
+  the accent near the middle and over white.
+- `adaptiveTone` re-checks surfaces on screen 100ms after the page stops
+  changing size, so in-flow glass is toned again when content loads or moves
+  under it with nothing scrolling.
+- A check of the built `dist` (`__tests__/package`, run in CI after
+  `npm run package` with `REQUIRE_DIST=1`) fails on ES5 iteration and spread
+  helpers, and imports `adaptiveTone` from `dist` to check that a surface is
+  toned again after load, on scroll and when the page size settles. It guards
+  the ES5 fix above against a future tooling change.
+- CHANGELOG: the 1.10.0 entry on the removed `#glass-lens-refract` filter
+  blamed it for a wobbly dark band inside glass edges in Chromium. Chrome 156
+  draws 1.9.1 with clean edges in both themes. The band, and a strip where the
+  blur drops out, appear only in Playwright's chrome-headless-shell 159. The
+  entry now says so. Check glass rendering in a real Chrome
+  (`channel: 'chrome'`), not the bundled shell.
+- README: `List` is no longer listed as a `Glass` consumer (it is an opaque
+  card since 1.10), and "Where GlassDimLayer goes" says what to put it in and
+  why. The 1.10.0 entry for `Sheet` `inset` now gives the right default,
+  `true`.
 
 ### Changed
 
@@ -213,7 +288,9 @@
   Tab is not trapped, Escape closes it only while focus is inside it, and on
   close focus goes back to the opener only if it was still in the sheet. The
   close button and drag to dismiss still close it.
-- `Sheet` accepts `inset` (default `false`): below full height the sheet
+- `Sheet` accepts `inset` (default `true`; this entry first said `false`,
+  corrected in the next release to match the code and the Changed entry
+  below): below full height the sheet
   floats `--glass-sheet-inset` (8px) in from the sides and bottom of the
   screen with rounded lower corners (`--glass-sheet-inset-radius`, default
   `--glass-radius-xl`), as iOS 26 shows sheets. At a full height detent
@@ -439,12 +516,14 @@
   scale also stretched the knob's offset, so on a switch that was on the lens
   sat 8px past the knob, beyond the end of the track, and a dragged lens drifted
   ahead of the pointer.
-- **Visible change:** glass surfaces no longer show a wobbly dark band inside
-  their right and bottom edges. The backdrop layer of `Glass` (and everything
-  built on it: `GlassCard`, `GlassSection`, `TabView`, `Toolbar` and the
-  rest) carried `filter: url(#glass-lens-refract)`, a fractal noise
-  displacement. In Chromium it warped the layer's rounded edge into an uneven
-  band, darkest on the dark theme. Firefox and WebKit drew no displacement.
+- **Visible change:** the backdrop layer of `Glass` (and everything built on
+  it: `GlassCard`, `GlassSection`, `TabView`, `Toolbar` and the rest) no
+  longer carries `filter: url(#glass-lens-refract)`, a fractal noise
+  displacement. (Corrected in the next release: this entry said the filter
+  drew a wobbly dark band inside the right and bottom edges in Chromium.
+  Chrome 156 draws 1.9.1 with clean edges. The band appears only in
+  Playwright's bundled chrome-headless-shell 159, which also drops the blur
+  in a strip along one edge of 1.10.0 glass.)
   The filter is no longer applied. The rim is now a thin
   `--glass-highlight` line and a soft white glow inside every edge, the same
   on all four sides. It replaces the top highlight and bottom inner shadow,

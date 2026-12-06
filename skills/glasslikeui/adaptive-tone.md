@@ -9,7 +9,8 @@ As on iOS 26, text and glyphs on glass flip between dark and light to suit what 
   - `color: var(--glass-fg, var(--color-text))`
   - `color: var(--glass-fg-secondary, var(--color-text-secondary))`
   - `color: var(--glass-fg-accent, var(--color-accent))`
-- `Text` reads only the theme tokens, so it keeps the theme colour on glass. `Label`, `SymbolImage`, plain `IconButton`s and `TabView` tabs follow the tone.
+- `Text` (except `color="white"` and `"danger"`), `Label`, `SymbolImage`, plain `IconButton`s, `TabView` tabs, inactive `NavigationLink`s, the default `Badge`, `ProgressView` and the `GlassSection` subtitle follow the tone. Filled and glass buttons, popovers, dialogs, the `List` card and the `ProgressView` platter reset it and keep the theme colour.
+- On toned glass `--glass-fg-gradient` carries gradient text and `--glass-fg-wash` a faint fill that leans away from the text.
 
 ## What it can and cannot see
 
