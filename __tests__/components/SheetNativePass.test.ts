@@ -515,7 +515,10 @@ describe('Inset sheet', () => {
 		const f = declarationsOf(rules, '.sheet-inset-frame')!;
 		expect(f['--_sheet-lift']).toBe('var(--glass-sheet-inset, 8px)');
 		for (const side of ['bottom', 'left', 'right']) expect(f[side]).toBe('var(--_sheet-lift)');
-		expect(f.overflow).toBe('hidden');
+		// clip, which cannot scroll: WebKit scrolled a hidden frame to the focused
+		// sheet. hidden comes first, for engines without clip.
+		expect(f.overflow).toBe('clip');
+		expect(sheetSource).toMatch(/overflow: hidden;\s*overflow: clip;/);
 		expect(f['border-radius']).toContain('--glass-sheet-inset-radius');
 		expect(f['pointer-events']).toBe('none');
 		expect(f.transition).toContain('--transition-spring');

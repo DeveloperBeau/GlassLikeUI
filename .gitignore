@@ -59,3 +59,7 @@ skills-lock.json
 
 # Agent tooling
 .evolver/
+
+# Browser test failure screenshots
+.vitest/
+__screenshots__/

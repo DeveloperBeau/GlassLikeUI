@@ -1031,6 +1031,15 @@ and pass the element as `anchor`, then open it with `bind:isOpen`.
   under `dir="rtl"`. Up and Down move within the menu that has focus.
 - `morph` grows the panel out of the trigger instead of the default scale and
   fade. Under reduced motion it only fades.
+- Where the browser supports the `popover` attribute, the panel is shown in
+  the top layer and placed against the viewport, 8px from its trigger: below
+  when it fits, else above. No `overflow`, `isolation` or glass around the
+  trigger clips it, and it follows the trigger as the page scrolls, off
+  screen too when the trigger leaves the viewport. Elsewhere
+  it sits under its trigger at `z-index` 200, inside the trigger's container.
+- On a viewport too short for the panel on either side of its trigger, the
+  panel is kept inside the viewport and may cover the trigger. It scrolls,
+  and Escape or a press outside closes it.
 
 ## Alert and ActionSheet
 
@@ -1532,6 +1541,7 @@ npm test               # vitest once
 npm run test:watch     # vitest watch
 npm run test:coverage  # with v8 coverage
 npm run test:mutation  # Stryker mutation tests
+npm run test:browser   # real Chromium, Firefox and WebKit (npx playwright install first)
 ```
 
 The engineering rules are in `standards.md`. How the library is built, and

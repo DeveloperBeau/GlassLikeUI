@@ -1,0 +1,68 @@
+<script lang="ts">
+	import '$lib/styles/glasslikeui.css';
+	import { Glass, Menu, MenuItem, MenuSection, MenuSubmenu, Sheet } from '$lib';
+
+	interface Props {
+		/** Where the card with the menu sits, from the top of the viewport. */
+		cardTop?: number;
+	}
+
+	let { cardTop = 40 }: Props = $props();
+	let sheetOpen = $state(false);
+</script>
+
+<div class="stage">
+	<div class="card-slot" style:top="{cardTop}px">
+		<Glass variant="clear" class="clip-card">
+			<p class="card-text">Card text the menu must cover</p>
+			<Menu morph>
+				{#snippet label()}Options{/snippet}
+				{#snippet children()}
+					<MenuSection>
+						<MenuItem>Show grid</MenuItem>
+						<MenuItem>Duplicate</MenuItem>
+						<MenuSubmenu label="Sort by">
+							<MenuItem>Name</MenuItem>
+							<MenuItem>Date</MenuItem>
+						</MenuSubmenu>
+					</MenuSection>
+					<MenuSection>
+						<MenuItem destructive>Delete</MenuItem>
+					</MenuSection>
+				{/snippet}
+			</Menu>
+		</Glass>
+	</div>
+	<button type="button" class="open-sheet" onclick={() => (sheetOpen = true)}>Open a sheet</button>
+</div>
+
+<Sheet bind:isOpen={sheetOpen} title="Drag me">
+	<p class="sheet-text">Pull up or down and let go.</p>
+</Sheet>
+
+<style>
+	.stage {
+		position: relative;
+		height: 2000px;
+		background: linear-gradient(#1e3a8a, #831843);
+	}
+
+	.card-slot {
+		position: absolute;
+		left: 20px;
+		width: 340px;
+	}
+
+	/* The site's demo card: clipped, so a panel left inside it is cut off. */
+	.card-slot :global(.clip-card) {
+		height: 120px;
+		overflow: hidden;
+		padding: 16px;
+	}
+
+	.open-sheet {
+		position: absolute;
+		top: 900px;
+		left: 20px;
+	}
+</style>

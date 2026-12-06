@@ -7,6 +7,7 @@ import {
 	VIEWPORT_MARGIN,
 	GROW_DURATION_MS,
 	GROW_EASING,
+	followAnchor,
 	isCompactWidth,
 	morphStart,
 	morphTransform,
@@ -370,5 +371,33 @@ describe('anchorPlacement', () => {
 			playGrow(panel, panel, true);
 			expect(animate).toHaveBeenCalledWith([{ opacity: 0 }, { opacity: 1 }], { duration: 150, easing: 'linear' });
 		});
+	});
+});
+
+describe('followAnchor', () => {
+	const placed = { top: 600, left: 10, side: 'bottom' as const, originX: 5, originY: 0 };
+	const anchorAt = (top: number) => ({ top, left: 10, width: 80, height: 30 });
+
+	it('returns the placement as it is while the anchor is in view', () => {
+		expect(followAnchor(placed, anchorAt(400), 172, 844)).toBe(placed);
+		// Touching either edge still counts as in view.
+		expect(followAnchor(placed, anchorAt(-29), 172, 844)).toBe(placed);
+		expect(followAnchor(placed, anchorAt(843), 172, 844)).toBe(placed);
+	});
+
+	it('keeps a panel below its gap under an anchor scrolled past the bottom edge', () => {
+		expect(followAnchor(placed, anchorAt(844), 172, 844)).toEqual({ ...placed, top: 844 + 30 + ANCHOR_GAP });
+		expect(followAnchor(placed, anchorAt(2000), 172, 844).top).toBe(2000 + 30 + ANCHOR_GAP);
+	});
+
+	it('keeps a panel below its gap under an anchor scrolled past the top edge', () => {
+		expect(followAnchor(placed, anchorAt(-30), 172, 844).top).toBe(-30 + 30 + ANCHOR_GAP);
+		expect(followAnchor(placed, anchorAt(-500), 172, 844).top).toBe(-500 + 30 + ANCHOR_GAP);
+	});
+
+	it('keeps a panel above its gap over an anchor out of view', () => {
+		const above = { ...placed, side: 'top' as const };
+		expect(followAnchor(above, anchorAt(-500), 172, 844)).toEqual({ ...above, top: -500 - ANCHOR_GAP - 172 });
+		expect(followAnchor(above, anchorAt(900), 172, 844).top).toBe(900 - ANCHOR_GAP - 172);
 	});
 });

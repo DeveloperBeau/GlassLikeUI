@@ -202,3 +202,24 @@ export function revealOffset(
 	const offset = fits(far) ? far : fits(near) ? near : far;
 	return clamp(panelTop + offset, VIEWPORT_MARGIN, viewportHeight - VIEWPORT_MARGIN - revealHeight) - panelTop;
 }
+
+/**
+ * Where a panel that follows its anchor goes once the anchor has scrolled out
+ * of the viewport. It stays its gap from the anchor, off screen with it, rather
+ * than being held at the viewport's edge over content it no longer belongs to.
+ * While the anchor is in view the placement is returned as it is.
+ */
+export function followAnchor(
+	placement: AnchorPlacement,
+	anchor: AnchorRect,
+	panelHeight: number,
+	viewportHeight: number
+): AnchorPlacement {
+	const inView = anchor.top + anchor.height > 0 && anchor.top < viewportHeight;
+	if (inView) return placement;
+	const top =
+		placement.side === 'bottom'
+			? anchor.top + anchor.height + ANCHOR_GAP
+			: anchor.top - ANCHOR_GAP - panelHeight;
+	return { ...placement, top };
+}

@@ -1,5 +1,41 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- `Menu` is shown in the top layer where the browser supports the `popover`
+  attribute, as the alert, action sheet and popover already were. Its panel
+  was absolutely positioned inside the trigger's container, so a clipping or
+  isolated glass card cut it off and drew the card's own text over it. It is
+  now placed against the viewport by its trigger, below when it fits and
+  above when it does not, keeps its side while a submenu opens in it, and
+  follows the trigger as the page scrolls or resizes. Once the trigger has
+  scrolled out of view the panel goes with it instead of staying pinned to
+  the viewport's edge. Focus, Escape, the press
+  outside, the keys, `morph` and reduced motion work as before. Without
+  popover support it stays absolutely positioned at `z-index` 200.
+- Check custom styling of `.glass-menu-panel`. With popover support it now
+  renders in the top layer with `popover="manual"`, `data-floating`,
+  `data-side`, `position: fixed` and inline `top`, `left` and
+  `transform-origin`. CSS that set its `top`, `left`, `right` or `z-index`,
+  and end-to-end tests that expect it inside its container, need updating.
+  jsdom has no `showPopover`, so unit tests there see the fallback. See
+  UPGRADING.md.
+- The inset `Sheet` showed in Safari as an empty block at the top of the
+  viewport. Its frame was `overflow: hidden`, which makes a scroll container,
+  and WebKit scrolled it to the focused sheet while the sheet was still below
+  the frame, so the sheet was drawn up to a viewport too high with its title
+  and content off the top. The frame is now `overflow: clip`, which cannot
+  scroll, with `hidden` kept for engines without `clip`.
+- Showing an overlay in the top layer twice no longer throws: an element that
+  is already an open popover is left as it is.
+
+### Added
+
+- Browser tests in real Chromium, Firefox and WebKit (`npm run test:browser`), for what
+  jsdom cannot see: the top layer, clipping and painted geometry. CI runs them.
+
 ## 1.11.0
 
 ### Added
