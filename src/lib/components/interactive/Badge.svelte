@@ -109,9 +109,10 @@
 	}
 
 	.badge.variant-default {
-		background: var(--glass-badge-bg);
-		/* The fill is nearly clear, so the text follows the tone of the glass the
-		   badge sits on (see adaptiveTone), or the theme colour. */
+		/* On toned glass the fill leans away from the text (--glass-fg-wash) and
+		   the text follows the tone (see adaptiveTone). Elsewhere both are the
+		   theme's. */
+		background: var(--glass-fg-wash, var(--glass-badge-bg));
 		color: var(--glass-fg-secondary, var(--color-text-secondary));
 		border: 1px solid var(--glass-border);
 	}

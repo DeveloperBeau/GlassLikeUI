@@ -5,7 +5,7 @@ import { TEXT_STYLE_ALIGNMENTS, TEXT_STYLE_COLORS } from '../../src/lib/constant
 import { parseRules, resolveToken, type PageState } from '../helpers/cssCascade';
 import { colour, over } from '../helpers/colourMath';
 import { contrast, type Rgb } from '../helpers/contrast';
-import { accentStep, chooseTone, secondaryStep, type BackdropTone } from '../../src/lib/actions/glassToneLogic';
+import { accentStep, chooseTone, secondaryStep, withGlow, type BackdropTone } from '../../src/lib/actions/glassToneLogic';
 
 /**
  * Text read the theme colours only, so on glass toned for the backdrop (see
@@ -54,7 +54,11 @@ const BACKDROPS: Array<[string, Rgb]> = [
 	['light grey', [229, 229, 234]],
 	['black', [0, 0, 0]],
 	['dark blue', [16, 16, 24]],
-	['mid grey', [119, 119, 119]],
+	['mid grey #777777', [119, 119, 119]],
+	['mid grey #7a7a7a', [122, 122, 122]],
+	['mid grey #808080', [128, 128, 128]],
+	['mid grey #858585', [133, 133, 133]],
+	['mid grey #888888', [136, 136, 136]],
 	['yellow', [255, 214, 10]],
 	['accent blue', [0, 113, 227]]
 ];
@@ -95,9 +99,13 @@ describe('Text colours', () => {
 			const step = secondaryStep(tone, [surface]);
 			const accent = accentStep(tone, colour(accentText).rgb, [surface]);
 			const tokens = { ...PAGE_TEXT[theme], ...toneTokens(tone, step, accent), '--color-accent': accentText };
-			for (const key of ['primary', 'secondary', 'tertiary', 'accent'] as const) {
-				const ink = colour(TEXT_STYLE_COLORS[key], tokens);
-				expect(contrast(over(ink, surface), surface), `${key} over ${name}`).toBeGreaterThanOrEqual(4.5);
+			// Over the flat glass and over the glass with its rim glow and sheen,
+			// which Chrome paints up to 5% lighter.
+			for (const lit of withGlow([surface]).map((c) => [...c] as Rgb)) {
+				for (const key of ['primary', 'secondary', 'tertiary', 'accent'] as const) {
+					const ink = colour(TEXT_STYLE_COLORS[key], tokens);
+					expect(contrast(over(ink, lit), lit), `${key} over ${name}`).toBeGreaterThanOrEqual(4.5);
+				}
 			}
 		}
 		expect([...seen].sort()).toEqual(['dark', 'light']);

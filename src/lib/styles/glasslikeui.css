@@ -212,6 +212,7 @@
 	--glass-fg-secondary: initial;
 	--glass-fg-accent: initial;
 	--glass-fg-gradient: initial;
+	--glass-fg-wash: initial;
 	--glass-tone-active-bg: initial;
 }
 
@@ -235,6 +236,17 @@
    the toned surface, after any secondary step below has applied. */
 :where([data-glass-tone]) {
 	--glass-fg-gradient: linear-gradient(180deg, var(--glass-fg) 0%, var(--glass-fg-secondary) 100%);
+}
+
+/* A faint fill for a small part with text on toned glass, such as the default
+   Badge. It leans away from the text colour, so the text holds at least the
+   contrast it has on the glass. The theme's own fill (white on the dark theme)
+   leans toward white text and cost up to a third of the contrast. */
+:where([data-glass-tone='light']) {
+	--glass-fg-wash: rgba(255, 255, 255, 0.12);
+}
+:where([data-glass-tone='dark']) {
+	--glass-fg-wash: rgba(0, 0, 0, 0.12);
 }
 :where([data-glass-tone='light'][data-glass-tone-secondary='80']) {
 	--glass-fg-secondary: color-mix(in srgb, #000000 80%, transparent);

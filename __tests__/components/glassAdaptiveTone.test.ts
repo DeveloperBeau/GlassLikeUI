@@ -168,6 +168,7 @@ describe('tone tokens in glasslikeui.css', () => {
 			expect(reset.declarations['--glass-fg-secondary']).toBe('initial');
 			expect(reset.declarations['--glass-fg-accent']).toBe('initial');
 			expect(reset.declarations['--glass-fg-gradient']).toBe('initial');
+			expect(reset.declarations['--glass-fg-wash']).toBe('initial');
 			expect(reset.declarations['--glass-tone-active-bg']).toBe('initial');
 			expect(rules.indexOf(reset)).toBeLessThan(order(":where([data-glass-tone='light'])"));
 			expect(rules.indexOf(reset)).toBeLessThan(order(":where([data-glass-tone='dark'])"));

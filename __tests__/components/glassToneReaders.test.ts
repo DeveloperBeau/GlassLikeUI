@@ -9,6 +9,8 @@ import listSource from '../../src/lib/components/list/List.svelte?raw';
 import ToneListWrapper from '../wrappers/ToneListWrapper.svelte';
 import { parseRules } from '../helpers/cssCascade';
 import { componentRules, declarationsOf } from '../helpers/componentCss';
+import { colour, over } from '../helpers/colourMath';
+import { contrast, type Rgb } from '../helpers/contrast';
 
 /**
  * Parts with text that sits on glass and had kept the theme colour, so it did
@@ -30,6 +32,26 @@ describe('text on glass reads the tone', () => {
 		['GlassSection subtitle', sectionSource, '.section-subtitle', 'var(--glass-fg-secondary, var(--color-text-secondary))']
 	])('%s', (_name, source, selector, value) => {
 		expect(declarationsOf(componentRules(source), selector)?.color).toBe(value);
+	});
+
+	it('gives the default Badge the tone wash as its fill on toned glass', () => {
+		expect(declarationsOf(componentRules(badgeSource), '.badge.variant-default')?.background).toBe(
+			'var(--glass-fg-wash, var(--glass-badge-bg))'
+		);
+	});
+
+	it('leans the wash away from the text, so badge text keeps at least its contrast on the glass', () => {
+		const rules = parseRules(tokensCss);
+		const wash = (tone: string) =>
+			rules.find((r) => r.selector === `:where([data-glass-tone='${tone}'])` && r.declarations['--glass-fg-wash'])!.declarations['--glass-fg-wash']!;
+		const ink = { light: [0, 0, 0], dark: [255, 255, 255] } as const;
+		for (const tone of ['light', 'dark'] as const) {
+			const fill = colour(wash(tone));
+			for (let v = 0; v <= 255; v += 15) {
+				const surface: Rgb = [v, v, v];
+				expect(contrast(ink[tone] as unknown as Rgb, over(fill, surface))).toBeGreaterThanOrEqual(contrast(ink[tone] as unknown as Rgb, surface));
+			}
+		}
 	});
 
 	it('keeps the active NavigationLink on its own accent fill', () => {

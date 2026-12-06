@@ -22,6 +22,8 @@ import {
 	resolveGlassTone,
 	samplePoints,
 	secondaryStep,
+	withGlow,
+	GLASS_GLOW,
 	SECONDARY_STEPS,
 	SWITCH_MARGIN,
 	TEXT_CONTRAST,
@@ -289,6 +291,25 @@ describe('chooseTone', () => {
 		expect(Math.max(light, dark)).toBeLessThanOrEqual(Math.min(light, dark) * SWITCH_MARGIN);
 		const worse: BackdropTone = light > dark ? 'dark' : 'light';
 		expect(chooseTone(surfaces, worse)).toBe(worse);
+	});
+});
+
+describe('withGlow', () => {
+	it('adds each surface lightened 5% of the way to white, after the originals', () => {
+		expect(GLASS_GLOW).toEqual({ rgb: [255, 255, 255], alpha: 0.05 });
+		const out = withGlow([BLACK, grey(128)]);
+		expect(out.slice(0, 2)).toEqual([BLACK, grey(128)]);
+		expect(out[2]!.map((c) => Math.round(c * 100) / 100)).toEqual([12.75, 12.75, 12.75]);
+		expect(out[3]!.map((c) => Math.round(c * 100) / 100)).toEqual([134.35, 134.35, 134.35]);
+	});
+
+	it('gives white secondary text the full colour over glass on mid grey, where the glow costs the most', () => {
+		// Dark theme glass, rgba(28, 28, 30, 0.3), over #808080 and #7a7a7a. In
+		// Chrome the 80% step painted at 4.25 and 4.48 there.
+		for (const level of [128, 122]) {
+			const surface = grey(0.3 * 28 + 0.7 * level);
+			expect(secondaryStep('dark', [surface])).toBe(100);
+		}
 	});
 });
 
@@ -719,12 +740,14 @@ describe('accentMix and accentStep', () => {
 				const tone = chooseTone(ss, null)!;
 				const step = accentStep(tone, accent as Rgb, ss);
 				expect(ACCENT_STEPS).toContain(step);
+				// Held over the surfaces and over the same with the glass glow on them.
+				const lit = withGlow(ss);
 				if (step !== 0) {
-					for (const s of ss) expect(contrastRatio(accentMix(tone, accent as Rgb, step), s)).toBeGreaterThanOrEqual(TEXT_CONTRAST);
+					for (const s of lit) expect(contrastRatio(accentMix(tone, accent as Rgb, step), s)).toBeGreaterThanOrEqual(TEXT_CONTRAST);
 				}
 				// No larger step would have held.
 				for (const larger of ACCENT_STEPS.filter((p) => p > step)) {
-					expect(ss.every((s) => contrastRatio(accentMix(tone, accent as Rgb, larger), s) >= TEXT_CONTRAST)).toBe(false);
+					expect(lit.every((s) => contrastRatio(accentMix(tone, accent as Rgb, larger), s) >= TEXT_CONTRAST)).toBe(false);
 				}
 			}),
 			{ seed: 20261204, numRuns: 300 }
@@ -815,7 +838,9 @@ describe('glass tone properties (seed 20261204)', () => {
 		fc.assert(
 			fc.property(colour, fc.constantFrom<BackdropTone>('light', 'dark'), (surface, tone) => {
 				const step = secondaryStep(tone, [surface]);
-				const passes = (s: number) => referenceContrast(asTuple(textOver(tone, surface, s)), asTuple(surface)) >= TEXT_CONTRAST;
+				// Over the surface and over the same with the glass glow on it.
+				const passes = (s: number) =>
+					withGlow([surface]).every((lit) => referenceContrast(asTuple(textOver(tone, lit, s)), asTuple(lit)) >= TEXT_CONTRAST);
 				const dimmerPasses = SECONDARY_STEPS.filter((s) => s < step).some(passes);
 				return !dimmerPasses && (step === 100 || passes(step));
 			}),

@@ -30,6 +30,22 @@ export interface Rgba {
 /** WCAG 2.2 AA for text. */
 export const TEXT_CONTRAST = 4.5;
 
+/**
+ * The light the glass adds over its flat fill: the rim glow inside every edge
+ * and the sheen across it. The model paints the glass as one flat fill, but
+ * measured in Chrome 156 over mid greys the real surface under text was up to
+ * 5% of the way to white lighter. A secondary step the flat model put at 4.5
+ * painted at 4.25, and one at 4.88 painted at 4.48. The secondary and accent
+ * steps hold over the surface with this glow laid on as well, so the painted
+ * text keeps 4.5:1. Primary text, black or white, has room to spare.
+ */
+export const GLASS_GLOW: Rgba = { rgb: [255, 255, 255], alpha: 0.05 };
+
+/** The surfaces as modelled, and the same with the glass glow laid over them. */
+export function withGlow(surfaces: readonly Rgb[]): Rgb[] {
+	return [...surfaces, ...surfaces.map((surface) => paintOver(GLASS_GLOW, surface))];
+}
+
 /** WCAG 2.2 AA for glyphs and other non-text parts. */
 export const GLYPH_CONTRAST = 3;
 
@@ -244,11 +260,13 @@ export function chooseTone(
 
 /**
  * The dimmest secondary step whose text still holds TEXT_CONTRAST over every
- * surface. Falls back to 100, the primary colour, when none does.
+ * surface, with and without the glass glow. Falls back to 100, the primary
+ * colour, when none does.
  */
 export function secondaryStep(tone: BackdropTone, surfaces: readonly Rgb[]): SecondaryStep {
+	const lit = withGlow(surfaces);
 	for (const step of SECONDARY_STEPS) {
-		if (toneContrast(tone, surfaces, step) >= TEXT_CONTRAST) return step;
+		if (toneContrast(tone, lit, step) >= TEXT_CONTRAST) return step;
 	}
 	return 100;
 }
@@ -536,11 +554,15 @@ export function accentMix(tone: BackdropTone, accent: Rgb, percent: number): Rgb
 	return [0, 1, 2].map((i) => share * accent[i]! + (1 - share) * fg[i]!) as unknown as Rgb;
 }
 
-/** The most accent the text can keep and still hold TEXT_CONTRAST over every surface. */
+/**
+ * The most accent the text can keep and still hold TEXT_CONTRAST over every
+ * surface, with and without the glass glow.
+ */
 export function accentStep(tone: BackdropTone, accent: Rgb, surfaces: readonly Rgb[]): AccentStep {
+	const lit = withGlow(surfaces);
 	for (const step of ACCENT_STEPS) {
 		const colour = accentMix(tone, accent, step);
-		if (surfaces.every((s) => contrastRatio(colour, s) >= TEXT_CONTRAST)) return step;
+		if (lit.every((s) => contrastRatio(colour, s) >= TEXT_CONTRAST)) return step;
 	}
 	return 0;
 }
