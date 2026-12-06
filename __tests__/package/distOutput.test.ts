@@ -28,17 +28,12 @@ describe('dist', () => {
 describe.skipIf(!built)('dist JavaScript', () => {
 	it('has no ES5 iteration or spread helpers anywhere', () => {
 		const helpers = /\b__(spreadArray|values|read|spread|assign|awaiter|generator|extends)\b/;
+		// An index loop over a Map or Set iterator, as ES5 output writes for...of.
+		const indexLoop = /\.(keys|values|entries)\(\);\s*\w+ < \w+\.length/;
 		const offenders = Object.entries(sources)
-			.filter(([, source]) => helpers.test(source))
+			.filter(([, source]) => helpers.test(source) || indexLoop.test(source))
 			.map(([path]) => path);
 		expect(offenders).toEqual([]);
-	});
-
-	it('loops over Maps and Sets natively, not by index', () => {
-		const tone = sources['/dist/actions/adaptiveTone.js']!;
-		expect(tone).toContain('[...dirty]');
-		expect(tone).toMatch(/for \(const \[node, entry\] of entries\)/);
-		expect(tone).not.toMatch(/\.keys\(\);\s*\w+ < \w+\.length/);
 	});
 });
 
@@ -46,6 +41,7 @@ describe.skipIf(!built)('adaptiveTone from dist', () => {
 	type Records = Array<{ target: Element; isIntersecting?: boolean }>;
 	let frames: FrameRequestCallback[];
 	let intersect: ((records: Records) => void) | undefined;
+	let resized: ((records: Records) => void) | undefined;
 	let styles: Map<Element, { backgroundColor: string; position?: string }>;
 	let stack: () => Element[];
 
@@ -75,6 +71,9 @@ describe.skipIf(!built)('adaptiveTone from dist', () => {
 		vi.stubGlobal(
 			'ResizeObserver',
 			class {
+				constructor(callback: (records: Records) => void) {
+					resized = callback;
+				}
 				observe() {}
 				unobserve() {}
 				disconnect() {}
@@ -154,5 +153,29 @@ describe.skipIf(!built)('adaptiveTone from dist', () => {
 		runFrames();
 		expect(bar.getAttribute('data-glass-tone')).toBe('dark');
 		action.destroy();
+	});
+
+	it('re-tones an in-flow surface on screen once the page size settles', async () => {
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+		const { adaptiveTone } = (await modules['/dist/actions/adaptiveTone.js']!()) as typeof import('../../src/lib/actions/adaptiveTone');
+		const black = section('rgb(0, 0, 0)');
+		const white = section('rgb(255, 255, 255)');
+		const card = document.createElement('div');
+		document.body.appendChild(card);
+		styles.set(card, { backgroundColor: 'rgba(28, 28, 30, 0.3)' });
+		card.getBoundingClientRect = () => ({ left: 0, top: 200, width: 300, height: 120 }) as DOMRect;
+		let behind: Element = white;
+		stack = () => [card, behind];
+		const action = adaptiveTone(card, { tone: 'auto' });
+		runFrames();
+		expect(card.getAttribute('data-glass-tone')).toBe('light');
+		// Content loaded above it and moved a dark section under it, with nothing scrolling.
+		behind = black;
+		resized!([{ target: document.documentElement }]);
+		vi.advanceTimersByTime(100);
+		runFrames();
+		expect(card.getAttribute('data-glass-tone')).toBe('dark');
+		action.destroy();
+		vi.useRealTimers();
 	});
 });

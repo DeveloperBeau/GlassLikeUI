@@ -1047,7 +1047,8 @@ describe('adaptiveTone: floating surfaces and stale backdrops', () => {
 		expect(tone(node)).toBe('dark');
 	});
 
-	it('watches the page size, and re-checks surfaces on screen when it changes', () => {
+	it('watches the page size, and re-checks surfaces on screen once it settles', () => {
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
 		const { black, setBehind } = swap();
 		const node = inlineGlass();
 		const away = inlineGlass();
@@ -1057,9 +1058,15 @@ describe('adaptiveTone: floating surfaces and stale backdrops', () => {
 		intersections[0]!.callback([{ target: away, isIntersecting: false }]);
 		runFrames();
 		setBehind(black);
-		elementsFromPoint.mockClear();
-		// Content loaded above the surface and moved what is under it.
+		// Content loads above the surface in bursts and moves what is under it.
 		resizes[0]!.callback([{ target: document.documentElement }]);
+		vi.advanceTimersByTime(60);
+		resizes[0]!.callback([{ target: document.documentElement }]);
+		vi.advanceTimersByTime(99);
+		// Still changing: nothing is queued yet.
+		expect(frames).toHaveLength(0);
+		vi.advanceTimersByTime(1);
+		expect(frames).toHaveLength(1);
 		runFrames();
 		expect(tone(node)).toBe('dark');
 		// The surface off screen is left for the observer to bring back.
@@ -1068,6 +1075,19 @@ describe('adaptiveTone: floating surfaces and stale backdrops', () => {
 		intersections[0]!.callback([{ target: node, isIntersecting: false }]);
 		runFrames();
 		resizes[0]!.callback([{ target: document.documentElement }]);
+		vi.advanceTimersByTime(100);
+		expect(frames).toHaveLength(0);
+	});
+
+	it('drops a pending page resize check when the last surface goes', () => {
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+		const { black, setBehind } = swap();
+		const node = inlineGlass();
+		const action = attach(node);
+		setBehind(black);
+		resizes[0]!.callback([{ target: document.documentElement }]);
+		action.destroy();
+		vi.advanceTimersByTime(100);
 		expect(frames).toHaveLength(0);
 	});
 
