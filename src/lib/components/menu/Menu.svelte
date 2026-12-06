@@ -8,8 +8,9 @@
 		menuItemState,
 		menuKeyTarget
 	} from '../../actions/menuLogic';
-	import { playGrow } from '../../actions/anchorPlacement';
+	import { placeAnchored, playGrow, type AnchorPlacement } from '../../actions/anchorPlacement';
 	import { prefersReducedMotion } from '../../actions/reducedMotion';
+	import { showInTopLayer } from '../../actions/topLayer';
 
 	interface Props {
 		label: Snippet;
@@ -36,6 +37,61 @@
 	let open = $state(false);
 	let triggerEl = $state<HTMLButtonElement>();
 	let panelEl = $state<HTMLDivElement>();
+	/**
+	 * Where the panel is drawn while it floats in the top layer. Null while it
+	 * is not there: before it opens, and in a browser without popover support,
+	 * where it stays absolutely positioned under its trigger.
+	 */
+	let placement = $state<AnchorPlacement | null>(null);
+
+	/**
+	 * Places the floating panel by its trigger, below when it fits, else above.
+	 * Once placed it keeps its side, so an opening submenu grows it in place
+	 * rather than flipping it over the trigger.
+	 */
+	function position() {
+		if (!panelEl || !triggerEl || !placement) return;
+		const next = placeAnchored(
+			triggerEl.getBoundingClientRect(),
+			{ width: panelEl.offsetWidth, height: panelEl.offsetHeight },
+			{ width: window.innerWidth, height: window.innerHeight },
+			// align is physical, as it always was: start is the left edge.
+			align,
+			false,
+			placement.side
+		);
+		applyPlacement(next);
+	}
+
+	// Written straight onto the panel as well, so a measure taken right after
+	// (the start of the grow) sees the panel where it will be drawn.
+	function applyPlacement(next: AnchorPlacement) {
+		placement = next;
+		if (!panelEl) return;
+		panelEl.style.top = `${next.top}px`;
+		panelEl.style.left = `${next.left}px`;
+		panelEl.style.transformOrigin = `${next.originX}px ${next.originY}px`;
+		panelEl.dataset.side = next.side;
+	}
+
+	/**
+	 * Lifts the panel into the browser's top layer, so no clipping or isolated
+	 * glass around the trigger cuts it off or keeps its blur from reaching the
+	 * page behind. Returns whether it did.
+	 */
+	function float(panel: HTMLElement, trigger: HTMLElement): boolean {
+		if (!showInTopLayer(panel)) return false;
+		panel.dataset.floating = 'true';
+		applyPlacement(
+			placeAnchored(
+				trigger.getBoundingClientRect(),
+				{ width: panel.offsetWidth, height: panel.offsetHeight },
+				{ width: window.innerWidth, height: window.innerHeight },
+				align
+			)
+		);
+		return true;
+	}
 
 	/**
 	 * The items of the menu that holds `from`: the panel itself, or an open
@@ -53,12 +109,14 @@
 	async function openMenu() {
 		open = true;
 		await tick();
+		if (panelEl && triggerEl) float(panelEl, triggerEl);
 		if (morph && panelEl && triggerEl) playGrow(panelEl, triggerEl, prefersReducedMotion());
-		menuItems()[0]?.focus();
+		menuItems()[0]?.focus({ preventScroll: true });
 	}
 
 	function closeMenu(focusTrigger = false) {
 		open = false;
+		placement = null;
 		if (focusTrigger) triggerEl?.focus();
 	}
 
@@ -88,6 +146,28 @@
 			closeMenu();
 		}
 	}
+
+	// A floating panel follows its trigger as the page scrolls or resizes, and
+	// stays on screen as a submenu opens inside it.
+	$effect(() => {
+		const panel = panelEl;
+		if (!panel || !placement) return;
+		let frame = 0;
+		const schedule = () => {
+			cancelAnimationFrame(frame);
+			frame = requestAnimationFrame(position);
+		};
+		window.addEventListener('resize', schedule);
+		window.addEventListener('scroll', schedule, true);
+		const resize = typeof ResizeObserver === 'function' ? new ResizeObserver(schedule) : null;
+		resize?.observe(panel);
+		return () => {
+			cancelAnimationFrame(frame);
+			window.removeEventListener('resize', schedule);
+			window.removeEventListener('scroll', schedule, true);
+			resize?.disconnect();
+		};
+	});
 
 	function handleDocumentPointerDown(e: PointerEvent) {
 		if (!open) return;
@@ -197,6 +277,18 @@
 		left: auto;
 		right: 0;
 		transform-origin: top right;
+	}
+
+	/* In the top layer (see topLayer.ts) the panel is placed by script against
+	   the viewport, by its trigger. These reset the browser's popover box. The
+	   rules above stay the fallback where there is no popover support. */
+	.glass-menu-panel:global([data-floating='true']) {
+		position: fixed;
+		inset: auto;
+		margin: 0;
+		color: inherit;
+		max-height: calc(100vh - 16px);
+		overflow-y: auto;
 	}
 
 	/* The grow from the trigger runs in script, so the keyframes stand down. */
