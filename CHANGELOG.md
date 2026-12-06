@@ -61,8 +61,8 @@
 
 ### Added
 
-- Token `--glass-sheet-z` (default `1000`) places the sheet backdrop, and the
-  sheet one above it.
+- Token `--glass-sheet-z` (default `1000`) places each open sheet's layer,
+  which holds its backdrop and the sheet.
 - Browser tests for nested glass, reduced transparency, the Safari Tab order
   and the adaptive tone over a heavier fill, in Chromium, Firefox and WebKit.
 
