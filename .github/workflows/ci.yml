@@ -25,9 +25,9 @@ jobs:
         run: npm run test:coverage
 
       - name: Install browsers for the browser tests
-        run: npx playwright install --with-deps chromium webkit
+        run: npx playwright install --with-deps chromium firefox webkit
 
-      - name: Browser tests (Chromium and WebKit)
+      - name: Browser tests (Chromium, Firefox and WebKit)
         run: npm run test:browser
 
       - name: Mutation tests

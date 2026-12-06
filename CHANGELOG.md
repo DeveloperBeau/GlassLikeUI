@@ -24,7 +24,7 @@
 
 ### Added
 
-- Browser tests in real Chromium and WebKit (`npm run test:browser`), for what
+- Browser tests in real Chromium, Firefox and WebKit (`npm run test:browser`), for what
   jsdom cannot see: the top layer, clipping and painted geometry. CI runs them.
 
 ## 1.11.0

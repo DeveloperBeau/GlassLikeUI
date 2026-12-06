@@ -1537,7 +1537,7 @@ npm test               # vitest once
 npm run test:watch     # vitest watch
 npm run test:coverage  # with v8 coverage
 npm run test:mutation  # Stryker mutation tests
-npm run test:browser   # real Chromium and WebKit (npx playwright install first)
+npm run test:browser   # real Chromium, Firefox and WebKit (npx playwright install first)
 ```
 
 The engineering rules are in `standards.md`. How the library is built, and

@@ -8,8 +8,8 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 /**
  * Real browser tests: what jsdom cannot see, such as the top layer, clipping
- * and painted geometry. They run in Chromium and in WebKit, the engine behind
- * Safari, where both bugs these tests guard were seen. Files end in
+ * and painted geometry. They run in Chromium, Firefox and WebKit, the engine
+ * behind Safari, where both bugs these tests guard were seen. Files end in
  * .browser.ts, so the jsdom and mutation runs never pick them up.
  */
 export default defineConfig({
@@ -22,6 +22,7 @@ export default defineConfig({
 			provider: playwright(),
 			instances: [
 				{ browser: 'chromium', viewport: { width: 390, height: 844 } },
+				{ browser: 'firefox', viewport: { width: 390, height: 844 } },
 				{ browser: 'webkit', viewport: { width: 390, height: 844 } }
 			]
 		}
