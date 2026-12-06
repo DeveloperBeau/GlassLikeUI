@@ -1034,7 +1034,8 @@ and pass the element as `anchor`, then open it with `bind:isOpen`.
 - Where the browser supports the `popover` attribute, the panel is shown in
   the top layer and placed against the viewport, 8px from its trigger: below
   when it fits, else above. No `overflow`, `isolation` or glass around the
-  trigger clips it, and it follows the trigger as the page scrolls. Elsewhere
+  trigger clips it, and it follows the trigger as the page scrolls, off
+  screen too when the trigger leaves the viewport. Elsewhere
   it sits under its trigger at `z-index` 200, inside the trigger's container.
 
 ## Alert and ActionSheet

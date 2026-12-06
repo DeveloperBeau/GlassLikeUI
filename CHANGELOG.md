@@ -10,7 +10,9 @@
   isolated glass card cut it off and drew the card's own text over it. It is
   now placed against the viewport by its trigger, below when it fits and
   above when it does not, keeps its side while a submenu opens in it, and
-  follows the trigger as the page scrolls or resizes. Focus, Escape, the press
+  follows the trigger as the page scrolls or resizes. Once the trigger has
+  scrolled out of view the panel goes with it instead of staying pinned to
+  the viewport's edge. Focus, Escape, the press
   outside, the keys, `morph` and reduced motion work as before. Without
   popover support it stays absolutely positioned at `z-index` 200.
 - The inset `Sheet` showed in Safari as an empty block at the top of the

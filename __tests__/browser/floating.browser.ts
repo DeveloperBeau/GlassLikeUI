@@ -81,6 +81,18 @@ describe('Menu in a real browser', () => {
 		expect(panel.getBoundingClientRect().top).toBeGreaterThanOrEqual(0);
 	});
 
+	it('scrolls away with its button rather than staying pinned over the page', async () => {
+		render();
+		const panel = await openMenu();
+		window.scrollTo(0, 1000);
+		await until(() => panel.getBoundingClientRect().top < 0);
+		const trigger = document.querySelector('.glass-menu-trigger')!.getBoundingClientRect();
+		expect(Math.round(panel.getBoundingClientRect().top - trigger.bottom)).toBe(8);
+		window.scrollTo(0, 0);
+		await until(() => panel.getBoundingClientRect().top > 0);
+		expect(Math.round(panel.getBoundingClientRect().top - document.querySelector('.glass-menu-trigger')!.getBoundingClientRect().bottom)).toBe(8);
+	});
+
 	it('keeps an opened submenu inside the floating panel and on screen', async () => {
 		render();
 		const panel = await openMenu();

@@ -104,6 +104,20 @@ describe('Menu in the top layer', () => {
 		expect(frame).toHaveBeenCalledTimes(2);
 	});
 
+	it('goes off screen with a trigger scrolled out of view, rather than covering the page', async () => {
+		fakeLayout(TRIGGER);
+		render(MenuWrapper);
+		const panel = await openMenu();
+		vi.restoreAllMocks();
+		fakeLayout({ ...TRIGGER, top: 2000 });
+		vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
+			cb(0);
+			return 1;
+		});
+		window.dispatchEvent(new Event('scroll'));
+		expect(panel.style.top).toBe('2038px');
+	});
+
 	it('stops following once closed', async () => {
 		fakeLayout(TRIGGER);
 		render(MenuWrapper);

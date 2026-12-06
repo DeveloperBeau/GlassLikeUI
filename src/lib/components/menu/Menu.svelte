@@ -8,7 +8,12 @@
 		menuItemState,
 		menuKeyTarget
 	} from '../../actions/menuLogic';
-	import { placeAnchored, playGrow, type AnchorPlacement } from '../../actions/anchorPlacement';
+	import {
+		followAnchor,
+		placeAnchored,
+		playGrow,
+		type AnchorPlacement
+	} from '../../actions/anchorPlacement';
 	import { prefersReducedMotion } from '../../actions/reducedMotion';
 	import { showInTopLayer } from '../../actions/topLayer';
 
@@ -47,20 +52,24 @@
 	/**
 	 * Places the floating panel by its trigger, below when it fits, else above.
 	 * Once placed it keeps its side, so an opening submenu grows it in place
-	 * rather than flipping it over the trigger.
+	 * rather than flipping it over the trigger. When the trigger scrolls out of
+	 * view the panel goes with it, as it did when it scrolled with the page.
 	 */
 	function position() {
 		if (!panelEl || !triggerEl || !placement) return;
+		const anchor = triggerEl.getBoundingClientRect();
+		const size = { width: panelEl.offsetWidth, height: panelEl.offsetHeight };
 		const next = placeAnchored(
-			triggerEl.getBoundingClientRect(),
-			{ width: panelEl.offsetWidth, height: panelEl.offsetHeight },
+			anchor,
+			size,
 			{ width: window.innerWidth, height: window.innerHeight },
 			// align is physical, as it always was: start is the left edge.
 			align,
 			false,
 			placement.side
 		);
-		applyPlacement(next);
+		// Scrolled out of view, the trigger takes the panel with it.
+		applyPlacement(followAnchor(next, anchor, size.height, window.innerHeight));
 	}
 
 	// Written straight onto the panel as well, so a measure taken right after
