@@ -287,6 +287,8 @@
 	@media (prefers-reduced-transparency: reduce) {
 		.icon-button.is-glass::before {
 			content: none;
+			backdrop-filter: none;
+			-webkit-backdrop-filter: none;
 		}
 		.icon-button.is-glass {
 			background: color-mix(
@@ -322,6 +324,8 @@
 	}
 	:global(:where([data-reduced-transparency='true'])) .icon-button.is-glass::before {
 		content: none;
+		backdrop-filter: none;
+		-webkit-backdrop-filter: none;
 	}
 	:global(:where([data-reduced-transparency='true'])) .icon-button.is-glass {
 		background: color-mix(
