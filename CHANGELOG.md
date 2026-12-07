@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- Safari 16.2 to 17.x blur glass again at the declared opacity. They support
+  only `-webkit-backdrop-filter`, and the opaque fallback for engines without
+  a blur asked for the unprefixed property alone, so they took
+  `--glass-opacity: 0.92` and every glass surface was near opaque. The
+  fallback now applies only where neither form is supported:
+  `@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)))`.
+
 ## 1.12.0
 
 ### Fixed

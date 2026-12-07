@@ -453,9 +453,11 @@
 }
 
 /* ========================================
-   No backdrop-filter support — opaque fallback
+   No backdrop-filter support: opaque fallback
+   Safari 16.2 to 17.x have only the prefixed property, so both are asked for:
+   an engine with either one blurs.
    ======================================== */
-@supports not (backdrop-filter: blur(1px)) {
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
 	:root {
 		--glass-opacity: 0.92;
 	}
