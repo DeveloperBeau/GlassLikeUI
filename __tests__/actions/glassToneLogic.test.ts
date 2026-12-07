@@ -6,6 +6,8 @@ import {
 	ACCENT_STEPS,
 	backdropCandidates,
 	readSaturation,
+	readBlur,
+	blurredGradientAt,
 	saturate,
 	linearGradientAt,
 	parseLinearGradient,
@@ -743,6 +745,44 @@ describe('saturate and readSaturation', () => {
 		expect(readSaturation('blur(20px)')).toBe(1);
 		expect(readSaturation('none')).toBe(1);
 		expect(readSaturation('')).toBe(1);
+	});
+});
+
+describe('readBlur', () => {
+	it('reads the blur radius of a computed backdrop-filter, 0 for none', () => {
+		expect(readBlur('blur(20px) saturate(1.8)')).toBe(20);
+		expect(readBlur('saturate(1.8)')).toBe(0);
+		expect(readBlur('none')).toBe(0);
+		expect(readBlur('')).toBe(0);
+		expect(readBlur('blur(0px)')).toBe(0);
+		// Two Gaussian blurs make one of the root of their squares summed.
+		expect(readBlur('blur(3px) blur(4px)')).toBeCloseTo(5, 6);
+		expect(readBlur('blur(2.5px)')).toBe(2.5);
+	});
+});
+
+describe('blurredGradientAt', () => {
+	const box = { left: 0, top: 0, width: 600, height: 400 };
+	const stripes = parseLinearGradient('repeating-linear-gradient(90deg, rgb(0, 0, 0) 0px, rgb(0, 0, 0) 3px, rgb(255, 255, 255) 3px, rgb(255, 255, 255) 6px)')!;
+
+	it('reads the gradient at the point with no blur', () => {
+		expect(blurredGradientAt(stripes, box, 1, 10, 0).rgb).toEqual([0, 0, 0]);
+		expect(blurredGradientAt(stripes, box, 4, 10, 0).rgb).toEqual([255, 255, 255]);
+	});
+
+	it('averages fine stripes under a blur wider than them, as the painted glass does', () => {
+		for (const x of [1, 4, 90, 300]) {
+			const { rgb, alpha } = blurredGradientAt(stripes, box, x, 10, 20);
+			for (const c of rgb) expect(c).toBeGreaterThan(117);
+			for (const c of rgb) expect(c).toBeLessThan(138);
+			expect(alpha).toBe(1);
+		}
+	});
+
+	it('keeps a wide gradient close to its value at the point', () => {
+		const wide = parseLinearGradient('linear-gradient(to right, rgb(0, 0, 0), rgb(255, 255, 255))')!;
+		const { rgb } = blurredGradientAt(wide, box, 300, 10, 20);
+		for (const c of rgb) expect(c).toBeCloseTo(127.5, 0);
 	});
 });
 

@@ -1853,6 +1853,30 @@ describe('adaptiveTone: round 3', () => {
 		});
 	}
 
+	it('reads fine stripes under the glass as the blur paints them, not as the stripe at each point', () => {
+		paints('backdrop-filter');
+		// As the browser gives it back from the computed style.
+		const hero = el('section', {
+			backgroundImage: 'repeating-linear-gradient(90deg, rgb(0, 0, 0) 0px, rgb(0, 0, 0) 3px, rgb(255, 255, 255) 3px, rgb(255, 255, 255) 6px)'
+		});
+		hero.getBoundingClientRect = () => ({ left: 0, top: 0, width: 1000, height: 800 }) as DOMRect;
+		// 600 wide from x 1: every sample point (91, 301 and 511) is on a black stripe.
+		const make = (backdropFilter: string) => {
+			const node = surface({ backgroundColor: 'rgba(28, 28, 30, 0.3)' });
+			node.getBoundingClientRect = () => ({ left: 1, top: 0, width: 600, height: 44 }) as DOMRect;
+			pseudoStyles.set(`${node.id}::before`, { backdropFilter });
+			stack = () => [node, hero];
+			attach(node);
+			return node;
+		};
+		const sharp = make('none');
+		expect(tone(sharp)).toBe('dark');
+		expect(secondary(sharp)).toBe('60');
+		// Blurred, the glass is a mid grey, where white at 60% fails 4.5:1.
+		const blurred = make('blur(20px) saturate(1.8)');
+		expect(secondary(blurred)).not.toBe('60');
+	});
+
 	it('measures the saturated painting where the engine paints backdrop-filter', () => {
 		paints('backdrop-filter');
 		const navy = el('section', { backgroundColor: 'rgb(0, 0, 120)' });

@@ -1,6 +1,7 @@
 /// <reference types="@vitest/browser-playwright" />
 import { describe, it, expect, afterEach } from 'vitest';
 import { mount, unmount, flushSync, tick } from 'svelte';
+import { page } from 'vitest/browser';
 import ToneSurfacesHarness from './ToneSurfacesHarness.svelte';
 
 /**
@@ -11,7 +12,7 @@ import ToneSurfacesHarness from './ToneSurfacesHarness.svelte';
  * not paint backdrop-filter.
  */
 
-type Scene = 'sheet' | 'sheet-small' | 'alert' | 'popover' | 'nav';
+type Scene = 'sheet' | 'sheet-small' | 'alert' | 'popover' | 'nav' | 'stripes';
 
 let app: ReturnType<typeof mount> | null = null;
 let override: HTMLStyleElement | null = null;
@@ -163,5 +164,44 @@ describe('the navigation bar while its scroll edge fades in', () => {
 		expect(bar.getAttribute('data-glass-tone')).toBe('dark');
 		// The fade is 250ms. Allow a few frames after it, well short of the 500ms check.
 		expect(performance.now() - start).toBeLessThan(400);
+	});
+});
+
+/** The average colour of an element as painted, read from a screenshot of it. */
+async function paintedColour(element: HTMLElement): Promise<number[]> {
+	const shot = await page.screenshot({ element, base64: true, save: false });
+	const base64 = typeof shot === 'string' ? shot : shot.base64;
+	const image = new Image();
+	image.src = `data:image/png;base64,${base64}`;
+	await image.decode();
+	const canvas = document.createElement('canvas');
+	canvas.width = image.width;
+	canvas.height = image.height;
+	const context = canvas.getContext('2d')!;
+	context.drawImage(image, 0, 0);
+	const { data } = context.getImageData(0, 0, image.width, image.height);
+	const sum = [0, 0, 0];
+	for (let i = 0; i < data.length; i += 4) for (let c = 0; c < 3; c++) sum[c]! += data[i + c]!;
+	return sum.map((total) => total / (data.length / 4));
+}
+
+describe('secondary text on glass over stripes finer than the blur', () => {
+	it('holds 4.5:1 over the mix the blur paints', async () => {
+		await render('stripes', { theme: 'dark', page: '#000000', fill: null });
+		const glass = document.querySelector<HTMLElement>('.stripe-glass')!;
+		await until(() => glass.hasAttribute('data-glass-tone'));
+		expect(glass.getAttribute('data-glass-tone')).toBe('dark');
+		await settled();
+		const [r, g, b, a] = channels(getComputedStyle(document.querySelector('.stripe-secondary')!).color);
+		const over = (under: number[]) => [r! * a! + under[0]! * (1 - a!), g! * a! + under[1]! * (1 - a!), b! * a! + under[2]! * (1 - a!)];
+		// As modelled: the glass fill over the stripes' even mix of black and white.
+		const [fr, fg, fb, fa] = channels(getComputedStyle(glass).backgroundColor);
+		const mixed = [fr, fg, fb].map((c) => c! * fa! + 127.5 * (1 - fa!));
+		expect(contrast(over(mixed), mixed)).toBeGreaterThanOrEqual(4.5);
+		// Chromium paints the blur in the screenshot: hold to the painted glass too.
+		if (/Chrome\//.test(navigator.userAgent)) {
+			const painted = await paintedColour(document.querySelector<HTMLElement>('.stripe-patch')!);
+			expect(contrast(over(painted), painted)).toBeGreaterThanOrEqual(4.5);
+		}
 	});
 });

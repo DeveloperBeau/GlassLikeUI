@@ -1,10 +1,10 @@
 <script lang="ts">
 	import '$lib/styles/glasslikeui.css';
-	import { Alert, NavigationBar, Popover, Sheet } from '$lib';
+	import { Alert, Glass, NavigationBar, Popover, Sheet } from '$lib';
 
 	interface Props {
 		/** Which surface to show over the light page. */
-		scene: 'sheet' | 'sheet-small' | 'alert' | 'popover' | 'nav';
+		scene: 'sheet' | 'sheet-small' | 'alert' | 'popover' | 'nav' | 'stripes';
 	}
 
 	let { scene }: Props = $props();
@@ -15,7 +15,15 @@
 <div class="tone-page">
 	<button type="button" class="opener" bind:this={anchor}>Opener</button>
 	<p>Page text under the glass</p>
-	{#if scene === 'nav'}
+	{#if scene === 'stripes'}
+		<!-- Stripes far finer than the blur: the glass paints their mix. -->
+		<div class="stripes">
+			<Glass class="stripe-glass" padding="lg">
+				<span class="stripe-secondary">Secondary text on glass</span>
+				<span class="stripe-patch" aria-hidden="true"></span>
+			</Glass>
+		</div>
+	{:else if scene === 'nav'}
 		<NavigationBar title="Library" />
 	{:else if scene === 'popover' && anchor}
 		<Popover bind:isOpen={open} {anchor} title="Popover"><p class="popover-text">Popover body</p></Popover>
@@ -43,5 +51,22 @@
 		padding: 80px 16px 16px;
 		background: #ffffff;
 		color: #000000;
+	}
+
+	.stripes {
+		padding: 40px 0;
+		background: repeating-linear-gradient(90deg, #000 0 3px, #fff 3px 6px);
+	}
+
+	.stripes :global(.stripe-secondary) {
+		display: block;
+		color: var(--glass-fg-secondary, var(--color-text-secondary));
+		font-size: 17px;
+	}
+
+	/* An empty strip of the glass, to read its painted colour from. */
+	.stripes :global(.stripe-patch) {
+		display: block;
+		height: 40px;
 	}
 </style>

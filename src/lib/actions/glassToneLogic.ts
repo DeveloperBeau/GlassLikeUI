@@ -555,6 +555,43 @@ export function readSaturation(backdropFilter: string): number {
 }
 
 /**
+ * The blur radius a computed backdrop-filter applies, in px, 0 for none.
+ * Several blurs make one whose radius is the root of their squares summed,
+ * as Gaussian blurs combine.
+ */
+export function readBlur(backdropFilter: string): number {
+	let squares = 0;
+	for (const m of backdropFilter.matchAll(/blur\(\s*([\d.]+)px\s*\)/g)) squares += Number(m[1]) ** 2;
+	return Math.sqrt(squares);
+}
+
+/** How many points a blurred gradient is read at. */
+export const BLUR_SAMPLES = 64;
+
+/**
+ * A linear gradient at a point as glass with a backdrop blur of `radius` px
+ * paints it: the average over the square the blur reaches. The points follow
+ * the R2 low discrepancy sequence, which spreads them evenly and in step with
+ * no stripe width, so fine stripes under the glass, narrower than the blur,
+ * paint as their mix, not as the stripe under the point. With no blur, the
+ * gradient at the point.
+ */
+export function blurredGradientAt(gradient: LinearGradient, box: Box, x: number, y: number, radius: number): Rgba {
+	if (!(radius > 0)) return linearGradientAt(gradient, box, x, y);
+	const sum = [0, 0, 0];
+	let alpha = 0;
+	for (let k = 0; k < BLUR_SAMPLES; k++) {
+		const u = (0.5 + k * 0.7548776662466927) % 1;
+		const v = (0.5 + k * 0.5698402909980532) % 1;
+		const at = linearGradientAt(gradient, box, x + (2 * u - 1) * radius, y + (2 * v - 1) * radius);
+		for (let c = 0; c < 3; c++) sum[c]! += at.rgb[c]! * at.alpha;
+		alpha += at.alpha;
+	}
+	if (alpha === 0) return { rgb: [0, 0, 0], alpha: 0 };
+	return { rgb: sum.map((total) => total / alpha) as unknown as Rgb, alpha: alpha / BLUR_SAMPLES };
+}
+
+/**
  * How much of the accent colour accent text on glass keeps, as a percentage,
  * from the most. The rest is the tone colour. adaptiveTone picks the first
  * that holds TEXT_CONTRAST.

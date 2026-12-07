@@ -42,11 +42,12 @@ import {
 	backdropCandidates,
 	flattenFill,
 	gradientColours,
-	linearGradientAt,
+	blurredGradientAt,
 	paintOver,
 	parseCssColor,
 	parseLinearGradient,
 	readBackdropHint,
+	readBlur,
 	readSaturation,
 	resolveGlassTone,
 	saturate,
@@ -341,10 +342,11 @@ function styleOf(element: Element): ElementStyle {
 }
 
 /** The layers one element paints behind a glass surface at a point, front first. */
-function layersAt(element: Element, x: number, y: number): BackdropLayer[] {
+function layersAt(element: Element, x: number, y: number, blur: number): BackdropLayer[] {
 	const style = styleOf(element);
 	if ('layers' in style) return style.layers;
-	const at = linearGradientAt(style.gradient, style.box, x, y);
+	// Under a blur, as the glass paints it: fine stripes paint as their mix.
+	const at = blurredGradientAt(style.gradient, style.box, x, y, blur);
 	return [[faded(at, style.opacity)], style.colour && [faded(style.colour, style.opacity)]];
 }
 
@@ -360,9 +362,10 @@ function layersAt(element: Element, x: number, y: number): BackdropLayer[] {
  * text on the surface with it, so the contrast between the two is the one at
  * full strength, which is the state a fading surface settles in.
  */
-function surfaceOf(node: HTMLElement): { fill: Rgba; saturation: number } {
+function surfaceOf(node: HTMLElement): { fill: Rgba; saturation: number; blur: number } {
 	const layers: Rgba[] = [];
 	let saturation = 1;
+	let blur = 0;
 	for (const pseudo of [null, '::before', '::after']) {
 		const style = getComputedStyle(node, pseudo);
 		let opacity = 1;
@@ -374,10 +377,12 @@ function surfaceOf(node: HTMLElement): { fill: Rgba; saturation: number } {
 		}
 		const colour = readColour(style.backgroundColor);
 		if (colour) layers.push(faded(colour, opacity));
-		const amount = readSaturation(style.backdropFilter || style.getPropertyValue('-webkit-backdrop-filter'));
+		const filter = style.backdropFilter || style.getPropertyValue('-webkit-backdrop-filter');
+		const amount = readSaturation(filter);
 		saturation *= 1 + (amount - 1) * opacity;
+		blur = Math.max(blur, readBlur(filter));
 	}
-	return { fill: flattenFill(layers), saturation };
+	return { fill: flattenFill(layers), saturation, blur };
 }
 
 /** Whether nothing under this layer can show through it. */
@@ -399,7 +404,7 @@ function stackAt(x: number, y: number): Element[] {
 }
 
 /** The opaque colours that may sit behind the surface at one point, or null. */
-function backdropAt(node: HTMLElement, x: number, y: number, canvas: Rgb): Rgb[] | null {
+function backdropAt(node: HTMLElement, x: number, y: number, canvas: Rgb, blur: number): Rgb[] | null {
 	const stack = stackAt(x, y);
 	// The surface, its content and anything in front of it are not behind it.
 	let start = 0;
@@ -408,7 +413,7 @@ function backdropAt(node: HTMLElement, x: number, y: number, canvas: Rgb): Rgb[]
 	});
 	const layers: BackdropLayer[] = [];
 	for (const element of stack.slice(start)) {
-		const own = layersAt(element, x, y);
+		const own = layersAt(element, x, y, blur);
 		layers.push(...own);
 		// Nothing further down shows through, so stop reading styles.
 		if (own.some(covers)) break;
@@ -455,14 +460,15 @@ function measure(node: HTMLElement, entry: Entry): Decision | null {
 	// Off screen or not laid out: keep what it has until it can be measured.
 	entry.pending = points.length === 0;
 	if (entry.pending) return null;
-	const { fill, saturation } = surfaceOf(node);
+	const { fill, saturation, blur } = surfaceOf(node);
 	const canvas = canvasColour();
 	// An engine that paints backdrop-filter saturates the fill and the page
 	// under it together. One that does not shows the page with the fill over it.
 	const filtered = paintsBackdropFilter();
 	const surfaces: Rgb[] = [];
 	for (const [x, y] of points) {
-		for (const colour of backdropAt(node, x, y, canvas) ?? []) {
+		// Only an engine that paints the blur mixes what is under the glass.
+		for (const colour of backdropAt(node, x, y, canvas, filtered ? blur : 0) ?? []) {
 			const painted = paintOver(fill, colour);
 			surfaces.push(filtered ? saturate(painted, saturation) : painted);
 		}

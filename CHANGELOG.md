@@ -52,6 +52,11 @@
   opacity. It counted the navigation bar's scroll edge fill at rest, where it
   is hidden. A layer with `display: none` or `visibility: hidden` is left out
   too, and a faded layer's `saturate()` counts by its opacity.
+- The adaptive tone reads a gradient under blurring glass as the blur paints
+  it: the average over the blur's reach, not the colour under each sample
+  point. Over fine black and white stripes it read the stripe under the point,
+  so dark-tone secondary text sat at 3.40:1 on the mid grey the glass really
+  paints. Only engines that paint `backdrop-filter` mix it.
 - The adaptive tone samples the part of a surface inside the viewport. It
   sampled fixed fractions of the whole box and dropped the points outside, so
   a `Sheet` at a detent of a quarter of the viewport or less, whose sampled
