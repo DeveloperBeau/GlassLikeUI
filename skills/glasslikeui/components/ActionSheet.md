@@ -21,6 +21,8 @@ Takes the same `AlertAction` objects as [Alert](Alert.md).
 - Anchored, Cancel is not drawn but stays for screen readers and the keyboard.
 - Focus never starts on a destructive action. When every visible action is destructive, as in a sheet with only Delete, focus starts on the sheet itself, so one Return never deletes.
 
+- The sheet measures its adaptive tone, as the `Alert` does: centred on the sheet, and by its anchor on each glass group. Text, capsules and the destructive label follow it, and the glass is veiled where no tone holds on both. `--color-danger-text` wins.
+
 ## Accessibility
 
 A modal `alertdialog` named by `title`, else by `label` (default `'Actions'`). Give it a `title` or a meaningful `label`.

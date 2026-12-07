@@ -182,7 +182,8 @@
 /* ========================================
    Adaptive tone: text on glass that follows the backdrop
    The adaptiveTone action, which every Glass runs, as do the NavigationBar,
-   the Sheet, the Popover panel and the Alert, marks a surface
+   the Sheet, the Popover panel, the Alert, Menu panels and the ActionSheet,
+   marks a surface
    data-glass-tone="light" over a light backdrop and "dark" over a dark one.
    These rules turn that into --glass-fg, --glass-fg-secondary and
    --glass-fg-accent, which text on glass reads with the theme colour as the
