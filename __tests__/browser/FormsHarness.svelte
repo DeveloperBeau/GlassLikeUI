@@ -1,0 +1,73 @@
+<script lang="ts">
+	import '$lib/styles/glasslikeui.css';
+	import { Picker, SearchField, Stepper, TextField, type PickerOption } from '$lib';
+
+	interface Props {
+		/** Which arrangement to show. */
+		scene: 'page' | 'glass-search' | 'glass-search-light' | 'glass-search-disabled';
+		/** Collects what the controls report, for the test to read. */
+		log: string[];
+	}
+
+	let { scene, log }: Props = $props();
+
+	let name = $state('');
+	let email = $state('ada@example.com');
+	let query = $state('');
+	let guests = $state(2);
+	let flavour = $state('vanilla');
+	const flavours: PickerOption[] = [
+		{ value: 'vanilla', label: 'Vanilla' },
+		{ value: 'chocolate', label: 'Chocolate' },
+		{ value: 'pistachio', label: 'Pistachio', disabled: true },
+		{ value: 'mint', label: 'Mint' }
+	];
+</script>
+
+{#if scene === 'page'}
+	<div class="page">
+		<TextField label="Name" placeholder="Jane Appleseed" bind:value={name} help="As on your card." clearable class="probe-name" />
+		<TextField label="Email" type="email" bind:value={email} error="Enter a work address." class="probe-email" />
+		<SearchField label="Search recipes" bind:value={query} onsubmit={(text) => log.push(`submit:${text}`)} class="probe-search" />
+		<Stepper label="Guests" bind:value={guests} min={1} max={4} class="probe-stepper" />
+		<Picker label="Flavour" bind:value={flavour} options={flavours} class="probe-picker" />
+		<output class="probe-values">{name}|{query}|{guests}|{flavour}</output>
+	</div>
+{:else}
+	<div class="stage" class:light={scene === 'glass-search-light'}>
+		<SearchField variant="glass" bind:value={query} disabled={scene === 'glass-search-disabled'} class="probe-glass-search" />
+	</div>
+{/if}
+
+<style>
+	:global(:root) {
+		--color-bg: #000000;
+		--color-text: #f5f5f7;
+		--color-text-secondary: #aeaeb2;
+	}
+
+	:global(:root[data-theme='light']) {
+		--color-bg: #f2f2f7;
+		--color-text: #1d1d1f;
+		--color-text-secondary: #636366;
+	}
+
+	.page {
+		display: flex;
+		flex-direction: column;
+		gap: 16px;
+		padding: 16px;
+		color: var(--color-text);
+		background: var(--color-bg);
+	}
+
+	.stage {
+		padding: 24px;
+		background: repeating-linear-gradient(90deg, #000 0 3px, #fff 3px 6px);
+	}
+
+	/* A light backdrop, solid so the tone is known. */
+	.stage.light {
+		background: #e9ebee;
+	}
+</style>
