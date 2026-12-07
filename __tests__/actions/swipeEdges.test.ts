@@ -716,6 +716,18 @@ describe('direction from CSS', () => {
 		expect(stateElement).toHaveAttribute('data-swipe-direction', 'rtl');
 	});
 
+	it('publishes the direction from the start, before any gesture, so the closed strips are moved the right way', () => {
+		const host = document.createElement('div');
+		host.setAttribute('dir', 'rtl');
+		document.body.appendChild(host);
+		const stateElement = document.createElement('div');
+		const { node } = row({ stateElement }, host);
+		expect(node).toHaveAttribute('data-swipe-direction', 'rtl');
+		expect(stateElement).toHaveAttribute('data-swipe-direction', 'rtl');
+		const ltr = row({});
+		expect(ltr.node).toHaveAttribute('data-swipe-direction', 'ltr');
+	});
+
 	it('publishes LTR once a gesture reads it, and clears it on destroy', () => {
 		const stateElement = document.createElement('div');
 		const { node, handle } = row({ stateElement });

@@ -36,8 +36,63 @@ export const touchDrag: BrowserCommand<[points: TouchPoint[], stepMs?: number]> 
 	}
 };
 
+
+/** One node of Chromium's accessibility tree, as the DevTools protocol reports it. */
+export interface AxNode {
+	role: string;
+	name: string;
+	ignored: boolean;
+	ignoredReasons: string[];
+	offscreen: boolean;
+}
+
+/**
+ * The full accessibility tree of the test frame, from Chromium's own
+ * accessibility code through the DevTools protocol, with each node's role,
+ * name and whether Chromium ignores it. Chromium only.
+ */
+export const chromiumAxTree: BrowserCommand<[]> = async (context) => {
+	const page = (context as unknown as { page: import('playwright').Page }).page;
+	const frame = await (context as unknown as { frame: () => Promise<import('playwright').Frame> }).frame();
+	const cdp = await page.context().newCDPSession(page);
+	try {
+		await cdp.send('Accessibility.enable');
+		const { frameTree } = await cdp.send('Page.getFrameTree');
+		const url = frame.url();
+		type Tree = { frame: { id: string; url: string }; childFrames?: Tree[] };
+		const find = (tree: Tree): string | undefined =>
+			tree.frame.url === url ? tree.frame.id : tree.childFrames?.map(find).find(Boolean);
+		const frameId = find(frameTree as Tree);
+		const { nodes } = await cdp.send('Accessibility.getFullAXTree', frameId ? { frameId } : {});
+		return nodes.map(
+			(n): AxNode => ({
+				role: String(n.role?.value ?? ''),
+				name: String(n.name?.value ?? ''),
+				ignored: n.ignored,
+				ignoredReasons: (n.ignoredReasons ?? []).map((r) => r.name),
+				offscreen: (n.properties ?? []).some((p) => p.name === 'offscreen' && p.value.value === true)
+			})
+		);
+	} finally {
+		await cdp.detach();
+	}
+};
+
+/**
+ * Playwright's ARIA snapshot of the element matching `selector` in the test
+ * frame: the roles and names it exposes, worked out from the engine's own
+ * layout and computed styles. It runs in every engine, WebKit and Firefox
+ * included, which give no access to their native accessibility tree here.
+ */
+export const ariaSnapshot: BrowserCommand<[selector: string]> = async (context, selector) => {
+	const frame = await (context as unknown as { frame: () => Promise<import('playwright').Frame> }).frame();
+	return frame.locator(selector).ariaSnapshot();
+};
+
 declare module 'vitest/browser' {
 	interface BrowserCommands {
 		touchDrag: (points: TouchPoint[], stepMs?: number) => Promise<void>;
+		chromiumAxTree: () => Promise<AxNode[]>;
+		ariaSnapshot: (selector: string) => Promise<string>;
 	}
 }

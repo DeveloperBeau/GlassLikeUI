@@ -331,6 +331,9 @@
 	.swipe-row {
 		position: relative;
 		overflow: hidden;
+		/* Not a scroll container, so focus on a closed action moved out of the
+		   row (below) cannot scroll the row sideways. */
+		overflow: clip;
 	}
 
 	/* iOS 26 draws each action as its own capsule, inset from the row with a
@@ -370,6 +373,36 @@
 
 	.swipe-row:global([data-swipe-direction='rtl']) .swipe-actions[data-swipe-edge='trailing'] {
 		clip-path: inset(0 calc(100% - var(--swipe-reveal-trailing, 0px)) 0 0);
+	}
+
+	/* A closed strip is moved out past its edge of the row, still clipped by
+	   it. Clip-path alone hides it from sight but not from an assistive tap:
+	   VoiceOver activates a web control by tapping the centre of its box, and
+	   with the strip in place that centre is on the row, so the row ran
+	   instead. It moves back at once when the row opens or a drag starts, and
+	   leaves only after the closing clip has run. */
+	.swipe-row:not(:global([data-swipe-dragging])):not(:global([data-swipe-state='open'])):not(:global([data-swipe-state='fullSwipe'])) .swipe-actions[data-swipe-edge='leading'] {
+		transform: translateX(-100%);
+		transition:
+			min-width var(--transition-fast),
+			clip-path var(--transition-fast),
+			transform 0s linear 0.15s;
+	}
+
+	.swipe-row:not(:global([data-swipe-dragging])):not(:global([data-swipe-state='open'])):not(:global([data-swipe-state='fullSwipe'])) .swipe-actions[data-swipe-edge='trailing'] {
+		transform: translateX(100%);
+		transition:
+			min-width var(--transition-fast),
+			clip-path var(--transition-fast),
+			transform 0s linear 0.15s;
+	}
+
+	.swipe-row:global([data-swipe-direction='rtl']):not(:global([data-swipe-dragging])):not(:global([data-swipe-state='open'])):not(:global([data-swipe-state='fullSwipe'])) .swipe-actions[data-swipe-edge='leading'] {
+		transform: translateX(100%);
+	}
+
+	.swipe-row:global([data-swipe-direction='rtl']):not(:global([data-swipe-dragging])):not(:global([data-swipe-state='open'])):not(:global([data-swipe-state='fullSwipe'])) .swipe-actions[data-swipe-edge='trailing'] {
+		transform: translateX(-100%);
 	}
 
 	/* Every action is a capsule. :where() has zero specificity, so a caller's

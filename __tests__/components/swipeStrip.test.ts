@@ -84,7 +84,9 @@ describe('swipe strip compiled CSS', () => {
 	});
 
 	it('animates the content and the strip together, but not while dragging', () => {
-		const settled = rules.filter((r) => declaration(r.body, 'transition')?.includes('min-width'));
+		const settled = rules.filter(
+			(r) => declaration(r.body, 'transition')?.includes('min-width') && r.selector.includes('[data-swipe-state]')
+		);
 		expect(settled).toHaveLength(1);
 		const targets = split(settled[0]!.selector).map(unscope);
 		expect(targets).toHaveLength(2);
@@ -222,4 +224,34 @@ describe('swipe strip DOM wiring', () => {
 		// works out from every stylesheet: slow here, cheap in a browser. The
 		// action level property in swipeOverdrag covers the geometry at 300 runs.
 	}, 10_000);
+});
+
+describe('closed swipe strips and assistive taps', () => {
+	const closed = ":not([data-swipe-dragging]):not([data-swipe-state='open']):not([data-swipe-state='fullSwipe'])";
+
+	it.each([
+		['leading', '', 'translateX(-100%)'],
+		['trailing', '', 'translateX(100%)'],
+		['leading', "[data-swipe-direction='rtl']", 'translateX(100%)'],
+		['trailing', "[data-swipe-direction='rtl']", 'translateX(-100%)']
+	])('moves a closed %s strip out past its edge of the row %s', (edge, rtl, transform) => {
+		const rule = find(`.swipe-row${rtl}${closed} .swipe-actions[data-swipe-edge='${edge}']`);
+		expect(rule, `${edge} ${rtl}`).toBeDefined();
+		expect(declaration(rule!.body, 'transform')).toBe(transform);
+	});
+
+	it('moves it out only once the closing clip has run, and back at once', () => {
+		for (const edge of ['leading', 'trailing']) {
+			const rule = find(`.swipe-row${closed} .swipe-actions[data-swipe-edge='${edge}']`)!;
+			expect(declaration(rule.body, 'transition')).toContain('transform 0s linear 0.15s');
+		}
+		// No other rule delays the strip's transform, so opening brings it back with no wait.
+		const delayed = rules.filter((r) => /transform 0s linear 0\.15s/.test(r.body));
+		expect(delayed).toHaveLength(2);
+	});
+
+	it('clips the row without making it a scroll container, so focus cannot scroll it sideways', () => {
+		const row = find('.swipe-row')!;
+		expect(row.body).toMatch(/overflow:\s*hidden;\s*overflow:\s*clip/);
+	});
 });

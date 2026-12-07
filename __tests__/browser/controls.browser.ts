@@ -64,3 +64,64 @@ describe.runIf(server.browser === 'chromium')('ScrollView pull to refresh with a
 		expect(refreshes).toBe(0);
 	});
 });
+
+describe('ListRow swipe actions for assistive technology', () => {
+	it.runIf(server.browser === 'chromium')('are in Chromium\'s accessibility tree, named and not ignored, while the row is closed', async () => {
+		render();
+		const tree = await commands.chromiumAxTree();
+		for (const name of ['Pin', 'Archive', 'Delete']) {
+			const node = tree.find((n) => n.role === 'button' && n.name === name);
+			expect(node, name).toBeDefined();
+			expect(node!.ignored, name).toBe(false);
+		}
+	});
+
+	it('are in the ARIA snapshot of every engine while the row is closed', async () => {
+		render();
+		const snapshot = await commands.ariaSnapshot('.swipe-list');
+		for (const name of ['Pin', 'Archive', 'Delete']) expect(snapshot).toContain(`button "${name}"`);
+	});
+
+	/**
+	 * VoiceOver on iOS activates a web control through WebKit's press(), which
+	 * hit tests at the centre of the control's box, clip-path ignored, and,
+	 * when the page has pointer or touch listeners, sends a simulated touch
+	 * there. A closed action left under the row would put that touch on the
+	 * row. So the centre of every closed action must not be on the row.
+	 */
+	it('keeps the centre of each closed action off the row, where an assistive tap lands', async () => {
+		render();
+		const row = document.querySelector('.swipe-content .list-row')!;
+		for (const selector of ['.pin', '.archive', '.delete']) {
+			const action = document.querySelector<HTMLElement>(selector)!;
+			const box = action.getBoundingClientRect();
+			const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+			expect(hit === null || !row.contains(hit), selector).toBe(true);
+		}
+	});
+
+	it('still activates the action, not the row, through a click on it while closed', async () => {
+		const ran: string[] = [];
+		render({ onAction: (name: string) => ran.push(name) });
+		document.querySelector<HTMLElement>('.delete')!.click();
+		expect(ran).toEqual(['delete']);
+	});
+
+	it('opens a strip in place when an action takes focus, scrolling nothing', async () => {
+		render();
+		const action = document.querySelector<HTMLElement>('.delete')!;
+		action.focus();
+		await wait(300);
+		const row = document.querySelector<HTMLElement>('.swipe-row')!;
+		expect(row.dataset.swipeState).toBe('open');
+		expect(row.scrollLeft).toBe(0);
+		expect(document.querySelector<HTMLElement>('.swipe-list')!.scrollLeft).toBe(0);
+		expect(document.scrollingElement!.scrollLeft).toBe(0);
+		// Shown inside the row, at its trailing edge.
+		const strip = action.parentElement!.getBoundingClientRect();
+		const box = row.getBoundingClientRect();
+		expect(Math.round(strip.right)).toBe(Math.round(box.right));
+		const centre = action.getBoundingClientRect();
+		expect(action.contains(document.elementFromPoint(centre.left + centre.width / 2, centre.top + centre.height / 2))).toBe(true);
+	});
+});

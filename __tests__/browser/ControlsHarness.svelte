@@ -1,13 +1,15 @@
 <script lang="ts">
 	import '$lib/styles/glasslikeui.css';
-	import { ScrollView } from '$lib';
+	import { List, ListRow, ScrollView } from '$lib';
 
 	interface Props {
 		/** Called when a pull refreshes. */
 		onRefresh?: () => void | Promise<void>;
+		/** Called with the name of the swipe action or row that ran. */
+		onAction?: (name: string) => void;
 	}
 
-	let { onRefresh = () => {} }: Props = $props();
+	let { onRefresh = () => {}, onAction = () => {} }: Props = $props();
 </script>
 
 <ScrollView class="refresh-scroller" {onRefresh}>
@@ -15,6 +17,19 @@
 		<p class="refresh-row">Row {i + 1}</p>
 	{/each}
 </ScrollView>
+
+<List class="swipe-list">
+	<ListRow onclick={() => onAction('row')}>
+		Message from Ada
+		{#snippet leadingSwipeActions()}
+			<button type="button" class="pin" onclick={() => onAction('pin')}>Pin</button>
+		{/snippet}
+		{#snippet trailingSwipeActions()}
+			<button type="button" class="archive" onclick={() => onAction('archive')}>Archive</button>
+			<button type="button" class="delete" onclick={() => onAction('delete')}>Delete</button>
+		{/snippet}
+	</ListRow>
+</List>
 
 <style>
 	:global(.refresh-scroller) {
