@@ -758,6 +758,7 @@ describe('readBlur', () => {
 		// Two Gaussian blurs make one of the root of their squares summed.
 		expect(readBlur('blur(3px) blur(4px)')).toBeCloseTo(5, 6);
 		expect(readBlur('blur(2.5px)')).toBe(2.5);
+		expect(readBlur('blur( 6px )')).toBe(6);
 	});
 });
 
@@ -773,10 +774,34 @@ describe('blurredGradientAt', () => {
 	it('averages fine stripes under a blur wider than them, as the painted glass does', () => {
 		for (const x of [1, 4, 90, 300]) {
 			const { rgb, alpha } = blurredGradientAt(stripes, box, x, 10, 20);
-			for (const c of rgb) expect(c).toBeGreaterThan(117);
-			for (const c of rgb) expect(c).toBeLessThan(138);
+			for (const c of rgb) expect(c).toBeGreaterThan(122);
+			for (const c of rgb) expect(c).toBeLessThan(133);
 			expect(alpha).toBe(1);
 		}
+	});
+
+	it('mixes stripes running either way', () => {
+		const across = parseLinearGradient('repeating-linear-gradient(180deg, rgb(0, 0, 0) 0px, rgb(0, 0, 0) 3px, rgb(255, 255, 255) 3px, rgb(255, 255, 255) 6px)')!;
+		for (const y of [1, 4, 101]) {
+			for (const c of blurredGradientAt(across, box, 300, y, 20).rgb) {
+				expect(c).toBeGreaterThan(122);
+				expect(c).toBeLessThan(133);
+			}
+		}
+	});
+
+	it('centres the blur on the point, along either axis', () => {
+		const down = parseLinearGradient('linear-gradient(rgb(0, 0, 0), rgb(255, 255, 255))')!;
+		for (const c of blurredGradientAt(down, box, 300, 200, 20).rgb) expect(c).toBeCloseTo(127.5, -1);
+	});
+
+	it('weighs each colour by its alpha, and gives nothing for a clear gradient', () => {
+		const half = parseLinearGradient('linear-gradient(rgba(255, 0, 0, 0.5), rgba(255, 0, 0, 0.5))')!;
+		const red = blurredGradientAt(half, box, 300, 200, 20);
+		expect(red.rgb.map(Math.round)).toEqual([255, 0, 0]);
+		expect(red.alpha).toBeCloseTo(0.5, 6);
+		const clear = parseLinearGradient('linear-gradient(rgba(0, 0, 0, 0), rgba(0, 0, 0, 0))')!;
+		expect(blurredGradientAt(clear, box, 300, 200, 20)).toEqual({ rgb: [0, 0, 0], alpha: 0 });
 	});
 
 	it('keeps a wide gradient close to its value at the point', () => {

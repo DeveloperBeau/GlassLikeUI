@@ -565,25 +565,26 @@ export function readBlur(backdropFilter: string): number {
 	return Math.sqrt(squares);
 }
 
-/** How many points a blurred gradient is read at. */
+/** How many points across the blur a blurred gradient is read at. */
 export const BLUR_SAMPLES = 64;
 
 /**
  * A linear gradient at a point as glass with a backdrop blur of `radius` px
- * paints it: the average over the square the blur reaches. The points follow
- * the R2 low discrepancy sequence, which spreads them evenly and in step with
- * no stripe width, so fine stripes under the glass, narrower than the blur,
- * paint as their mix, not as the stripe under the point. With no blur, the
- * gradient at the point.
+ * paints it: the average over the blur's reach. A linear gradient only
+ * changes along its own line, so the points are spread evenly along that line
+ * from `radius` before the point to `radius` after it. Fine stripes under the
+ * glass, narrower than the blur, paint as their mix, not as the stripe under
+ * the point. With no blur, the gradient at the point.
  */
 export function blurredGradientAt(gradient: LinearGradient, box: Box, x: number, y: number, radius: number): Rgba {
 	if (!(radius > 0)) return linearGradientAt(gradient, box, x, y);
+	const radians = (angleFor(gradient.direction, box.width, box.height) * Math.PI) / 180;
+	const along = [Math.sin(radians), -Math.cos(radians)];
 	const sum = [0, 0, 0];
 	let alpha = 0;
 	for (let k = 0; k < BLUR_SAMPLES; k++) {
-		const u = (0.5 + k * 0.7548776662466927) % 1;
-		const v = (0.5 + k * 0.5698402909980532) % 1;
-		const at = linearGradientAt(gradient, box, x + (2 * u - 1) * radius, y + (2 * v - 1) * radius);
+		const offset = ((2 * (k + 0.5)) / BLUR_SAMPLES - 1) * radius;
+		const at = linearGradientAt(gradient, box, x + offset * along[0]!, y + offset * along[1]!);
 		for (let c = 0; c < 3; c++) sum[c]! += at.rgb[c]! * at.alpha;
 		alpha += at.alpha;
 	}

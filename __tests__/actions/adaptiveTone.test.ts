@@ -1383,6 +1383,23 @@ describe('adaptiveTone: a fill fading on the surface itself', () => {
 		expect(frames).toHaveLength(0);
 	});
 
+	it.each(['opacity', 'background', 'background-color', 'background-image', 'backdrop-filter', '-webkit-backdrop-filter'])(
+		'follows a fade of %s on the surface',
+		(property) => {
+			const { node } = bar();
+			transition(node, 'transitionrun', property);
+			expect(frames).toHaveLength(1);
+		}
+	);
+
+	it('listens for the fill fades in the capture phase, passively', () => {
+		const added = vi.spyOn(document, 'addEventListener');
+		attach(glass());
+		for (const type of ['transitionrun', 'transitionend', 'transitioncancel']) {
+			expect(added).toHaveBeenCalledWith(type, expect.any(Function), { capture: true, passive: true });
+		}
+	});
+
 	it('ignores the surface fading its text colour, and fades inside it', () => {
 		const { node } = bar();
 		const label = el('span', {}, node);
