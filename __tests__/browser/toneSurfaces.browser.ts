@@ -39,7 +39,10 @@ const SETTINGS: Setting[] = [
 	{ theme: 'dark', page: '#808080', fill: 'rgba(128, 128, 128, 0.5)' },
 	{ theme: 'light', page: '#ffffff', fill: null, tone: 'light', pageTone: 'light' },
 	{ theme: 'light', page: '#ffffff', fill: 'rgba(28, 28, 30, 0.88)', tone: 'dark', pageTone: 'light' },
-	{ theme: 'light', page: '#808080', fill: 'rgba(128, 128, 128, 0.5)' }
+	{ theme: 'light', page: '#808080', fill: 'rgba(128, 128, 128, 0.5)' },
+	// Pages a modal makes inert, where the tone once read the canvas instead.
+	{ theme: 'dark', page: '#a0a0a0', fill: 'rgba(160, 160, 160, 0.3)' },
+	{ theme: 'light', page: '#606060', fill: 'rgba(100, 100, 100, 0.3)' }
 ];
 
 async function render(scene: Scene, setting: Setting) {
@@ -101,9 +104,27 @@ function contrast(a: number[], b: number[]): number {
 }
 
 /** The colour painted under a point: every fill in the stack, from the white canvas up. */
+/**
+ * The elements under a point, front first. A modal makes the page inert, and
+ * hit testing skips inert elements, so the page is put back under the modal
+ * layers by hand: this test knows where it is.
+ */
+function stackAt(x: number, y: number): Element[] {
+	const stack = document.elementsFromPoint(x, y);
+	const page = document.querySelector('.tone-page');
+	if (page && !stack.includes(page)) {
+		const box = page.getBoundingClientRect();
+		if (x >= box.left && x < box.right && y >= box.top && y < box.bottom) {
+			const body = stack.indexOf(document.body);
+			stack.splice(body < 0 ? stack.length : body, 0, page);
+		}
+	}
+	return stack;
+}
+
 function paintedAt(x: number, y: number): number[] {
 	const layers: Rgba[] = [];
-	for (const element of document.elementsFromPoint(x, y)) {
+	for (const element of stackAt(x, y)) {
 		const style = getComputedStyle(element);
 		const [r, g, b, a] = channels(style.backgroundColor);
 		const alpha = a * Number.parseFloat(style.opacity);
@@ -149,6 +170,13 @@ describe.each(SETTINGS)('adaptive tone on the navigation bar and the floating su
 			// Wait, bounded, for the settled state, then hold every text to it.
 			await until(() => texts.every((selector) => textContrast(selector) >= 4.5), 3000);
 			for (const selector of texts) expect(textContrast(selector), selector).toBeGreaterThanOrEqual(4.5);
+			// Chromium paints the sheet, blur and all, in a screenshot: hold the
+			// body text to the pixels too, not only to the computed fills.
+			if (scene === 'sheet' && /Chrome\//.test(navigator.userAgent)) {
+				const painted = await paintedColour(document.querySelector<HTMLElement>('.sheet-patch')!);
+				const colour = channels(getComputedStyle(document.querySelector('.sheet-text')!).color);
+				expect(contrast(colour, painted), 'painted sheet').toBeGreaterThanOrEqual(4.5);
+			}
 		});
 	}
 });

@@ -38,7 +38,7 @@
 </div>
 
 {#if scene === 'sheet'}
-	<Sheet bind:isOpen={open} title="Sheet"><p class="sheet-text">Body</p></Sheet>
+	<Sheet bind:isOpen={open} title="Sheet"><p class="sheet-text">Body</p><div class="sheet-patch" aria-hidden="true"></div></Sheet>
 {:else if scene === 'sheet-small'}
 	<!-- At the small detent only the top quarter of the sheet is in view. -->
 	<Sheet bind:isOpen={open} title="Sheet" detents={['small']}><p class="sheet-text">Body</p></Sheet>
@@ -64,7 +64,11 @@
 		font-size: 17px;
 	}
 
-	/* An empty strip of the glass, to read its painted colour from. */
+	/* Empty strips of glass, to read the painted colour from. */
+	:global(.sheet-patch) {
+		height: 40px;
+	}
+
 	.stripes :global(.stripe-patch) {
 		display: block;
 		height: 40px;

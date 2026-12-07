@@ -347,6 +347,46 @@ describe('adaptiveTone: detection', () => {
 		expect(tone(node)).toBe('light');
 	});
 
+	it('reads the page a modal made inert, which hit testing skips, under the modal layers', () => {
+		const page = el('section', { backgroundColor: 'rgb(0, 0, 0)' });
+		page.setAttribute('inert', '');
+		const row = el('div', { backgroundColor: 'rgb(255, 255, 255)' }, page);
+		const box = { left: 0, top: 0, width: 400, height: 400, right: 400, bottom: 400, x: 0, y: 0 } as DOMRect;
+		page.getBoundingClientRect = () => box;
+		// The row covers only the right half of the page.
+		row.getBoundingClientRect = () => ({ ...box, left: 200, width: 200 }) as DOMRect;
+		const scrim = el('div', { backgroundColor: 'rgba(0, 0, 0, 0)' });
+		const node = glass('rgba(0, 0, 0, 0)');
+		// Hit testing finds the glass, the clear scrim and the body: not the page.
+		stack = () => [node, scrim, document.body];
+		attach(node);
+		// The glass is 200 wide from x 0: its points are over the black page.
+		expect(tone(node)).toBe('dark');
+		const right = glass('rgba(0, 0, 0, 0)', 150);
+		right.getBoundingClientRect = () => ({ left: 220, top: 0, width: 150, height: 44, right: 370, bottom: 44, x: 220, y: 0 }) as DOMRect;
+		stack = () => [right, scrim, document.body];
+		attach(right);
+		// Over the white row, in front of the page.
+		expect(tone(right)).toBe('light');
+	});
+
+	it('walks each inert part once, and leaves a stack with nothing inert as it is', () => {
+		const outer = el('section', { backgroundColor: 'rgb(255, 255, 255)' });
+		outer.setAttribute('inert', '');
+		const inner = el('div', { backgroundColor: 'rgba(0, 0, 0, 0)' }, outer);
+		inner.setAttribute('inert', '');
+		const box = { left: 0, top: 0, width: 400, height: 400, right: 400, bottom: 400, x: 0, y: 0 } as DOMRect;
+		outer.getBoundingClientRect = () => box;
+		inner.getBoundingClientRect = () => box;
+		const spy = vi.spyOn(inner, 'getBoundingClientRect');
+		const node = glass('rgba(0, 0, 0, 0)');
+		stack = () => [node];
+		attach(node);
+		expect(tone(node)).toBe('light');
+		// Three sample points, one walk each through the outer part only.
+		expect(spy).toHaveBeenCalledTimes(3);
+	});
+
 	it('shows the canvas where the page paints nothing: dark for a dark color-scheme', () => {
 		const node = glass('rgba(0, 0, 0, 0)');
 		styles.set(document.documentElement, { colorScheme: 'dark' });

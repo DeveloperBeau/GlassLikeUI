@@ -400,7 +400,42 @@ function stackAt(x: number, y: number): Element[] {
 		}
 		stack.push(element);
 	}
-	return stack;
+	return withInert(stack, x, y);
+}
+
+function contains(box: DOMRect, x: number, y: number): boolean {
+	return x >= box.left && x < box.right && y >= box.top && y < box.bottom;
+}
+
+/**
+ * The elements under a point in an inert part of the page, front first. Hit
+ * testing skips inert elements, and a modal Sheet or Alert makes the page
+ * behind it inert, so without these the glass would read the canvas there.
+ * Later siblings are taken as painted over earlier ones and children over
+ * their parent. A child outside its parent's box is not looked for.
+ */
+function inertAt(root: Element, x: number, y: number, found: Element[]) {
+	if (!contains(root.getBoundingClientRect(), x, y)) return;
+	const children = [...root.children];
+	for (let i = children.length - 1; i >= 0; i--) inertAt(children[i]!, x, y, found);
+	found.push(root);
+}
+
+/**
+ * The stack with what is inert under the point added below everything hit
+ * testing found but the body and the root, where the page behind a modal is.
+ */
+function withInert(stack: Element[], x: number, y: number): Element[] {
+	const found: Element[] = [];
+	for (const root of document.querySelectorAll('[inert]')) {
+		// Each inert part once: its own inert descendants are walked with it.
+		if (root.parentElement?.closest('[inert]')) continue;
+		inertAt(root, x, y, found);
+	}
+	if (found.length === 0) return stack;
+	let at = stack.findIndex((element) => element === document.body || element === document.documentElement);
+	if (at < 0) at = stack.length;
+	return [...stack.slice(0, at), ...found.filter((element) => !stack.includes(element)), ...stack.slice(at)];
 }
 
 /** The opaque colours that may sit behind the surface at one point, or null. */
