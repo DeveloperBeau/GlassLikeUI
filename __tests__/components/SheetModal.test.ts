@@ -1,6 +1,7 @@
 /// <reference types="vite/client" />
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import fc from 'fast-check';
+import { detachComponentStyles, scaledTimeout } from '../helpers/fuzzBudget';
 import { render, fireEvent } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import SheetWrapper from '../wrappers/SheetWrapper.svelte';
@@ -20,8 +21,8 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-	document.head.append(...detached);
-	detached = [];
+	restoreStyles();
+	restoreStyles = () => {};
 	vi.useRealTimers();
 	vi.restoreAllMocks();
 	document.body.style.overflow = '';
@@ -51,11 +52,7 @@ const byId = (id: string) => document.getElementById(id) as HTMLElement;
 // matching every injected component rule, which is most of a walk's time. No
 // rule of the library changes what Tab can reach in an open sheet, so the long
 // walks run without them. They go back afterwards for the other tests.
-let detached: Element[] = [];
-function detachComponentStyles() {
-	detached = [...document.head.querySelectorAll('style')];
-	for (const style of detached) style.remove();
-}
+let restoreStyles = () => {};
 const isInert = (id: string) => byId(id).hasAttribute('inert');
 const finishExit = () => vi.advanceTimersByTimeAsync(SHEET_EXIT_FALLBACK_MS);
 
@@ -291,7 +288,7 @@ describe('Tab stays inside the sheet', () => {
 			);
 			render(SheetButtonsWrapper, { target: byId('slot'), props: { count } });
 			const box = sheetEl();
-			detachComponentStyles();
+			restoreStyles = detachComponentStyles();
 			fc.assert(
 				fc.property(fc.array(fc.boolean(), { minLength: 1, maxLength: 30 }), (presses) => {
 					box.focus();
@@ -308,6 +305,7 @@ describe('Tab stays inside the sheet', () => {
 				}),
 				{ seed: FUZZ_SEED, numRuns: 25 }
 			);
-		}
+		},
+		scaledTimeout(400)
 	);
 });

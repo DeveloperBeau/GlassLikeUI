@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { Glass, GlassDimLayer } from '$lib';
+	import Glass from '$lib/components/glass/Glass.svelte';
+	import GlassDimLayer from '$lib/components/glass/GlassDimLayer.svelte';
 
 	interface Props {
 		/** What the container shows: an img, a video, or a background with an icon and text. */

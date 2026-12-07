@@ -1,6 +1,7 @@
 /// <reference types="vite/client" />
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import fc from 'fast-check';
+import { detachComponentStyles, scaledTimeout } from '../helpers/fuzzBudget';
 import { render } from '@testing-library/svelte';
 import { compile } from 'svelte/compiler';
 import listRowSource from '../../src/lib/components/list/ListRow.svelte?raw';
@@ -193,34 +194,41 @@ describe('swipe strip DOM wiring', () => {
 		);
 	});
 
+	// Each run renders a row and reads its computed direction, which jsdom works
+	// out from every stylesheet: slow here, cheap in a browser. No library rule
+	// sets the direction (noDirectionRule.test.ts holds that), so the runs leave
+	// the component styles out. The action
+	// level property in swipeOverdrag covers the geometry at 300 runs.
 	it('keeps the strip wide enough for every drag (seed ' + FUZZ_SEED + ')', () => {
-		fc.assert(
-			fc.property(
-				fc.integer({ min: 30, max: 200 }),
-				fc.integer({ min: 250, max: 800 }),
-				fc.integer({ min: 0, max: 2500 }),
-				(strip, row, pull) => {
-					vi.restoreAllMocks();
-					layout({ row, strip });
-					const { container, unmount } = render(ListRowWrapper, { props: { withSwipeActions: true } });
-					const wrapper = container.querySelector<HTMLElement>('.swipe-row')!;
-					const content = container.querySelector('.swipe-content')!;
-					fire(content, 'pointerdown', 4000);
-					fire(content, 'pointermove', 4000 - pull);
-					const travelled = Math.abs(parseFloat(wrapper.style.getPropertyValue('--swipe-x')));
-					const reveal = parseFloat(wrapper.style.getPropertyValue('--swipe-reveal'));
-					unmount();
-					// What the stylesheet lays out: min-width = reveal on a strip of natural width.
-					expect(Math.max(strip, reveal)).toBeGreaterThanOrEqual(travelled - 1e-9);
-					expect(travelled).toBeLessThanOrEqual(row + 1e-9);
-				}
-			),
-			{ seed: FUZZ_SEED, numRuns: 50 }
-		);
-		// Each run renders a row and reads its computed direction, which jsdom
-		// works out from every stylesheet: slow here, cheap in a browser. The
-		// action level property in swipeOverdrag covers the geometry at 300 runs.
-	}, 10_000);
+		const restoreStyles = detachComponentStyles();
+		try {
+			fc.assert(
+				fc.property(
+					fc.integer({ min: 30, max: 200 }),
+					fc.integer({ min: 250, max: 800 }),
+					fc.integer({ min: 0, max: 2500 }),
+					(strip, row, pull) => {
+						vi.restoreAllMocks();
+						layout({ row, strip });
+						const { container, unmount } = render(ListRowWrapper, { props: { withSwipeActions: true } });
+						const wrapper = container.querySelector<HTMLElement>('.swipe-row')!;
+						const content = container.querySelector('.swipe-content')!;
+						fire(content, 'pointerdown', 4000);
+						fire(content, 'pointermove', 4000 - pull);
+						const travelled = Math.abs(parseFloat(wrapper.style.getPropertyValue('--swipe-x')));
+						const reveal = parseFloat(wrapper.style.getPropertyValue('--swipe-reveal'));
+						unmount();
+						// What the stylesheet lays out: min-width = reveal on a strip of natural width.
+						expect(Math.max(strip, reveal)).toBeGreaterThanOrEqual(travelled - 1e-9);
+						expect(travelled).toBeLessThanOrEqual(row + 1e-9);
+					}
+				),
+				{ seed: FUZZ_SEED, numRuns: 50 }
+			);
+		} finally {
+			restoreStyles();
+		}
+	}, scaledTimeout(1300));
 });
 
 describe('closed swipe strips and assistive taps', () => {

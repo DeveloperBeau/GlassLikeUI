@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { MenuItem } from '$lib';
+	import MenuItem from '$lib/components/menu/MenuItem.svelte';
 
 	interface Props {
 		label?: string;

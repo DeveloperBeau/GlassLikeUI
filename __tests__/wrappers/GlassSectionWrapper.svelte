@@ -1,6 +1,6 @@
 <script lang="ts">
-	import { GlassSection } from '$lib';
-	import type { GlassVariant, GlassIntensity } from '$lib';
+	import GlassSection from '$lib/components/glass/GlassSection.svelte';
+	import type { GlassVariant, GlassIntensity } from '$lib/constants/variants';
 
 	interface Props {
 		text?: string;

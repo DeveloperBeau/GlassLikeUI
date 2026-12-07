@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { SegmentedControl, type Segment } from '$lib';
+	import SegmentedControl from '$lib/components/interactive/SegmentedControl.svelte';
+	import type { Segment } from '$lib/components/interactive/Segment';
 	import { untrack } from 'svelte';
 
 	interface Props {

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { NavigationBar } from '$lib';
+	import NavigationBar from '$lib/components/navigation/NavigationBar.svelte';
 
 	interface Props {
 		title?: string;

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { NavigationLink } from '$lib';
+	import NavigationLink from '$lib/components/navigation/NavigationLink.svelte';
 
 	interface Props {
 		text?: string;

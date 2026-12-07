@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { render, screen } from '@testing-library/svelte';
-import { Badge } from '$lib';
+import Badge from '$lib/components/interactive/Badge.svelte';
 
 describe('Badge Component', () => {
 	describe('Rendering', () => {

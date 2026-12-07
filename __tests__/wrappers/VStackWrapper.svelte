@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { VStack } from '$lib';
+	import VStack from '$lib/components/layout/VStack.svelte';
 
 	interface Props {
 		content?: string;

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Grid } from '$lib';
+	import Grid from '$lib/components/layout/Grid.svelte';
 
 	interface Props {
 		content?: string;

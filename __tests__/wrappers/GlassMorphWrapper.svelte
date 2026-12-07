@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { GlassMorph } from '$lib';
+	import GlassMorph from '$lib/components/glass/GlassMorph.svelte';
 
 	interface Props {
 		id?: string;

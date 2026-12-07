@@ -1,6 +1,6 @@
 <script lang="ts">
-	import { Label } from '$lib';
-	import type { LabelStyle } from '$lib';
+	import Label from '$lib/components/typography/Label.svelte';
+	import type { LabelStyle } from '$lib/constants/label';
 
 	interface Props {
 		title?: string;

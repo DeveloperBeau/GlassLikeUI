@@ -1,5 +1,8 @@
 <script lang="ts">
-	import { Popover, Menu, MenuItem, Sheet } from '$lib';
+	import Popover from '$lib/components/glass/Popover.svelte';
+	import Menu from '$lib/components/menu/Menu.svelte';
+	import MenuItem from '$lib/components/menu/MenuItem.svelte';
+	import Sheet from '$lib/components/glass/Sheet.svelte';
 
 	interface Props {
 		mode: 'menu' | 'nested' | 'sheet';

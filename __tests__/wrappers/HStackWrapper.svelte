@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { HStack } from '$lib';
+	import HStack from '$lib/components/layout/HStack.svelte';
 
 	interface Props {
 		content?: string;
