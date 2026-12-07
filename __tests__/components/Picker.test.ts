@@ -1,0 +1,308 @@
+/// <reference types="vite/client" />
+import { describe, it, expect, vi, afterEach } from 'vitest';
+import { render, screen, fireEvent } from '@testing-library/svelte';
+import fc from 'fast-check';
+import { Picker } from '../../src/lib';
+import PickerWrapper from '../wrappers/PickerWrapper.svelte';
+import source from '../../src/lib/components/interactive/Picker.svelte?raw';
+import { componentRules, declarationsOf, specificity } from '../helpers/componentCss';
+
+const FUZZ_SEED = 20261207;
+
+const select = () => screen.getByRole('combobox') as HTMLSelectElement;
+const bound = () => screen.getByTestId('bound-value').textContent;
+
+async function choose(value: string, el = select()) {
+	el.value = value;
+	await fireEvent.change(el);
+}
+
+afterEach(() => {
+	vi.restoreAllMocks();
+});
+
+describe('Picker', () => {
+	describe('semantics', () => {
+		it('is a native select named by its visible label', () => {
+			render(PickerWrapper, { props: { label: 'Flavour' } });
+
+			expect(select().tagName).toBe('SELECT');
+			expect(screen.getByRole('combobox', { name: 'Flavour' })).toBe(select());
+			expect(screen.getByText('Flavour').tagName).toBe('LABEL');
+		});
+
+		it('links the label with for and id, so the name is the label alone', () => {
+			const { container } = render(PickerWrapper, {});
+
+			expect(container.querySelector('label')!.htmlFor).toBe(select().id);
+			expect(select()).toHaveAccessibleName('Flavour');
+		});
+
+		it('keeps the label for assistive technology when it is hidden', () => {
+			const { container } = render(PickerWrapper, { props: { hidesLabel: true } });
+
+			expect(screen.getByRole('combobox', { name: 'Flavour' })).toBeInTheDocument();
+			expect(container.querySelector('label')).toHaveClass('is-hidden');
+		});
+
+		it('lists every option with its label, disabled ones marked', () => {
+			render(PickerWrapper, {});
+
+			const options = screen.getAllByRole('option') as HTMLOptionElement[];
+			expect(options.map((o) => o.textContent)).toEqual(['Vanilla', 'Chocolate', 'Pistachio', 'Mint']);
+			expect(options.map((o) => o.value)).toEqual(['vanilla', 'chocolate', 'pistachio', 'mint']);
+			expect(options.map((o) => o.disabled)).toEqual([false, false, true, false]);
+		});
+
+		it('hides the chevrons from assistive technology', () => {
+			const { container } = render(PickerWrapper, {});
+
+			expect(container.querySelector('.picker-glyph')).toHaveAttribute('aria-hidden', 'true');
+		});
+
+		it('passes name and required to the select', () => {
+			render(PickerWrapper, { props: { name: 'flavour', required: true } });
+
+			expect(select()).toHaveAttribute('name', 'flavour');
+			expect(select()).toBeRequired();
+		});
+
+		it('applies a custom class alongside its own', () => {
+			const { container } = render(PickerWrapper, { props: { class: 'mine' } });
+
+			expect(container.querySelector('.picker')).toHaveClass('mine');
+		});
+	});
+
+	describe('value', () => {
+		it('selects the bound value', () => {
+			render(PickerWrapper, { props: { initial: 'mint' } });
+
+			expect(select().value).toBe('mint');
+			expect((screen.getByRole('option', { name: 'Mint' }) as HTMLOptionElement).selected).toBe(true);
+		});
+
+		it('writes a choice through the binding and reports it', async () => {
+			const onchange = vi.fn();
+			render(PickerWrapper, { props: { onchange } });
+
+			await choose('vanilla');
+
+			expect(bound()).toBe('vanilla');
+			expect(onchange).toHaveBeenCalledWith('vanilla');
+		});
+
+		it('follows a value set from outside', async () => {
+			render(PickerWrapper, {});
+
+			await fireEvent.click(screen.getByTestId('set-outside'));
+
+			expect(select().value).toBe('mint');
+		});
+
+		it('does not report on render', () => {
+			const onchange = vi.fn();
+			render(PickerWrapper, { props: { onchange } });
+
+			expect(onchange).not.toHaveBeenCalled();
+		});
+
+		it('shows the placeholder, and chooses nothing, when the value matches no option', () => {
+			const { container } = render(PickerWrapper, { props: { initial: '', placeholder: 'Choose a flavour' } });
+
+			const placeholder = container.querySelector('option')!;
+			expect(placeholder.textContent).toBe('Choose a flavour');
+			expect(placeholder.hidden).toBe(true);
+			expect(placeholder.selected).toBe(true);
+			expect(placeholder.disabled).toBe(true);
+			expect(placeholder.value).toBe('');
+			expect(bound()).toBe('');
+		});
+
+		it('shows a blank choice, not the first option, when nothing matches and there is no placeholder', () => {
+			render(PickerWrapper, { props: { initial: 'nope' } });
+
+			expect(select().value).toBe('');
+			expect((screen.getByRole('option', { name: 'Vanilla' }) as HTMLOptionElement).selected).toBe(false);
+			expect(bound()).toBe('nope');
+		});
+
+		it('drops the placeholder once a real option is chosen', async () => {
+			const { container } = render(PickerWrapper, { props: { initial: '', placeholder: 'Choose' } });
+			expect(container.querySelectorAll('option')).toHaveLength(5);
+
+			await choose('mint');
+
+			expect(container.querySelectorAll('option')).toHaveLength(4);
+			expect(container.querySelector('option')!.textContent).toBe('Vanilla');
+		});
+
+		it('selects only the first of options that share a value', () => {
+			vi.spyOn(console, 'warn').mockImplementation(() => {});
+			render(PickerWrapper, {
+				props: {
+					initial: 'a',
+					options: [
+						{ value: 'a', label: 'First' },
+						{ value: 'a', label: 'Second' }
+					]
+				}
+			});
+
+			expect((screen.getByRole('option', { name: 'First' }) as HTMLOptionElement).selected).toBe(true);
+			expect((screen.getByRole('option', { name: 'Second' }) as HTMLOptionElement).selected).toBe(false);
+		});
+
+		it('works without a handler', async () => {
+			render(PickerWrapper, {});
+
+			await choose('mint');
+
+			expect(bound()).toBe('mint');
+		});
+	});
+
+	describe('disabled', () => {
+		it('disables the select and marks the root', () => {
+			const { container } = render(PickerWrapper, { props: { disabled: true } });
+
+			expect(select()).toBeDisabled();
+			expect(container.querySelector('.picker')).toHaveClass('is-disabled');
+		});
+
+		it('never reports a choice from a disabled picker, even from a scripted event', async () => {
+			const onchange = vi.fn();
+			render(PickerWrapper, { props: { disabled: true, onchange } });
+
+			await choose('mint');
+
+			expect(bound()).toBe('chocolate');
+			expect(select().value).toBe('chocolate');
+			expect(onchange).not.toHaveBeenCalled();
+		});
+
+		it('never takes a disabled option, even from a scripted event', async () => {
+			const onchange = vi.fn();
+			render(PickerWrapper, { props: { onchange } });
+
+			const pistachio = screen.getByRole('option', { name: 'Pistachio' }) as HTMLOptionElement;
+			pistachio.disabled = false;
+			await choose('pistachio');
+
+			expect(bound()).toBe('chocolate');
+			expect(onchange).not.toHaveBeenCalled();
+		});
+	});
+
+	describe('developer misuse', () => {
+		it('warns about an empty label, repeated values and empty option labels', () => {
+			const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+			render(Picker, {
+				props: {
+					label: '',
+					options: [
+						{ value: 'a', label: 'A' },
+						{ value: 'a', label: ' ' }
+					]
+				}
+			});
+
+			expect(warn.mock.calls.map((call) => call[0])).toEqual([
+				'[glasslikeui] Picker: the label is empty, so the control has no accessible name.',
+				'[glasslikeui] Picker: the value "a" is used by more than one option; only the first can be chosen.',
+				'[glasslikeui] Picker: an option has an empty label, so it has no accessible name.'
+			]);
+		});
+
+		it('warns about no options and still renders', () => {
+			const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+			render(Picker, { props: { label: 'Empty', options: [] } });
+
+			expect(select()).toBeInTheDocument();
+			expect(warn).toHaveBeenCalledWith('[glasslikeui] Picker: there are no options to choose from.');
+		});
+
+		it('does not warn when used well', () => {
+			const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+			render(PickerWrapper, {});
+
+			expect(warn).not.toHaveBeenCalled();
+		});
+	});
+
+	describe(`fuzz (seed ${FUZZ_SEED})`, () => {
+		it('takes every enabled option and refuses every disabled one', async () => {
+			const options = fc.uniqueArray(
+				fc.record({ value: fc.stringMatching(/^[a-z]{1,6}$/), label: fc.stringMatching(/^[A-Z][a-z]{0,6}$/), disabled: fc.boolean() }),
+				{ minLength: 1, maxLength: 6, selector: (option) => option.value }
+			);
+			await fc.assert(
+				fc.asyncProperty(options, fc.nat(), async (list, pick) => {
+					const target = list[pick % list.length]!;
+					const { unmount } = render(PickerWrapper, { props: { initial: '', options: list } });
+					const el = screen.getByRole('combobox', { hidden: true }) as HTMLSelectElement;
+					const option = [...el.options].find((o) => o.value === target.value)!;
+					option.disabled = false;
+					el.value = target.value;
+					await fireEvent.change(el);
+					const result = screen.getByTestId('bound-value').textContent;
+					unmount();
+					return target.disabled ? result === '' : result === target.value;
+				}),
+				{ seed: FUZZ_SEED, numRuns: 40 }
+			);
+		});
+	});
+
+	describe('styles', () => {
+		const rules = componentRules(source);
+
+		it('gives the select a touch target at least 44px tall', () => {
+			expect(declarationsOf(rules, '.picker-select')!['min-height']).toBe('44px');
+		});
+
+		it('draws its own chevrons instead of the native arrow', () => {
+			expect(declarationsOf(rules, '.picker-select')!['appearance']).toBe('none');
+			expect(declarationsOf(rules, '.picker-glyph')!['pointer-events']).toBe('none');
+		});
+
+		it('follows the glass tone, else the theme text', () => {
+			expect(declarationsOf(rules, '.picker')!['color']).toBe('var(--glass-fg, var(--color-text))');
+		});
+
+		it('fills with the token, the wash on toned glass, else the theme fill', () => {
+			expect(declarationsOf(rules, '.picker-select')!['background']).toBe(
+				'var(--glass-field-fill, var(--glass-fg-wash, var(--_fill)))'
+			);
+		});
+
+		it('opens the native list in the theme colours, so its options stay readable', () => {
+			expect(declarationsOf(rules, '.picker-select')!['color-scheme']).toBe('dark');
+			expect(declarationsOf(rules, ":where(:root[data-theme='light']) .picker-select")!['color-scheme']).toBe('light');
+			const option = declarationsOf(rules, '.picker-select option')!;
+			expect(option['color']).toBe('CanvasText');
+			expect(option['background-color']).toBe('Canvas');
+		});
+
+		it('draws the shared focus ring on the select, inside when a container would clip it', () => {
+			const selector = ':where(.picker-select:focus-visible)';
+			expect(declarationsOf(rules, selector)!['outline']).toBe(
+				'var(--glass-focus-ring-width, 2px) solid var(--glass-focus-ring-color, var(--glass-focus-ring-color-default, #9ecbff))'
+			);
+			expect(specificity(selector)).toBe(0);
+			expect(declarationsOf(rules, ":where(.picker-select[data-focus-ring='inset']:focus-visible)")!['outline-color']).toBe(
+				'var(--glass-focus-ring-color, currentColor)'
+			);
+			const offset = ".picker-select[data-focus-ring='inset']:where(:focus-visible)";
+			expect(declarationsOf(rules, offset)!['outline-offset']).toBe('calc(-2 * var(--glass-focus-ring-width, 2px))');
+			expect(specificity(offset)).toBe(200);
+		});
+
+		it('darkens the edge under more contrast and draws one under forced colours', () => {
+			const edge = 'color-mix(in srgb, currentColor 60%, transparent)';
+			expect(declarationsOf(rules, '.picker', '@media (prefers-contrast: more)')!['--_edge']).toBe(edge);
+			expect(declarationsOf(rules, ":where(:root[data-contrast='more']) .picker")!['--_edge']).toBe(edge);
+			expect(declarationsOf(rules, '.picker-select', '@media (forced-colors: active)')!['border']).toBe('1px solid CanvasText');
+		});
+	});
+});
