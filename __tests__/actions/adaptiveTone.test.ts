@@ -2005,6 +2005,36 @@ describe('adaptiveTone: round 3', () => {
 		expect(secondary(blurred)).not.toBe('60');
 	});
 
+	it('reads the stripes sharp in an engine that does not paint backdrop-filter, as it shows them', () => {
+		paints();
+		const hero = el('section', {
+			backgroundImage: 'repeating-linear-gradient(90deg, rgb(0, 0, 0) 0px, rgb(0, 0, 0) 3px, rgb(255, 255, 255) 3px, rgb(255, 255, 255) 6px)'
+		});
+		hero.getBoundingClientRect = () => ({ left: 0, top: 0, width: 1000, height: 800 }) as DOMRect;
+		const node = surface({ backgroundColor: 'rgba(28, 28, 30, 0.3)' });
+		node.getBoundingClientRect = () => ({ left: 1, top: 0, width: 600, height: 44 }) as DOMRect;
+		pseudoStyles.set(`${node.id}::before`, { backdropFilter: 'blur(20px) saturate(1.8)' });
+		stack = () => [node, hero];
+		attach(node);
+		// Every point is on a black stripe, and nothing mixes them.
+		expect(secondary(node)).toBe('60');
+	});
+
+	it('blurs by a faded layer only as far as it shows', () => {
+		paints('backdrop-filter');
+		const hero = el('section', {
+			backgroundImage: 'repeating-linear-gradient(90deg, rgb(0, 0, 0) 0px, rgb(0, 0, 0) 3px, rgb(255, 255, 255) 3px, rgb(255, 255, 255) 6px)'
+		});
+		hero.getBoundingClientRect = () => ({ left: 0, top: 0, width: 1000, height: 800 }) as DOMRect;
+		const node = surface({ backgroundColor: 'rgba(28, 28, 30, 0.3)' });
+		node.getBoundingClientRect = () => ({ left: 1, top: 0, width: 600, height: 44 }) as DOMRect;
+		// Barely shown: a 20px blur at 0.02 is under half a pixel, the stripes stay sharp.
+		pseudoStyles.set(`${node.id}::before`, { backdropFilter: 'blur(20px)', opacity: '0.02' });
+		stack = () => [node, hero];
+		attach(node);
+		expect(secondary(node)).toBe('60');
+	});
+
 	it('measures the saturated painting where the engine paints backdrop-filter', () => {
 		paints('backdrop-filter');
 		const navy = el('section', { backgroundColor: 'rgb(0, 0, 120)' });

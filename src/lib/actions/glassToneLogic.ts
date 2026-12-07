@@ -569,15 +569,20 @@ export function readBlur(backdropFilter: string): number {
 }
 
 /** How many points across the blur a blurred gradient is read at. */
-export const BLUR_SAMPLES = 64;
+export const BLUR_SAMPLES = 96;
+
+/** How many standard deviations each side of the point the blur is read to. */
+export const BLUR_REACH = 3;
 
 /**
  * A linear gradient at a point as glass with a backdrop blur of `radius` px
- * paints it: the average over the blur's reach. A linear gradient only
- * changes along its own line, so the points are spread evenly along that line
- * from `radius` before the point to `radius` after it. Fine stripes under the
- * glass, narrower than the blur, paint as their mix, not as the stripe under
- * the point. With no blur, the gradient at the point.
+ * paints it. `blur(r)` is a Gaussian with a standard deviation of r, so the
+ * gradient is read at evenly spaced points from 3r before the point to 3r
+ * after it, weighted by that Gaussian. A linear gradient only changes along
+ * its own line, so the points lie on that line. Fine stripes under the glass,
+ * narrower than the blur, paint as their mix, not as the stripe under the
+ * point. Past the element's box the gradient is read on, not the content
+ * beside it. With no blur, the gradient at the point.
  */
 export function blurredGradientAt(gradient: LinearGradient, box: Box, x: number, y: number, radius: number): Rgba {
 	if (!(radius > 0)) return linearGradientAt(gradient, box, x, y);
@@ -585,14 +590,18 @@ export function blurredGradientAt(gradient: LinearGradient, box: Box, x: number,
 	const along = [Math.sin(radians), -Math.cos(radians)];
 	const sum = [0, 0, 0];
 	let alpha = 0;
+	let weights = 0;
 	for (let k = 0; k < BLUR_SAMPLES; k++) {
-		const offset = ((2 * (k + 0.5)) / BLUR_SAMPLES - 1) * radius;
+		const reach = (2 * (k + 0.5)) / BLUR_SAMPLES - 1;
+		const offset = reach * BLUR_REACH * radius;
+		const weight = Math.exp(-((reach * BLUR_REACH) ** 2) / 2);
 		const at = linearGradientAt(gradient, box, x + offset * along[0]!, y + offset * along[1]!);
-		for (let c = 0; c < 3; c++) sum[c]! += at.rgb[c]! * at.alpha;
-		alpha += at.alpha;
+		for (let c = 0; c < 3; c++) sum[c]! += at.rgb[c]! * at.alpha * weight;
+		alpha += at.alpha * weight;
+		weights += weight;
 	}
 	if (alpha === 0) return { rgb: [0, 0, 0], alpha: 0 };
-	return { rgb: sum.map((total) => total / alpha) as unknown as Rgb, alpha: alpha / BLUR_SAMPLES };
+	return { rgb: sum.map((total) => total / alpha) as unknown as Rgb, alpha: alpha / weights };
 }
 
 /** How far danger text steps down from its theme strength at a time, in percent. */

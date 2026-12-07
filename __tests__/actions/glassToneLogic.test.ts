@@ -854,23 +854,24 @@ describe('blurredGradientAt', () => {
 		for (const c of blurredGradientAt(edge, box, 300, 200, 20).rgb) expect(c).toBeCloseTo(127.5, 6);
 	});
 
-	it('spans the blur radius along a diagonal gradient, no wider', () => {
+	it('weighs the gradient as a Gaussian of the blur radius, along a diagonal gradient', () => {
 		// A hard edge across the middle of a square, at 45deg. The point is 16px
-		// before the edge along the gradient line: a 20px blur reaches 4px past
-		// it, a tenth of the window, so the mix is a dark grey.
+		// before the edge along the gradient line. blur(20px) is a Gaussian with
+		// a 20px standard deviation: 21% of it lies past 0.8 of that, so the mix
+		// is a dark grey, about 54.
 		const square = { left: 0, top: 0, width: 400, height: 400 };
 		const edge = parseLinearGradient('linear-gradient(45deg, rgb(0, 0, 0) 50%, rgb(255, 255, 255) 50%)')!;
 		const step = 16 / Math.SQRT2;
 		const { rgb } = blurredGradientAt(edge, square, 200 - step, 200 + step, 20);
 		for (const c of rgb) {
-			expect(c).toBeGreaterThan(15);
-			expect(c).toBeLessThan(40);
+			expect(c).toBeGreaterThan(48);
+			expect(c).toBeLessThan(60);
 		}
 		// Past the edge by the same, the mirror: a light grey.
 		const past = blurredGradientAt(edge, square, 200 + step, 200 - step, 20);
 		for (const c of past.rgb) {
-			expect(c).toBeGreaterThan(215);
-			expect(c).toBeLessThan(240);
+			expect(c).toBeGreaterThan(195);
+			expect(c).toBeLessThan(207);
 		}
 	});
 

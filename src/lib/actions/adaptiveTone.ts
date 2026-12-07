@@ -380,6 +380,9 @@ function layersAt(element: Element, x: number, y: number, blur: number): Backdro
  * bar's scroll edge while it fades in, draws its fill at its opacity and
  * saturates that much of the way.
  *
+ * Its blur, scaled the same way, is how far a gradient under the glass is
+ * mixed (see blurredGradientAt).
+ *
  * The surface's own opacity, and its ancestors', are not read: they fade the
  * text on the surface with it, so the contrast between the two is the one at
  * full strength, which is the state a fading surface settles in.
@@ -402,7 +405,8 @@ function surfaceOf(node: HTMLElement): { fill: Rgba; saturation: number; blur: n
 		const filter = style.backdropFilter || style.getPropertyValue('-webkit-backdrop-filter');
 		const amount = readSaturation(filter);
 		saturation *= 1 + (amount - 1) * opacity;
-		blur = Math.max(blur, readBlur(filter));
+		// A faded layer blurs only as far as it shows.
+		blur = Math.max(blur, readBlur(filter) * opacity);
 	}
 	return { fill: flattenFill(layers), saturation, blur };
 }
