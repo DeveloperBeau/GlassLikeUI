@@ -1201,6 +1201,14 @@ describe('dangerVeil', () => {
 		expect(dangerVeil([grey(60)], ROW, RED, STRENGTH, { tone: 'light', veil: 0 })).toEqual({ tone: 'dark', veil: 0 });
 	});
 
+	it('keeps the chosen tone on a tie, not the other', () => {
+		// Grey 112, a 5% danger strength and no row tint: each tone first holds
+		// at a 10% veil, so the tone it started from wins, whichever that is.
+		const strengths = { light: 5, dark: 5 };
+		expect(dangerVeil([grey(112)], {}, RED, strengths, { tone: 'dark', veil: 0 })).toEqual({ tone: 'dark', veil: 10 });
+		expect(dangerVeil([grey(112)], {}, RED, strengths, { tone: 'light', veil: 0 })).toEqual({ tone: 'light', veil: 10 });
+	});
+
 	it('goes as far as MAX_VEIL', () => {
 		expect(dangerVeil([grey(104)], ROW, RED, STRENGTH, { tone: 'dark', veil: 0 })).toEqual({ tone: 'dark', veil: 40 });
 	});

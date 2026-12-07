@@ -28,12 +28,26 @@ afterEach(async () => {
 	await page.viewport(390, 844);
 });
 
-/** How many lines of text an element draws. */
+/**
+ * How many lines of text an element draws: the distinct tops of the boxes a
+ * Range over its text reports. Firefox reports a box per bidi run, so under
+ * right to left one line can give boxes a pixel or two apart. Tops are
+ * counted as one line within half the font size.
+ */
 function lines(element: Element): number {
 	const range = document.createRange();
 	range.selectNodeContents(element);
-	const tops = new Set([...range.getClientRects()].map((rect) => Math.round(rect.top)));
-	return tops.size;
+	const half = Number.parseFloat(getComputedStyle(element).fontSize) / 2;
+	const tops: number[] = [];
+	for (const rect of range.getClientRects()) {
+		if (!tops.some((top) => Math.abs(top - rect.top) < half)) tops.push(rect.top);
+	}
+	return tops.length;
+}
+
+/** Whether the element is one line tall: under two font sizes, where two lines are over 2.2. */
+function oneLineTall(element: Element): boolean {
+	return element.getBoundingClientRect().height < 2 * Number.parseFloat(getComputedStyle(element).fontSize);
 }
 
 const value = () => document.querySelector<HTMLElement>('.fit-stepper .stepper-value')!;
@@ -51,6 +65,18 @@ function fitsRow(width: number) {
 	expect(document.scrollingElement!.scrollWidth).toBeLessThanOrEqual(width);
 }
 
+describe.each([320, 390])('Stepper with a short label and a value that would wrap, at %ipx', (width) => {
+	// A one word label leaves the value text with nowhere to go but onto a
+	// second line, were it not held to one: white-space: nowrap does that.
+	it('keeps the value on one line, cut short', async () => {
+		await render(width, { valueText: LONG, label: 'Guests' });
+		expect(lines(value())).toBe(1);
+		expect(oneLineTall(value())).toBe(true);
+		expect(getComputedStyle(value()).whiteSpace).toBe('nowrap');
+		fitsRow(width);
+	});
+});
+
 describe.each([
 	[320, 'ltr'],
 	[390, 'ltr'],
@@ -60,6 +86,7 @@ describe.each([
 	it('keeps "2 guests" whole on one line, inside the row', async () => {
 		await render(width, { valueText: (n: number) => `${n} guests`, dir });
 		expect(lines(value())).toBe(1);
+		expect(oneLineTall(value())).toBe(true);
 		expect(value().scrollWidth).toBeLessThanOrEqual(value().clientWidth);
 		fitsRow(width);
 	});
@@ -67,6 +94,7 @@ describe.each([
 	it('never grows past the row for a long value text: it is cut short on one line', async () => {
 		await render(width, { valueText: LONG, dir });
 		expect(lines(value())).toBe(1);
+		expect(oneLineTall(value())).toBe(true);
 		expect(getComputedStyle(value()).textOverflow).toBe('ellipsis');
 		expect(value().scrollWidth).toBeGreaterThan(value().clientWidth);
 		expect(value().getAttribute('aria-valuetext')).toBe(LONG(2));
@@ -80,6 +108,7 @@ describe.each([320, 390])('Stepper stretched across the row, at %ipx', (width) =
 	it('keeps "2 guests" on one line, beside the buttons', async () => {
 		await render(width, { valueText: (n: number) => `${n} guests`, fill: true });
 		expect(lines(value())).toBe(1);
+		expect(oneLineTall(value())).toBe(true);
 		expect(value().textContent).toBe('2 guests');
 		// Nothing is cut: the whole text shows.
 		expect(value().scrollWidth).toBeLessThanOrEqual(value().clientWidth);
@@ -91,6 +120,7 @@ describe.each([320, 390])('Stepper stretched across the row, at %ipx', (width) =
 		const long = (n: number) => `${n} guests, two of them under twelve and one in a high chair`;
 		await render(width, { valueText: long, fill: true });
 		expect(lines(value())).toBe(1);
+		expect(oneLineTall(value())).toBe(true);
 		expect(getComputedStyle(value()).textOverflow).toBe('ellipsis');
 		expect(value().scrollWidth).toBeGreaterThan(value().clientWidth);
 		expect(value().getAttribute('aria-valuetext')).toBe(long(2));
