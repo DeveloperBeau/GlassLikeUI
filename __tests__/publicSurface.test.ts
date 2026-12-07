@@ -35,4 +35,11 @@ describe('public surface', () => {
 			expect(surface[name], name).toBeUndefined();
 		}
 	});
+
+	it('keeps the form control logic off the barrel', () => {
+		const surface: Record<string, unknown> = lib;
+		for (const name of ['stepperRange', 'stepperNext', 'stepperKey', 'canStep', 'describedBy', 'fieldKeyAction', 'showsClearButton', 'pickerOptionProblems', 'warnFormField']) {
+			expect(surface[name], name).toBeUndefined();
+		}
+	});
 });

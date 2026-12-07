@@ -12,6 +12,10 @@ import navLinkSource from '../../src/lib/components/navigation/NavigationLink.sv
 import sheetSource from '../../src/lib/components/glass/Sheet.svelte?raw';
 import popoverSource from '../../src/lib/components/glass/Popover.svelte?raw';
 import menuSubmenuSource from '../../src/lib/components/menu/MenuSubmenu.svelte?raw';
+import textFieldSource from '../../src/lib/components/interactive/TextField.svelte?raw';
+import searchFieldSource from '../../src/lib/components/interactive/SearchField.svelte?raw';
+import stepperSource from '../../src/lib/components/interactive/Stepper.svelte?raw';
+import pickerSource from '../../src/lib/components/interactive/Picker.svelte?raw';
 import { resolveToken } from '../helpers/cssCascade';
 import { componentRules, specificity, unscoped } from '../helpers/componentCss';
 import { contrast, hex, type Rgb } from '../helpers/contrast';
@@ -42,7 +46,12 @@ const PARTS: [string, string, string, string | undefined][] = [
 	['Popover trigger', popoverSource, ':where(.glass-popover-trigger:focus-visible)', OUTSET],
 	['NavigationLink', navLinkSource, ':where(.navigation-link:focus-visible)', OUTSET],
 	// The Sheet grabber: the ring goes on the pill, the row it sits in is clipped.
-	['Sheet grabber', sheetSource, ':where(.sheet-handle-container:focus-visible .sheet-handle)', OUTSET]
+	['Sheet grabber', sheetSource, ':where(.sheet-handle-container:focus-visible .sheet-handle)', OUTSET],
+	// The field boxes ring the input and their clear button together.
+	['TextField', textFieldSource, ':where(.text-field-box:focus-within)', OUTSET],
+	['SearchField', searchFieldSource, ':where(.search-field-box:focus-within)', OUTSET],
+	['Stepper', stepperSource, ':where(.stepper-value:focus-visible + .stepper-buttons)', OUTSET],
+	['Picker', pickerSource, ':where(.picker-select:focus-visible)', OUTSET]
 ];
 
 describe.each(PARTS)('%s focus ring', (_name, source, selector, offset) => {
@@ -103,7 +112,8 @@ const FITTED: [string, string, string][] = [
 	['IconButton', iconButtonSource, '.icon-button'],
 	['TabView item', tabViewSource, '.tab-item'],
 	['Menu trigger', menuSource, '.glass-menu-trigger'],
-	['NavigationLink', navLinkSource, '.navigation-link']
+	['NavigationLink', navLinkSource, '.navigation-link'],
+	['Picker', pickerSource, '.picker-select']
 ];
 
 describe.each([

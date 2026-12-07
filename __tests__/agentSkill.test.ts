@@ -2,7 +2,7 @@
 import { describe, it, expect } from 'vitest';
 import * as lib from '../src/lib';
 import * as components from '../src/lib/components';
-import type { AlertAction, Segment, SheetDetent } from '../src/lib';
+import type { AlertAction, PickerOption, Segment, SheetDetent } from '../src/lib';
 import packageJson from '../package.json';
 import changelog from '../CHANGELOG.md?raw';
 import llmsTxt from '../llms.txt?raw';
@@ -51,8 +51,8 @@ const surface: Record<string, unknown> = lib;
 
 // Types the skill names in prose. They are imported above and used here, so svelte-check fails
 // if one leaves the barrel. Types are erased at run time, so the list names them again.
-export type SkillTypes = AlertAction | Segment | SheetDetent;
-const TYPE_NAMES: ReadonlySet<string> = new Set(['AlertAction', 'Segment', 'SheetDetent']);
+export type SkillTypes = AlertAction | PickerOption | Segment | SheetDetent;
+const TYPE_NAMES: ReadonlySet<string> = new Set(['AlertAction', 'PickerOption', 'Segment', 'SheetDetent']);
 
 // Every deprecated name the skill lists, and nothing else. Each must be in a changelog
 // Deprecated section.

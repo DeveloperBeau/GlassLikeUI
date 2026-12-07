@@ -1,5 +1,31 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- `TextField`: a labelled text field over a native input, with `help` and
+  `error` text wired through `aria-describedby`, `aria-invalid` and a polite
+  live region, `hidesLabel`, the `text`, `email`, `password`, `url`, `tel`
+  and `number` types, `name`, `autocomplete`, `required`, `readonly`, and an
+  optional clear button (`clearable`, `clearLabel`, `onclear`). Escape clears
+  a clearable field too. `onsubmit` fires on Return.
+- `SearchField`: a search capsule with a magnifier and a clear button, in a
+  named `search` landmark that `landmark={false}` drops. Escape clears it and
+  only passes on when it is empty. `onsubmit` fires on Return or the search
+  key. `variant="glass"` sets it on a `Glass` capsule.
+- `Stepper`: a minus and plus capsule over a WAI-ARIA spin button, with
+  `min`, `max`, `step`, `wraps`, `autorepeat` on press and hold, `valueText`,
+  and the buttons disabled at the bounds. Up, Down, Page Up, Page Down, Home
+  and End work on the spin button.
+- `Picker`: a menu picker over a native select, with `options` of the new
+  exported `PickerOption` type, disabled options, a `placeholder`, `name` and
+  `required`. A value that matches no option chooses nothing.
+- Tokens `--glass-field-fill` and `--glass-stepper-fill` for the new fills.
+- All four follow the glass tone, keep 44px targets, draw the shared focus
+  ring, inside a container that would clip it, and handle more contrast,
+  forced colours and reduced motion.
+
 ## 1.12.0
 
 ### Fixed
