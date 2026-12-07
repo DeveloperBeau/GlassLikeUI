@@ -45,6 +45,7 @@ The gate, from the repo root after `npm ci`:
 ```sh
 npx svelte-check --tsconfig ./tsconfig.json
 npm run test:coverage
+npm run test:ssr
 npm run test:mutation
 npm run package
 REQUIRE_DIST=1 npx vitest run __tests__/package

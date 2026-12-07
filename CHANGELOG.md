@@ -35,6 +35,12 @@
   ring, inside a container that would clip it, and handle more contrast,
   forced colours and reduced motion.
 
+### Tests
+
+- `npm run test:ssr` renders every exported component with `svelte/server`
+  in Node, with no window or document, and checks the first HTML of the form
+  controls. CI runs it after the unit tests.
+
 ## 1.12.0
 
 ### Fixed

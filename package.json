@@ -31,7 +31,8 @@
 		"test:coverage": "vitest run --coverage",
 		"test:mutation": "stryker run",
 		"skill:examples": "node __tests__/helpers/writeSkillExamples.mjs",
-		"test:browser": "vitest run --config vitest.browser.config.ts"
+		"test:browser": "vitest run --config vitest.browser.config.ts",
+		"test:ssr": "vitest run --config vitest.ssr.config.ts"
 	},
 	"peerDependencies": {
 		"svelte": "^5.32.0"

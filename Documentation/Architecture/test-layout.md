@@ -1,6 +1,6 @@
 # Test layout
 
-The gate, from the repository root after `npm ci`, is `npx svelte-check --tsconfig ./tsconfig.json`, `npm run test:coverage`, `npm run test:mutation`, `npm run package` and then `REQUIRE_DIST=1 npx vitest run __tests__/package`. The CI workflow in `.github/workflows/ci.yml` runs the same steps on every pull request and uploads the mutation report. The publish workflow runs `npm test` again before it publishes a tag.
+The gate, from the repository root after `npm ci`, is `npx svelte-check --tsconfig ./tsconfig.json`, `npm run test:coverage`, `npm run test:ssr`, `npm run test:mutation`, `npm run package` and then `REQUIRE_DIST=1 npx vitest run __tests__/package`. The CI workflow in `.github/workflows/ci.yml` runs the same steps on every pull request and uploads the mutation report. The publish workflow runs `npm test` again before it publishes a tag.
 
 ## Unit tests
 
@@ -20,6 +20,10 @@ All tests live in `__tests__/` at the repo root, outside `src/lib`, so none of t
 Packaging note: `src/lib/test-setup.ts` is the one test file in `src/lib`, so it does ship, as `dist/test-setup.js` and `dist/test-setup.d.ts`. It is not in the `exports` map. It imports `vitest` and `@testing-library`, which consumers do not install. Moving it out of `src/lib` is an open owner call. See [Dependency rings](rings.md).
 
 Coverage covers `src/lib`, minus the `index.ts` barrels. Its thresholds in `vitest.config.ts` are a ratchet set just under the current numbers.
+
+## Server rendering tests
+
+`npm run test:ssr` runs `__tests__/ssr/*.ssr.ts` with `vitest.ssr.config.ts`: plain Node with the Svelte server build, no window and no document, as SvelteKit renders a page. It renders every exported component with `render` from `svelte/server` and fails if one throws or writes `undefined`, `null` or `NaN` into its markup. A table holds the props each one needs, and the test fails when an export has no entry. The form controls are also checked for their first HTML: labels tied to their controls by `for` and `id`, `aria-describedby`, the live region, the search landmark, the spin button values and the chosen option. Effects and attachments do not run on the server. The `.ssr.ts` suffix keeps these files out of the jsdom, mutation and browser runs. CI runs them after the unit tests.
 
 ## Fuzz tests
 
