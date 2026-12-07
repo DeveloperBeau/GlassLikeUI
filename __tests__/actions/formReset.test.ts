@@ -57,6 +57,19 @@ describe('onFormReset', () => {
 		expect(restore).toHaveBeenCalledTimes(1);
 	});
 
+	it('restores once for two resets in the same task', () => {
+		vi.useFakeTimers();
+		const form = formWith('<input />');
+		const restore = vi.fn();
+		onFormReset(form.querySelector('input')!, restore);
+
+		form.reset();
+		form.reset();
+		vi.advanceTimersByTime(0);
+
+		expect(restore).toHaveBeenCalledTimes(1);
+	});
+
 	it('does nothing when the reset is cancelled', () => {
 		vi.useFakeTimers();
 		const form = formWith('<input />');
