@@ -8,6 +8,8 @@ import {
 	DEFAULT_REFRESH_THRESHOLD,
 	DEFAULT_REFRESH_RESISTANCE,
 	MAX_PULL_DISTANCE,
+	canPullFrom,
+	pullAxis,
 	type RefreshPhase
 } from '../../src/lib/actions/refreshable';
 
@@ -115,6 +117,112 @@ describe('resistPull', () => {
 	it('treats a non-positive resistance as the default', () => {
 		expect(resistPull(100, 0)).toBe(50);
 		expect(resistPull(100, -2)).toBe(50);
+	});
+
+	describe('pullAxis', () => {
+		it('waits while the pointer has not moved', () => {
+			expect(pullAxis(0, 0)).toBeNull();
+		});
+
+		it('pulls when the first move is mostly down', () => {
+			expect(pullAxis(0, 10)).toBe('pull');
+			expect(pullAxis(3, 10)).toBe('pull');
+			expect(pullAxis(-3, 10)).toBe('pull');
+		});
+
+		it('counts a coordinate that is not a number as unmoved', () => {
+			expect(pullAxis(Number.NaN, 10)).toBe('pull');
+			expect(pullAxis(10, Number.NaN)).toBe('pass');
+			expect(pullAxis(Number.NaN, Number.NaN)).toBeNull();
+		});
+
+		it('passes a sideways, diagonal or upward first move to the browser', () => {
+			expect(pullAxis(10, 10)).toBe('pass');
+			expect(pullAxis(-20, 10)).toBe('pass');
+			expect(pullAxis(20, 0)).toBe('pass');
+			expect(pullAxis(0, -5)).toBe('pass');
+		});
+	});
+
+	describe('canPullFrom', () => {
+		const scroller = (props: Record<string, number>, overflowX = 'visible') => {
+			const el = document.createElement('div');
+			for (const [k, v] of Object.entries(props)) Object.defineProperty(el, k, { value: v });
+			el.style.overflowX = overflowX;
+			return el;
+		};
+
+		it('allows a pull from the node at its top, or from plain content in it', () => {
+			const node = makeNode();
+			const child = document.createElement('p');
+			node.append(child);
+			expect(canPullFrom(node, node)).toBe(true);
+			expect(canPullFrom(child, node)).toBe(true);
+			expect(canPullFrom(null, node)).toBe(true);
+		});
+
+		it('refuses once the node is scrolled down', () => {
+			const node = makeNode(10);
+			expect(canPullFrom(node, node)).toBe(false);
+		});
+
+		it('refuses from inside a scroller that is scrolled down', () => {
+			const node = makeNode();
+			const inner = scroller({ scrollTop: 1 });
+			const leaf = document.createElement('p');
+			inner.append(leaf);
+			node.append(inner);
+			expect(canPullFrom(leaf, node)).toBe(false);
+		});
+
+		it('refuses from inside anything that scrolls sideways, such as a carousel', () => {
+			const node = makeNode();
+			for (const overflow of ['auto', 'scroll']) {
+				const carousel = scroller({ scrollWidth: 800, clientWidth: 300 }, overflow);
+				node.append(carousel);
+				expect(canPullFrom(carousel, node), overflow).toBe(false);
+			}
+		});
+
+		it('allows content that is wide but clipped, or that fits', () => {
+			const node = makeNode();
+			const clipped = scroller({ scrollWidth: 800, clientWidth: 300 }, 'hidden');
+			const fits = scroller({ scrollWidth: 300, clientWidth: 300 }, 'auto');
+			node.append(clipped, fits);
+			expect(canPullFrom(clipped, node)).toBe(true);
+			expect(canPullFrom(fits, node)).toBe(true);
+		});
+
+		it('does not look past the node', () => {
+			const outer = scroller({ scrollTop: 40 });
+			const node = makeNode();
+			outer.append(node);
+			expect(canPullFrom(node, node)).toBe(true);
+		});
+	});
+
+	describe('pointer pulls around other scrollers', () => {
+		it('ignores a press inside a scroller that is scrolled down', () => {
+			const node = makeNode();
+			const inner = document.createElement('div');
+			Object.defineProperty(inner, 'scrollTop', { value: 30 });
+			node.append(inner);
+			const handle = refreshable(node, { onRefresh: vi.fn() });
+			firePointerEvent(inner, 'pointerdown', { clientY: 0 });
+			firePointerEvent(inner, 'pointermove', { clientY: 300 });
+			expect(pullOf(node)).toBe(0);
+			handle.destroy();
+		});
+
+		it('drops a drag whose first move is sideways', () => {
+			const node = makeNode();
+			const handle = refreshable(node, { onRefresh: vi.fn() });
+			firePointerEvent(node, 'pointerdown', { clientX: 200, clientY: 0 });
+			firePointerEvent(node, 'pointermove', { clientX: 150, clientY: 5 });
+			firePointerEvent(node, 'pointermove', { clientX: 150, clientY: 300 });
+			expect(pullOf(node)).toBe(0);
+			handle.destroy();
+		});
 	});
 
 	describe(`fuzz (fast-check seed ${FUZZ_SEED})`, () => {
@@ -681,7 +789,6 @@ describe('refreshable action', () => {
 			expect(tracked.added).toEqual([
 				'pointerdown',
 				'touchstart',
-				'touchmove',
 				'touchend',
 				'touchcancel',
 				'pointermove',
@@ -692,7 +799,9 @@ describe('refreshable action', () => {
 			handle.destroy();
 
 			expect(tracked.leaked()).toEqual([]);
-			expect(tracked.removed.slice().sort()).toEqual(tracked.added.slice().sort());
+			// The active touchmove listener, added only while a pull can start,
+			// is taken off as well, in case a touch was under way.
+			expect(tracked.removed.slice().sort()).toEqual([...tracked.added, 'touchmove'].sort());
 		});
 
 		it('removes its phase attribute on destroy', () => {
@@ -732,9 +841,9 @@ describe('refreshable action', () => {
 
 		describe('touch', () => {
 			/** A touch event with one finger at `y`. jsdom has no TouchEvent, so a plain event carries the touches. */
-			function touch(target: HTMLElement, type: string, y: number | null, cancelable = true) {
+			function touch(target: HTMLElement, type: string, y: number | null, cancelable = true, x = 0) {
 				const ev = new Event(type, { bubbles: true, cancelable });
-				Object.assign(ev, { touches: y === null ? [] : [{ clientX: 0, clientY: y }] });
+				Object.assign(ev, { touches: y === null ? [] : [{ clientX: x, clientY: y }] });
 				target.dispatchEvent(ev);
 				return ev;
 			}
@@ -814,6 +923,60 @@ describe('refreshable action', () => {
 				handle.destroy();
 			});
 
+			it('leaves a gesture whose first move is sideways to the browser, even if it drifts down later', () => {
+				const handle = refreshable(node, { onRefresh: vi.fn() });
+				touch(node, 'touchstart', 100, true, 200);
+				expect(touch(node, 'touchmove', 105, true, 180).defaultPrevented).toBe(false);
+				expect(touch(node, 'touchmove', 200, true, 180).defaultPrevented).toBe(false);
+				handle.destroy();
+			});
+
+			it('keeps a gesture that started as a pull, even if it drifts sideways later', () => {
+				const handle = refreshable(node, { onRefresh: vi.fn() });
+				touch(node, 'touchstart', 100, true, 200);
+				expect(touch(node, 'touchmove', 110, true, 202).defaultPrevented).toBe(true);
+				expect(touch(node, 'touchmove', 115, true, 260).defaultPrevented).toBe(true);
+				handle.destroy();
+			});
+
+			it('waits for a move that goes somewhere before deciding', () => {
+				const handle = refreshable(node, { onRefresh: vi.fn() });
+				touch(node, 'touchstart', 100, true, 200);
+				expect(touch(node, 'touchmove', 100, true, 200).defaultPrevented).toBe(false);
+				expect(touch(node, 'touchmove', 140, true, 200).defaultPrevented).toBe(true);
+				handle.destroy();
+			});
+
+			it('leaves a touch on an inner scroller that is scrolled down to that scroller', () => {
+				const inner = document.createElement('div');
+				Object.defineProperty(inner, 'scrollTop', { value: 120 });
+				node.append(inner);
+				const handle = refreshable(node, { onRefresh: vi.fn() });
+				touch(inner, 'touchstart', 100);
+				expect(touch(inner, 'touchmove', 200).defaultPrevented).toBe(false);
+				handle.destroy();
+			});
+
+			it('only listens actively for moves while a pull can start, and stops when the finger lifts', () => {
+				const el = makeNode();
+				const inner = document.createElement('div');
+				Object.defineProperty(inner, 'scrollTop', { value: 50 });
+				el.append(inner);
+				const added = vi.spyOn(el, 'addEventListener');
+				const removed = vi.spyOn(el, 'removeEventListener');
+				const handle = refreshable(el, { onRefresh: vi.fn() });
+				const active = () => added.mock.calls.filter(([type, , o]) => type === 'touchmove' && (o as AddEventListenerOptions)?.passive === false).length;
+				expect(active()).toBe(0);
+				touch(inner, 'touchstart', 100);
+				expect(active()).toBe(0);
+				touch(inner, 'touchend', null);
+				touch(el, 'touchstart', 100);
+				expect(active()).toBe(1);
+				touch(el, 'touchend', null);
+				expect(removed.mock.calls.some(([type]) => type === 'touchmove')).toBe(true);
+				handle.destroy();
+			});
+
 			it('does not cancel a move the browser has already made uncancelable', () => {
 				const handle = refreshable(node, { onRefresh: vi.fn() });
 				touch(node, 'touchstart', 100);
@@ -821,10 +984,11 @@ describe('refreshable action', () => {
 				handle.destroy();
 			});
 
-			it('listens for moves actively, so it may cancel them, and stops on destroy', () => {
+			it('listens for moves actively once a pull can start, so it may cancel them, and stops on destroy', () => {
 				const el = makeNode();
 				const spy = vi.spyOn(el, 'addEventListener');
 				const handle = refreshable(el, { onRefresh: vi.fn() });
+				touch(el, 'touchstart', 100);
 				const call = spy.mock.calls.find(([type]) => type === 'touchmove');
 				expect(call?.[2]).toEqual({ passive: false });
 				handle.destroy();

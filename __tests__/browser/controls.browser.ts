@@ -2,13 +2,14 @@ import { describe, it, expect, afterEach } from 'vitest';
 import { commands, server } from 'vitest/browser';
 import { mount, unmount, flushSync } from 'svelte';
 import ControlsHarness from './ControlsHarness.svelte';
+import NestedHarness from './NestedHarness.svelte';
 
 let app: ReturnType<typeof mount> | null = null;
 
-function render(props: Record<string, unknown> = {}) {
+function render(props: Record<string, unknown> = {}, harness: typeof ControlsHarness = ControlsHarness) {
 	const target = document.createElement('div');
 	document.body.append(target);
-	app = mount(ControlsHarness, { target, props });
+	app = mount(harness, { target, props });
 	flushSync();
 	return target;
 }
@@ -23,7 +24,12 @@ const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** A finger path straight down from `start`, `distance` px long, in `steps` moves. */
 function downward(start: { x: number; y: number }, distance: number, steps = 12) {
-	return Array.from({ length: steps + 1 }, (_, i) => ({ x: start.x, y: start.y + (distance * i) / steps }));
+	return swipe(start, 0, distance, steps);
+}
+
+/** A finger path from `start` by `dx` and `dy`, in `steps` moves. */
+function swipe(start: { x: number; y: number }, dx: number, dy: number, steps = 12) {
+	return Array.from({ length: steps + 1 }, (_, i) => ({ x: start.x + (dx * i) / steps, y: start.y + (dy * i) / steps }));
 }
 
 // Playwright drives touch moves only in Chromium (see commands.ts).
@@ -65,6 +71,74 @@ describe.runIf(server.browser === 'chromium')('ScrollView pull to refresh with a
 	});
 });
 
+// Playwright drives touch moves only in Chromium (see commands.ts).
+describe.runIf(server.browser === 'chromium')('pull to refresh around other scrollers, with a finger', () => {
+	it('leaves a sideways swipe on a carousel at the top to the carousel, even with some downward drift', async () => {
+		let refreshes = 0;
+		render({ onRefresh: () => void refreshes++ }, NestedHarness);
+		const carousel = document.querySelector<HTMLElement>('.carousel')!;
+		const box = carousel.getBoundingClientRect();
+		await commands.touchDrag(swipe({ x: box.left + 300, y: box.top + 50 }, -200, 10));
+		await wait(300);
+		expect(carousel.scrollLeft).toBeGreaterThan(50);
+		expect(refreshes).toBe(0);
+	});
+
+	it('leaves even a downward pull that starts on a carousel to the page, since it can scroll sideways', async () => {
+		let refreshes = 0;
+		render({ onRefresh: () => void refreshes++ }, NestedHarness);
+		const carousel = document.querySelector<HTMLElement>('.carousel')!;
+		const box = carousel.getBoundingClientRect();
+		await commands.touchDrag(downward({ x: box.left + 100, y: box.top + 20 }, 240));
+		await wait(100);
+		expect(refreshes).toBe(0);
+	});
+
+	it('scrolls an inner list that is scrolled down back up, rather than refreshing', async () => {
+		let refreshes = 0;
+		render({ onRefresh: () => void refreshes++ }, NestedHarness);
+		const inner = document.querySelector<HTMLElement>('.inner')!;
+		inner.scrollTop = 300;
+		const box = inner.getBoundingClientRect();
+		await commands.touchDrag(downward({ x: box.left + 100, y: box.top + 20 }, 120));
+		await wait(300);
+		expect(inner.scrollTop).toBeLessThan(300);
+		expect(refreshes).toBe(0);
+	});
+
+	it('scrolls a text area that is scrolled down back up, rather than refreshing', async () => {
+		let refreshes = 0;
+		render({ onRefresh: () => void refreshes++ }, NestedHarness);
+		const notes = document.querySelector<HTMLTextAreaElement>('.notes')!;
+		notes.scrollTop = 200;
+		const box = notes.getBoundingClientRect();
+		await commands.touchDrag(downward({ x: box.left + 100, y: box.top + 10 }, 80));
+		await wait(300);
+		expect(notes.scrollTop).toBeLessThan(200);
+		expect(refreshes).toBe(0);
+	});
+
+	it('still refreshes on a pull from an inner list that is at its own top', async () => {
+		let refreshes = 0;
+		render({ onRefresh: () => void refreshes++ }, NestedHarness);
+		const inner = document.querySelector<HTMLElement>('.inner')!;
+		const box = inner.getBoundingClientRect();
+		await commands.touchDrag(downward({ x: box.left + 100, y: box.top + 10 }, 240));
+		await wait(100);
+		expect(refreshes).toBe(1);
+	});
+
+	it('pages a horizontal ScrollView with a refresh handler sideways', async () => {
+		render({}, NestedHarness);
+		const sideways = document.querySelector<HTMLElement>('.sideways')!;
+		sideways.scrollIntoView({ block: 'center' });
+		const box = sideways.getBoundingClientRect();
+		await commands.touchDrag(swipe({ x: box.left + 300, y: box.top + 50 }, -200, 10));
+		await wait(300);
+		expect(sideways.scrollLeft).toBeGreaterThan(50);
+	});
+});
+
 describe('ListRow swipe actions for assistive technology', () => {
 	it.runIf(server.browser === 'chromium')('are in Chromium\'s accessibility tree, named and not ignored, while the row is closed', async () => {
 		render();
@@ -96,8 +170,52 @@ describe('ListRow swipe actions for assistive technology', () => {
 			const action = document.querySelector<HTMLElement>(selector)!;
 			const box = action.getBoundingClientRect();
 			const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
-			expect(hit === null || !row.contains(hit), selector).toBe(true);
+			expect(hit === null || action.contains(hit), selector).toBe(true);
+			expect(hit !== null && row.contains(hit), selector).toBe(false);
 		}
+	});
+
+	it('keeps the centre of each closed action off a neighbouring control, in a narrow column', async () => {
+		render({}, NestedHarness);
+		for (const selector of ['.narrow-pin', '.narrow-archive', '.narrow-delete']) {
+			const action = document.querySelector<HTMLElement>(selector)!;
+			const box = action.getBoundingClientRect();
+			const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+			// Only the action itself, or nothing at all, may take an assistive tap there.
+			expect(hit === null || action.contains(hit), selector).toBe(true);
+		}
+	});
+
+	it('does the same under a right to left layout, and after the direction changes', async () => {
+		document.documentElement.dir = 'rtl';
+		try {
+			render({}, NestedHarness);
+			const check = () => {
+				for (const selector of ['.narrow-pin', '.narrow-archive', '.narrow-delete']) {
+					const action = document.querySelector<HTMLElement>(selector)!;
+					const box = action.getBoundingClientRect();
+					const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+					expect(hit === null || action.contains(hit), selector).toBe(true);
+				}
+			};
+			check();
+			document.documentElement.dir = 'ltr';
+			await wait(50);
+			check();
+		} finally {
+			document.documentElement.removeAttribute('dir');
+		}
+	});
+
+	it('opens a strip at once when an action takes focus, with no slide', async () => {
+		render();
+		const action = document.querySelector<HTMLElement>('.delete')!;
+		action.focus();
+		const strip = action.parentElement!;
+		// Read on the next frame: no transform is left running.
+		await new Promise((resolve) => requestAnimationFrame(resolve));
+		expect(getComputedStyle(strip).transform).toBe('none');
+		expect(strip.getAnimations().filter((a) => (a as CSSTransition).transitionProperty === 'transform')).toEqual([]);
 	});
 
 	it('still activates the action, not the row, through a click on it while closed', async () => {

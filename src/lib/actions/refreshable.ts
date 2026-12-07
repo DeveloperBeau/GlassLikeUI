@@ -57,16 +57,58 @@ export function refreshPhase(
 	return 'idle';
 }
 
+/**
+ * What a drag means once it has moved: 'pull' when its first move is mostly
+ * down, 'pass' (leave it to the browser) when it is sideways, diagonal or up,
+ * and null while it has not moved. Decided once per drag, so a pull that
+ * drifts sideways stays a pull, and a carousel swipe that drifts down stays a
+ * swipe.
+ */
+export function pullAxis(dx: number, dy: number): 'pull' | 'pass' | null {
+	// A synthetic event may carry only one coordinate. The missing one did not move.
+	const x = Number.isFinite(dx) ? dx : 0;
+	const y = Number.isFinite(dy) ? dy : 0;
+	if (x === 0 && y === 0) return null;
+	return y > 0 && y > Math.abs(x) ? 'pull' : 'pass';
+}
+
+/** Whether an element scrolls sideways: wider content and an overflow that scrolls. */
+function scrollsSideways(el: Element): boolean {
+	if (el.scrollWidth <= el.clientWidth) return false;
+	const overflow = getComputedStyle(el).overflowX;
+	return overflow === 'auto' || overflow === 'scroll';
+}
+
+/**
+ * Whether a pull may start from `target` inside `node`. Not when the node, or
+ * any scroller between the target and the node (an inner list, a text area),
+ * is scrolled down: a finger there scrolls it back up. And not from inside
+ * anything between them that scrolls sideways, such as a carousel, which
+ * keeps every touch it may need.
+ */
+export function canPullFrom(target: Element | null, node: HTMLElement): boolean {
+	if (node.scrollTop > 0) return false;
+	for (let el = target; el && el !== node; el = el.parentElement) {
+		if (el.scrollTop > 0 || scrollsSideways(el)) return false;
+	}
+	return true;
+}
+
 export function refreshable(node: HTMLElement, initialOptions: RefreshableOptions) {
 	let options = { ...initialOptions };
 	let pointerId: number | null = null;
+	let startX = 0;
 	let startY = 0;
+	/** What the pointer drag turned out to be, once it has moved. */
+	let pointerAxis: 'pull' | 'pass' | null = null;
 	let distance = 0;
 	let refreshing = false;
 	let phase: RefreshPhase = 'idle';
 	let destroyed = false;
-	/** Where the one finger on the node started, or null when no single touch is under way. */
-	let touchStartY: number | null = null;
+	/** Where the one finger on the node started, or null when no pull can come of the touch. */
+	let touchStart: { x: number; y: number } | null = null;
+	/** What the touch turned out to be, once it has moved. */
+	let touchAxis: 'pull' | 'pass' | null = null;
 
 	const threshold = () => options.threshold ?? DEFAULT_REFRESH_THRESHOLD;
 
@@ -91,15 +133,20 @@ export function refreshable(node: HTMLElement, initialOptions: RefreshableOption
 	function onPointerDown(event: PointerEvent) {
 		if (options.disabled || refreshing) return;
 		if (event.button !== undefined && event.button !== 0) return;
-		// Pull-to-refresh belongs to the top of the scroller.
-		if (node.scrollTop > 0) return;
+		// Pull-to-refresh belongs to the top of the scroller, and not to a
+		// scroller inside it that is scrolled down or scrolls sideways.
+		if (!canPullFrom(event.target as Element | null, node)) return;
 
 		pointerId = event.pointerId;
+		startX = event.clientX;
 		startY = event.clientY;
+		pointerAxis = null;
 	}
 
 	function onPointerMove(event: PointerEvent) {
 		if (pointerId === null || event.pointerId !== pointerId || refreshing) return;
+		pointerAxis ??= pullAxis(event.clientX - startX, event.clientY - startY);
+		if (pointerAxis !== 'pull') return;
 
 		distance = resistPull(event.clientY - startY, options.resistance);
 		render();
@@ -141,33 +188,44 @@ export function refreshable(node: HTMLElement, initialOptions: RefreshableOption
 		reset();
 	}
 
+	/**
+	 * A finger that could start a pull: one finger, at the top of the node,
+	 * and not in an inner scroller that is scrolled down or scrolls sideways.
+	 * Only then is the active move listener added, so every other touch keeps
+	 * the browser's fast, passive scrolling.
+	 */
 	function onTouchStart(event: TouchEvent) {
-		touchStartY = event.touches.length === 1 ? event.touches[0]!.clientY : null;
+		const finger = event.touches.length === 1 ? event.touches[0]! : null;
+		const can = !!finger && !options.disabled && !refreshing && canPullFrom(event.target as Element | null, node);
+		touchStart = can ? { x: finger!.clientX, y: finger!.clientY } : null;
+		touchAxis = null;
+		if (can) node.addEventListener('touchmove', onTouchMove, { passive: false });
+		else node.removeEventListener('touchmove', onTouchMove);
 	}
 
 	/**
 	 * A finger pulling down at the top would otherwise become a pan: the browser
 	 * takes the touch over, sends pointercancel, and the pull never arrives.
-	 * Cancelling the move keeps the touch with the pointer handlers. A finger
-	 * moving up, or a scroller already scrolled down, is left to the browser.
-	 * This works in every engine, Safari included, which has no directional
-	 * touch-action.
+	 * Cancelling the moves of a touch whose first move was mostly down keeps it
+	 * with the pointer handlers. A first move sideways, diagonal or up is left to
+	 * the browser for the whole touch. This works in every engine, Safari
+	 * included, which has no directional touch-action.
 	 */
 	function onTouchMove(event: TouchEvent) {
-		if (touchStartY === null || options.disabled || refreshing) return;
-		if (node.scrollTop > 0 || !event.cancelable) return;
 		const finger = event.touches[0];
-		if (finger && finger.clientY - touchStartY > 0) event.preventDefault();
+		if (!touchStart || !finger || options.disabled || refreshing) return;
+		touchAxis ??= pullAxis(finger.clientX - touchStart.x, finger.clientY - touchStart.y);
+		if (touchAxis === 'pull' && event.cancelable) event.preventDefault();
 	}
 
 	function onTouchEnd(event: TouchEvent) {
-		if (event.touches.length === 0) touchStartY = null;
+		if (event.touches.length > 0) return;
+		touchStart = null;
+		node.removeEventListener('touchmove', onTouchMove);
 	}
 
 	node.addEventListener('pointerdown', onPointerDown);
 	node.addEventListener('touchstart', onTouchStart, { passive: true });
-	// Not passive, so it may cancel the move.
-	node.addEventListener('touchmove', onTouchMove, { passive: false });
 	node.addEventListener('touchend', onTouchEnd);
 	node.addEventListener('touchcancel', onTouchEnd);
 	node.addEventListener('pointermove', onPointerMove);
