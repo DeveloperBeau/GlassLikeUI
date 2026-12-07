@@ -1,0 +1,345 @@
+/// <reference types="vite/client" />
+import { describe, it, expect, vi, afterEach } from 'vitest';
+import { tick } from 'svelte';
+import { render, screen, fireEvent } from '@testing-library/svelte';
+import { SearchField } from '../../src/lib';
+import SearchFieldWrapper from '../wrappers/SearchFieldWrapper.svelte';
+import source from '../../src/lib/components/interactive/SearchField.svelte?raw';
+import { componentRules, declarationsOf, specificity } from '../helpers/componentCss';
+
+const field = () => screen.getByRole('searchbox') as HTMLInputElement;
+const bound = () => screen.getByTestId('bound-value').textContent;
+const clearButton = () => screen.queryByRole('button', { name: 'Clear' });
+
+async function type(text: string, input = field()) {
+	input.value = text;
+	await fireEvent.input(input);
+}
+
+function press(key: string, init: KeyboardEventInit = {}) {
+	const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init });
+	field().dispatchEvent(event);
+	return event;
+}
+
+afterEach(() => {
+	vi.restoreAllMocks();
+});
+
+describe('SearchField', () => {
+	describe('semantics', () => {
+		it('is a search input in a search landmark, both named Search by default', () => {
+			render(SearchFieldWrapper, {});
+
+			expect(field().type).toBe('search');
+			expect(screen.getByRole('searchbox', { name: 'Search' })).toBe(field());
+			expect(screen.getByRole('search', { name: 'Search' })).toContainElement(field());
+		});
+
+		it('takes both names from label', () => {
+			render(SearchFieldWrapper, { props: { label: 'Search mail' } });
+
+			expect(screen.getByRole('searchbox', { name: 'Search mail' })).toBeInTheDocument();
+			expect(screen.getByRole('search', { name: 'Search mail' })).toBeInTheDocument();
+		});
+
+		it('uses the label as the placeholder unless given one', () => {
+			render(SearchFieldWrapper, { props: { label: 'Search mail' } });
+			expect(field()).toHaveAttribute('placeholder', 'Search mail');
+		});
+
+		it('takes its own placeholder', () => {
+			render(SearchFieldWrapper, { props: { placeholder: 'Names, places' } });
+			expect(field()).toHaveAttribute('placeholder', 'Names, places');
+		});
+
+		it('drops the landmark when asked, keeping the named field', () => {
+			render(SearchFieldWrapper, { props: { landmark: false } });
+
+			expect(screen.queryByRole('search')).toBeNull();
+			expect(screen.getByRole('searchbox', { name: 'Search' })).toBeInTheDocument();
+		});
+
+		it('shows a search key on touch keyboards and turns off autocorrect', () => {
+			render(SearchFieldWrapper, {});
+
+			expect(field()).toHaveAttribute('enterkeyhint', 'search');
+			expect(field()).toHaveAttribute('autocomplete', 'off');
+			expect(field()).toHaveAttribute('spellcheck', 'false');
+		});
+
+		it('passes name through', () => {
+			render(SearchFieldWrapper, { props: { name: 'q' } });
+			expect(field()).toHaveAttribute('name', 'q');
+		});
+
+		it('draws a magnifier hidden from assistive technology', () => {
+			const { container } = render(SearchFieldWrapper, {});
+
+			expect(container.querySelector('.search-field-glyph')).toHaveAttribute('aria-hidden', 'true');
+		});
+
+		it('applies a custom class and marks the variant', () => {
+			const { container } = render(SearchFieldWrapper, { props: { class: 'mine' } });
+
+			const root = container.querySelector('.search-field')!;
+			expect(root).toHaveClass('mine');
+			expect(root).toHaveAttribute('data-variant', 'fill');
+		});
+	});
+
+	describe('glass variant', () => {
+		it('sits on a capsule of glass', () => {
+			const { container } = render(SearchFieldWrapper, { props: { variant: 'glass' } });
+
+			const glass = container.querySelector('.glass-surface')!;
+			expect(glass).not.toBeNull();
+			expect(glass).toHaveAttribute('data-glass-shape', 'capsule');
+			expect(glass).toContainElement(field());
+			expect(container.querySelector('.search-field')).toHaveAttribute('data-variant', 'glass');
+		});
+
+		it('has no glass with the default fill', () => {
+			const { container } = render(SearchFieldWrapper, {});
+
+			expect(container.querySelector('.glass-surface')).toBeNull();
+		});
+
+		it('keeps the landmark and the field with glass', () => {
+			render(SearchFieldWrapper, { props: { variant: 'glass' } });
+
+			expect(screen.getByRole('search')).toContainElement(field());
+		});
+	});
+
+	describe('value and submit', () => {
+		it('writes typed text through the binding and reports it', async () => {
+			const oninput = vi.fn();
+			render(SearchFieldWrapper, { props: { oninput } });
+
+			await type('tea');
+
+			expect(bound()).toBe('tea');
+			expect(oninput).toHaveBeenCalledWith('tea');
+		});
+
+		it('follows a value set from outside', async () => {
+			render(SearchFieldWrapper, {});
+
+			await fireEvent.click(screen.getByTestId('set-outside'));
+
+			expect(field().value).toBe('tea');
+		});
+
+		it('submits the text on Enter', async () => {
+			const onsubmit = vi.fn();
+			render(SearchFieldWrapper, { props: { onsubmit, initial: 'green tea' } });
+
+			await fireEvent.keyDown(field(), { key: 'Enter' });
+
+			expect(onsubmit).toHaveBeenCalledWith('green tea');
+		});
+
+		it('submits an empty search too', async () => {
+			const onsubmit = vi.fn();
+			render(SearchFieldWrapper, { props: { onsubmit } });
+
+			await fireEvent.keyDown(field(), { key: 'Enter' });
+
+			expect(onsubmit).toHaveBeenCalledWith('');
+		});
+
+		it('does not submit while composing', async () => {
+			const onsubmit = vi.fn();
+			render(SearchFieldWrapper, { props: { onsubmit } });
+
+			await fireEvent.keyDown(field(), { key: 'Enter', isComposing: true });
+
+			expect(onsubmit).not.toHaveBeenCalled();
+		});
+
+		it('does not report on render', () => {
+			const oninput = vi.fn();
+			const onsubmit = vi.fn();
+			render(SearchFieldWrapper, { props: { oninput, onsubmit, initial: 'x' } });
+
+			expect(oninput).not.toHaveBeenCalled();
+			expect(onsubmit).not.toHaveBeenCalled();
+		});
+	});
+
+	describe('clearing', () => {
+		it('shows a named clear button only while there is text', async () => {
+			render(SearchFieldWrapper, {});
+
+			expect(clearButton()).toBeNull();
+			await type('a');
+			expect(clearButton()).toBeInTheDocument();
+			expect(clearButton()).toHaveAttribute('type', 'button');
+			expect(clearButton()).toHaveAttribute('tabindex', '-1');
+		});
+
+		it('takes the clear button name from clearLabel', () => {
+			render(SearchFieldWrapper, { props: { initial: 'a', clearLabel: 'Borrar' } });
+
+			expect(screen.getByRole('button', { name: 'Borrar' })).toBeInTheDocument();
+		});
+
+		it('clears from the button, reports it and keeps focus in the field', async () => {
+			const oninput = vi.fn();
+			const onclear = vi.fn();
+			render(SearchFieldWrapper, { props: { initial: 'tea', oninput, onclear } });
+
+			await fireEvent.click(clearButton()!);
+
+			expect(bound()).toBe('');
+			expect(oninput).toHaveBeenCalledWith('');
+			expect(onclear).toHaveBeenCalledTimes(1);
+			expect(document.activeElement).toBe(field());
+		});
+
+		it('keeps focus in the field on a mouse press of the button', () => {
+			render(SearchFieldWrapper, { props: { initial: 'tea' } });
+
+			const event = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
+			clearButton()!.dispatchEvent(event);
+
+			expect(event.defaultPrevented).toBe(true);
+		});
+
+		it('clears on Escape and keeps that Escape from what is around it', async () => {
+			const onescape = vi.fn();
+			const onclear = vi.fn();
+			render(SearchFieldWrapper, { props: { initial: 'tea', onescape, onclear } });
+
+			const event = press('Escape');
+			await tick();
+
+			expect(bound()).toBe('');
+			expect(event.defaultPrevented).toBe(true);
+			expect(onescape).not.toHaveBeenCalled();
+			expect(onclear).toHaveBeenCalledTimes(1);
+		});
+
+		it('passes Escape on when the field is already empty, so a sheet can close', () => {
+			const onescape = vi.fn();
+			render(SearchFieldWrapper, { props: { onescape } });
+
+			const event = press('Escape');
+
+			expect(event.defaultPrevented).toBe(false);
+			expect(onescape).toHaveBeenCalledTimes(1);
+		});
+
+		it('works without handlers', async () => {
+			render(SearchFieldWrapper, { props: { initial: 'tea' } });
+
+			await fireEvent.click(clearButton()!);
+			await fireEvent.keyDown(field(), { key: 'Enter' });
+
+			expect(bound()).toBe('');
+		});
+	});
+
+	describe('disabled', () => {
+		it('disables the input, hides the clear button and marks the root', () => {
+			const { container } = render(SearchFieldWrapper, { props: { disabled: true, initial: 'tea' } });
+
+			expect(field()).toBeDisabled();
+			expect(clearButton()).toBeNull();
+			expect(container.querySelector('.search-field')).toHaveClass('is-disabled');
+		});
+
+		it('never reports from a disabled field, even from a scripted event', async () => {
+			const oninput = vi.fn();
+			const onsubmit = vi.fn();
+			render(SearchFieldWrapper, { props: { disabled: true, initial: 'kept', oninput, onsubmit } });
+
+			await type('changed');
+			await fireEvent.keyDown(field(), { key: 'Enter' });
+			await fireEvent.keyDown(field(), { key: 'Escape' });
+
+			expect(bound()).toBe('kept');
+			expect(field().value).toBe('kept');
+			expect(oninput).not.toHaveBeenCalled();
+			expect(onsubmit).not.toHaveBeenCalled();
+		});
+	});
+
+	describe('developer misuse', () => {
+		it('warns about an empty label', () => {
+			const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+			render(SearchField, { props: { label: ' ' } });
+
+			expect(warn).toHaveBeenCalledWith('[glasslikeui] SearchField: the label is empty, so the control has no accessible name.');
+		});
+
+		it('renders with no props at all', () => {
+			const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+			render(SearchField, {});
+
+			expect(screen.getByRole('searchbox', { name: 'Search' })).toBeInTheDocument();
+			expect(warn).not.toHaveBeenCalled();
+		});
+	});
+
+	describe('styles', () => {
+		const rules = componentRules(source);
+
+		it('is a capsule at least 44px tall, with a 44px clear button', () => {
+			const box = declarationsOf(rules, '.search-field-box')!;
+			expect(box['min-height']).toBe('44px');
+			expect(box['border-radius']).toBe('var(--glass-radius-full)');
+			const clear = declarationsOf(rules, '.search-field-clear')!;
+			expect(clear['width']).toBe('44px');
+			expect(clear['height']).toBe('44px');
+		});
+
+		it('follows the glass tone, else the theme text', () => {
+			expect(declarationsOf(rules, '.search-field')!['color']).toBe('var(--glass-fg, var(--color-text))');
+		});
+
+		it('fills with the token, the wash on toned glass, else the theme fill', () => {
+			expect(declarationsOf(rules, '.search-field-box')!['background']).toBe(
+				'var(--glass-field-fill, var(--glass-fg-wash, var(--_fill)))'
+			);
+		});
+
+		it('leaves the fill to the glass in the glass variant', () => {
+			const glass = declarationsOf(rules, ".search-field[data-variant='glass'] .search-field-box")!;
+			expect(glass['background']).toBe('transparent');
+			expect(glass['border-color']).toBe('transparent');
+		});
+
+		it('draws the glyph and placeholder in the secondary colour', () => {
+			const secondary = 'var(--glass-fg-secondary, var(--color-text-secondary, var(--color-text)))';
+			expect(declarationsOf(rules, '.search-field-glyph')!['color']).toBe(secondary);
+			expect(declarationsOf(rules, '.search-field-input::placeholder')!['color']).toBe(secondary);
+		});
+
+		it("hides the browser's own clear button and decoration", () => {
+			expect(declarationsOf(rules, '.search-field-input::-webkit-search-cancel-button')!['display']).toBe('none');
+			expect(declarationsOf(rules, '.search-field-input::-webkit-search-decoration')!['display']).toBe('none');
+		});
+
+		it('dims a disabled field inside the box, never on the root around the glass, which would break its blur', () => {
+			expect(declarationsOf(rules, '.search-field.is-disabled')).toBeUndefined();
+			expect(declarationsOf(rules, '.search-field.is-disabled .search-field-box')!['opacity']).toBe('0.5');
+		});
+
+		it('draws the shared focus ring on the box with no specificity, inside when clipped', () => {
+			const selector = ':where(.search-field-box:focus-within)';
+			expect(declarationsOf(rules, selector)!['outline']).toContain('--glass-focus-ring-color');
+			expect(specificity(selector)).toBe(0);
+			const offset = ".search-field-box[data-focus-ring='inset']:where(:focus-within)";
+			expect(declarationsOf(rules, offset)!['outline-offset']).toBe('calc(-2 * var(--glass-focus-ring-width, 2px))');
+		});
+
+		it('darkens the edge under more contrast and draws one under forced colours', () => {
+			const edge = 'color-mix(in srgb, currentColor 60%, transparent)';
+			expect(declarationsOf(rules, '.search-field', '@media (prefers-contrast: more)')!['--_edge']).toBe(edge);
+			expect(declarationsOf(rules, ":where(:root[data-contrast='more']) .search-field")!['--_edge']).toBe(edge);
+			expect(declarationsOf(rules, '.search-field-box', '@media (forced-colors: active)')!['border']).toBe('1px solid CanvasText');
+		});
+	});
+});
