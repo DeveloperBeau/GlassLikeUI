@@ -242,6 +242,30 @@ describe('secondary text on glass over stripes finer than the blur', () => {
 	});
 });
 
+describe('the navigation bar through its scroll edge fade', () => {
+	it('flips its tone part way through the fade, as the fill passes the point, not once it has ended', async () => {
+		await render('nav', { theme: 'dark', page: '#ffffff', fill: null });
+		const bar = document.querySelector<HTMLElement>('header.navigation-bar')!;
+		await until(() => bar.getAttribute('data-glass-tone') === 'light');
+		let flippedAt = Infinity;
+		let endedAt = Infinity;
+		const observer = new MutationObserver(() => {
+			if (bar.getAttribute('data-glass-tone') === 'dark' && flippedAt === Infinity) flippedAt = performance.now();
+		});
+		observer.observe(bar, { attributes: true, attributeFilter: ['data-glass-tone'] });
+		bar.addEventListener('transitionend', (event) => {
+			if (event.propertyName === 'opacity' && endedAt === Infinity) endedAt = performance.now();
+		});
+		window.scrollTo(0, 200);
+		await until(() => endedAt !== Infinity && flippedAt !== Infinity, 3000);
+		observer.disconnect();
+		expect(endedAt).toBeLessThan(Infinity);
+		// The edge fill passes the point where white text holds about 60% of the
+		// way through the 0.25s fade.
+		expect(flippedAt).toBeLessThan(endedAt);
+	});
+});
+
 describe('the Alert destructive label with a page colour of its own', () => {
 	it.each(['dark', 'light'] as const)('%s theme: a page --color-danger-text wins over the measured danger text', async (theme) => {
 		await render('alert', { theme, page: theme === 'dark' ? '#000000' : '#ffffff', fill: null });
