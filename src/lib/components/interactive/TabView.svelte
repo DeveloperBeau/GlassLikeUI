@@ -347,6 +347,7 @@
 	class:position-top={position === 'top' && !inline}
 	class:fixed-bar={!dock && !inline}
 	class:fixed-dock={dock && !inline}
+	class:has-accessory={dock && bottomAccessory !== undefined}
 	class:inline
 	style:--_tab-bar-height={barHeight ? `${barHeight}px` : undefined}
 	data-minimized={minimizeBehavior === 'never' ? undefined : String(minimized)}
@@ -490,6 +491,12 @@
 	   above the bar. */
 	.tab-view.fixed-dock > .tab-content {
 		padding-bottom: calc(var(--_tab-bar-height, 4.8125rem) + var(--spacing-md) + env(safe-area-inset-bottom, 0px));
+	}
+
+	/* Until it is measured, a dock with an accessory is the default bar, the
+	   gap and a one line accessory capsule above it: 143px at a 16px root. */
+	.tab-view.fixed-dock.has-accessory > .tab-content {
+		padding-bottom: calc(var(--_tab-bar-height, 8.9375rem) + var(--spacing-md) + env(safe-area-inset-bottom, 0px));
 	}
 
 	:global(.tab-bar-container-inline) {

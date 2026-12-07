@@ -4,7 +4,7 @@ import { mount, unmount, flushSync, tick } from 'svelte';
 import TabViewHarness from './TabViewHarness.svelte';
 import { heightOf } from '$lib/actions/heightTransition';
 
-type Scene = 'capsule' | 'capsule-top' | 'dock' | 'scaled';
+type Scene = 'capsule' | 'capsule-top' | 'dock' | 'scaled' | 'scaled-fixed';
 
 let app: ReturnType<typeof mount> | null = null;
 
@@ -28,6 +28,16 @@ afterEach(() => {
 
 async function frames(count: number) {
 	for (let i = 0; i < count; i++) await new Promise((resolve) => requestAnimationFrame(resolve));
+}
+
+/** --spacing-md in pixels. */
+function spacingMd(): number {
+	const probe = document.createElement('div');
+	probe.style.height = 'var(--spacing-md)';
+	document.body.append(probe);
+	const px = probe.getBoundingClientRect().height;
+	probe.remove();
+	return px;
 }
 
 /** Scrolls the page to its end and lets the bar settle. */
@@ -89,6 +99,49 @@ describe('the fixed TabView dock', () => {
 		await scrollToEnd();
 		const last = document.querySelector<HTMLElement>('.last-row')!;
 		expect(last.getBoundingClientRect().bottom).toBeLessThanOrEqual(dock.getBoundingClientRect().top + 0.5);
+	});
+});
+
+describe('the fixed TabView dock before and after it minimises', () => {
+	it('pads by about its real height before it is measured, accessory included', async () => {
+		await render('dock');
+		const root = document.querySelector<HTMLElement>('.tab-view')!;
+		const content = document.querySelector<HTMLElement>('.tab-content')!;
+		const dock = document.querySelector<HTMLElement>('.tab-dock')!;
+		// As before hydration, or with no script: the fallback height.
+		root.style.removeProperty('--_tab-bar-height');
+		const gap = spacingMd();
+		const padding = Number.parseFloat(getComputedStyle(content).paddingBottom) - gap;
+		expect(Math.abs(padding - dock.offsetHeight)).toBeLessThanOrEqual(3);
+	});
+
+	it('keeps the padding of the expanded dock while it is minimised', async () => {
+		await render('scaled-fixed');
+		const view = document.querySelector<HTMLElement>('.tab-view')!;
+		const content = document.querySelector<HTMLElement>('.tab-content')!;
+		const dock = document.querySelector<HTMLElement>('.tab-dock')!;
+		const expanded = dock.offsetHeight;
+		const before = getComputedStyle(content).paddingBottom;
+		for (let y = 20; y <= 600 && view.getAttribute('data-minimized') !== 'true'; y += 20) {
+			window.scrollTo(0, y);
+			await frames(1);
+		}
+		expect(view.getAttribute('data-minimized')).toBe('true');
+		await frames(3);
+		await new Promise((resolve) => setTimeout(resolve, 450));
+		expect(dock.offsetHeight).toBeLessThan(expanded);
+		expect(getComputedStyle(content).paddingBottom).toBe(before);
+	});
+
+	it('sits the safe area inset above the bottom, which is 0 here', async () => {
+		await render('dock');
+		const dock = document.querySelector<HTMLElement>('.tab-dock')!;
+		// Playwright cannot set a safe area, so this checks the 0px case: the dock
+		// stays the spacing above the bottom, as the capsule does. The inset term
+		// itself is checked on the compiled CSS.
+		const gap = spacingMd();
+		expect(gap).toBeGreaterThan(0);
+		expect(window.innerHeight - dock.getBoundingClientRect().bottom).toBeCloseTo(gap, 0);
 	});
 });
 

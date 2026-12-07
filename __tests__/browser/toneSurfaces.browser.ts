@@ -5,9 +5,8 @@ import ToneSurfacesHarness from './ToneSurfacesHarness.svelte';
 
 /**
  * Text on the navigation bar, the sheet, the popover and the alert follows the
- * backdrop, as on Glass, and holds 4.5:1 there. The page is light in the dark
- * theme, and the floating surfaces take a light fill a page might set, so the
- * theme's light text would fail. The painted colour is worked out from the
+ * backdrop, as on Glass, and holds 4.5:1 there, over pages and fills that do
+ * and do not suit the theme, and over mid grey. The painted colour is worked out from the
  * computed fills under the text, since Firefox and WebKit in Playwright do
  * not paint backdrop-filter.
  */
@@ -20,21 +19,34 @@ let override: HTMLStyleElement | null = null;
 interface Setting {
 	theme: 'dark' | 'light';
 	page: string;
-	fill: string;
-	tone: 'light' | 'dark';
+	/** The page's own fill on the floating surfaces, or null for the theme's. */
+	fill: string | null;
+	/** The tone the floating surfaces must take, where the backdrop leaves no doubt. */
+	tone?: 'light' | 'dark';
+	/** The tone of the bare page, which the navigation bar takes: it has no fill at rest. */
+	pageTone?: 'light' | 'dark';
 }
 
-/** Each theme with a page and a surface fill of the other: the theme's text would fail. */
+/**
+ * Each theme with its own fill over a page that suits it, with a fill of the
+ * other theme over a page of the other, and over a mid grey page with a mid
+ * grey fill, where neither tone has room to spare.
+ */
 const SETTINGS: Setting[] = [
-	{ theme: 'dark', page: '#ffffff', fill: 'rgba(255, 255, 255, 0.6)', tone: 'light' },
-	{ theme: 'light', page: '#000000', fill: 'rgba(28, 28, 30, 0.6)', tone: 'dark' }
+	{ theme: 'dark', page: '#000000', fill: null, tone: 'dark', pageTone: 'dark' },
+	{ theme: 'dark', page: '#ffffff', fill: 'rgba(255, 255, 255, 0.6)', tone: 'light', pageTone: 'light' },
+	{ theme: 'dark', page: '#808080', fill: 'rgba(128, 128, 128, 0.5)' },
+	{ theme: 'light', page: '#ffffff', fill: null, tone: 'light', pageTone: 'light' },
+	{ theme: 'light', page: '#ffffff', fill: 'rgba(28, 28, 30, 0.88)', tone: 'dark', pageTone: 'light' },
+	{ theme: 'light', page: '#808080', fill: 'rgba(128, 128, 128, 0.5)' }
 ];
 
 async function render(scene: Scene, setting: Setting) {
 	document.documentElement.setAttribute('data-theme', setting.theme);
 	override = document.createElement('style');
 	// The page's own fill on the floating surfaces, and its own background.
-	override.textContent = `:root:root { --glass-sheet-bg: ${setting.fill}; } .tone-page.tone-page { background: ${setting.page}; }`;
+	const fill = setting.fill ? `:root:root { --glass-sheet-bg: ${setting.fill}; }` : '';
+	override.textContent = `${fill} .tone-page.tone-page { background: ${setting.page}; }`;
 	document.head.append(override);
 	const target = document.createElement('div');
 	document.body.append(target);
@@ -117,7 +129,7 @@ const CASES: [Scene, string, string[]][] = [
 	['alert', '.glass-alert', ['.glass-alert-title', '.glass-alert-message', '.glass-alert-button.destructive', '.glass-alert-button:not(.destructive)']]
 ];
 
-describe.each(SETTINGS)('adaptive tone on the navigation bar and the floating surfaces, $theme theme over $page', (setting) => {
+describe.each(SETTINGS)('adaptive tone on the navigation bar and the floating surfaces, $theme theme over $page, fill $fill', (setting) => {
 	for (const [scene, surfaceSelector, texts] of CASES) {
 		it(`${scene}: is toned for the backdrop, and its text holds 4.5:1`, async () => {
 			await render(scene, setting);
@@ -127,7 +139,8 @@ describe.each(SETTINGS)('adaptive tone on the navigation bar and the floating su
 				return !!surface?.hasAttribute('data-glass-tone');
 			});
 			expect(surface, `${surfaceSelector} was never toned`).not.toBeNull();
-			expect(surface!.getAttribute('data-glass-tone')).toBe(setting.tone);
+			const expected = scene === 'nav' ? setting.pageTone : setting.tone;
+			if (expected) expect(surface!.getAttribute('data-glass-tone')).toBe(expected);
 			await settled();
 			for (const selector of texts) expect(textContrast(selector), selector).toBeGreaterThanOrEqual(4.5);
 		});

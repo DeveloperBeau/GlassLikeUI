@@ -7,9 +7,10 @@
 		/**
 		 * capsule: the default fixed bar. dock: a search tab and a bottom
 		 * accessory, so the fixed dock. scaled: a minimising dock inside a
-		 * container drawn at half size.
+		 * container drawn at half size. scaled-fixed: a fixed dock with an
+		 * accessory that minimises as the page scrolls.
 		 */
-		scene: 'capsule' | 'capsule-top' | 'dock' | 'scaled';
+		scene: 'capsule' | 'capsule-top' | 'dock' | 'scaled' | 'scaled-fixed';
 	}
 
 	let { scene }: Props = $props();
@@ -45,6 +46,11 @@
 		</TabView>
 	</div>
 	<div style="height: 3000px"></div>
+{:else if scene === 'scaled-fixed'}
+	<TabView {tabs} label="Sections" bottomAccessory={accessory} minimizeBehavior="onScrollDown">
+		{#snippet children()}{@render content()}{/snippet}
+	</TabView>
+	<div style="height: 2000px"></div>
 {:else if scene === 'dock'}
 	<TabView {tabs} label="Sections" bottomAccessory={accessory}>
 		{#snippet children()}{@render content()}{/snippet}

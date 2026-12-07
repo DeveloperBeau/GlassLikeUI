@@ -66,6 +66,13 @@ export interface AdaptiveToneOptions {
 const TONE_ATTRIBUTE = 'data-glass-tone';
 const SECONDARY_ATTRIBUTE = 'data-glass-tone-secondary';
 const ACCENT_ATTRIBUTE = 'data-glass-tone-accent';
+const DANGER_ATTRIBUTE = 'data-glass-tone-danger';
+/**
+ * The capsule a surface draws under its labels for each tone, such as the
+ * Alert's button fill. Danger text is measured on it as well as on the glass.
+ * A surface without it is not measured for danger text.
+ */
+const LABEL_FILL = { light: '--_glass-tone-label-fill-light', dark: '--_glass-tone-label-fill-dark' } as const;
 /** Set a frame after the first tone, so the text fades on later flips only. */
 const READY_ATTRIBUTE = 'data-glass-tone-ready';
 
@@ -114,6 +121,7 @@ interface Decision {
 	tone: BackdropTone | null;
 	secondary: number | null;
 	accent: number | null;
+	danger: number | null;
 }
 
 const entries = new Map<HTMLElement, Entry>();
@@ -372,11 +380,24 @@ function accentSurfaces(node: HTMLElement, surfaces: readonly Rgb[]): Rgb[] {
 	return [...surfaces, ...surfaces.map((surface) => paintOver(selection, surface))];
 }
 
+/**
+ * How much danger colour danger text may keep: on the glass, and on the label
+ * capsule the surface draws for this tone. Null where the surface names no
+ * capsule or the danger colour is not opaque.
+ */
+function dangerStepOf(node: HTMLElement, tone: BackdropTone, surfaces: readonly Rgb[]): number | null {
+	const capsule = tokenColour(node, LABEL_FILL[tone]);
+	if (!capsule) return null;
+	const danger = tokenColour(node, '--color-danger');
+	if (!danger || danger.alpha < 1) return null;
+	return accentStep(tone, danger.rgb, [...surfaces, ...surfaces.map((surface) => paintOver(capsule, surface))]);
+}
+
 /** Works out one surface's tone without writing anything. Null keeps what it has. */
 function measure(node: HTMLElement, entry: Entry): Decision | null {
 	if (!node.isConnected) return null;
 	if (prefers('(forced-colors: active)') || node.closest('[data-glass-adaptive="off"]')) {
-		return { tone: null, secondary: null, accent: null };
+		return { tone: null, secondary: null, accent: null, danger: null };
 	}
 	const box = node.getBoundingClientRect();
 	const points = samplePoints(box, window.innerWidth, window.innerHeight);
@@ -396,12 +417,13 @@ function measure(node: HTMLElement, entry: Entry): Decision | null {
 		}
 	}
 	const tone = chooseTone(surfaces, entry.tone);
-	if (tone === null) return { tone: null, secondary: null, accent: null };
+	if (tone === null) return { tone: null, secondary: null, accent: null, danger: null };
 	const accent = tokenColour(node, '--color-accent');
 	return {
 		tone,
 		secondary: secondaryStep(tone, surfaces),
-		accent: accent && accent.alpha >= 1 ? accentStep(tone, accent.rgb, accentSurfaces(node, surfaces)) : null
+		accent: accent && accent.alpha >= 1 ? accentStep(tone, accent.rgb, accentSurfaces(node, surfaces)) : null,
+		danger: dangerStepOf(node, tone, surfaces)
 	};
 }
 
@@ -414,6 +436,7 @@ function write(node: HTMLElement, decision: Decision) {
 	setAttribute(node, TONE_ATTRIBUTE, decision.tone);
 	setAttribute(node, SECONDARY_ATTRIBUTE, decision.secondary === null ? null : String(decision.secondary));
 	setAttribute(node, ACCENT_ATTRIBUTE, decision.accent === null ? null : String(decision.accent));
+	setAttribute(node, DANGER_ATTRIBUTE, decision.danger === null ? null : String(decision.danger));
 }
 
 function commit(node: HTMLElement, entry: Entry, decision: Decision) {
@@ -553,7 +576,7 @@ function supported(): boolean {
 	return typeof document.elementsFromPoint === 'function' && typeof requestAnimationFrame === 'function';
 }
 
-const NONE: Decision = { tone: null, secondary: null, accent: null };
+const NONE: Decision = { tone: null, secondary: null, accent: null, danger: null };
 
 function apply(node: HTMLElement, tone: GlassTone) {
 	if (tone === 'auto' && supported()) {

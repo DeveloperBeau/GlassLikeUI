@@ -213,16 +213,27 @@
 	}
 
 	/* The text follows the tone of the backdrop (see adaptiveTone). The button
-	   capsules and the destructive label follow it too, with the values the
-	   theme of that tone uses, so a label on its capsule holds its contrast
-	   when the tone differs from the theme, as over a lighter fill a page sets. */
-	.glass-alert:global([data-glass-tone='light']) {
-		--glass-highlight: rgba(255, 255, 255, 0.8);
+	   capsules and the destructive label take the values of the theme that
+	   suits the tone (the --glass-theme-* tokens), so a label on its capsule
+	   holds its contrast when the tone differs from the theme, as over a fill a
+	   page sets. :where keeps these at zero specificity, so a page's own values
+	   on the alert win. */
+	.glass-alert {
+		/* The capsule under the labels for each tone, which adaptiveTone measures
+		   danger text on. */
+		--_glass-tone-label-fill-light: var(--glass-theme-light-highlight);
+		--_glass-tone-label-fill-dark: var(--glass-theme-dark-highlight);
+	}
+
+	:where(.glass-alert:global([data-glass-tone='light'])) {
+		--glass-highlight: var(--glass-theme-light-highlight);
+		--glass-danger-text-strength: var(--glass-theme-light-danger-text-strength);
 		--glass-text-toward: black;
 	}
 
-	.glass-alert:global([data-glass-tone='dark']) {
-		--glass-highlight: rgba(255, 255, 255, 0.08);
+	:where(.glass-alert:global([data-glass-tone='dark'])) {
+		--glass-highlight: var(--glass-theme-dark-highlight);
+		--glass-danger-text-strength: var(--glass-theme-dark-danger-text-strength);
 		--glass-text-toward: white;
 	}
 
@@ -304,8 +315,10 @@
 		transform: scale(0.97);
 	}
 
+	/* On a measured tone, as much danger colour as holds 4.5:1 on the capsule
+	   and the glass (see adaptiveTone), else the theme's danger text. */
 	.glass-alert-button.destructive {
-		color: var(--_danger-text);
+		color: var(--glass-fg-danger, var(--_danger-text));
 	}
 
 	/* The default action is filled with the accent, white text on it. */

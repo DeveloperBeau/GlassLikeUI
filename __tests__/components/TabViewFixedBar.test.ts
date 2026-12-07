@@ -235,6 +235,23 @@ describe('TabView fixed bar CSS', () => {
 		});
 	});
 
+	it('falls back to the height of a dock with an accessory before it is measured', () => {
+		expect(declarationsOf(rules, '.tab-view.fixed-dock.has-accessory > .tab-content')).toEqual({
+			'padding-bottom': 'calc(var(--_tab-bar-height, 8.9375rem) + var(--spacing-md) + env(safe-area-inset-bottom, 0px))'
+		});
+	});
+
+	it('marks a dock with an accessory, and only that one', () => {
+		const withAccessory = render(TabViewNativeWrapper, { props: { tabs: THREE, withAccessory: true } });
+		expect(withAccessory.container.querySelector('.tab-view')).toHaveClass('fixed-dock', 'has-accessory');
+		withAccessory.unmount();
+		const searchOnly = render(TabViewNativeWrapper, {
+			props: { tabs: [...THREE, { id: 'search', label: 'Search', role: 'search' }] }
+		});
+		expect(searchOnly.container.querySelector('.tab-view')).toHaveClass('fixed-dock');
+		expect(searchOnly.container.querySelector('.tab-view')).not.toHaveClass('has-accessory');
+	});
+
 	it('keeps the dock above the bottom safe area, as the capsule is', () => {
 		expect(declarationsOf(rules, '.tab-dock')).toMatchObject({
 			position: 'fixed',

@@ -21,6 +21,13 @@ interface FakeStyle {
 	webkitBackdropFilter?: string;
 	/** A pseudo-element's content: none draws no box. */
 	content?: string;
+	display?: string;
+	visibility?: string;
+	/** The --color-danger custom property. */
+	danger?: string;
+	/** The capsule under labels on this surface, for each tone (the Alert's buttons). */
+	labelFillLight?: string;
+	labelFillDark?: string;
 }
 
 let styles: Map<Element, FakeStyle>;
@@ -81,10 +88,15 @@ function styleFor(el: Element, pseudo?: string | null): CSSStyleDeclaration {
 		position: own?.position ?? 'static',
 		backdropFilter: own?.backdropFilter ?? '',
 		content: own?.content ?? (pseudo ? '""' : 'normal'),
+		display: own?.display ?? 'block',
+		visibility: own?.visibility ?? 'visible',
 		getPropertyValue: (name: string) =>
 			({
 				'--color-accent': own?.accent,
 				'--glass-active-bg': own?.selection,
+				'--color-danger': own?.danger,
+				'--_glass-tone-label-fill-light': own?.labelFillLight,
+				'--_glass-tone-label-fill-dark': own?.labelFillDark,
 				'-webkit-backdrop-filter': own?.webkitBackdropFilter
 			})[name] ?? ''
 	} as unknown as CSSStyleDeclaration;
@@ -1316,6 +1328,60 @@ describe('adaptiveTone: first paint', () => {
 		const node = glass();
 		attach(node, 'dark');
 		expect(node.hasAttribute('data-glass-tone-ready')).toBe(true);
+	});
+});
+
+describe('adaptiveTone: danger text on a label capsule', () => {
+	const danger = (node: Element) => node.getAttribute('data-glass-tone-danger');
+	const DANGER = 'rgb(210, 60, 60)';
+
+	function surfaceOver(backdrop: string, style: FakeStyle) {
+		const section = el('section', { backgroundColor: backdrop });
+		const node = el('div', { backgroundColor: 'rgba(0, 0, 0, 0)', ...style });
+		node.getBoundingClientRect = () => ({ left: 0, top: 0, width: 200, height: 44 }) as DOMRect;
+		stack = () => [node, section];
+		return node;
+	}
+
+	it('writes no danger step on a surface that names no label capsule', () => {
+		const node = surfaceOver('rgb(0, 0, 0)', { danger: DANGER });
+		attach(node);
+		expect(tone(node)).toBe('dark');
+		expect(danger(node)).toBeNull();
+	});
+
+	it('steps the danger colour toward the tone until it holds 4.5:1', () => {
+		// Full danger red is under 4:1 on black; three quarters with white holds.
+		const node = surfaceOver('rgb(0, 0, 0)', {
+			danger: DANGER,
+			labelFillLight: 'rgba(255, 255, 255, 0.8)',
+			labelFillDark: 'rgba(255, 255, 255, 0)'
+		});
+		attach(node);
+		expect(tone(node)).toBe('dark');
+		expect(danger(node)).toBe('75');
+	});
+
+	it('measures on the capsule of the chosen tone too, which a lighter capsule pushes further toward white', () => {
+		const node = surfaceOver('rgb(0, 0, 0)', {
+			danger: DANGER,
+			labelFillLight: 'rgba(255, 255, 255, 0)',
+			labelFillDark: 'rgba(255, 255, 255, 0.3)'
+		});
+		attach(node);
+		expect(tone(node)).toBe('dark');
+		expect(danger(node)).toMatch(/^(0|25|50)$/);
+	});
+
+	it('writes no step without an opaque danger colour, and clears the step with the tone', () => {
+		const none = surfaceOver('rgb(0, 0, 0)', { danger: 'rgba(210, 60, 60, 0.5)', labelFillDark: 'rgba(0, 0, 0, 0)' });
+		attach(none);
+		expect(danger(none)).toBeNull();
+		const node = surfaceOver('rgb(0, 0, 0)', { danger: DANGER, labelFillDark: 'rgba(0, 0, 0, 0)' });
+		const action = attach(node);
+		expect(danger(node)).toBe('75');
+		action.destroy();
+		expect(danger(node)).toBeNull();
 	});
 });
 
