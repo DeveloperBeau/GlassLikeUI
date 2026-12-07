@@ -255,8 +255,10 @@
 		opacity: 0.5;
 	}
 
+	/* The label gives way first: it wraps before the value does anything. */
 	.stepper-label {
 		flex: 1 1 auto;
+		min-width: 0;
 	}
 
 	/* Read by assistive technology, not drawn. */
@@ -271,8 +273,15 @@
 	}
 
 	/* The spin button. The capsule beside it draws its focus ring. */
+	/* One line, never squeezed by the label. A value text longer than half the
+	   row is cut short with an ellipsis. aria-valuetext still reads all of it. */
 	.stepper-value {
+		flex: none;
 		min-width: 2ch;
+		max-width: 50%;
+		overflow: hidden;
+		white-space: nowrap;
+		text-overflow: ellipsis;
 		text-align: end;
 		font-variant-numeric: tabular-nums;
 		outline: none;

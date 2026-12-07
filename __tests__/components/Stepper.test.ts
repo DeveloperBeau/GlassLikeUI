@@ -569,5 +569,17 @@ describe('Stepper', () => {
 		it('uses tabular figures so the value does not jump as it changes', () => {
 			expect(declarationsOf(rules, '.stepper-value')!['font-variant-numeric']).toBe('tabular-nums');
 		});
+
+		it('keeps the value on one line and unsqueezed, cutting only a text longer than half the row', () => {
+			expect(declarationsOf(rules, '.stepper-value')).toMatchObject({
+				flex: 'none',
+				'max-width': '50%',
+				overflow: 'hidden',
+				'white-space': 'nowrap',
+				'text-overflow': 'ellipsis'
+			});
+			// The label wraps first.
+			expect(declarationsOf(rules, '.stepper-label')).toMatchObject({ flex: '1 1 auto', 'min-width': '0' });
+		});
 	});
 });
