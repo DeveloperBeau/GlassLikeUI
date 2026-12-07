@@ -12,6 +12,10 @@ import navLinkSource from '../../src/lib/components/navigation/NavigationLink.sv
 import sheetSource from '../../src/lib/components/glass/Sheet.svelte?raw';
 import popoverSource from '../../src/lib/components/glass/Popover.svelte?raw';
 import menuSubmenuSource from '../../src/lib/components/menu/MenuSubmenu.svelte?raw';
+import textFieldSource from '../../src/lib/components/interactive/TextField.svelte?raw';
+import searchFieldSource from '../../src/lib/components/interactive/SearchField.svelte?raw';
+import stepperSource from '../../src/lib/components/interactive/Stepper.svelte?raw';
+import pickerSource from '../../src/lib/components/interactive/Picker.svelte?raw';
 import { resolveToken } from '../helpers/cssCascade';
 import { componentRules, specificity, unscoped } from '../helpers/componentCss';
 import { contrast, hex, type Rgb } from '../helpers/contrast';
@@ -42,7 +46,14 @@ const PARTS: [string, string, string, string | undefined][] = [
 	['Popover trigger', popoverSource, ':where(.glass-popover-trigger:focus-visible)', OUTSET],
 	['NavigationLink', navLinkSource, ':where(.navigation-link:focus-visible)', OUTSET],
 	// The Sheet grabber: the ring goes on the pill, the row it sits in is clipped.
-	['Sheet grabber', sheetSource, ':where(.sheet-handle-container:focus-visible .sheet-handle)', OUTSET]
+	['Sheet grabber', sheetSource, ':where(.sheet-handle-container:focus-visible .sheet-handle)', OUTSET],
+	// The field boxes ring their input. The clear button is its own stop, ringed inside its target.
+	['TextField', textFieldSource, ':where(.text-field-box:has(.text-field-input:focus-visible))', OUTSET],
+	['TextField clear button', textFieldSource, ':where(.text-field-clear:focus-visible)', INSET],
+	['SearchField', searchFieldSource, ':where(.search-field-box:has(.search-field-input:focus-visible))', OUTSET],
+	['SearchField clear button', searchFieldSource, ':where(.search-field-clear:focus-visible)', INSET],
+	['Stepper', stepperSource, ':where(.stepper-value:focus-visible + .stepper-buttons)', OUTSET],
+	['Picker', pickerSource, ':where(.picker-select:focus-visible)', OUTSET]
 ];
 
 describe.each(PARTS)('%s focus ring', (_name, source, selector, offset) => {
@@ -61,7 +72,8 @@ describe.each(PARTS)('%s focus ring', (_name, source, selector, offset) => {
 	it('has no other rule that hides or repaints the outline', () => {
 		// Rules for the element the ring is drawn on (the last class) only: one
 		// component can hold several parts' rings.
-		const part = [...selector.matchAll(/\.[\w-]+/g)].at(-1)![0];
+		// A part ringed while a child has focus names that child in :has(), which is not the part.
+		const part = [...selector.replace(/:has\([^)]*\)/g, '').matchAll(/\.[\w-]+/g)].at(-1)![0];
 		const onPart = new RegExp(`\\${part}(?![\\w-])`);
 		const others = rules.filter(
 			(r) => r !== ring && 'outline' in r.declarations && onPart.test(unscoped(r.selector))
@@ -103,7 +115,8 @@ const FITTED: [string, string, string][] = [
 	['IconButton', iconButtonSource, '.icon-button'],
 	['TabView item', tabViewSource, '.tab-item'],
 	['Menu trigger', menuSource, '.glass-menu-trigger'],
-	['NavigationLink', navLinkSource, '.navigation-link']
+	['NavigationLink', navLinkSource, '.navigation-link'],
+	['Picker', pickerSource, '.picker-select']
 ];
 
 describe.each([

@@ -45,6 +45,10 @@ describe('library smoke test', () => {
 		expect(lib.TabView).toBeDefined();
 		expect(lib.SegmentedControl).toBeDefined();
 		expect(lib.Slider).toBeDefined();
+		expect(lib.TextField).toBeDefined();
+		expect(lib.SearchField).toBeDefined();
+		expect(lib.Stepper).toBeDefined();
+		expect(lib.Picker).toBeDefined();
 		expect(lib.NavigationBar).toBeDefined();
 	});
 

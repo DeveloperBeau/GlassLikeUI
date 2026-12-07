@@ -6,3 +6,4 @@ export * from './label';
 export * from './progress';
 export * from './buttons';
 export * from './alertAction';
+export * from './pickerOption';

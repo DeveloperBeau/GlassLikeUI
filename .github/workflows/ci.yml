@@ -24,6 +24,9 @@ jobs:
       - name: Unit tests with coverage
         run: npm run test:coverage
 
+      - name: Server rendering tests
+        run: npm run test:ssr
+
       - name: Install browsers for the browser tests
         run: npx playwright install --with-deps chromium firefox webkit
 
