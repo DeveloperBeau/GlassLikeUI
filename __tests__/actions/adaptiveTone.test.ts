@@ -1960,6 +1960,27 @@ describe('adaptiveTone: danger text on a label capsule', () => {
 			expect(menuOver(10, '1')).toMatchObject({ tone: 'dark', veil: 0, danger: 25 });
 		});
 
+		it('asks the dark tone only for the theme danger strength the surface gives it', () => {
+			// Grey 52: the dark theme's 25% holds with no veil. Asked for a
+			// recognisable red, the dark tone would need a 20% veil.
+			expect(menuOver(52, '1')).toMatchObject({ tone: 'dark', veil: 0 });
+		});
+
+		it('takes a full strength where the surface names none, and still keeps the red', () => {
+			const node = surfaceOver('rgb(128, 128, 128)', {
+				danger: 'rgb(210, 60, 60)',
+				labelFillLight: 'rgba(0, 0, 0, 0.06)',
+				labelFillDark: 'rgba(255, 255, 255, 0.1)',
+				keepsRed: '1'
+			});
+			attach(node);
+			expect(Number(node.getAttribute('data-glass-tone-veil'))).toBeGreaterThan(0);
+		});
+
+		it('reads the keep red flag with space around it', () => {
+			expect(menuOver(128, ' 1 ').veil).toBeGreaterThan(0);
+		});
+
 		it('asks nothing of a surface whose keep red is not 1', () => {
 			expect(menuOver(128, '0')).toMatchObject({ tone: 'light', veil: 0 });
 		});

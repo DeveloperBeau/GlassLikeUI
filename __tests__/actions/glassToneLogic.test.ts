@@ -1123,6 +1123,16 @@ describe('redShare', () => {
 	it('takes a deeper red sooner', () => {
 		expect(redShare('light', [255, 0, 0])).toBe(25);
 	});
+
+	it('can need the full danger colour', () => {
+		// 62 of red over green at 100%, 58.9 at 95%.
+		expect(redShare('light', [122, 60, 60])).toBe(100);
+	});
+
+	it('measures the red against the larger of green and blue', () => {
+		// An orange: 150 over blue, but only 60 over green, never more than 60.
+		expect(redShare('light', [210, 150, 60])).toBeNull();
+	});
 });
 
 describe('dangerVeil', () => {
@@ -1180,6 +1190,28 @@ describe('dangerVeil', () => {
 		expect(dangerMix(found.tone, [120, 120, 120], onRow(found.tone, [grey(128)], found.veil), 20)).toBe(20);
 		// A theme strength no veil reaches asks for too much.
 		expect(dangerVeil([grey(128)], ROW, [120, 120, 120], { light: 70, dark: 70 }, { tone: 'light', veil: 0 })).toBeNull();
+	});
+
+	it('keeps a start that already does, even with more veil than it needs', () => {
+		expect(dangerVeil([grey(240)], ROW, RED, STRENGTH, { tone: 'light', veil: 20 })).toEqual({ tone: 'light', veil: 20 });
+	});
+
+	it('takes the other tone where it needs less veil, either way', () => {
+		expect(dangerVeil([grey(140)], ROW, RED, STRENGTH, { tone: 'dark', veil: 0 })).toEqual({ tone: 'light', veil: 25 });
+		expect(dangerVeil([grey(60)], ROW, RED, STRENGTH, { tone: 'light', veil: 0 })).toEqual({ tone: 'dark', veil: 0 });
+	});
+
+	it('goes as far as MAX_VEIL', () => {
+		expect(dangerVeil([grey(104)], ROW, RED, STRENGTH, { tone: 'dark', veil: 0 })).toEqual({ tone: 'dark', veil: 40 });
+	});
+
+	it('needs the labels to hold on the glass as well as the danger text on the capsule', () => {
+		// The Alert's light capsule: the red holds on it at once, but black
+		// labels do not hold on the darker glass beside it without a veil.
+		const capsules = { light: { rgb: [255, 255, 255] as Rgb, alpha: 0.8 }, dark: { rgb: [255, 255, 255] as Rgb, alpha: 0.08 } };
+		const found = dangerVeil([grey(100)], capsules, RED, STRENGTH, { tone: 'light', veil: 0 })!;
+		expect(found.veil).toBeGreaterThan(0);
+		expect(toneVeil(found.tone, veilSurfaces(found.tone, [grey(100)], found.veil), capsules[found.tone])).toBe(0);
 	});
 
 	it('works without a row tint, on the glass alone', () => {
