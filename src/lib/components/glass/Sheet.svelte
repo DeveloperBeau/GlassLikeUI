@@ -517,9 +517,11 @@
 		transition: transform var(--transition-spring, 0.4s cubic-bezier(0.32, 0.72, 0, 1));
 		z-index: 1;
 		border-top: 1px solid var(--glass-border);
+		/* A drop shadow above, and the rim of Glass inside every edge. */
 		box-shadow:
 			0 -8px 32px -8px var(--glass-shadow),
-			inset 0 1px 0 0 var(--glass-highlight);
+			inset 0 0 0 0.5px var(--glass-highlight),
+			inset 0 0 10px 0 rgba(255, 255, 255, 0.06);
 		touch-action: none;
 		outline: none;
 	}
@@ -647,7 +649,10 @@
 		border-radius: inherit;
 		pointer-events: none;
 		border: var(--glass-border-width) solid var(--glass-border);
-		box-shadow: inset 0 1px 0 0 var(--glass-highlight);
+		/* The rim of Glass: a thin line and a soft glow inside every edge. */
+		box-shadow:
+			inset 0 0 0 0.5px var(--glass-highlight),
+			inset 0 0 10px 0 rgba(255, 255, 255, 0.06);
 	}
 
 	.sheet-close-btn > :global(*) {
@@ -696,6 +701,15 @@
 			backdrop-filter: none;
 			-webkit-backdrop-filter: none;
 		}
+		/* The line alone, as on Glass. */
+		.sheet-close-btn::after {
+			box-shadow: inset 0 0 0 0.5px var(--glass-highlight);
+		}
+		.sheet-container {
+			box-shadow:
+				0 -8px 32px -8px var(--glass-shadow),
+				inset 0 0 0 0.5px var(--glass-highlight);
+		}
 		.sheet-close-btn {
 			background: color-mix(
 				in srgb,
@@ -722,6 +736,14 @@
 		content: none;
 		backdrop-filter: none;
 		-webkit-backdrop-filter: none;
+	}
+	:global(:where([data-reduced-transparency='true'])) .sheet-close-btn::after {
+		box-shadow: inset 0 0 0 0.5px var(--glass-highlight);
+	}
+	:global(:where([data-reduced-transparency='true'])) .sheet-container {
+		box-shadow:
+			0 -8px 32px -8px var(--glass-shadow),
+			inset 0 0 0 0.5px var(--glass-highlight);
 	}
 	:global(:where([data-reduced-transparency='true'])) .sheet-close-btn {
 		background: color-mix(

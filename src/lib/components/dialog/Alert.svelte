@@ -183,14 +183,30 @@
 		-webkit-backdrop-filter: blur(var(--glass-blur-nav)) saturate(var(--glass-saturation));
 		border: var(--glass-border-width) solid var(--glass-border);
 		border-radius: var(--glass-alert-radius, 34px);
+		/* A drop shadow, and the rim of Glass inside every edge. */
 		box-shadow:
 			0 24px 60px -12px var(--glass-shadow),
-			inset 0 1px 0 0 var(--glass-highlight);
+			inset 0 0 0 0.5px var(--glass-highlight),
+			inset 0 0 10px 0 rgba(255, 255, 255, 0.06);
 		color: var(--glass-fg, var(--color-text, var(--glass-text-color-default, #f5f5f7)));
 		font-family: var(--font-system);
 		text-align: center;
 		outline: none;
 		animation: glass-alert-pop var(--glass-alert-duration, 0.25s) cubic-bezier(0.32, 0.72, 0, 1);
+	}
+
+	/* Under reduced transparency the rim keeps its line and drops the glow, as on Glass. */
+	@media (prefers-reduced-transparency: reduce) {
+		.glass-alert {
+			box-shadow:
+				0 24px 60px -12px var(--glass-shadow),
+				inset 0 0 0 0.5px var(--glass-highlight);
+		}
+	}
+	:global(:where([data-reduced-transparency='true'])) .glass-alert {
+		box-shadow:
+			0 24px 60px -12px var(--glass-shadow),
+			inset 0 0 0 0.5px var(--glass-highlight);
 	}
 
 	/* iOS 26 leads the title and message from the inline start, with a bold

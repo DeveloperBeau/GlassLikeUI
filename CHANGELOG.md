@@ -23,6 +23,12 @@
   which includes the transforms of every ancestor, so in a container drawn at
   half size each tab jumped to half its height and grew back. It is now the
   computed height, which also follows the element's `box-sizing`.
+- **Visible change:** glass `Button`s and `IconButton`s, the `Sheet` and its
+  close button, and the `Alert` draw the rim of `Glass`: a thin
+  `--glass-highlight` line and a soft white glow inside every edge. They drew
+  a line along the top edge only, so they did not match the glass beside
+  them. Under reduced transparency they keep the line and drop the glow, as
+  `Glass` does. The sheet and the alert keep their drop shadows.
 
 ## 1.12.0
 
