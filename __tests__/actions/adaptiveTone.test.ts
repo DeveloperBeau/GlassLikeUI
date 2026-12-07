@@ -423,6 +423,9 @@ describe('adaptiveTone: detection', () => {
 		it('counts a point on the right and bottom edges as outside it', () => {
 			expect(overRow({ left: 99, right: 100 })).toBe('60');
 			expect(overRow({ left: 100, right: 101, top: 21, bottom: 22 })).toBe('60');
+			// A box wholly below or above the point.
+			expect(overRow({ left: 100, right: 101, top: 30, bottom: 40 })).toBe('60');
+			expect(overRow({ left: 100, right: 101, top: 5, bottom: 15 })).toBe('60');
 			// And the control: the whole page white.
 			expect(overRow({ left: 0, right: 0 })).toBe('60');
 		});
@@ -442,6 +445,17 @@ describe('adaptiveTone: detection', () => {
 			stack = () => [document.body];
 			attach(other);
 			expect(tone(other)).toBe('dark');
+		});
+
+		it('puts the inert page above the root element where the body was not hit', () => {
+			styles.set(document.documentElement, { backgroundColor: 'rgb(255, 255, 255)' });
+			const page = el('section', { backgroundColor: 'rgb(0, 0, 0)' });
+			page.setAttribute('inert', '');
+			page.getBoundingClientRect = () => PAGE;
+			const node = glass('rgba(0, 0, 0, 0)');
+			stack = () => [node, document.documentElement];
+			attach(node);
+			expect(tone(node)).toBe('dark');
 		});
 
 		it('reads an inert element hit testing found as well only once', () => {
