@@ -487,7 +487,7 @@ describe('the glass SearchField placeholder over the review stage', () => {
 });
 
 /** Real mouse moves, presses and waits, through Playwright (see commands.ts). */
-const mouse = (steps: MouseStep[]) => (commands as unknown as { mouse: (steps: MouseStep[]) => Promise<void> }).mouse(steps);
+const mouse = (steps: MouseStep[]) => commands.mouse(steps);
 
 describe('Stepper with a real mouse', () => {
 	it('does not step for a press dragged off the button and let go outside, as a native button does not click', async () => {

@@ -92,6 +92,7 @@ declare module 'vitest/browser' {
 		touchDrag: (points: TouchPoint[], stepMs?: number) => Promise<void>;
 		chromiumAxTree: () => Promise<AxNode[]>;
 		ariaSnapshot: (selector: string) => Promise<string>;
+		mouse: (steps: MouseStep[]) => Promise<void>;
 	}
 }
 
