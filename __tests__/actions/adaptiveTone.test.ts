@@ -23,6 +23,7 @@ interface FakeStyle {
 	content?: string;
 	display?: string;
 	visibility?: string;
+	zIndex?: string;
 	/** The --color-danger custom property. */
 	danger?: string;
 	/** The capsule under labels on this surface, for each tone (the Alert's buttons). */
@@ -92,6 +93,7 @@ function styleFor(el: Element, pseudo?: string | null): CSSStyleDeclaration {
 		backdropFilter: own?.backdropFilter ?? '',
 		content: own?.content ?? (pseudo ? '""' : 'normal'),
 		display: own?.display ?? 'block',
+		zIndex: own?.zIndex ?? 'auto',
 		visibility: own?.visibility ?? 'visible',
 		getPropertyValue: (name: string) =>
 			({
@@ -469,6 +471,65 @@ describe('adaptiveTone: detection', () => {
 			stack = () => [node, page, document.body];
 			attach(node);
 			expect(tone(node)).toBe('light');
+		});
+
+		it('looks for inert parts once a frame, however many surfaces it measures', () => {
+			const page = el('section', { backgroundColor: 'rgb(0, 0, 0)' });
+			page.setAttribute('inert', '');
+			page.getBoundingClientRect = () => PAGE;
+			const surfaces = [glass('rgba(0, 0, 0, 0)'), glass('rgba(0, 0, 0, 0)'), glass('rgba(0, 0, 0, 0)')];
+			stack = () => [document.body];
+			for (const node of surfaces) attach(node);
+			const lookups = vi.spyOn(document, 'querySelectorAll');
+			refreshAdaptiveTone();
+			runFrames();
+			expect(lookups.mock.calls.filter(([selector]) => selector === '[inert]')).toHaveLength(1);
+			for (const node of surfaces) expect(tone(node)).toBe('dark');
+		});
+
+		it('does not walk an inert part that the surface does not lie over', () => {
+			const page = el('section', { backgroundColor: 'rgb(0, 0, 0)' });
+			page.setAttribute('inert', '');
+			page.getBoundingClientRect = () => ({ ...PAGE, left: 500, right: 900 }) as DOMRect;
+			const child = el('div', {}, page);
+			const reads = vi.spyOn(child, 'getBoundingClientRect');
+			const node = glass('rgba(0, 0, 0, 0)');
+			stack = () => [node];
+			attach(node);
+			expect(reads).not.toHaveBeenCalled();
+		});
+
+		it('looks through a display: contents wrapper, which has no box', () => {
+			const page = el('section', { backgroundColor: 'rgb(255, 255, 255)' });
+			page.setAttribute('inert', '');
+			page.getBoundingClientRect = () => PAGE;
+			const wrapper = el('div', { display: 'contents' }, page);
+			wrapper.getBoundingClientRect = () => ({ left: 0, top: 0, width: 0, height: 0, right: 0, bottom: 0, x: 0, y: 0 }) as DOMRect;
+			const row = el('div', { backgroundColor: 'rgb(0, 0, 0)' }, wrapper);
+			row.getBoundingClientRect = () => PAGE;
+			const node = glass('rgba(0, 0, 0, 0)');
+			stack = () => [node];
+			attach(node);
+			expect(tone(node)).toBe('dark');
+		});
+
+		it('leaves out an inert layer painted above the surface, and orders the rest by layer', () => {
+			// The surface sits on layer 10. An inert banner on layer 20 is over it,
+			// not behind it. An inert panel on layer 5 is in front of the page.
+			const host = el('div', { position: 'fixed', zIndex: '10' });
+			const page = el('section', { backgroundColor: 'rgb(255, 255, 255)' });
+			page.setAttribute('inert', '');
+			page.getBoundingClientRect = () => PAGE;
+			const panel = el('div', { backgroundColor: 'rgb(0, 0, 0)', position: 'absolute', zIndex: '5' }, page);
+			panel.getBoundingClientRect = () => PAGE;
+			const banner = el('div', { backgroundColor: 'rgb(255, 255, 255)', position: 'fixed', zIndex: '20' }, page);
+			banner.getBoundingClientRect = () => PAGE;
+			const node = glass('rgba(0, 0, 0, 0)');
+			host.appendChild(node);
+			stack = () => [node];
+			attach(node);
+			// The black panel is read, not the white banner above the glass.
+			expect(tone(node)).toBe('dark');
 		});
 
 		it('copes with the root element itself being inert', () => {

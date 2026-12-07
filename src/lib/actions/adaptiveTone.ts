@@ -273,7 +273,7 @@ function flush() {
 		const decision = measure(node, entry);
 		if (decision) decisions.push([node, entry, decision]);
 	}
-	styleCache.clear();
+	clearFrameCaches();
 	for (const [node, entry, decision] of decisions) commit(node, entry, decision);
 	for (const node of fading.keys()) schedule(node);
 }
@@ -328,6 +328,13 @@ function readColour(value: string): Rgba | null {
 type ElementStyle =
 	| { layers: BackdropLayer[] }
 	| { gradient: LinearGradient; colour: Rgba | null; opacity: number; box: DOMRect };
+
+/** Forgets what was read this frame, so the next frame reads afresh. */
+function clearFrameCaches() {
+	styleCache.clear();
+	layerCache.clear();
+	inertCache = null;
+}
 
 /** Styles read this frame, so an element under several points is read once. */
 const styleCache = new Map<Element, ElementStyle>();
@@ -423,7 +430,7 @@ function covers(layer: BackdropLayer): boolean {
 }
 
 /** The elements at a point, front first, with open shadow roots opened up. */
-function stackAt(x: number, y: number): Element[] {
+function stackAt(x: number, y: number, inert: readonly InertPart[], layer: number): Element[] {
 	const stack: Element[] = [];
 	for (const element of document.elementsFromPoint(x, y)) {
 		const root = element.shadowRoot;
@@ -432,47 +439,115 @@ function stackAt(x: number, y: number): Element[] {
 		}
 		stack.push(element);
 	}
-	return withInert(stack, x, y);
+	return inert.length === 0 ? stack : withInert(stack, x, y, inert, layer);
 }
 
 function contains(box: DOMRect, x: number, y: number): boolean {
 	return x >= box.left && x < box.right && y >= box.top && y < box.bottom;
 }
 
+function overlaps(a: DOMRect, b: DOMRect): boolean {
+	return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+}
+
+/** A top-level inert part of the page and its box. */
+interface InertPart {
+	root: Element;
+	box: DOMRect;
+}
+
+/** The inert parts of the page, found once a frame. */
+let inertCache: InertPart[] | null = null;
+
+function inertParts(): InertPart[] {
+	if (!inertCache) {
+		inertCache = [];
+		for (const root of document.querySelectorAll('[inert]')) {
+			// Each inert part once: its own inert descendants are walked with it.
+			if (root.parentElement?.closest('[inert]')) continue;
+			inertCache.push({ root, box: root.getBoundingClientRect() });
+		}
+	}
+	return inertCache;
+}
+
+/** The stacking layers read this frame. */
+const layerCache = new Map<Element, number>();
+
 /**
- * The elements under a point in an inert part of the page, front first. Hit
- * testing skips inert elements, and a modal Sheet or Alert makes the page
- * behind it inert, so without these the glass would read the canvas there.
- * Later siblings are taken as painted over earlier ones and children over
- * their parent. A child outside its parent's box is not looked for.
+ * Roughly where an element paints among the page's stacking contexts: the
+ * z-index of its outermost positioned ancestor that sets one, 0 where none
+ * does, and above everything in the top layer (an open popover or a modal
+ * dialog).
+ */
+function paintLayer(element: Element): number {
+	const cached = layerCache.get(element);
+	if (cached !== undefined) return cached;
+	let layer = 0;
+	for (let el: Element | null = element; el && el !== document.documentElement; el = el.parentElement) {
+		if (inTopLayer(el)) {
+			layer = Infinity;
+			break;
+		}
+		const style = getComputedStyle(el);
+		const z = Number.parseInt(style.zIndex, 10);
+		if (style.position !== 'static' && Number.isFinite(z)) layer = z;
+	}
+	layerCache.set(element, layer);
+	return layer;
+}
+
+function inTopLayer(element: Element): boolean {
+	for (const selector of [':popover-open', ':modal']) {
+		try {
+			if (element.matches(selector)) return true;
+		} catch {
+			// An engine without the selector has no such top layer element.
+		}
+	}
+	return false;
+}
+
+/**
+ * The elements under a point in an inert part of the page. Hit testing skips
+ * inert elements, and a modal Sheet or Alert makes the page behind it inert,
+ * so without these the glass would read the canvas there. Children are taken
+ * as painted over their parent and later siblings over earlier ones. A
+ * `display: contents` wrapper, which has no box, is looked through. A child
+ * outside its parent's box is not looked for.
  */
 function inertAt(root: Element, x: number, y: number, found: Element[]) {
-	if (!contains(root.getBoundingClientRect(), x, y)) return;
+	const box = root.getBoundingClientRect();
+	const inside = contains(box, x, y);
+	if (!inside && !(box.width === 0 && box.height === 0 && getComputedStyle(root).display === 'contents')) return;
 	const children = [...root.children];
 	for (let i = children.length - 1; i >= 0; i--) inertAt(children[i]!, x, y, found);
-	found.push(root);
+	if (inside) found.push(root);
 }
 
 /**
  * The stack with what is inert under the point added below everything hit
  * testing found but the body and the root, where the page behind a modal is.
+ * The inert elements go in order of their stacking layer, highest first. One
+ * on a layer above the surface paints over it, not behind it, so it is left
+ * out. Within a layer the order is the document's, which is approximate for
+ * positioned and floated content.
  */
-function withInert(stack: Element[], x: number, y: number): Element[] {
+function withInert(stack: Element[], x: number, y: number, inert: readonly InertPart[], layer: number): Element[] {
 	const found: Element[] = [];
-	for (const root of document.querySelectorAll('[inert]')) {
-		// Each inert part once: its own inert descendants are walked with it.
-		if (root.parentElement?.closest('[inert]')) continue;
-		inertAt(root, x, y, found);
-	}
-	if (found.length === 0) return stack;
+	for (const part of inert) if (contains(part.box, x, y)) inertAt(part.root, x, y, found);
+	const behind = found
+		.map((element, order) => ({ element, order, layer: paintLayer(element) }))
+		.filter((entry) => entry.layer <= layer && !stack.includes(entry.element))
+		.sort((a, b) => b.layer - a.layer || a.order - b.order)
+		.map((entry) => entry.element);
 	let at = stack.findIndex((element) => element === document.body || element === document.documentElement);
 	if (at < 0) at = stack.length;
-	return [...stack.slice(0, at), ...found.filter((element) => !stack.includes(element)), ...stack.slice(at)];
+	return [...stack.slice(0, at), ...behind, ...stack.slice(at)];
 }
 
-/** The opaque colours that may sit behind the surface at one point, or null. */
-function backdropAt(node: HTMLElement, x: number, y: number, canvas: Rgb, blur: number): Rgb[] | null {
-	const stack = stackAt(x, y);
+function backdropAt(node: HTMLElement, x: number, y: number, canvas: Rgb, blur: number, inert: readonly InertPart[]): Rgb[] | null {
+	const stack = stackAt(x, y, inert, inert.length === 0 ? 0 : paintLayer(node));
 	// The surface, its content and anything in front of it are not behind it.
 	let start = 0;
 	stack.forEach((element, index) => {
@@ -582,6 +657,8 @@ function measure(node: HTMLElement, entry: Entry): Decision | null {
 	entry.pending = points.length === 0;
 	if (entry.pending) return null;
 	const { fill, saturation, blur } = surfaceOf(node);
+	// Only the inert parts of the page that the surface lies over are walked.
+	const inert = inertParts().filter((part) => overlaps(part.box, box));
 	const canvas = canvasColour();
 	// An engine that paints backdrop-filter saturates the fill and the page
 	// under it together. One that does not shows the page with the fill over it.
@@ -589,7 +666,7 @@ function measure(node: HTMLElement, entry: Entry): Decision | null {
 	const surfaces: Rgb[] = [];
 	for (const [x, y] of points) {
 		// Only an engine that paints the blur mixes what is under the glass.
-		for (const colour of backdropAt(node, x, y, canvas, filtered ? blur : 0) ?? []) {
+		for (const colour of backdropAt(node, x, y, canvas, filtered ? blur : 0, inert) ?? []) {
 			const painted = paintOver(fill, colour);
 			surfaces.push(filtered ? saturate(painted, saturation) : painted);
 		}
@@ -745,7 +822,7 @@ function watch(node: HTMLElement) {
 	// Measured now, before the first paint, so the text does not start in the
 	// theme colour and then flip. The fade waits a frame, so this does not fade.
 	const decision = measure(node, entry);
-	styleCache.clear();
+	clearFrameCaches();
 	if (decision) commit(node, entry, decision);
 	updatePoll();
 }
