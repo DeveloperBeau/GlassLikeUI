@@ -1,4 +1,4 @@
-# Upgrading to the next release (unreleased)
+# Upgrading to v1.13
 
 No exports, props or classes were removed or renamed. Check these:
 
