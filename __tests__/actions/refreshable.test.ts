@@ -680,6 +680,10 @@ describe('refreshable action', () => {
 			const handle = refreshable(node, { onRefresh: vi.fn() });
 			expect(tracked.added).toEqual([
 				'pointerdown',
+				'touchstart',
+				'touchmove',
+				'touchend',
+				'touchcancel',
 				'pointermove',
 				'pointerup',
 				'pointercancel'
@@ -724,6 +728,90 @@ describe('refreshable action', () => {
 
 			expect(move.defaultPrevented).toBe(false);
 			handle.destroy();
+		});
+
+		describe('touch', () => {
+			/** A touch event with one finger at `y`. jsdom has no TouchEvent, so a plain event carries the touches. */
+			function touch(target: HTMLElement, type: string, y: number | null, cancelable = true) {
+				const ev = new Event(type, { bubbles: true, cancelable });
+				Object.assign(ev, { touches: y === null ? [] : [{ clientX: 0, clientY: y }] });
+				target.dispatchEvent(ev);
+				return ev;
+			}
+
+			// The browser pans a touch whose first move it is not stopped from
+			// taking, and then sends pointercancel, which ends the pull.
+			it('keeps a finger pulling down at the top from becoming a pan', () => {
+				const handle = refreshable(node, { onRefresh: vi.fn() });
+				touch(node, 'touchstart', 100);
+				expect(touch(node, 'touchmove', 130).defaultPrevented).toBe(true);
+				handle.destroy();
+			});
+
+			it('leaves a finger moving up at the top to the scroller', () => {
+				const handle = refreshable(node, { onRefresh: vi.fn() });
+				touch(node, 'touchstart', 300);
+				expect(touch(node, 'touchmove', 250).defaultPrevented).toBe(false);
+				expect(touch(node, 'touchmove', 300).defaultPrevented).toBe(false);
+				handle.destroy();
+			});
+
+			it('leaves the touch to the scroller once it is scrolled down', () => {
+				const scrolled = makeNode(40);
+				const handle = refreshable(scrolled, { onRefresh: vi.fn() });
+				touch(scrolled, 'touchstart', 100);
+				expect(touch(scrolled, 'touchmove', 200).defaultPrevented).toBe(false);
+				handle.destroy();
+			});
+
+			it('leaves the touch alone while disabled or refreshing', async () => {
+				const disabled = refreshable(node, { onRefresh: vi.fn(), disabled: true });
+				touch(node, 'touchstart', 100);
+				expect(touch(node, 'touchmove', 200).defaultPrevented).toBe(false);
+				disabled.destroy();
+
+				let settle!: () => void;
+				const handle = refreshable(node, { onRefresh: () => new Promise<void>((r) => (settle = r)) });
+				firePointerEvent(node, 'pointerdown', { clientY: 0 });
+				firePointerEvent(node, 'pointermove', { clientY: 400 });
+				firePointerEvent(node, 'pointerup', { clientY: 400 });
+				expect(phaseOf(node)).toBe('refreshing');
+				touch(node, 'touchstart', 100);
+				expect(touch(node, 'touchmove', 200).defaultPrevented).toBe(false);
+				settle();
+				handle.destroy();
+			});
+
+			it('ignores a second finger and a move with no start', () => {
+				const handle = refreshable(node, { onRefresh: vi.fn() });
+				expect(touch(node, 'touchmove', 200).defaultPrevented).toBe(false);
+				const two = new Event('touchstart', { bubbles: true, cancelable: true });
+				Object.assign(two, { touches: [{ clientY: 100 }, { clientY: 120 }] });
+				node.dispatchEvent(two);
+				expect(touch(node, 'touchmove', 200).defaultPrevented).toBe(false);
+				// The gesture ends with the last finger, and the next one starts afresh.
+				touch(node, 'touchend', null);
+				expect(touch(node, 'touchmove', 300).defaultPrevented).toBe(false);
+				handle.destroy();
+			});
+
+			it('does not cancel a move the browser has already made uncancelable', () => {
+				const handle = refreshable(node, { onRefresh: vi.fn() });
+				touch(node, 'touchstart', 100);
+				expect(touch(node, 'touchmove', 200, false).defaultPrevented).toBe(false);
+				handle.destroy();
+			});
+
+			it('listens for moves actively, so it may cancel them, and stops on destroy', () => {
+				const el = makeNode();
+				const spy = vi.spyOn(el, 'addEventListener');
+				const handle = refreshable(el, { onRefresh: vi.fn() });
+				const call = spy.mock.calls.find(([type]) => type === 'touchmove');
+				expect(call?.[2]).toEqual({ passive: false });
+				handle.destroy();
+				touch(el, 'touchstart', 100);
+				expect(touch(el, 'touchmove', 200).defaultPrevented).toBe(false);
+			});
 		});
 
 		// Synthetic and legacy pointer events may carry no `button` at all; the

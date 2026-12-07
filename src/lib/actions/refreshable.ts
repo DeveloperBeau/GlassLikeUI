@@ -65,6 +65,8 @@ export function refreshable(node: HTMLElement, initialOptions: RefreshableOption
 	let refreshing = false;
 	let phase: RefreshPhase = 'idle';
 	let destroyed = false;
+	/** Where the one finger on the node started, or null when no single touch is under way. */
+	let touchStartY: number | null = null;
 
 	const threshold = () => options.threshold ?? DEFAULT_REFRESH_THRESHOLD;
 
@@ -139,7 +141,35 @@ export function refreshable(node: HTMLElement, initialOptions: RefreshableOption
 		reset();
 	}
 
+	function onTouchStart(event: TouchEvent) {
+		touchStartY = event.touches.length === 1 ? event.touches[0]!.clientY : null;
+	}
+
+	/**
+	 * A finger pulling down at the top would otherwise become a pan: the browser
+	 * takes the touch over, sends pointercancel, and the pull never arrives.
+	 * Cancelling the move keeps the touch with the pointer handlers. A finger
+	 * moving up, or a scroller already scrolled down, is left to the browser.
+	 * This works in every engine, Safari included, which has no directional
+	 * touch-action.
+	 */
+	function onTouchMove(event: TouchEvent) {
+		if (touchStartY === null || options.disabled || refreshing) return;
+		if (node.scrollTop > 0 || !event.cancelable) return;
+		const finger = event.touches[0];
+		if (finger && finger.clientY - touchStartY > 0) event.preventDefault();
+	}
+
+	function onTouchEnd(event: TouchEvent) {
+		if (event.touches.length === 0) touchStartY = null;
+	}
+
 	node.addEventListener('pointerdown', onPointerDown);
+	node.addEventListener('touchstart', onTouchStart, { passive: true });
+	// Not passive, so it may cancel the move.
+	node.addEventListener('touchmove', onTouchMove, { passive: false });
+	node.addEventListener('touchend', onTouchEnd);
+	node.addEventListener('touchcancel', onTouchEnd);
 	node.addEventListener('pointermove', onPointerMove);
 	node.addEventListener('pointerup', onPointerUp);
 	node.addEventListener('pointercancel', onPointerCancel);
@@ -157,6 +187,10 @@ export function refreshable(node: HTMLElement, initialOptions: RefreshableOption
 			node.removeEventListener('pointermove', onPointerMove);
 			node.removeEventListener('pointerup', onPointerUp);
 			node.removeEventListener('pointercancel', onPointerCancel);
+			node.removeEventListener('touchstart', onTouchStart);
+			node.removeEventListener('touchmove', onTouchMove);
+			node.removeEventListener('touchend', onTouchEnd);
+			node.removeEventListener('touchcancel', onTouchEnd);
 			node.style.removeProperty('--refresh-pull');
 			node.removeAttribute('data-refresh-phase');
 		}
