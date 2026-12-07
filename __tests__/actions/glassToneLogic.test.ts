@@ -795,6 +795,26 @@ describe('blurredGradientAt', () => {
 		for (const c of blurredGradientAt(down, box, 300, 200, 20).rgb) expect(c).toBeCloseTo(127.5, -1);
 	});
 
+	it('spans the blur radius along a diagonal gradient, no wider', () => {
+		// A hard edge across the middle of a square, at 45deg. The point is 16px
+		// before the edge along the gradient line: a 20px blur reaches 4px past
+		// it, a tenth of the window, so the mix is a dark grey.
+		const square = { left: 0, top: 0, width: 400, height: 400 };
+		const edge = parseLinearGradient('linear-gradient(45deg, rgb(0, 0, 0) 50%, rgb(255, 255, 255) 50%)')!;
+		const step = 16 / Math.SQRT2;
+		const { rgb } = blurredGradientAt(edge, square, 200 - step, 200 + step, 20);
+		for (const c of rgb) {
+			expect(c).toBeGreaterThan(15);
+			expect(c).toBeLessThan(40);
+		}
+		// Past the edge by the same, the mirror: a light grey.
+		const past = blurredGradientAt(edge, square, 200 + step, 200 - step, 20);
+		for (const c of past.rgb) {
+			expect(c).toBeGreaterThan(215);
+			expect(c).toBeLessThan(240);
+		}
+	});
+
 	it('weighs each colour by its alpha, and gives nothing for a clear gradient', () => {
 		const half = parseLinearGradient('linear-gradient(rgba(255, 0, 0, 0.5), rgba(255, 0, 0, 0.5))')!;
 		const red = blurredGradientAt(half, box, 300, 200, 20);
