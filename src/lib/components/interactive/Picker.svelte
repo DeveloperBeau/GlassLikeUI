@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
+	import { onFormReset } from '../../actions/formReset';
 	import type { PickerOption } from '../../constants/pickerOption';
 	import { fitFocusRing } from '../../actions/focusRingFit';
 	import { fieldLabelProblems, pickerOptionProblems, warnFormField } from '../../actions/formFieldLogic';
@@ -47,6 +49,17 @@
 		warnFormField('Picker', [...fieldLabelProblems(label), ...pickerOptionProblems(options)]);
 	});
 
+	// The first value, which a form reset goes back to, as with bind:value.
+	const initialValue = untrack(() => value);
+
+	/** Keeps the picker in step with a reset of its form. */
+	function resettable(select: HTMLSelectElement) {
+		return onFormReset(select, () => {
+			value = initialValue;
+			select.value = options.some((option) => option.value === initialValue) ? initialValue : '';
+		});
+	}
+
 	function handleChange(event: Event) {
 		const select = event.currentTarget as HTMLSelectElement;
 		const next = select.value;
@@ -73,6 +86,7 @@
 			{name}
 			onchange={handleChange}
 			{@attach (select: HTMLSelectElement) => fitFocusRing(select, (node) => node)}
+			{@attach resettable}
 		>
 			{#if chosen < 0}
 				<option value="" disabled selected hidden>{placeholder ?? ''}</option>

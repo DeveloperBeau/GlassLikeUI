@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
+	import { onFormReset } from '../../actions/formReset';
 	import { Glass } from '../glass';
 	import { fitFocusRing } from '../../actions/focusRingFit';
 	import { fieldKeyAction, fieldLabelProblems, showsClearButton, warnFormField } from '../../actions/formFieldLogic';
@@ -64,15 +66,50 @@
 		oninput?.(value);
 	}
 
+	// The first value, which a form reset goes back to, as with bind:value.
+	const initialValue = untrack(() => value);
+
+	/** Keeps the field in step with a reset of its form. */
+	function resettable(input: HTMLInputElement) {
+		input.defaultValue = initialValue;
+		return onFormReset(input, () => {
+			input.value = initialValue;
+			value = initialValue;
+		});
+	}
+
 	function clear() {
-		value = '';
-		oninput?.('');
+		if (!inputEl) return;
+		// Cleared through a native input event, as typing would, so listeners on
+		// the form see it. handleInput then writes the binding and calls oninput.
+		inputEl.value = '';
+		inputEl.dispatchEvent(new Event('input', { bubbles: true }));
 		onclear?.();
 	}
 
 	function handleClearClick() {
 		clear();
 		inputEl?.focus();
+	}
+
+	/**
+	 * A listener on the element itself. Svelte delegates on* handlers to the
+	 * root, where stopping the event is too late for a listener in between,
+	 * such as a sheet or a form around the field.
+	 */
+	function listen(type: 'keydown', handler: (event: KeyboardEvent) => void) {
+		return (element: HTMLElement) => {
+			element.addEventListener(type, handler);
+			return () => element.removeEventListener(type, handler);
+		};
+	}
+
+	function handleClearKeydown(event: KeyboardEvent) {
+		if (event.key !== 'Escape') return;
+		// Escape on the button clears too, and must not close a sheet around it.
+		event.preventDefault();
+		event.stopPropagation();
+		handleClearClick();
 	}
 
 	function handleKeydown(event: KeyboardEvent) {
@@ -90,7 +127,7 @@
 </script>
 
 {#snippet box()}
-	<div class="search-field-box">
+	<div class="search-field-box" class:has-clear={showsClear}>
 		<svg class="search-field-glyph" viewBox="0 0 20 20" width="17" height="17" aria-hidden="true">
 			<circle cx="8.5" cy="8.5" r="5.75" fill="none" stroke="currentColor" stroke-width="2" />
 			<path d="M12.75 12.75l4.25 4.25" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" />
@@ -108,8 +145,9 @@
 			spellcheck="false"
 			{disabled}
 			oninput={handleInput}
-			onkeydown={handleKeydown}
+			{@attach listen('keydown', handleKeydown)}
 			{@attach (input: HTMLInputElement) => fitFocusRing(input, (node) => node.parentElement)}
+			{@attach resettable}
 		/>
 		{#if showsClear}
 			<!-- tabindex="0" because Safari's default Tab passes over buttons. The
@@ -122,6 +160,7 @@
 				tabindex="0"
 				onmousedown={(event) => event.preventDefault()}
 				onclick={handleClearClick}
+				{@attach listen('keydown', handleClearKeydown)}
 			>
 				<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true">
 					<path
@@ -202,7 +241,8 @@
 		align-self: stretch;
 		box-sizing: border-box;
 		margin: 0;
-		padding: 10px 12px 10px 0;
+		padding-block: 10px;
+		padding-inline: 0 12px;
 		font: inherit;
 		font-size: 17px;
 		color: inherit;
@@ -212,6 +252,12 @@
 		outline: none;
 		appearance: none;
 		-webkit-appearance: none;
+	}
+
+	/* The clear button sits beside the input, not over it, so its ring never
+	   covers the text. */
+	.search-field-box.has-clear .search-field-input {
+		padding-inline-end: 0;
 	}
 
 	.search-field-input::placeholder {
@@ -241,7 +287,6 @@
 		width: 44px;
 		height: 44px;
 		margin: 0;
-		margin-inline-start: -12px;
 		padding: 0;
 		color: var(--glass-fg-secondary, var(--color-text-secondary, var(--color-text)));
 		background: none;

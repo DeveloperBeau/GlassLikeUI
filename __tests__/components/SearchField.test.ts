@@ -295,6 +295,50 @@ describe('SearchField', () => {
 		});
 	});
 
+	describe('forms', () => {
+		it('goes back to its first value on form reset, in the DOM, the binding and the clear button', async () => {
+			vi.useFakeTimers();
+			render(SearchFieldWrapper, { props: { initial: 'tea' } });
+			await type('');
+
+			(screen.getByTestId('form') as HTMLFormElement).reset();
+			await vi.advanceTimersByTimeAsync(0);
+
+			expect(field().value).toBe('tea');
+			expect(field().defaultValue).toBe('tea');
+			expect(bound()).toBe('tea');
+			expect(clearButton()).toBeInTheDocument();
+			vi.useRealTimers();
+		});
+
+		it('tells the form about a clear with a native input event', async () => {
+			render(SearchFieldWrapper, { props: { initial: 'tea' } });
+			const seen: string[] = [];
+			screen.getByTestId('form').addEventListener('input', (event) => seen.push((event.target as HTMLInputElement).value));
+
+			press('Escape');
+			await tick();
+
+			expect(seen).toEqual(['']);
+		});
+
+		it('clears on Escape from the focused clear button, keeping the key from what is around it', async () => {
+			const onescape = vi.fn();
+			render(SearchFieldWrapper, { props: { initial: 'tea', onescape } });
+			const button = clearButton()!;
+			button.focus();
+
+			const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+			button.dispatchEvent(event);
+			await tick();
+
+			expect(bound()).toBe('');
+			expect(event.defaultPrevented).toBe(true);
+			expect(onescape).not.toHaveBeenCalled();
+			expect(document.activeElement).toBe(field());
+		});
+	});
+
 	describe('styles', () => {
 		const rules = componentRules(source);
 
@@ -310,6 +354,18 @@ describe('SearchField', () => {
 
 		it('rings the box only for the input, so the clear button does not get two rings', () => {
 			expect(declarationsOf(rules, ':where(.search-field-box:focus-within)')).toBeUndefined();
+		});
+
+		it('pads the input by its logical sides, so it mirrors under dir="rtl"', () => {
+			const input = declarationsOf(rules, '.search-field-input')!;
+			expect(input['padding']).toBeUndefined();
+			expect(input['padding-block']).toBe('10px');
+			expect(input['padding-inline']).toBe('0 12px');
+		});
+
+		it('sets the clear button beside the input, not over it', () => {
+			expect(declarationsOf(rules, '.search-field-clear')!['margin-inline-start']).toBeUndefined();
+			expect(declarationsOf(rules, '.search-field-box.has-clear .search-field-input')!['padding-inline-end']).toBe('0');
 		});
 
 		it('is a capsule at least 44px tall, with a 44px clear button', () => {

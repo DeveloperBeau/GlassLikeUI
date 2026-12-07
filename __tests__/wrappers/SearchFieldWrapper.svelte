@@ -19,8 +19,10 @@
 	}
 </script>
 
-<div data-testid="outer" role="presentation" onkeydown={outerKeydown}>
-	<SearchField bind:value {...rest} />
-</div>
+<form data-testid="form" onsubmit={(event) => event.preventDefault()}>
+	<div data-testid="outer" role="presentation" onkeydown={outerKeydown}>
+		<SearchField bind:value {...rest} />
+	</div>
+</form>
 <span data-testid="bound-value">{value}</span>
 <button type="button" data-testid="set-outside" onclick={() => (value = 'tea')}>set</button>

@@ -1,21 +1,29 @@
 <script lang="ts">
 	import '$lib/styles/glasslikeui.css';
-	import { Glass, Picker, SearchField, Stepper, TextField, type PickerOption } from '$lib';
+	import { Glass, Picker, SearchField, Sheet, Stepper, TextField, type PickerOption } from '$lib';
 
 	interface Props {
 		/** Which arrangement to show. */
-		scene: 'page' | 'glass-search' | 'glass-search-light' | 'glass-search-disabled' | 'glass-picker-light' | 'glass-picker-dark';
+		scene: 'page' | 'glass-search' | 'glass-search-light' | 'glass-search-disabled' | 'glass-picker-light' | 'glass-picker-dark' | 'form' | 'sheet';
 		/** Collects what the controls report, for the test to read. */
 		log: string[];
+		/** The bound values, for the test to read after a reset or a hold. */
+		bag: Record<string, unknown>;
 	}
 
-	let { scene, log }: Props = $props();
+	let { scene, log, bag }: Props = $props();
 
 	let name = $state('');
 	let email = $state('ada@example.com');
 	let query = $state('');
 	let guests = $state(2);
 	let flavour = $state('vanilla');
+	let wrapping = $state(0);
+	let sheetOpen = $state(true);
+	let error = $state<string | undefined>();
+	$effect(() => {
+		Object.assign(bag, { name, guests, flavour, wrapping, sheetOpen, query });
+	});
 	const flavours: PickerOption[] = [
 		{ value: 'vanilla', label: 'Vanilla' },
 		{ value: 'chocolate', label: 'Chocolate' },
@@ -33,6 +41,19 @@
 		<Picker label="Flavour" bind:value={flavour} options={flavours} class="probe-picker" />
 		<output class="probe-values">{name}|{query}|{guests}|{flavour}</output>
 	</div>
+{:else if scene === 'form'}
+	<form class="probe-form page" onsubmit={(event) => event.preventDefault()}>
+		<TextField label="Name" name="name" bind:value={name} {error} clearable class="probe-name" />
+		<button type="button" class="probe-set-error" onclick={() => (error = 'Too short.')}>Error</button>
+		<Stepper label="Guests" name="guests" bind:value={guests} min={1} max={4} class="probe-stepper" />
+		<Stepper label="Laps" bind:value={wrapping} min={0} max={3} wraps class="probe-wrap" />
+		<Picker label="Flavour" name="flavour" bind:value={flavour} options={flavours} class="probe-picker" />
+	</form>
+{:else if scene === 'sheet'}
+	<Sheet bind:isOpen={sheetOpen} title="Find">
+		<SearchField bind:value={query} class="probe-sheet-search" />
+		<TextField label="Note" bind:value={name} clearable class="probe-sheet-text" />
+	</Sheet>
 {:else if scene === 'glass-picker-light' || scene === 'glass-picker-dark'}
 	<div class="stage" class:light={scene === 'glass-picker-light'} class:dark={scene === 'glass-picker-dark'}>
 		<Glass class="probe-glass-picker" padding="sm">

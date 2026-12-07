@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, untrack } from 'svelte';
+	import { onFormReset } from '../../actions/formReset';
 	import { fieldLabelProblems, warnFormField } from '../../actions/formFieldLogic';
 	import {
 		STEPPER_REPEAT_DELAY,
@@ -35,6 +36,8 @@
 		/** The accessible name of the plus button. */
 		incrementLabel?: string;
 		disabled?: boolean;
+		/** The name the value is sent under when its form submits, from a hidden input. */
+		name?: string | undefined;
 		/** Called with the new value after each step. */
 		onchange?: ((value: number) => void) | undefined;
 		class?: string;
@@ -53,6 +56,7 @@
 		decrementLabel = 'Decrease',
 		incrementLabel = 'Increase',
 		disabled = false,
+		name,
 		onchange,
 		class: className = ''
 	}: Props = $props();
@@ -70,8 +74,20 @@
 		warnFormField('Stepper', fieldLabelProblems(label));
 	});
 
+	// The first value, which a form reset goes back to.
+	const initialValue = untrack(() => value);
+
+	/** Keeps the stepper in step with a reset of its form. */
+	function resettable(root: HTMLElement) {
+		return onFormReset(root, () => {
+			value = initialValue;
+		});
+	}
+
+	// A bound value outside the bounds is written back clamped by the first
+	// key that lands on a bound, so the comparison is with the bound value.
 	function commit(next: number) {
-		if (next === shown) return;
+		if (next === value) return;
 		value = next;
 		onchange?.(next);
 	}
@@ -96,8 +112,17 @@
 		repeatTimer = undefined;
 	}
 
+	// A hold whose pointerup never comes, such as one left by switching to
+	// another app, must not step on, and with wraps would cycle for ever.
+	function handleVisibility() {
+		if (document.visibilityState === 'hidden') handlePointerEnd();
+	}
+
 	function handlePointerDown(event: PointerEvent, direction: 1 | -1) {
 		if (!autorepeat || disabled || !event.isPrimary || event.button !== 0) return;
+		// Captured, so the pointer comes up on this button wherever it is let go,
+		// and a lost capture ends the hold.
+		(event.currentTarget as Element).setPointerCapture?.(event.pointerId);
 		stopRepeat();
 		clearTimeout(resetTimer);
 		repeated = false;
@@ -139,16 +164,23 @@
 		// The pointer can come up anywhere on the page while a button is held.
 		window.addEventListener('pointerup', handlePointerEnd);
 		window.addEventListener('pointercancel', handlePointerEnd);
+		window.addEventListener('blur', handlePointerEnd);
+		document.addEventListener('visibilitychange', handleVisibility);
 		return () => {
 			window.removeEventListener('pointerup', handlePointerEnd);
 			window.removeEventListener('pointercancel', handlePointerEnd);
+			window.removeEventListener('blur', handlePointerEnd);
+			document.removeEventListener('visibilitychange', handleVisibility);
 			stopRepeat();
 			clearTimeout(resetTimer);
 		};
 	});
 </script>
 
-<div class="stepper {className}" class:is-disabled={disabled}>
+<div class="stepper {className}" class:is-disabled={disabled} {@attach resettable}>
+	{#if name}
+		<input type="hidden" {name} value={shown} />
+	{/if}
 	<span class="stepper-label" class:is-hidden={hidesLabel} id={labelId}>{label}</span>
 	<span
 		class="stepper-value"
@@ -171,6 +203,8 @@
 			aria-describedby={labelId}
 			disabled={!canDecrement}
 			onmousedown={(event) => event.preventDefault()}
+			onlostpointercapture={handlePointerEnd}
+			onpointerleave={handlePointerEnd}
 			onpointerdown={(event) => handlePointerDown(event, -1)}
 			onclick={() => handleClick(-1)}
 		>
@@ -187,6 +221,8 @@
 			aria-describedby={labelId}
 			disabled={!canIncrement}
 			onmousedown={(event) => event.preventDefault()}
+			onlostpointercapture={handlePointerEnd}
+			onpointerleave={handlePointerEnd}
 			onpointerdown={(event) => handlePointerDown(event, 1)}
 			onclick={() => handleClick(1)}
 		>

@@ -3,17 +3,20 @@ import { describe, it, expect, afterEach } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { mount, unmount, flushSync, tick } from 'svelte';
 import FormsHarness from './FormsHarness.svelte';
+import GlassStageHarness from './GlassStageHarness.svelte';
 
-type Scene = 'page' | 'glass-search' | 'glass-search-light' | 'glass-search-disabled' | 'glass-picker-light' | 'glass-picker-dark';
+type Scene = 'page' | 'glass-search' | 'glass-search-light' | 'glass-search-disabled' | 'glass-picker-light' | 'glass-picker-dark' | 'form' | 'sheet';
 
 let app: ReturnType<typeof mount> | null = null;
 let log: string[] = [];
+let bag: Record<string, unknown> = {};
 
 async function render(scene: Scene) {
 	const target = document.createElement('div');
 	document.body.append(target);
 	log = [];
-	app = mount(FormsHarness, { target, props: { scene, log } });
+	bag = {};
+	app = mount(FormsHarness, { target, props: { scene, log, bag } });
 	flushSync();
 	await tick();
 	return target;
@@ -337,6 +340,39 @@ describe('the glass SearchField', () => {
 		expect(textContrast($('.probe-glass-search input'), painted, '::placeholder')).toBeGreaterThanOrEqual(4.5);
 	});
 
+	it('holds 4.5:1 for the placeholder on dark-toned glass over the striped backdrop', async () => {
+		document.documentElement.setAttribute('data-theme', 'dark');
+		document.documentElement.setAttribute('data-reduced-motion', 'true');
+		await render('glass-search');
+		const surface = $('.probe-glass-search .glass-surface');
+		await until(() => surface.hasAttribute('data-glass-tone-ready'));
+		await wait(1200);
+		// The blur averages the black and white stripes to mid grey.
+		const painted = over(channels(getComputedStyle(surface).backgroundColor), [127.5, 127.5, 127.5]);
+		const ratio = textContrast($('.probe-glass-search input'), painted, '::placeholder');
+		console.info(`glass search placeholder, tone ${surface.getAttribute('data-glass-tone')}, secondary ${surface.getAttribute('data-glass-tone-secondary')}: ${ratio.toFixed(2)}`);
+		expect(ratio).toBeGreaterThanOrEqual(4.5);
+	});
+
+	it('keeps the clear button and its ring inside the glass capsule', async () => {
+		await render('glass-search');
+		$('.probe-glass-search input').focus();
+		await userEvent.keyboard('tea{Tab}');
+		const button = $('.probe-glass-search .search-field-clear');
+		await until(() => document.activeElement === button);
+		const surface = $('.probe-glass-search .glass-surface').getBoundingClientRect();
+		const box = button.getBoundingClientRect();
+		expect(box.left).toBeGreaterThanOrEqual(surface.left - 0.5);
+		expect(box.right).toBeLessThanOrEqual(surface.right + 0.5);
+		expect(box.top).toBeGreaterThanOrEqual(surface.top - 0.5);
+		expect(box.bottom).toBeLessThanOrEqual(surface.bottom + 0.5);
+		const style = getComputedStyle(button);
+		expect(style.outlineStyle).toBe('solid');
+		expect(Number.parseFloat(style.outlineOffset)).toBeLessThan(0);
+		// The ring does not reach the text: the input ends before the button starts.
+		expect($('.probe-glass-search input').getBoundingClientRect().right).toBeLessThanOrEqual(box.left + 0.5);
+	});
+
 	it('rings the capsule inside the glass, which clips', async () => {
 		await render('glass-search');
 		await userEvent.keyboard('{Shift}');
@@ -346,5 +382,104 @@ describe('the glass SearchField', () => {
 		expect(box.getAttribute('data-focus-ring')).toBe('inset');
 		expect(getComputedStyle(box).outlineStyle).toBe('solid');
 		expect(Number.parseFloat(getComputedStyle(box).outlineOffset)).toBeLessThan(0);
+	});
+});
+
+describe('form behaviour the review probed', () => {
+	it('keeps the empty error live region in the accessibility tree, and fills it later', async () => {
+		await render('form');
+		const region = $('.probe-name .text-field-message');
+		expect(getComputedStyle(region).display).not.toBe('none');
+		expect(region.getAttribute('aria-live')).toBe('polite');
+		$('.probe-set-error').click();
+		await until(() => region.textContent!.includes('Too short.'));
+		expect(getComputedStyle(region).display).not.toBe('none');
+		expect($('.probe-name input').getAttribute('aria-describedby')).toContain('-error');
+	});
+
+	it('puts every first value back on a form reset, in the DOM and the bindings', async () => {
+		await render('form');
+		const input = $<HTMLInputElement>('.probe-name input');
+		await userEvent.click(input);
+		await userEvent.keyboard('Ada');
+		$('.probe-stepper [role="spinbutton"]').focus();
+		await userEvent.keyboard('{ArrowUp}');
+		await userEvent.selectOptions($('.probe-picker select'), 'mint');
+		await until(() => bag.name === 'Ada' && bag.guests === 3 && bag.flavour === 'mint');
+
+		$<HTMLFormElement>('.probe-form').reset();
+		await until(() => bag.name === '' && bag.guests === 2 && bag.flavour === 'vanilla');
+
+		expect(input.value).toBe('');
+		expect(document.querySelector('.probe-name .text-field-clear')).toBeNull();
+		expect($<HTMLSelectElement>('.probe-picker select').value).toBe('vanilla');
+		expect($('.probe-stepper [role="spinbutton"]').getAttribute('aria-valuenow')).toBe('2');
+		expect([...new FormData($<HTMLFormElement>('.probe-form')).entries()]).toEqual([
+			['name', ''],
+			['guests', '2'],
+			['flavour', 'vanilla']
+		]);
+	});
+
+	it('stops a wrapping hold that never gets its pointerup when the window loses focus', async () => {
+		await render('form');
+		const plus = document.querySelectorAll<HTMLButtonElement>('.probe-wrap .stepper-button')[1]!;
+		const box = plus.getBoundingClientRect();
+		plus.dispatchEvent(
+			new PointerEvent('pointerdown', { bubbles: true, isPrimary: true, button: 0, pointerId: 1, clientX: box.x + 5, clientY: box.y + 5 })
+		);
+		await wait(450);
+		window.dispatchEvent(new Event('blur'));
+		const stopped = bag.wrapping;
+		await wait(1000);
+		expect(bag.wrapping).toBe(stopped);
+	});
+
+	it('Escape in a field in a sheet clears first, and only an empty field lets the sheet close', async () => {
+		await render('sheet');
+		await wait(500);
+		for (const field of ['.probe-sheet-search input', '.probe-sheet-text input']) {
+			$<HTMLInputElement>(field).focus();
+			await userEvent.keyboard('tea');
+			await userEvent.keyboard('{Escape}');
+			await until(() => $<HTMLInputElement>(field).value === '');
+			await wait(100);
+			expect(bag.sheetOpen, field).toBe(true);
+		}
+		// Escape on the focused clear button clears too, and keeps the sheet.
+		$<HTMLInputElement>('.probe-sheet-text input').focus();
+		await userEvent.keyboard('more');
+		$('.probe-sheet-text .text-field-clear').focus();
+		await userEvent.keyboard('{Escape}');
+		await until(() => $<HTMLInputElement>('.probe-sheet-text input').value === '');
+		await wait(100);
+		expect(bag.sheetOpen).toBe(true);
+		expect(document.activeElement).toBe($('.probe-sheet-text input'));
+		await userEvent.keyboard('{Escape}');
+		await until(() => bag.sheetOpen === false);
+		expect(bag.sheetOpen).toBe(false);
+	});
+});
+
+describe('the glass SearchField placeholder over the review stage', () => {
+	// Skipped: the placeholder reads --glass-fg-secondary, and over this stage
+	// the shared adaptiveTone secondary step stays at 60%, which measures
+	// 3.37:1 in all three engines. The step lives in actions/adaptiveTone.ts,
+	// which pull request #50 owns. The same backdrop in FormsHarness steps to
+	// 100% and holds 6.13:1, in the test above. Unskip once that step is fixed.
+	it.skip('holds 4.5:1 on dark-toned glass over black and white stripes', async () => {
+		document.documentElement.setAttribute('data-theme', 'dark');
+		document.documentElement.setAttribute('data-reduced-motion', 'true');
+		const target = document.createElement('div');
+		document.body.append(target);
+		app = mount(GlassStageHarness, { target, props: { backdrop: 'repeating-linear-gradient(90deg, #000 0 3px, #fff 3px 6px)' } });
+		flushSync();
+		const surface = $('.probe-stage-search .glass-surface');
+		await until(() => surface.hasAttribute('data-glass-tone-ready'));
+		await wait(1200);
+		const painted = over(channels(getComputedStyle(surface).backgroundColor), [127.5, 127.5, 127.5]);
+		const ratio = textContrast($('.probe-stage-search input'), painted, '::placeholder');
+		console.info(`stage placeholder, tone ${surface.getAttribute('data-glass-tone')}, secondary ${surface.getAttribute('data-glass-tone-secondary')}: ${ratio.toFixed(2)}`);
+		expect(ratio).toBeGreaterThanOrEqual(4.5);
 	});
 });

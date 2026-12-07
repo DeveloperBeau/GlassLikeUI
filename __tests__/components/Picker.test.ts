@@ -194,6 +194,42 @@ describe('Picker', () => {
 		});
 	});
 
+	describe('forms', () => {
+		it('goes back to its first value on form reset, in the DOM and the binding', async () => {
+			vi.useFakeTimers();
+			render(PickerWrapper, { props: { initial: 'chocolate' } });
+			await choose('mint');
+
+			(screen.getByTestId('form') as HTMLFormElement).reset();
+			await vi.advanceTimersByTimeAsync(0);
+
+			expect(select().value).toBe('chocolate');
+			expect(bound()).toBe('chocolate');
+			vi.useRealTimers();
+		});
+
+		it('goes back to its placeholder when it started on one', async () => {
+			vi.useFakeTimers();
+			const { container } = render(PickerWrapper, { props: { initial: '', placeholder: 'Choose', required: true } });
+			await choose('mint');
+
+			(screen.getByTestId('form') as HTMLFormElement).reset();
+			await vi.advanceTimersByTimeAsync(0);
+
+			expect(bound()).toBe('');
+			expect(select().value).toBe('');
+			expect(container.querySelector('option')!.textContent).toBe('Choose');
+			expect(select().checkValidity()).toBe(false);
+			vi.useRealTimers();
+		});
+
+		it('sends the value under its name', () => {
+			render(PickerWrapper, { props: { name: 'flavour' } });
+
+			expect([...new FormData(screen.getByTestId('form') as HTMLFormElement).entries()]).toEqual([['flavour', 'chocolate']]);
+		});
+	});
+
 	describe('developer misuse', () => {
 		it('warns about an empty label, repeated values and empty option labels', () => {
 			const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});

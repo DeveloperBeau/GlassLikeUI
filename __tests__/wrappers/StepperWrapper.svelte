@@ -14,6 +14,8 @@
 	let value = $state(untrack(() => initial));
 </script>
 
-<Stepper bind:value {label} {...rest} />
+<form data-testid="form" onsubmit={(event) => event.preventDefault()}>
+	<Stepper bind:value {label} {...rest} />
+</form>
 <span data-testid="bound-value">{String(value)}</span>
 <button type="button" data-testid="set-outside" onclick={() => (value = 7)}>set</button>

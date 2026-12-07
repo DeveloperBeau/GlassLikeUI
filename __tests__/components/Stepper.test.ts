@@ -246,6 +246,54 @@ describe('Stepper', () => {
 			expect(bound()).toBe('1');
 		});
 
+		it.each([
+			['the button loses the pointer capture', () => fireEvent(plus(), new Event('lostpointercapture'))],
+			['the pointer leaves the button', () => fireEvent(plus(), new Event('pointerleave'))],
+			['the window loses focus', () => fireEvent(window, new Event('blur'))],
+			[
+				'the page is hidden',
+				() => {
+					Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
+					return fireEvent(document, new Event('visibilitychange'));
+				}
+			]
+		])('stops a wrapping hold when %s, with no pointerup', async (_reason, end) => {
+			vi.useFakeTimers();
+			render(StepperWrapper, { props: { initial: 0, max: 3, wraps: true } });
+
+			await fireEvent.pointerDown(plus(), { button: 0, isPrimary: true });
+			await vi.advanceTimersByTimeAsync(500);
+			await end();
+			const stopped = bound();
+			await vi.advanceTimersByTimeAsync(3000);
+
+			expect(bound()).toBe(stopped);
+			expect(vi.getTimerCount()).toBe(0);
+			Reflect.deleteProperty(document, 'visibilityState');
+		});
+
+		it('keeps repeating while the page stays visible', async () => {
+			vi.useFakeTimers();
+			render(StepperWrapper, { props: { initial: 0, max: 50 } });
+
+			await fireEvent.pointerDown(plus(), { button: 0, isPrimary: true });
+			await fireEvent(document, new Event('visibilitychange'));
+			await vi.advanceTimersByTimeAsync(600);
+
+			expect(bound()).toBe('3');
+		});
+
+		it('captures the pointer, so the hold ends wherever it comes up', async () => {
+			vi.useFakeTimers();
+			render(StepperWrapper, { props: { initial: 0 } });
+			const capture = vi.fn();
+			(plus() as HTMLButtonElement & { setPointerCapture: (id: number) => void }).setPointerCapture = capture;
+
+			await fireEvent.pointerDown(plus(), { button: 0, isPrimary: true, pointerId: 7 });
+
+			expect(capture).toHaveBeenCalledWith(7);
+		});
+
 		it('stops on pointer cancel', async () => {
 			vi.useFakeTimers();
 			render(StepperWrapper, { props: { initial: 0 } });
@@ -378,6 +426,65 @@ describe('Stepper', () => {
 			render(StepperWrapper, {});
 
 			expect(spin()).not.toHaveAttribute('aria-disabled');
+		});
+	});
+
+	describe('forms', () => {
+		it('sends the value under its name from a hidden input', () => {
+			render(StepperWrapper, { props: { initial: 3, name: 'guests' } });
+
+			expect([...new FormData(screen.getByTestId('form') as HTMLFormElement).entries()]).toEqual([['guests', '3']]);
+		});
+
+		it('sends the shown value, clamped to the bounds', () => {
+			render(StepperWrapper, { props: { initial: 150, max: 100, name: 'n' } });
+
+			expect([...new FormData(screen.getByTestId('form') as HTMLFormElement).entries()]).toEqual([['n', '100']]);
+		});
+
+		it('sends nothing without a name', () => {
+			const { container } = render(StepperWrapper, {});
+
+			expect(container.querySelector('input')).toBeNull();
+		});
+
+		it('goes back to its first value on form reset', async () => {
+			vi.useFakeTimers();
+			render(StepperWrapper, { props: { initial: 3, name: 'guests' } });
+			await fireEvent.click(plus());
+			await fireEvent.click(plus());
+
+			(screen.getByTestId('form') as HTMLFormElement).reset();
+			await vi.advanceTimersByTimeAsync(0);
+
+			expect(bound()).toBe('3');
+			expect(spin()).toHaveAttribute('aria-valuenow', '3');
+			expect([...new FormData(screen.getByTestId('form') as HTMLFormElement).entries()]).toEqual([['guests', '3']]);
+		});
+	});
+
+	describe('a bound value outside the bounds', () => {
+		it.each([
+			['End', '100'],
+			['ArrowUp', '100'],
+			['Home', '0']
+		])('is written back clamped on %s', async (key, expected) => {
+			const onchange = vi.fn();
+			render(StepperWrapper, { props: { initial: 150, max: 100, onchange } });
+
+			await fireEvent.keyDown(spin(), { key });
+
+			expect(bound()).toBe(expected);
+			expect(onchange).toHaveBeenCalledWith(Number(expected));
+		});
+
+		it('does not report a key that leaves an in-bounds value as it was', async () => {
+			const onchange = vi.fn();
+			render(StepperWrapper, { props: { initial: 100, max: 100, onchange } });
+
+			await fireEvent.keyDown(spin(), { key: 'End' });
+
+			expect(onchange).not.toHaveBeenCalled();
 		});
 	});
 

@@ -22,6 +22,8 @@
 	let value = $state(untrack(() => initial));
 </script>
 
-<Picker bind:value {label} {options} {...rest} />
+<form data-testid="form" onsubmit={(event) => event.preventDefault()}>
+	<Picker bind:value {label} {options} {...rest} />
+</form>
 <span data-testid="bound-value">{value}</span>
 <button type="button" data-testid="set-outside" onclick={() => (value = 'mint')}>set</button>

@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
+	import { onFormReset } from '../../actions/formReset';
 	import type { FullAutoFill } from 'svelte/elements';
 	import { fitFocusRing } from '../../actions/focusRingFit';
 	import {
@@ -110,15 +112,50 @@
 		onchange?.(next);
 	}
 
+	// The first value, which a form reset goes back to, as with bind:value.
+	const initialValue = untrack(() => value);
+
+	/** Keeps the field in step with a reset of its form. */
+	function resettable(input: HTMLInputElement) {
+		input.defaultValue = initialValue;
+		return onFormReset(input, () => {
+			input.value = initialValue;
+			value = initialValue;
+		});
+	}
+
 	function clear() {
-		value = '';
-		oninput?.('');
+		if (!inputEl) return;
+		// Cleared through a native input event, as typing would, so listeners on
+		// the form see it. handleInput then writes the binding and calls oninput.
+		inputEl.value = '';
+		inputEl.dispatchEvent(new Event('input', { bubbles: true }));
 		onclear?.();
 	}
 
 	function handleClearClick() {
 		clear();
 		inputEl?.focus();
+	}
+
+	/**
+	 * A listener on the element itself. Svelte delegates on* handlers to the
+	 * root, where stopping the event is too late for a listener in between,
+	 * such as a sheet or a form around the field.
+	 */
+	function listen(type: 'keydown', handler: (event: KeyboardEvent) => void) {
+		return (element: HTMLElement) => {
+			element.addEventListener(type, handler);
+			return () => element.removeEventListener(type, handler);
+		};
+	}
+
+	function handleClearKeydown(event: KeyboardEvent) {
+		if (event.key !== 'Escape') return;
+		// Escape on the button clears too, and must not close a sheet around it.
+		event.preventDefault();
+		event.stopPropagation();
+		handleClearClick();
 	}
 
 	function handleKeydown(event: KeyboardEvent) {
@@ -153,8 +190,9 @@
 			aria-describedby={description}
 			oninput={handleInput}
 			onchange={handleChange}
-			onkeydown={handleKeydown}
+			{@attach listen('keydown', handleKeydown)}
 			{@attach (input: HTMLInputElement) => fitFocusRing(input, (node) => node.parentElement)}
+			{@attach resettable}
 		/>
 		{#if showsClear}
 			<!-- tabindex="0" because Safari's default Tab passes over buttons. The
@@ -167,6 +205,7 @@
 				tabindex="0"
 				onmousedown={(event) => event.preventDefault()}
 				onclick={handleClearClick}
+				{@attach listen('keydown', handleClearKeydown)}
 			>
 				<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true">
 					<mask id="{uid}-clear-mask">
@@ -300,8 +339,10 @@
 		box-shadow: inset 0 0 0 calc(2 * var(--glass-focus-ring-width, 2px)) var(--glass-focus-ring-halo-color, var(--glass-focus-ring-halo-color-default, #000000));
 	}
 
+	/* An empty live region stays in the accessibility tree, so the first error
+	   is announced. It takes back the gap above it instead of being hidden. */
 	.text-field-message:empty {
-		display: none;
+		margin-top: -6px;
 	}
 
 	.text-field-error,

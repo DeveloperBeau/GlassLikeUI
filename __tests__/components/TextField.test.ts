@@ -474,6 +474,89 @@ describe('TextField', () => {
 		});
 	});
 
+	describe('forms', () => {
+		it('goes back to its first value on form reset, in the DOM, the binding and the clear button', async () => {
+			vi.useFakeTimers();
+			render(TextFieldWrapper, { props: { initial: 'Initial', clearable: true } });
+			await type('');
+			expect(clearButton()).toBeNull();
+
+			(screen.getByTestId('form') as HTMLFormElement).reset();
+			await vi.advanceTimersByTimeAsync(0);
+
+			expect(field().value).toBe('Initial');
+			expect(bound()).toBe('Initial');
+			expect(clearButton()).toBeInTheDocument();
+			vi.useRealTimers();
+		});
+
+		it('gives the input its first value as the default, so the native reset agrees', () => {
+			render(TextFieldWrapper, { props: { initial: 'Initial' } });
+
+			expect(field().defaultValue).toBe('Initial');
+		});
+
+		it('keeps the edit when the reset is cancelled', async () => {
+			vi.useFakeTimers();
+			render(TextFieldWrapper, { props: { initial: 'Initial' } });
+			const form = screen.getByTestId('form') as HTMLFormElement;
+			form.addEventListener('reset', (event) => event.preventDefault());
+			await type('Edited');
+
+			form.reset();
+			await vi.advanceTimersByTimeAsync(0);
+
+			expect(bound()).toBe('Edited');
+			vi.useRealTimers();
+		});
+
+		it('tells the form about a clear with a native input event', async () => {
+			render(TextFieldWrapper, { props: { initial: 'text', clearable: true } });
+			const seen: string[] = [];
+			screen.getByTestId('form').addEventListener('input', (event) => seen.push((event.target as HTMLInputElement).value));
+
+			await fireEvent.click(clearButton()!);
+			await fireEvent.keyDown(field(), { key: 'Enter' });
+
+			expect(seen).toEqual(['']);
+		});
+
+		it('sends the text under its name', () => {
+			render(TextFieldWrapper, { props: { initial: 'Ada', name: 'who' } });
+
+			expect([...new FormData(screen.getByTestId('form') as HTMLFormElement).entries()]).toEqual([['who', 'Ada']]);
+		});
+	});
+
+	describe('Escape on the clear button', () => {
+		it('clears, keeps the key from a sheet around it, and puts focus back in the field', async () => {
+			render(TextFieldWrapper, { props: { initial: 'text', clearable: true } });
+			const button = clearButton()!;
+			button.focus();
+
+			const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+			const outer = vi.fn();
+			screen.getByTestId('form').addEventListener('keydown', outer);
+			button.dispatchEvent(event);
+			await tick();
+
+			expect(bound()).toBe('');
+			expect(event.defaultPrevented).toBe(true);
+			expect(outer).not.toHaveBeenCalled();
+			expect(document.activeElement).toBe(field());
+		});
+
+		it('leaves other keys on the button alone', async () => {
+			render(TextFieldWrapper, { props: { initial: 'text', clearable: true } });
+
+			const event = new KeyboardEvent('keydown', { key: 'a', bubbles: true, cancelable: true });
+			clearButton()!.dispatchEvent(event);
+
+			expect(event.defaultPrevented).toBe(false);
+			expect(bound()).toBe('text');
+		});
+	});
+
 	describe('styles', () => {
 		const rules = componentRules(source);
 
@@ -489,6 +572,13 @@ describe('TextField', () => {
 
 		it('rings the box only for the input, so the clear button does not get two rings', () => {
 			expect(declarationsOf(rules, ':where(.text-field-box:focus-within)')).toBeUndefined();
+		});
+
+		it('never takes the live region out of the accessibility tree while it is empty', () => {
+			for (const rule of rules) {
+				if (/text-field-message/.test(rule.selector)) expect(rule.declarations['display'], rule.selector).toBeUndefined();
+			}
+			expect(declarationsOf(rules, '.text-field-message:empty')!['margin-top']).toBe('-6px');
 		});
 
 		it('gives the field a touch target of at least 44px', () => {
