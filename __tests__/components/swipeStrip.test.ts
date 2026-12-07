@@ -196,7 +196,8 @@ describe('swipe strip DOM wiring', () => {
 
 	// Each run renders a row and reads its computed direction, which jsdom works
 	// out from every stylesheet: slow here, cheap in a browser. No library rule
-	// sets the direction, so the runs leave the component styles out. The action
+	// sets the direction (noDirectionRule.test.ts holds that), so the runs leave
+	// the component styles out. The action
 	// level property in swipeOverdrag covers the geometry at 300 runs.
 	it('keeps the strip wide enough for every drag (seed ' + FUZZ_SEED + ')', () => {
 		const restoreStyles = detachComponentStyles();

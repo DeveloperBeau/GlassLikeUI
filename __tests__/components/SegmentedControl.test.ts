@@ -324,8 +324,9 @@ describe('SegmentedControl', () => {
 	describe(`fuzz (fast-check seed ${FUZZ_SEED})`, () => {
 		// Any sequence of arrows and clicks leaves exactly one checked radio, the
 		// one the binding names, and that radio holds the only tab stop.
-		// Every arrow key reads the group's direction, which no library rule sets,
-		// so the runs leave the component styles out of jsdom's cascade.
+		// Every arrow key reads the group's direction, which no library rule sets
+		// (noDirectionRule.test.ts holds that), so the runs leave the component
+		// styles out of jsdom's cascade.
 		it('keeps aria-checked, the tab stop and the binding in agreement', async () => {
 			const step = fc.oneof(
 				fc.constantFrom('ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'Enter').map((key) => ({ key })),

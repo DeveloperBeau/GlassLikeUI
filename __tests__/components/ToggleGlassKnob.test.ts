@@ -287,8 +287,9 @@ describe('Toggle knob', () => {
 	describe(`fuzz (fast-check seed ${FUZZ_SEED})`, () => {
 		// A drag ends on the side the knob was let go on, reports only a real
 		// change, and the click after it never flips the switch back.
-		// Each press reads the switch's direction, which no library rule sets, so
-		// the runs leave the component styles out of jsdom's cascade.
+		// Each press reads the switch's direction, which no library rule sets
+		// (noDirectionRule.test.ts holds that), so the runs leave the component
+		// styles out of jsdom's cascade.
 		it('ends every drag on the side it was let go on', async () => {
 			const restoreStyles = detachComponentStyles();
 			try {

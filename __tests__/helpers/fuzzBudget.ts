@@ -22,7 +22,11 @@ export const STALL_ALLOWANCE_MS = 10_000;
 /**
  * The time limit for a test that takes `quietMs` on a quiet machine. Pass the
  * time it was measured to take in a run of its whole file, rounded up, and
- * measure it again when its runs or its setup change.
+ * measure it again when its runs or its setup change. To measure, run the file
+ * alone three times on an otherwise idle machine with
+ * `npx vitest run <file> --reporter=verbose`, take the test's longest time
+ * and round it up to the next 50 ms. The figures passed today were measured
+ * that way while other work kept the machine busy, so they err high.
  */
 export function scaledTimeout(quietMs: number): number {
 	return STALL_ALLOWANCE_MS + quietMs * LOAD_HEADROOM;
@@ -37,6 +41,7 @@ export function scaledTimeout(quietMs: number): number {
  * computed style on every step spends most of its time there. Use it only
  * where no rule of the library changes what the property checks, such as the
  * writing direction, which no library rule sets.
+ * __tests__/components/noDirectionRule.test.ts fails if one ever does.
  */
 export function detachComponentStyles(): () => void {
 	const styles = [...document.head.querySelectorAll('style')];
