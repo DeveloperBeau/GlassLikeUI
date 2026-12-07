@@ -1728,6 +1728,22 @@ describe('adaptiveTone: round 3', () => {
 		expect(secondary(saturated)).toBe('80');
 	});
 
+	it('leaves out the saturation of a layer that draws nothing, faded out or with no content', () => {
+		paints('backdrop-filter');
+		const navy = el('section', { backgroundColor: 'rgb(0, 0, 120)' });
+		const faded = surface();
+		pseudoStyles.set(`${faded.id}::before`, { backdropFilter: 'blur(20px) saturate(1.8)', opacity: '0' });
+		stack = () => [faded, navy];
+		attach(faded);
+		// Unsaturated, as with no filter at all.
+		expect(secondary(faded)).toBe('60');
+		const empty = surface();
+		pseudoStyles.set(`${empty.id}::before`, { backdropFilter: 'blur(20px) saturate(1.8)', content: 'none' });
+		stack = () => [empty, navy];
+		attach(empty);
+		expect(secondary(empty)).toBe('60');
+	});
+
 	it('reads the -webkit- filter, and an engine that paints only that form', () => {
 		paints('-webkit-backdrop-filter');
 		const navy = el('section', { backgroundColor: 'rgb(0, 0, 120)' });
