@@ -1,5 +1,7 @@
 /// <reference types="vite/client" />
 import { describe, it, expect } from 'vitest';
+// import.meta.glob leaves out the file that calls it, so this file reads itself.
+import self from './noEmDash.test.ts?raw';
 
 /**
  * The library's writing rules ban em dashes, in code comments as much as in
@@ -19,7 +21,7 @@ const FILES: Record<string, string> = import.meta.glob(
 );
 
 // Spelled as an escape, so this file does not hold one itself.
-const EM_DASH = '—';
+const EM_DASH = String.fromCharCode(0x2014);
 
 describe('em dashes', () => {
 	it('reads the files it means to', () => {
@@ -28,8 +30,12 @@ describe('em dashes', () => {
 		expect(Object.keys(FILES).length).toBeGreaterThan(100);
 	});
 
+	it('reads itself too', () => {
+		expect(self).toContain('fromCharCode(0x2014)');
+	});
+
 	it('appear in no file', () => {
-		const found = Object.entries(FILES)
+		const found = Object.entries({ ...FILES, '/__tests__/architecture/noEmDash.test.ts': self })
 			.filter(([, text]) => text.includes(EM_DASH))
 			.map(([path]) => path);
 		expect(found).toEqual([]);
