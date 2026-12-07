@@ -241,3 +241,20 @@ describe('secondary text on glass over stripes finer than the blur', () => {
 		}
 	});
 });
+
+describe('the Alert destructive label with a page colour of its own', () => {
+	it.each(['dark', 'light'] as const)('%s theme: a page --color-danger-text wins over the measured danger text', async (theme) => {
+		await render('alert', { theme, page: theme === 'dark' ? '#000000' : '#ffffff', fill: null });
+		const style = document.createElement('style');
+		style.textContent = ':root:root { --color-danger-text: #ff00ff; }';
+		document.head.append(style);
+		try {
+			const alert = document.querySelector<HTMLElement>('.glass-alert')!;
+			await until(() => alert.hasAttribute('data-glass-tone-danger'), 8000);
+			expect(alert.hasAttribute('data-glass-tone-danger')).toBe(true);
+			expect(channels(getComputedStyle(document.querySelector('.glass-alert-button.destructive')!).color).slice(0, 3)).toEqual([255, 0, 255]);
+		} finally {
+			style.remove();
+		}
+	});
+});

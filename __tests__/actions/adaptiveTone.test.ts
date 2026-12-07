@@ -28,6 +28,9 @@ interface FakeStyle {
 	/** The capsule under labels on this surface, for each tone (the Alert's buttons). */
 	labelFillLight?: string;
 	labelFillDark?: string;
+	/** The danger text strength the surface gives each tone. */
+	dangerStrengthLight?: string;
+	dangerStrengthDark?: string;
 }
 
 let styles: Map<Element, FakeStyle>;
@@ -97,6 +100,8 @@ function styleFor(el: Element, pseudo?: string | null): CSSStyleDeclaration {
 				'--color-danger': own?.danger,
 				'--_glass-tone-label-fill-light': own?.labelFillLight,
 				'--_glass-tone-label-fill-dark': own?.labelFillDark,
+				'--_glass-tone-danger-strength-light': own?.dangerStrengthLight,
+				'--_glass-tone-danger-strength-dark': own?.dangerStrengthDark,
 				'-webkit-backdrop-filter': own?.webkitBackdropFilter
 			})[name] ?? ''
 	} as unknown as CSSStyleDeclaration;
@@ -1488,8 +1493,8 @@ describe('adaptiveTone: danger text on a label capsule', () => {
 		expect(danger(node)).toBeNull();
 	});
 
-	it('steps the danger colour toward the tone until it holds 4.5:1', () => {
-		// Full danger red is under 4:1 on black; three quarters with white holds.
+	it('steps the danger colour toward the tone, 5% at a time, until it holds 4.5:1', () => {
+		// Full danger red is under 4:1 on black; mixed a little with white it holds.
 		const node = surfaceOver('rgb(0, 0, 0)', {
 			danger: DANGER,
 			labelFillLight: 'rgba(255, 255, 255, 0.8)',
@@ -1497,10 +1502,27 @@ describe('adaptiveTone: danger text on a label capsule', () => {
 		});
 		attach(node);
 		expect(tone(node)).toBe('dark');
-		expect(danger(node)).toBe('75');
+		const step = Number(danger(node));
+		expect(step).toBeGreaterThan(0);
+		expect(step).toBeLessThan(100);
+		expect(step % 5).toBe(0);
+		// Written inline too, for glasslikeui.css to mix with.
+		expect(node.style.getPropertyValue('--_glass-tone-danger-mix')).toBe(`${step}%`);
+	});
+
+	it('keeps the strength the surface gives the tone where it holds, the theme look', () => {
+		const node = surfaceOver('rgb(0, 0, 0)', {
+			danger: DANGER,
+			labelFillDark: 'rgba(255, 255, 255, 0)',
+			dangerStrengthDark: '25%'
+		});
+		attach(node);
+		expect(danger(node)).toBe('25');
 	});
 
 	it('measures on the capsule of the chosen tone too, which a lighter capsule pushes further toward white', () => {
+		const clear = surfaceOver('rgb(0, 0, 0)', { danger: DANGER, labelFillDark: 'rgba(255, 255, 255, 0)' });
+		attach(clear);
 		const node = surfaceOver('rgb(0, 0, 0)', {
 			danger: DANGER,
 			labelFillLight: 'rgba(255, 255, 255, 0)',
@@ -1508,7 +1530,21 @@ describe('adaptiveTone: danger text on a label capsule', () => {
 		});
 		attach(node);
 		expect(tone(node)).toBe('dark');
-		expect(danger(node)).toMatch(/^(0|25|50)$/);
+		expect(Number(danger(node))).toBeLessThan(Number(danger(clear)));
+	});
+
+	it('chooses the tone whose labels hold on their capsule too', () => {
+		// White text holds on this dark grey glass, but the dark tone's capsule
+		// is near white, where it fails: the light tone, black text, wins.
+		const plain = surfaceOver('rgb(110, 110, 110)', {});
+		attach(plain);
+		expect(tone(plain)).toBe('dark');
+		const node = surfaceOver('rgb(110, 110, 110)', {
+			labelFillLight: 'rgba(255, 255, 255, 0.8)',
+			labelFillDark: 'rgba(255, 255, 255, 0.8)'
+		});
+		attach(node);
+		expect(tone(node)).toBe('light');
 	});
 
 	it('writes no step without an opaque danger colour, and clears the step with the tone', () => {
@@ -1517,9 +1553,10 @@ describe('adaptiveTone: danger text on a label capsule', () => {
 		expect(danger(none)).toBeNull();
 		const node = surfaceOver('rgb(0, 0, 0)', { danger: DANGER, labelFillDark: 'rgba(0, 0, 0, 0)' });
 		const action = attach(node);
-		expect(danger(node)).toBe('75');
+		expect(danger(node)).not.toBeNull();
 		action.destroy();
 		expect(danger(node)).toBeNull();
+		expect(node.style.getPropertyValue('--_glass-tone-danger-mix')).toBe('');
 	});
 });
 

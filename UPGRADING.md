@@ -51,11 +51,19 @@ No exports, props or classes were removed or renamed. Check these:
   `data-glass-adaptive="off"` on `<html>` or a wrapper to keep the theme
   colours.
 - `--glass-highlight` and `--glass-danger-text-strength` now read
-  `--glass-theme-dark-*` and `--glass-theme-light-*` tokens. A value you set
-  on `:root` still wins in the theme, but a toned `Alert` takes the
-  `--glass-theme-*` value of the theme that suits its tone. Set those tokens
-  to change a theme's value everywhere. A toned `.glass-alert` also gets
-  `data-glass-tone-danger`.
+  `--glass-theme-dark-*` and `--glass-theme-light-*` tokens.
+  - A value you set on `:root` or an ancestor still wins, including on an
+    `Alert` toned for the theme.
+  - An `Alert` toned for the other theme takes that theme's
+    `--glass-theme-*` value. Set those tokens to change a theme's value
+    everywhere.
+  - On a toned `Alert` the destructive label keeps the danger strength where
+    it holds 4.5:1, and steps toward black or white where it does not.
+  - `--color-danger-text` still sets the label outright.
+  - The dark tone's button capsule is a faint dark wash, not a white lift.
+    Screenshot tests of a dark alert need updating.
+  - A toned `.glass-alert` also gets `data-glass-tone-danger` and an inline
+    `--_glass-tone-danger-mix`.
 - Glass `Button`s and `IconButton`s, the `Sheet` and its close button, and the
   `Alert` draw the symmetric rim of `Glass` in place of a line along the top.
   Screenshot tests of them need updating.

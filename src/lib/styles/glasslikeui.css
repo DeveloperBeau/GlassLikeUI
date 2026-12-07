@@ -301,38 +301,12 @@
 }
 
 /* Danger text, such as a destructive Alert action, keeps as much of the
-   danger colour as still holds 4.5:1 over the backdrop and any capsule under
-   it (data-glass-tone-danger), the way accent text does. Only a surface that
+   danger colour as still holds 4.5:1 over the backdrop and the capsule under
+   it, starting from the theme's strength (see adaptiveTone). The action
+   writes the share inline as --_glass-tone-danger-mix. Only a surface that
    names its label capsule is measured for it, so it is unset elsewhere. */
-:where([data-glass-tone='light'][data-glass-tone-danger='100']) {
-	--glass-fg-danger: var(--color-danger);
-}
-:where([data-glass-tone='light'][data-glass-tone-danger='75']) {
-	--glass-fg-danger: color-mix(in srgb, var(--color-danger) 75%, #000000);
-}
-:where([data-glass-tone='light'][data-glass-tone-danger='50']) {
-	--glass-fg-danger: color-mix(in srgb, var(--color-danger) 50%, #000000);
-}
-:where([data-glass-tone='light'][data-glass-tone-danger='25']) {
-	--glass-fg-danger: color-mix(in srgb, var(--color-danger) 25%, #000000);
-}
-:where([data-glass-tone='light'][data-glass-tone-danger='0']) {
-	--glass-fg-danger: var(--glass-fg);
-}
-:where([data-glass-tone='dark'][data-glass-tone-danger='100']) {
-	--glass-fg-danger: var(--color-danger);
-}
-:where([data-glass-tone='dark'][data-glass-tone-danger='75']) {
-	--glass-fg-danger: color-mix(in srgb, var(--color-danger) 75%, #ffffff);
-}
-:where([data-glass-tone='dark'][data-glass-tone-danger='50']) {
-	--glass-fg-danger: color-mix(in srgb, var(--color-danger) 50%, #ffffff);
-}
-:where([data-glass-tone='dark'][data-glass-tone-danger='25']) {
-	--glass-fg-danger: color-mix(in srgb, var(--color-danger) 25%, #ffffff);
-}
-:where([data-glass-tone='dark'][data-glass-tone-danger='0']) {
-	--glass-fg-danger: var(--glass-fg);
+:where([data-glass-tone][data-glass-tone-danger]) {
+	--glass-fg-danger: color-mix(in srgb, var(--color-danger) var(--_glass-tone-danger-mix, 0%), var(--glass-fg));
 }
 
 /* Where no accent holds 4.5:1, the selected label is black or white, and the

@@ -259,11 +259,14 @@ export function toneContrast(tone: BackdropTone, surfaces: readonly Rgb[], perce
  */
 export function chooseTone(
 	surfaces: readonly Rgb[],
-	current: BackdropTone | null
+	current: BackdropTone | null,
+	capsules: Partial<Record<BackdropTone, readonly Rgb[]>> = {}
 ): BackdropTone | null {
 	if (surfaces.length === 0) return null;
-	const light = toneContrast('light', surfaces);
-	const dark = toneContrast('dark', surfaces);
+	// Labels on a capsule the surface draws for a tone, such as the Alert's
+	// buttons, must hold on it too.
+	const light = toneContrast('light', [...surfaces, ...(capsules.light ?? [])]);
+	const dark = toneContrast('dark', [...surfaces, ...(capsules.dark ?? [])]);
 	const best: BackdropTone = light >= dark ? 'light' : 'dark';
 	if (current === null) return best;
 	const kept = current === 'light' ? light : dark;
@@ -590,6 +593,24 @@ export function blurredGradientAt(gradient: LinearGradient, box: Box, x: number,
 	}
 	if (alpha === 0) return { rgb: [0, 0, 0], alpha: 0 };
 	return { rgb: sum.map((total) => total / alpha) as unknown as Rgb, alpha: alpha / BLUR_SAMPLES };
+}
+
+/** How far danger text steps down from its theme strength at a time, in percent. */
+export const DANGER_STEP = 5;
+
+/**
+ * How much danger colour danger text keeps, in percent, mixed with the tone
+ * colour: the theme's strength `most` where it holds TEXT_CONTRAST over every
+ * surface, else the most below it, in DANGER_STEP steps, that does. 0, the
+ * tone colour alone, where none does.
+ */
+export function dangerMix(tone: BackdropTone, danger: Rgb, surfaces: readonly Rgb[], most: number): number {
+	const lit = paintedRange(surfaces);
+	for (let percent = Math.min(100, most); percent > 0; percent -= DANGER_STEP) {
+		const colour = accentMix(tone, danger, percent);
+		if (lit.every((s) => contrastRatio(colour, s) >= TEXT_CONTRAST)) return percent;
+	}
+	return 0;
 }
 
 /**

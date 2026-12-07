@@ -5,7 +5,7 @@ import { tick } from 'svelte';
 import alertSource from '../../src/lib/components/dialog/Alert.svelte?raw';
 import tokensCss from '../../src/lib/styles/glasslikeui.css?raw';
 import AlertWrapper from '../wrappers/AlertWrapper.svelte';
-import { componentRules, declarationsOf, specificity, unscoped } from '../helpers/componentCss';
+import { componentRules, declarationsOf, unscoped } from '../helpers/componentCss';
 import { parseRules } from '../helpers/cssCascade';
 
 /**
@@ -46,51 +46,65 @@ describe('Alert tone wiring', () => {
 });
 
 describe('Alert tone styling', () => {
-	const toneRule = (tone: string) =>
-		rules.find((rule) => unscoped(rule.selector) === `:where(.glass-alert[data-glass-tone='${tone}'])`);
+	const rule = (selector: string) => rules.find((r) => unscoped(r.selector) === selector)?.declarations;
 
-	it.each(['light', 'dark'])('a %s alert takes that theme highlight, danger strength and mix colour', (tone) => {
-		const rule = toneRule(tone);
-		expect(rule, `no ${tone} tone rule`).toBeDefined();
-		expect(rule!.declarations).toEqual({
-			'--glass-highlight': `var(--glass-theme-${tone}-highlight)`,
-			'--glass-danger-text-strength': `var(--glass-theme-${tone}-danger-text-strength)`,
-			'--glass-text-toward': tone === 'light' ? 'black' : 'white'
-		});
-	});
-
-	it.each(['light', 'dark'])('the %s tone rule has no specificity, so a page rule on the alert wins', (tone) => {
-		expect(specificity(toneRule(tone)!.selector)).toBe(0);
-		expect(specificity('.glass-alert')).toBeGreaterThan(0);
-	});
-
-	it('names the capsule under its labels for each tone, from the theme tokens', () => {
+	it('takes the light tone capsule and each strength from the live public token, and leans the dark capsule away from its white labels', () => {
 		expect(declarationsOf(rules, '.glass-alert')).toMatchObject({
-			'--_glass-tone-label-fill-light': 'var(--glass-theme-light-highlight)',
-			'--_glass-tone-label-fill-dark': 'var(--glass-theme-dark-highlight)'
+			'--_glass-tone-label-fill-light': 'var(--glass-highlight)',
+			'--_glass-tone-label-fill-dark': 'rgba(0, 0, 0, 0.12)',
+			'--_glass-tone-danger-strength-light': 'var(--glass-danger-text-strength, 25%)',
+			'--_glass-tone-danger-strength-dark': 'var(--glass-danger-text-strength, 25%)'
 		});
 	});
 
-	it('colours the destructive label with the measured danger text first', () => {
-		expect(declarationsOf(rules, '.glass-alert-button.destructive')?.color).toBe(
-			'var(--glass-fg-danger, var(--_danger-text))'
+	it("takes the other theme's tokens for a tone that is not the theme's", () => {
+		expect(rule(":root:not([data-theme='light']) .glass-alert")).toEqual({
+			'--_glass-tone-label-fill-light': 'var(--glass-theme-light-highlight)',
+			'--_glass-tone-danger-strength-light': 'var(--glass-theme-light-danger-text-strength)'
+		});
+		expect(rule(":root[data-theme='light'] .glass-alert")).toEqual({
+			'--_glass-tone-danger-strength-dark': 'var(--glass-theme-dark-danger-text-strength)'
+		});
+	});
+
+	it.each(['light', 'dark'])('a %s alert sets only private variables, never a public token', (tone) => {
+		const declarations = rule(`.glass-alert[data-glass-tone='${tone}']`);
+		expect(declarations).toEqual({
+			'--_alert-capsule': `var(--_glass-tone-label-fill-${tone})`,
+			'--_alert-danger-strength': `var(--_glass-tone-danger-strength-${tone})`,
+			'--_alert-toward': tone === 'light' ? 'black' : 'white'
+		});
+		for (const name of Object.keys(declarations!)) expect(name.startsWith('--_')).toBe(true);
+	});
+
+	it('no rule on the alert sets a public token', () => {
+		for (const r of rules.filter((r) => /\.glass-alert(?![-\w])/.test(unscoped(r.selector)))) {
+			for (const name of Object.keys(r.declarations)) {
+				if (name.startsWith('--')) expect(name.startsWith('--_'), `${r.selector} sets ${name}`).toBe(true);
+			}
+		}
+	});
+
+	it('draws the capsule and mixes the danger text from those variables', () => {
+		expect(declarationsOf(rules, '.glass-alert-button')?.['background-color']).toBe('var(--_alert-capsule, var(--glass-highlight))');
+		expect(declarationsOf(rules, '.glass-alert-button')?.['--_danger-text']).toBe(
+			'var(--color-danger-text, color-mix(in srgb, var(--color-danger) var(--_alert-danger-strength, var(--glass-danger-text-strength, 25%)), var(--_alert-toward, var(--glass-text-toward, white))))'
 		);
 	});
 
-	it('glasslikeui.css turns each danger step into a colour, and starts floating layers without one', () => {
-		for (const [tone, fg] of [
-			['light', '#000000'],
-			['dark', '#ffffff']
-		] as const) {
-			const at = (step: number) =>
-				tokens.find((rule) => rule.selector === `:where([data-glass-tone='${tone}'][data-glass-tone-danger='${step}'])`)
-					?.declarations['--glass-fg-danger'];
-			expect(at(100)).toBe('var(--color-danger)');
-			for (const step of [75, 50, 25]) expect(at(step)).toBe(`color-mix(in srgb, var(--color-danger) ${step}%, ${fg})`);
-			expect(at(0)).toBe('var(--glass-fg)');
-		}
-		const reset = tokens.filter((rule) => rule.declarations['--glass-fg'] === 'initial');
+	it("colours the destructive label with a page's own --color-danger-text first, then the measured danger text", () => {
+		expect(declarationsOf(rules, '.glass-alert-button.destructive')?.color).toBe(
+			'var(--color-danger-text, var(--glass-fg-danger, var(--_danger-text)))'
+		);
+	});
+
+	it('glasslikeui.css mixes the measured share of danger colour with the tone colour, and starts floating layers without one', () => {
+		const mix = tokens.find((r) => r.selector === ':where([data-glass-tone][data-glass-tone-danger])')?.declarations;
+		expect(mix).toEqual({
+			'--glass-fg-danger': 'color-mix(in srgb, var(--color-danger) var(--_glass-tone-danger-mix, 0%), var(--glass-fg))'
+		});
+		const reset = tokens.filter((r) => r.declarations['--glass-fg'] === 'initial');
 		expect(reset.length).toBeGreaterThan(0);
-		for (const rule of reset) expect(rule.declarations['--glass-fg-danger']).toBe('initial');
+		for (const r of reset) expect(r.declarations['--glass-fg-danger']).toBe('initial');
 	});
 });

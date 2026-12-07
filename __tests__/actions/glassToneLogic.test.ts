@@ -12,6 +12,8 @@ import {
 	linearGradientAt,
 	parseLinearGradient,
 	chooseTone,
+	dangerMix,
+	DANGER_STEP,
 	contrastRatio,
 	flattenFill,
 	GLYPH_CONTRAST,
@@ -228,6 +230,58 @@ describe('toneContrast', () => {
 	it('dims the text toward the surface for secondary text', () => {
 		const expected = referenceContrast(asTuple(textOver('light', WHITE, 60)), [255, 255, 255]);
 		expect(toneContrast('light', [WHITE], 60)).toBeCloseTo(expected, 6);
+	});
+});
+
+describe('chooseTone with label capsules', () => {
+	const grey = (v: number): Rgb => [v, v, v];
+
+	it('weighs the capsule each tone puts under its labels', () => {
+		// A mid grey glass: white text holds on it, black does not.
+		const glass = [grey(110)];
+		expect(chooseTone(glass, null)).toBe('dark');
+		// The dark tone's labels sit on a near white capsule: white fails there,
+		// so the light tone, black text, wins.
+		const capsules = { light: [grey(240)], dark: [grey(200)] };
+		expect(chooseTone(glass, null, capsules)).toBe('light');
+	});
+
+	it('adds nothing for a tone with no capsule named', () => {
+		expect(chooseTone([grey(110)], null, {})).toBe('dark');
+		expect(chooseTone([grey(110)], null, { light: [] })).toBe('dark');
+	});
+});
+
+describe('dangerMix', () => {
+	const RED: Rgb = [210, 60, 60];
+	const mixed = (tone: 'light' | 'dark', p: number): [number, number, number] => {
+		const fg = tone === 'light' ? 0 : 255;
+		const at = (c: number) => (p / 100) * c + (1 - p / 100) * fg;
+		return [at(RED[0]), at(RED[1]), at(RED[2])];
+	};
+
+	it('keeps the theme strength where it holds 4.5:1', () => {
+		// 25% red toward white on black holds easily.
+		expect(dangerMix('dark', RED, [[0, 0, 0]], 25)).toBe(25);
+		expect(dangerMix('light', RED, [[255, 255, 255]], 70)).toBe(70);
+	});
+
+	it('steps down 5% at a time from the theme strength to the most that holds', () => {
+		const surfaces: Rgb[] = [[0, 0, 0]];
+		const p = dangerMix('dark', RED, surfaces, 100);
+		expect(p % DANGER_STEP).toBe(0);
+		expect(referenceContrast(mixed('dark', p), [0, 0, 0])).toBeGreaterThanOrEqual(4.5);
+		// One step more red fails over black with the glass glow on it.
+		const glow: [number, number, number] = [12.75, 12.75, 12.75];
+		expect(referenceContrast(mixed('dark', p + DANGER_STEP), glow)).toBeLessThan(4.5);
+		expect(p).toBeGreaterThan(0);
+		expect(p).toBeLessThan(100);
+	});
+
+	it('gives 0, the tone colour, where no red holds, and clamps the strength', () => {
+		expect(dangerMix('dark', RED, [[150, 150, 150]], 25)).toBe(0);
+		expect(dangerMix('dark', RED, [[0, 0, 0]], 140)).toBeLessThanOrEqual(100);
+		expect(dangerMix('dark', RED, [[0, 0, 0]], -10)).toBe(0);
 	});
 });
 

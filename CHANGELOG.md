@@ -144,20 +144,36 @@
   surface. With the default fills the tone matches the theme, and the text is
   black where it was `#1d1d1f` or white where it was `#f5f5f7`. The sheet
   colours its content with the tone, as `Glass` does. The sheet's close
-  button keeps the theme colour on its own glass. On a toned `Alert` the
-  button capsules take the fill, and the danger strength, of the theme that
-  suits the tone, and the destructive label is measured on the glass and on
-  its capsule (`data-glass-tone-danger`, `--glass-fg-danger`), so it holds
-  4.5:1 over the backdrop the tone can read. It measured 3.07:1 on a mid grey
-  page in the dark theme, and 3.24:1 under a dark fill in the light theme.
-  The tone rules are inside `:where()`, so a page's own values on the alert
-  win. `Menu` and `ActionSheet` are unchanged. Pass `data-glass-adaptive="off"` on
+  button keeps the theme colour on its own glass. On a toned `Alert`:
+  - The tone is chosen so the labels hold on their button capsules as well
+    as on the glass.
+  - The light tone's capsule is the light theme's highlight. The dark tone's
+    is a faint dark wash that leans away from its white labels, where the
+    dark theme drew a white lift.
+  - The destructive label starts from the danger strength of the theme that
+    suits the tone and steps toward the tone colour, 5% at a time, until it
+    holds 4.5:1 on the glass and on its capsule (`data-glass-tone-danger`,
+    `--glass-fg-danger`). It measured 3.07:1 on a mid grey page in the dark
+    theme, and 3.24:1 under a dark fill in the light theme. Where no red
+    holds, it is the tone colour, as Cancel is.
+  - A page's own `--color-danger-text` still wins.
+  - The tone rules set only private variables. Where the tone is the
+    theme's, a page's `--glass-highlight` and `--glass-danger-text-strength`,
+    on `:root` or an ancestor, keep applying.
+
+  All of this holds over the backdrop the tone can read, not over images.
+  `Menu` and `ActionSheet` are unchanged. Pass `data-glass-adaptive="off"` on
   `<html>` or a wrapper to keep the theme colours.
 - The adaptive tone leaves out a `::before` or `::after` that draws nothing,
   with `content: none` or faded to `opacity: 0`, and paints a faded one at its
   opacity. It counted the navigation bar's scroll edge fill at rest, where it
   is hidden. A layer with `display: none` or `visibility: hidden` is left out
   too, and a faded layer's `saturate()` counts by its opacity.
+- The adaptive tone reads the page behind a modal `Sheet` or `Alert`. The
+  modal makes the page inert, and hit testing skips inert elements, so the
+  estimate read the canvas and the scrim. A sheet over a mid grey page took
+  the light tone, and its text measured 3.66:1 or less. The inert part under
+  each sample point is now walked and read below the modal layers.
 - The adaptive tone reads a gradient under blurring glass as the blur paints
   it: the average over the blur's reach, not the colour under each sample
   point. Over fine black and white stripes it read the stripe under the point,

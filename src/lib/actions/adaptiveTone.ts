@@ -39,6 +39,7 @@
 import {
 	chooseTone,
 	accentStep,
+	dangerMix,
 	backdropCandidates,
 	flattenFill,
 	gradientColours,
@@ -78,6 +79,13 @@ const DANGER_ATTRIBUTE = 'data-glass-tone-danger';
  * A surface without it is not measured for danger text.
  */
 const LABEL_FILL = { light: '--_glass-tone-label-fill-light', dark: '--_glass-tone-label-fill-dark' } as const;
+/** The danger text strength the surface's labels have on each tone, as a percentage. */
+const DANGER_STRENGTH = {
+	light: '--_glass-tone-danger-strength-light',
+	dark: '--_glass-tone-danger-strength-dark'
+} as const;
+/** The danger mix measured, written inline for glasslikeui.css to read. */
+const DANGER_MIX_PROPERTY = '--_glass-tone-danger-mix';
 /** Set a frame after the first tone, so the text fades on later flips only. */
 const READY_ATTRIBUTE = 'data-glass-tone-ready';
 
@@ -471,17 +479,34 @@ function accentSurfaces(node: HTMLElement, surfaces: readonly Rgb[]): Rgb[] {
 	return [...surfaces, ...surfaces.map((surface) => paintOver(selection, surface))];
 }
 
+/** Each tone's capsule under the surface's labels, painted over every surface, or none. */
+function capsuleSurfaces(node: HTMLElement, surfaces: readonly Rgb[]): Partial<Record<BackdropTone, Rgb[]>> {
+	const found: Partial<Record<BackdropTone, Rgb[]>> = {};
+	for (const tone of ['light', 'dark'] as const) {
+		const capsule = tokenColour(node, LABEL_FILL[tone]);
+		if (capsule) found[tone] = surfaces.map((surface) => paintOver(capsule, surface));
+	}
+	return found;
+}
+
+/** A percentage custom property on the surface, or null when it is not one. */
+function tokenPercent(node: HTMLElement, name: string): number | null {
+	const match = /^\s*([\d.]+)%\s*$/.exec(getComputedStyle(node).getPropertyValue(name));
+	return match ? Number(match[1]) : null;
+}
+
 /**
- * How much danger colour danger text may keep: on the glass, and on the label
- * capsule the surface draws for this tone. Null where the surface names no
- * capsule or the danger colour is not opaque.
+ * How much danger colour danger text keeps, in percent: the strength the
+ * surface gives it for this tone where that holds 4.5:1 on the glass and on
+ * the tone's label capsule, else the most below it that does. Null where the
+ * surface names no capsule or the danger colour is not opaque.
  */
-function dangerStepOf(node: HTMLElement, tone: BackdropTone, surfaces: readonly Rgb[]): number | null {
-	const capsule = tokenColour(node, LABEL_FILL[tone]);
-	if (!capsule) return null;
+function dangerStepOf(node: HTMLElement, tone: BackdropTone, surfaces: readonly Rgb[], capsules: Partial<Record<BackdropTone, Rgb[]>>): number | null {
+	const onCapsule = capsules[tone];
+	if (!onCapsule) return null;
 	const danger = tokenColour(node, '--color-danger');
 	if (!danger || danger.alpha < 1) return null;
-	return accentStep(tone, danger.rgb, [...surfaces, ...surfaces.map((surface) => paintOver(capsule, surface))]);
+	return dangerMix(tone, danger.rgb, [...surfaces, ...onCapsule], tokenPercent(node, DANGER_STRENGTH[tone]) ?? 100);
 }
 
 /** Works out one surface's tone without writing anything. Null keeps what it has. */
@@ -508,14 +533,15 @@ function measure(node: HTMLElement, entry: Entry): Decision | null {
 			surfaces.push(filtered ? saturate(painted, saturation) : painted);
 		}
 	}
-	const tone = chooseTone(surfaces, entry.tone);
+	const capsules = capsuleSurfaces(node, surfaces);
+	const tone = chooseTone(surfaces, entry.tone, capsules);
 	if (tone === null) return { tone: null, secondary: null, accent: null, danger: null };
 	const accent = tokenColour(node, '--color-accent');
 	return {
 		tone,
 		secondary: secondaryStep(tone, surfaces),
 		accent: accent && accent.alpha >= 1 ? accentStep(tone, accent.rgb, accentSurfaces(node, surfaces)) : null,
-		danger: dangerStepOf(node, tone, surfaces)
+		danger: dangerStepOf(node, tone, surfaces, capsules)
 	};
 }
 
@@ -529,6 +555,8 @@ function write(node: HTMLElement, decision: Decision) {
 	setAttribute(node, SECONDARY_ATTRIBUTE, decision.secondary === null ? null : String(decision.secondary));
 	setAttribute(node, ACCENT_ATTRIBUTE, decision.accent === null ? null : String(decision.accent));
 	setAttribute(node, DANGER_ATTRIBUTE, decision.danger === null ? null : String(decision.danger));
+	if (decision.danger === null) node.style.removeProperty(DANGER_MIX_PROPERTY);
+	else node.style.setProperty(DANGER_MIX_PROPERTY, `${decision.danger}%`);
 }
 
 function commit(node: HTMLElement, entry: Entry, decision: Decision) {
