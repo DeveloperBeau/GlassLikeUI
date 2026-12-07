@@ -171,6 +171,11 @@ describe('canStep', () => {
 		expect(canStep(3, 1, single, false)).toBe(false);
 	});
 
+	it('refuses every step for a range whose max is below min, built by hand', () => {
+		expect(canStep(4, 1, { min: 5, max: 3, step: 1 }, true)).toBe(false);
+		expect(canStep(4, -1, { min: 5, max: 3, step: 1 }, false)).toBe(false);
+	});
+
 	it('refuses a direction of zero', () => {
 		expect(canStep(5, 0, range, false)).toBe(false);
 		expect(canStep(5, 0, range, true)).toBe(false);
