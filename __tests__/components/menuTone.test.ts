@@ -42,6 +42,26 @@ describe('Menu tone wiring', () => {
 	});
 });
 
+describe('the tone reset in glasslikeui.css', () => {
+	it('starts every nested surface without the private tone values of the surface around it', async () => {
+		const css = (await import('../../src/lib/styles/glasslikeui.css?raw')).default;
+		const { parseRules } = await import('../helpers/cssCascade');
+		const reset = parseRules(css).find((r) => r.declarations['--glass-fg'] === 'initial')!;
+		expect(reset.selector).toContain('.glass-surface');
+		for (const name of [
+			'--_glass-tone-keep-red',
+			'--_glass-tone-label-fill-light',
+			'--_glass-tone-label-fill-dark',
+			'--_glass-tone-danger-strength-light',
+			'--_glass-tone-danger-strength-dark',
+			'--_glass-tone-veil',
+			'--_glass-tone-danger-mix'
+		]) {
+			expect(reset.declarations[name], name).toBe('initial');
+		}
+	});
+});
+
 describe('Menu tone styling', () => {
 	it('names the worst row tint under its labels for each tone, so labels hold on a pressed submenu row too', () => {
 		expect(declarationsOf(menu, '.glass-menu-panel')).toMatchObject({

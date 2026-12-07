@@ -227,6 +227,17 @@
 	--glass-fg-gradient: initial;
 	--glass-fg-wash: initial;
 	--glass-tone-active-bg: initial;
+	/* The private values a toned menu or dialog hands the adaptive tone, and
+	   the veil and danger mix it writes back, are its own: a glass inside it
+	   is measured as plain glass. A surface that sets them in its own rule,
+	   or has them written inline, keeps them. */
+	--_glass-tone-keep-red: initial;
+	--_glass-tone-label-fill-light: initial;
+	--_glass-tone-label-fill-dark: initial;
+	--_glass-tone-danger-strength-light: initial;
+	--_glass-tone-danger-strength-dark: initial;
+	--_glass-tone-veil: initial;
+	--_glass-tone-danger-mix: initial;
 }
 
 /* The tone. :where keeps it at zero specificity, so a page's own --glass-fg

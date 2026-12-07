@@ -12,7 +12,7 @@ import ToneSurfacesHarness from './ToneSurfacesHarness.svelte';
  * not paint backdrop-filter.
  */
 
-type Scene = 'sheet' | 'sheet-small' | 'alert' | 'popover' | 'nav' | 'stripes' | 'action-sheet' | 'action-sheet-anchored' | 'menu';
+type Scene = 'sheet' | 'sheet-small' | 'alert' | 'popover' | 'nav' | 'stripes' | 'action-sheet' | 'action-sheet-anchored' | 'menu' | 'menu-glass';
 
 let app: ReturnType<typeof mount> | null = null;
 let override: HTMLStyleElement | null = null;
@@ -62,10 +62,12 @@ async function render(scene: Scene, setting: Setting) {
 	app = mount(ToneSurfacesHarness, { target, props: { scene } });
 	flushSync();
 	await tick();
-	if (scene === 'menu') {
-		// Open the menu, then its submenu, whose rows sit on its own tint.
+	if (scene === 'menu' || scene === 'menu-glass') {
 		document.querySelector<HTMLButtonElement>('.glass-menu-trigger')!.click();
 		await tick();
+	}
+	if (scene === 'menu') {
+		// Then its submenu, whose rows sit on its own tint.
 		document.querySelector<HTMLButtonElement>('.menu-submenu-trigger')!.click();
 		await tick();
 	}
@@ -447,5 +449,32 @@ describe('page theming on a toned Alert', () => {
 		} finally {
 			style.remove();
 		}
+	});
+});
+
+describe('Glass inside a toned menu', () => {
+	it.each(['dark', 'light'] as const)('%s theme: takes none of the menu private tone values, so it is measured as plain glass', async (theme) => {
+		// A mid grey page, where the menu itself veils its glass to keep its red.
+		await render('menu-glass', { theme, page: '#808080', fill: 'rgba(128, 128, 128, 0.5)' });
+		const panel = document.querySelector<HTMLElement>('.glass-menu-panel')!;
+		const glass = document.querySelector<HTMLElement>('.menu-glass')!;
+		await until(() => panel.hasAttribute('data-glass-tone') && glass.hasAttribute('data-glass-tone'), 15000);
+		await settled();
+		expect(panel.hasAttribute('data-glass-tone-danger')).toBe(true);
+		const style = getComputedStyle(glass);
+		for (const name of [
+			'--_glass-tone-keep-red',
+			'--_glass-tone-label-fill-light',
+			'--_glass-tone-label-fill-dark',
+			'--_glass-tone-danger-strength-light',
+			'--_glass-tone-danger-strength-dark',
+			'--_glass-tone-veil',
+			'--_glass-tone-danger-mix'
+		]) {
+			expect(style.getPropertyValue(name).trim(), name).toBe('');
+		}
+		// So it is measured as plain glass: no danger step and no veil.
+		expect(glass.hasAttribute('data-glass-tone-danger')).toBe(false);
+		expect(glass.hasAttribute('data-glass-tone-veil')).toBe(false);
 	});
 });

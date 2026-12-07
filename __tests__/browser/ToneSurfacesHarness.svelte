@@ -4,7 +4,7 @@
 
 	interface Props {
 		/** Which surface to show over the light page. */
-		scene: 'sheet' | 'sheet-small' | 'alert' | 'popover' | 'nav' | 'stripes' | 'action-sheet' | 'action-sheet-anchored' | 'menu';
+		scene: 'sheet' | 'sheet-small' | 'alert' | 'popover' | 'nav' | 'stripes' | 'action-sheet' | 'action-sheet-anchored' | 'menu' | 'menu-glass';
 	}
 
 	let { scene }: Props = $props();
@@ -56,6 +56,15 @@
 				<MenuSection>
 					<MenuItem destructive>Delete</MenuItem>
 				</MenuSection>
+			{/snippet}
+		</Menu>
+	{:else if scene === 'menu-glass'}
+		<!-- Glass a page puts inside a menu, such as a preview card. -->
+		<Menu>
+			{#snippet label()}Options{/snippet}
+			{#snippet children()}
+				<Glass class="menu-glass" padding="md"><span class="menu-glass-text">Preview</span></Glass>
+				<MenuItem destructive>Delete</MenuItem>
 			{/snippet}
 		</Menu>
 	{:else if scene === 'alert'}
