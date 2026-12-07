@@ -28,9 +28,9 @@ A minus and plus capsule beside its label and value, as SwiftUI's `Stepper` and 
 - Holding a button steps again after 400ms, then every 100ms, until it reaches a bound.
 - `onchange` fires once per step, never on render.
 - `valueText` sets the shown value and `aria-valuetext`, such as "2 nights".
-- With `name`, a hidden input sends the shown value with its form. A form reset puts the first value back.
+- With `name`, a hidden input sends the shown value with its form, unless the stepper is disabled. A form reset puts the first value back.
 - A bound value outside the bounds is written back clamped by the first key or step that lands on a bound.
-- A hold stops when the pointer comes up anywhere, is lost, leaves the button, or the window loses focus or is hidden.
+- A hold stops when the pointer comes up or is cancelled anywhere, leaves the button, or the window loses focus or the page is hidden. As with a native button, a press dragged off the button and let go outside does not step.
 
 ## Accessibility
 

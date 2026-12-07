@@ -21,9 +21,13 @@ Packaging note: `src/lib/test-setup.ts` is the one test file in `src/lib`, so it
 
 Coverage covers `src/lib`, minus the `index.ts` barrels. Its thresholds in `vitest.config.ts` are a ratchet set just under the current numbers.
 
+## Browser tests
+
+`npm run test:browser` runs `__tests__/browser/*.browser.ts` in Chromium, Firefox and WebKit with `vitest.browser.config.ts`. That config also gives the tests a `mouse` command for real Playwright mouse input, which synthetic events cannot stand in for, such as a press dragged off a button.
+
 ## Server rendering tests
 
-`npm run test:ssr` runs `__tests__/ssr/*.ssr.ts` with `vitest.ssr.config.ts`: plain Node with the Svelte server build, no window and no document, as SvelteKit renders a page. It renders every exported component with `render` from `svelte/server` and fails if one throws or writes `undefined`, `null` or `NaN` into its markup. A table holds the props each one needs, and the test fails when an export has no entry. The form controls are also checked for their first HTML: labels tied to their controls by `for` and `id`, `aria-describedby`, the live region, the search landmark, the spin button values and the chosen option. Effects and attachments do not run on the server. The `.ssr.ts` suffix keeps these files out of the jsdom, mutation and browser runs. CI runs them after the unit tests.
+`npm run test:ssr` runs `__tests__/ssr/*.ssr.ts` with `vitest.ssr.config.ts`: plain Node with the Svelte server build, no window and no document, as SvelteKit renders a page. It renders every component the public barrel `src/lib/index.ts` exports with `render` from `svelte/server` and fails if one throws or writes `undefined`, `null` or `NaN` into its markup. A table holds the props each one needs, and the test fails when an export has no entry or an entry has no export. The form controls are also checked for their first HTML: labels tied to their controls by `for` and `id`, `aria-describedby`, the live region, the search landmark, the spin button values and the chosen option. Effects and attachments do not run on the server. The `.ssr.ts` suffix keeps these files out of the jsdom, mutation and browser runs. CI runs them after the unit tests.
 
 ## Fuzz tests
 

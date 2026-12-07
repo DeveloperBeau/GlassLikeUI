@@ -1,6 +1,7 @@
 import { defineConfig } from 'vitest/config';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { playwright } from '@vitest/browser-playwright';
+import type { BrowserCommandContext } from 'vitest/node';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
@@ -17,6 +18,24 @@ export default defineConfig({
 	test: {
 		include: ['__tests__/browser/**/*.browser.ts'],
 		browser: {
+			commands: {
+				/**
+				 * Real mouse input through Playwright, in coordinates of the page
+				 * under test, for what synthetic events cannot show, such as a
+				 * press dragged off a button.
+				 */
+				async mouse(context: BrowserCommandContext, steps: ([string, number?, number?])[]) {
+					const frame = await (await context.frame()).frameElement();
+					const origin = (await frame.boundingBox()) ?? { x: 0, y: 0 };
+					const { mouse } = context.page;
+					for (const [kind, a = 0, b = 0] of steps) {
+						if (kind === 'move') await mouse.move(origin.x + a, origin.y + b);
+						else if (kind === 'down') await mouse.down();
+						else if (kind === 'up') await mouse.up();
+						else await new Promise((resolve) => setTimeout(resolve, a));
+					}
+				}
+			},
 			enabled: true,
 			headless: true,
 			provider: playwright(),

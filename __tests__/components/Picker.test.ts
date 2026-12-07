@@ -355,7 +355,8 @@ describe('Picker', () => {
 		});
 
 		it('darkens the edge under more contrast and draws one under forced colours', () => {
-			const edge = 'color-mix(in srgb, currentColor 60%, transparent)';
+			// The value's accent text colour at full strength: currentColor at 60% was 2.94:1 in the light theme.
+			const edge = 'var(--_value)';
 			expect(declarationsOf(rules, '.picker', '@media (prefers-contrast: more)')!['--_edge']).toBe(edge);
 			expect(declarationsOf(rules, ":where(:root[data-contrast='more']) .picker")!['--_edge']).toBe(edge);
 			expect(declarationsOf(rules, '.picker-select', '@media (forced-colors: active)')!['border']).toBe('1px solid CanvasText');

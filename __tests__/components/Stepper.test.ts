@@ -247,7 +247,6 @@ describe('Stepper', () => {
 		});
 
 		it.each([
-			['the button loses the pointer capture', () => fireEvent(plus(), new Event('lostpointercapture'))],
 			['the pointer leaves the button', () => fireEvent(plus(), new Event('pointerleave'))],
 			['the window loses focus', () => fireEvent(window, new Event('blur'))],
 			[
@@ -283,7 +282,7 @@ describe('Stepper', () => {
 			expect(bound()).toBe('3');
 		});
 
-		it('captures the pointer, so the hold ends wherever it comes up', async () => {
+		it('does not capture the pointer, so a press dragged off the button ends as a native one does', async () => {
 			vi.useFakeTimers();
 			render(StepperWrapper, { props: { initial: 0 } });
 			const capture = vi.fn();
@@ -291,7 +290,7 @@ describe('Stepper', () => {
 
 			await fireEvent.pointerDown(plus(), { button: 0, isPrimary: true, pointerId: 7 });
 
-			expect(capture).toHaveBeenCalledWith(7);
+			expect(capture).not.toHaveBeenCalled();
 		});
 
 		it('stops on pointer cancel', async () => {
@@ -440,6 +439,13 @@ describe('Stepper', () => {
 			render(StepperWrapper, { props: { initial: 150, max: 100, name: 'n' } });
 
 			expect([...new FormData(screen.getByTestId('form') as HTMLFormElement).entries()]).toEqual([['n', '100']]);
+		});
+
+		it('sends nothing while disabled, as a disabled control does not submit', () => {
+			const { container } = render(StepperWrapper, { props: { initial: 4, name: 'dis', disabled: true } });
+
+			expect(container.querySelector('input[type="hidden"]')).toBeDisabled();
+			expect([...new FormData(screen.getByTestId('form') as HTMLFormElement).entries()]).toEqual([]);
 		});
 
 		it('sends nothing without a name', () => {

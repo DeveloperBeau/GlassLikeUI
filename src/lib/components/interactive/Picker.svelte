@@ -204,13 +204,15 @@
 		color: var(--_value);
 	}
 
+	/* More contrast: an edge in the value's own accent text colour, which holds
+	   4.5:1, so the bare picker is found by its edge in both themes. */
 	@media (prefers-contrast: more) {
 		.picker {
-			--_edge: color-mix(in srgb, currentColor 60%, transparent);
+			--_edge: var(--_value);
 		}
 	}
 	:global(:where(:root[data-contrast='more'])) .picker {
-		--_edge: color-mix(in srgb, currentColor 60%, transparent);
+		--_edge: var(--_value);
 	}
 
 	/* Shared focus ring. :where keeps it at zero specificity, so a page's own

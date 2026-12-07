@@ -1,6 +1,6 @@
 /// <reference types="@vitest/browser-playwright" />
 import { describe, it, expect, afterEach } from 'vitest';
-import { userEvent } from 'vitest/browser';
+import { commands, userEvent } from 'vitest/browser';
 import { mount, unmount, flushSync, tick } from 'svelte';
 import FormsHarness from './FormsHarness.svelte';
 import GlassStageHarness from './GlassStageHarness.svelte';
@@ -160,7 +160,8 @@ describe('form controls on the page', () => {
 		});
 	}
 
-	it('give the field edges 3:1 under more contrast', async () => {
+	for (const theme of ['dark', 'light'] as const) it(`give the field edges 3:1 under more contrast in the ${theme} theme`, async () => {
+		document.documentElement.setAttribute('data-theme', theme);
 		document.documentElement.setAttribute('data-contrast', 'more');
 		await render('page');
 		const page = channels(getComputedStyle($('.page')).backgroundColor);
@@ -481,5 +482,39 @@ describe('the glass SearchField placeholder over the review stage', () => {
 		const ratio = textContrast($('.probe-stage-search input'), painted, '::placeholder');
 		console.info(`stage placeholder, tone ${surface.getAttribute('data-glass-tone')}, secondary ${surface.getAttribute('data-glass-tone-secondary')}: ${ratio.toFixed(2)}`);
 		expect(ratio).toBeGreaterThanOrEqual(4.5);
+	});
+});
+
+/** Real mouse moves, presses and waits, through Playwright, in page coordinates. */
+type MouseStep = ['move', number, number] | ['down'] | ['up'] | ['wait', number];
+const mouse = (steps: MouseStep[]) => (commands as unknown as { mouse: (steps: MouseStep[]) => Promise<void> }).mouse(steps);
+
+describe('Stepper with a real mouse', () => {
+	it('does not step for a press dragged off the button and let go outside, as a native button does not click', async () => {
+		await render('page');
+		const plus = document.querySelectorAll<HTMLButtonElement>('.probe-stepper .stepper-button')[1]!;
+		const box = plus.getBoundingClientRect();
+		await mouse([['move', box.x + 20, box.y + 20], ['down'], ['wait', 100], ['move', box.x + 20, box.y + 200], ['wait', 50], ['up'], ['wait', 100]]);
+		await tick();
+		expect(bag.guests).toBe(2);
+	});
+
+	it('stops a hold once the pointer is dragged off the button', async () => {
+		await render('page');
+		const plus = document.querySelectorAll<HTMLButtonElement>('.probe-stepper .stepper-button')[1]!;
+		const box = plus.getBoundingClientRect();
+		await mouse([['move', box.x + 20, box.y + 20], ['down'], ['wait', 50], ['move', box.x + 20, box.y + 300], ['wait', 1200]]);
+		const held = bag.guests;
+		await mouse([['up'], ['wait', 100]]);
+		expect(held).toBe(2);
+		expect(bag.guests).toBe(2);
+	});
+
+	it('still repeats while held on the button, and stops at max', async () => {
+		await render('page');
+		const plus = document.querySelectorAll<HTMLButtonElement>('.probe-stepper .stepper-button')[1]!;
+		const box = plus.getBoundingClientRect();
+		await mouse([['move', box.x + 20, box.y + 20], ['down'], ['wait', 900], ['up'], ['wait', 100]]);
+		expect(bag.guests).toBe(4);
 	});
 });

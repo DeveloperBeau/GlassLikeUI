@@ -120,9 +120,8 @@
 
 	function handlePointerDown(event: PointerEvent, direction: 1 | -1) {
 		if (!autorepeat || disabled || !event.isPrimary || event.button !== 0) return;
-		// Captured, so the pointer comes up on this button wherever it is let go,
-		// and a lost capture ends the hold.
-		(event.currentTarget as Element).setPointerCapture?.(event.pointerId);
+		// No pointer capture: as on a native button, a press dragged off the
+		// button ends the hold when it leaves, and a release outside is no click.
 		stopRepeat();
 		clearTimeout(resetTimer);
 		repeated = false;
@@ -179,7 +178,7 @@
 
 <div class="stepper {className}" class:is-disabled={disabled} {@attach resettable}>
 	{#if name}
-		<input type="hidden" {name} value={shown} />
+		<input type="hidden" {name} value={shown} {disabled} />
 	{/if}
 	<span class="stepper-label" class:is-hidden={hidesLabel} id={labelId}>{label}</span>
 	<span
@@ -203,7 +202,6 @@
 			aria-describedby={labelId}
 			disabled={!canDecrement}
 			onmousedown={(event) => event.preventDefault()}
-			onlostpointercapture={handlePointerEnd}
 			onpointerleave={handlePointerEnd}
 			onpointerdown={(event) => handlePointerDown(event, -1)}
 			onclick={() => handleClick(-1)}
@@ -221,7 +219,6 @@
 			aria-describedby={labelId}
 			disabled={!canIncrement}
 			onmousedown={(event) => event.preventDefault()}
-			onlostpointercapture={handlePointerEnd}
 			onpointerleave={handlePointerEnd}
 			onpointerdown={(event) => handlePointerDown(event, 1)}
 			onclick={() => handleClick(1)}

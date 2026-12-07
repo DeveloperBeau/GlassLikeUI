@@ -1035,11 +1035,15 @@ UIStepper.
   step ten, Home and End go to the bounds. The minus and plus buttons are out
   of the Tab order, as the pattern describes, named by `decrementLabel` and
   `incrementLabel` and described by the label.
-- With `name`, a hidden input sends the shown value with its form, and a form
-  reset puts the first value back. A bound value outside the bounds is written
-  back clamped by the first key that lands on a bound. A hold also stops when
-  the pointer capture is lost, the pointer leaves the button, the window loses
-  focus or the page is hidden, so a wrapping stepper never cycles on its own.
+- With `name`, a hidden input sends the shown value with its form, unless the
+  stepper is disabled, and a form reset puts the first value back. A bound
+  value outside the bounds is written back clamped by the first key that lands
+  on a bound.
+- A hold stops when the pointer comes up or is cancelled anywhere, leaves the
+  button, or the window loses focus or the page is hidden, so a wrapping
+  stepper never cycles on its own. The buttons do not capture the pointer: as
+  with a native button, a press dragged off the button and let go outside
+  does not step.
 - Each button is a 47 by 44 target that reaches past the drawn capsule. The
   shared focus ring is drawn on the capsule while the spin button has focus.
 

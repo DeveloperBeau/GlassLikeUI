@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { render } from 'svelte/server';
 import { createRawSnippet, type Component } from 'svelte';
-import * as components from '../../src/lib/components';
-import { Picker, SearchField, Stepper, TextField } from '../../src/lib/components';
+import * as lib from '../../src/lib';
+import { Picker, SearchField, Stepper, TextField } from '../../src/lib';
 
 // Server rendering, as SvelteKit does it: plain Node, no window, no document.
 // Effects and attachments do not run here, so this checks that a component's
@@ -59,6 +59,27 @@ const PROPS: Record<string, Record<string, unknown>> = {
 	ActionSheet: { isOpen: true, title: 'Actions', actions: [{ label: 'Delete', role: 'destructive' }] }
 };
 
+/**
+ * The components a module exports. A Svelte 5 component is a function, and
+ * its export is PascalCase, not a SCREAMING_CASE constant. Read from the public barrel, so a component
+ * exported from src/lib/index.ts alone is checked too.
+ */
+function componentExports(module: Readonly<Record<string, unknown>>): string[] {
+	return Object.entries(module)
+		.filter(([name, value]) => /^[A-Z]\w*[a-z]\w*$/.test(name) && typeof value === 'function')
+		.map(([name]) => name)
+		.sort();
+}
+
+/** Exported components with no entry in the props table, and entries for no export. */
+function tableGaps(module: Readonly<Record<string, unknown>>): { missing: string[]; stale: string[] } {
+	const exported = componentExports(module);
+	return {
+		missing: exported.filter((name) => !(name in PROPS)),
+		stale: Object.keys(PROPS).filter((name) => !exported.includes(name))
+	};
+}
+
 function html(component: unknown, props: Record<string, unknown>): string {
 	return render(component as Component<Record<string, unknown>>, { props }).body;
 }
@@ -75,12 +96,21 @@ describe('server rendering', () => {
 		expect(typeof document).toBe('undefined');
 	});
 
-	it('has props for every exported component, and no stale entries', () => {
-		expect(Object.keys(PROPS).sort()).toEqual(Object.keys(components).sort());
+	it('has props for every component the public barrel exports, and no stale entries', () => {
+		expect(componentExports(lib).length).toBeGreaterThan(40);
+		expect(tableGaps(lib)).toEqual({ missing: [], stale: [] });
+	});
+
+	it('would catch a component exported from the public barrel alone, or one taken away', () => {
+		const planted = { ...lib, Planted: function Planted() {} };
+		expect(tableGaps(planted).missing).toEqual(['Planted']);
+		const { Picker: _removed, ...without } = lib;
+		expect(tableGaps(without).stale).toEqual(['Picker']);
+		expect(componentExports({ helper: () => 1, CONSTANT: 2, MAKE_IT: () => 3, Shape: { a: 1 }, VStack: () => 4 })).toEqual(['VStack']);
 	});
 
 	it.each(Object.keys(PROPS))('renders %s without throwing', (name) => {
-		const markup = html((components as Record<string, unknown>)[name], PROPS[name]!);
+		const markup = html((lib as Record<string, unknown>)[name], PROPS[name]!);
 		expect(markup.length).toBeGreaterThan(0);
 		expect(markup).not.toMatch(/\b(undefined|null|NaN)\b/);
 	});
