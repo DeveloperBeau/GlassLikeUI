@@ -1419,6 +1419,34 @@ describe('adaptiveTone: a fill fading on the surface itself', () => {
 		expect(frames).toHaveLength(0);
 	});
 
+	it('keeps following until every fading property on the surface has ended', () => {
+		const { node } = bar();
+		transition(node, 'transitionrun', 'background-color');
+		transition(node, 'transitionrun', 'opacity');
+		runFrames();
+		// The background ends first, at 0.25s; the opacity runs on to 1s.
+		transition(node, 'transitionend', 'background-color');
+		runFrames();
+		expect(frames).toHaveLength(1);
+		transition(node, 'transitionend', 'opacity');
+		runFrames();
+		expect(frames).toHaveLength(0);
+	});
+
+	it('counts a property on ::before apart from the same one on the surface', () => {
+		const { node } = bar();
+		const onBefore = new Event('transitionrun');
+		Object.defineProperty(onBefore, 'propertyName', { value: 'opacity' });
+		Object.defineProperty(onBefore, 'pseudoElement', { value: '::before' });
+		node.dispatchEvent(onBefore);
+		transition(node, 'transitionrun', 'opacity');
+		runFrames();
+		transition(node, 'transitionend', 'opacity');
+		runFrames();
+		// The ::before fade still runs.
+		expect(frames).toHaveLength(1);
+	});
+
 	it('stops on a cancelled fade too', () => {
 		const { node } = bar();
 		transition(node, 'transitionrun', 'background-color');

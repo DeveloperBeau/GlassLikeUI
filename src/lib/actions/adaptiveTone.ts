@@ -149,8 +149,12 @@ interface Decision {
 
 const entries = new Map<HTMLElement, Entry>();
 const dirty = new Set<HTMLElement>();
-/** Surfaces whose own fill is mid transition, measured again every frame until it ends. */
-const fading = new Set<HTMLElement>();
+/**
+ * Surfaces whose own fill is mid transition, measured again every frame until
+ * the last one ends, with the transitions running on each (the property, and
+ * the pseudo-element it runs on).
+ */
+const fading = new Map<HTMLElement, Set<string>>();
 let frame = 0;
 let settle: ReturnType<typeof setTimeout> | undefined;
 let pageSettle: ReturnType<typeof setTimeout> | undefined;
@@ -220,6 +224,12 @@ function fadingSurface(event: Event): HTMLElement | null {
 	return FILL_PROPERTIES.has((event as TransitionEvent).propertyName) ? target : null;
 }
 
+/** Which transition an event is about: its pseudo-element and property. */
+function transitionKey(event: Event): string {
+	const { pseudoElement, propertyName } = event as TransitionEvent;
+	return `${pseudoElement ?? ''} ${propertyName}`;
+}
+
 /**
  * A surface's own fill starts to change, as the navigation bar's scroll edge
  * fades in: measure it every frame until the change ends, so its text never
@@ -228,7 +238,9 @@ function fadingSurface(event: Event): HTMLElement | null {
 function onFillTransitionStart(event: Event) {
 	const node = fadingSurface(event);
 	if (!node) return;
-	fading.add(node);
+	const running = fading.get(node) ?? new Set<string>();
+	running.add(transitionKey(event));
+	fading.set(node, running);
 	schedule(node);
 }
 
@@ -236,7 +248,9 @@ function onFillTransitionStart(event: Event) {
 function onFillTransitionEnd(event: Event) {
 	const node = fadingSurface(event);
 	if (!node) return;
-	fading.delete(node);
+	const running = fading.get(node);
+	running?.delete(transitionKey(event));
+	if (!running?.size) fading.delete(node);
 	schedule(node);
 }
 
@@ -255,7 +269,7 @@ function flush() {
 	}
 	styleCache.clear();
 	for (const [node, entry, decision] of decisions) commit(node, entry, decision);
-	for (const node of fading) schedule(node);
+	for (const node of fading.keys()) schedule(node);
 }
 
 function prefers(query: string): boolean {

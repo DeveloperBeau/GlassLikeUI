@@ -185,7 +185,8 @@
   rows were below the screen, was never toned.
 - While a surface's own fill changes in a transition, as the navigation bar's
   scroll edge fades in, the adaptive tone measures it every frame until the
-  transition ends. The title kept the tone of the bare page until the next
+  last fill transition on it ends, each property and pseudo-element counted
+  apart. The title kept the tone of the bare page until the next
   500ms check.
 - Before it is measured, as before hydration or with no script, a fixed
   `TabView` dock with a bottom accessory pads the content by 8.9375rem (143px),
