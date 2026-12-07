@@ -1,6 +1,8 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import { tick } from 'svelte';
+	import { fromAction } from 'svelte/attachments';
+	import { adaptiveTone } from '../../actions/adaptiveTone';
 	import { fitFocusRing } from '../../actions/focusRingFit';
 	import {
 		MENU_ITEM_SELECTOR,
@@ -225,6 +227,7 @@
 			class:morph
 			onkeydown={handlePanelKeydown}
 			onclick={handlePanelClick}
+			{@attach fromAction(adaptiveTone, () => ({}))}
 		>
 			{@render children()}
 		</div>
@@ -281,7 +284,9 @@
 		min-width: 250px;
 		padding: 8px;
 		overflow: hidden;
-		background: var(--glass-sheet-bg);
+		/* The veil the adaptive tone lays over the glass where the labels would
+		   not hold 4.5:1 on it (see adaptiveTone). */
+		background: linear-gradient(var(--_glass-tone-veil, transparent), var(--_glass-tone-veil, transparent)), var(--glass-sheet-bg);
 		backdrop-filter: blur(var(--glass-blur-nav)) saturate(var(--glass-saturation));
 		-webkit-backdrop-filter: blur(var(--glass-blur-nav)) saturate(var(--glass-saturation));
 		border: var(--glass-border-width) solid var(--glass-border);
@@ -292,6 +297,26 @@
 		z-index: 200;
 		transform-origin: top left;
 		animation: glass-menu-pop 0.18s cubic-bezier(0.32, 0.72, 0, 1);
+	}
+
+	/* The rows follow the tone of the backdrop (see adaptiveTone). The labels
+	   sit on the glass, or on a pressed row inside an open submenu: the worst
+	   tint under them is named for each tone, so the labels, the destructive
+	   one included, hold 4.5:1 there too. The danger strength is the theme's
+	   live one where the tone is the theme's, else the other theme's token. */
+	.glass-menu-panel {
+		--_glass-tone-label-fill-light: rgba(0, 0, 0, 0.06);
+		--_glass-tone-label-fill-dark: rgba(255, 255, 255, 0.1);
+		--_glass-tone-danger-strength-light: var(--glass-danger-text-strength, 25%);
+		--_glass-tone-danger-strength-dark: var(--glass-danger-text-strength, 25%);
+	}
+
+	:global(:root:not([data-theme='light'])) .glass-menu-panel {
+		--_glass-tone-danger-strength-light: var(--glass-theme-light-danger-text-strength);
+	}
+
+	:global(:root[data-theme='light']) .glass-menu-panel {
+		--_glass-tone-danger-strength-dark: var(--glass-theme-dark-danger-text-strength);
 	}
 
 	.glass-menu-panel.align-end {

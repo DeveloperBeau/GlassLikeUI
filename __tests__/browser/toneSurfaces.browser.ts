@@ -12,7 +12,7 @@ import ToneSurfacesHarness from './ToneSurfacesHarness.svelte';
  * not paint backdrop-filter.
  */
 
-type Scene = 'sheet' | 'sheet-small' | 'alert' | 'popover' | 'nav' | 'stripes';
+type Scene = 'sheet' | 'sheet-small' | 'alert' | 'popover' | 'nav' | 'stripes' | 'action-sheet' | 'action-sheet-anchored' | 'menu';
 
 let app: ReturnType<typeof mount> | null = null;
 let override: HTMLStyleElement | null = null;
@@ -57,12 +57,22 @@ async function render(scene: Scene, setting: Setting) {
 	document.head.append(override);
 	const target = document.createElement('div');
 	document.body.append(target);
+	// An action sheet sits by its anchor only on a regular width.
+	if (scene === 'action-sheet-anchored') await page.viewport(800, 844);
 	app = mount(ToneSurfacesHarness, { target, props: { scene } });
 	flushSync();
 	await tick();
+	if (scene === 'menu') {
+		// Open the menu, then its submenu, whose rows sit on its own tint.
+		document.querySelector<HTMLButtonElement>('.glass-menu-trigger')!.click();
+		await tick();
+		document.querySelector<HTMLButtonElement>('.menu-submenu-trigger')!.click();
+		await tick();
+	}
 }
 
-afterEach(() => {
+afterEach(async () => {
+	await page.viewport(390, 844);
 	if (app) unmount(app);
 	app = null;
 	override?.remove();
@@ -167,8 +177,31 @@ const CASES: [Scene, string, string[]][] = [
 	['sheet', '.sheet-container', ['.sheet-title', '.sheet-text']],
 	['sheet-small', '.sheet-container', ['.sheet-title']],
 	['popover', '.glass-popover-panel', ['.glass-popover-title', '.popover-text']],
-	['alert', '.glass-alert', ['.glass-alert-title', '.glass-alert-message', '.glass-alert-button.destructive', '.glass-alert-button:not(.destructive)']]
+	['alert', '.glass-alert', ['.glass-alert-title', '.glass-alert-message', '.glass-alert-button.destructive', '.glass-alert-button:not(.destructive)']],
+	[
+		'action-sheet',
+		'.glass-action-sheet',
+		['.glass-action-sheet-title', '.glass-action-sheet-message', '.glass-action-sheet-button.destructive', '.glass-action-sheet-button:not(.destructive):not(.cancel)', '.glass-action-sheet-button.cancel']
+	],
+	[
+		'action-sheet-anchored',
+		'.glass-action-sheet-group',
+		['.glass-action-sheet-title', '.glass-action-sheet-message', '.glass-action-sheet-button.destructive', '.glass-action-sheet-button:not(.destructive):not(.cancel)']
+	],
+	[
+		'menu',
+		'.glass-menu-panel',
+		['.menu-section-title', '.glass-menu-panel > .menu-section .menu-item:not(.destructive)', '.menu-submenu-trigger', '.menu-submenu-panel .menu-item', '.menu-item.destructive']
+	]
 ];
+
+/** The destructive label of each surface that has one, which must stay red where a red holds. */
+const DESTRUCTIVE: Partial<Record<Scene, string>> = {
+	alert: '.glass-alert-button.destructive',
+	'action-sheet': '.glass-action-sheet-button.destructive',
+	'action-sheet-anchored': '.glass-action-sheet-button.destructive',
+	menu: '.menu-item.destructive'
+};
 
 describe.each(SETTINGS)('adaptive tone on the navigation bar and the floating surfaces, $theme theme over $page, fill $fill', (setting) => {
 	for (const [scene, surfaceSelector, texts] of CASES) {
@@ -192,9 +225,25 @@ describe.each(SETTINGS)('adaptive tone on the navigation bar and the floating su
 			// where a dark red holds on its light capsule: red well above green
 			// and blue. (Under the dark tone only a near white can hold on a mid
 			// grey capsule.)
-			if (scene === 'alert' && document.querySelector('.glass-alert')?.getAttribute('data-glass-tone') === 'light') {
-				const [r, g, b] = channels(getComputedStyle(document.querySelector('.glass-alert-button.destructive')!).color);
-				expect(r! - Math.max(g!, b!), 'the destructive label is not red').toBeGreaterThanOrEqual(60);
+			const destructive = DESTRUCTIVE[scene];
+			if (destructive && surface!.getAttribute('data-glass-tone') === 'light') {
+				const label = document.querySelector<HTMLElement>(destructive)!;
+				const [r, g, b] = channels(getComputedStyle(label).color);
+				// Where the light theme's own danger text (the danger red 70% of
+				// the way, toward black) holds 4.5:1 on what is painted under the
+				// label, the label is at least that red. The alert and the action
+				// sheet put their labels on a light capsule, where it always does.
+				// The menu's sit on the glass: over a mid grey only a near black
+				// red holds, and adaptiveTone keeps as much red as still does.
+				const box = label.getBoundingClientRect();
+				const under = paintedAt(box.left + box.width / 2, box.top + box.height / 2);
+				const themeRed = [0xd2 * 0.7, 0x3c * 0.7, 0x3c * 0.7];
+				if (scene !== 'menu' || contrast(themeRed, under) >= 4.5) {
+					expect(r! - Math.max(g!, b!), 'the destructive label is not red').toBeGreaterThanOrEqual(60);
+				} else {
+					// Never another hue: the danger red mixed toward black, as far as holds.
+					expect(r!, 'the destructive label lost its red').toBeGreaterThanOrEqual(Math.max(g!, b!));
+				}
 			}
 			// Chromium paints the sheet, blur and all, in a screenshot: hold the
 			// body text to the pixels too, not only to the computed fills.
@@ -216,6 +265,25 @@ describe.each(SETTINGS)('adaptive tone on the navigation bar and the floating su
 				expect(contrast(label, capsule), 'painted capsule').toBeGreaterThanOrEqual(4.5);
 				if (document.querySelector('.glass-alert')?.getAttribute('data-glass-tone') === 'dark') {
 					expect(luminance(capsule)).toBeGreaterThan(luminance(glass));
+				}
+			}
+			// The same for the action sheet and the menu: the painted glass under
+			// the header or a row, and the painted capsule under each sheet label.
+			if ((scene === 'action-sheet' || scene === 'action-sheet-anchored') && /Chrome\//.test(navigator.userAgent)) {
+				const glass = await commonColour(document.querySelector<HTMLElement>('.glass-action-sheet-header')!);
+				const title = channels(getComputedStyle(document.querySelector('.glass-action-sheet-title')!).color);
+				expect(contrast(title, glass), 'painted sheet glass').toBeGreaterThanOrEqual(4.5);
+				for (const selector of ['.glass-action-sheet-button.destructive', '.glass-action-sheet-button:not(.destructive):not(.cancel)']) {
+					const button = document.querySelector<HTMLElement>(selector)!;
+					const capsule = await commonColour(button);
+					expect(contrast(channels(getComputedStyle(button).color), capsule), `painted ${selector}`).toBeGreaterThanOrEqual(4.5);
+				}
+			}
+			if (scene === 'menu' && /Chrome\//.test(navigator.userAgent)) {
+				for (const selector of ['.menu-item.destructive', '.menu-submenu-panel .menu-item']) {
+					const row = document.querySelector<HTMLElement>(selector)!;
+					const under = await commonColour(row);
+					expect(contrast(channels(getComputedStyle(row).color), under), `painted ${selector}`).toBeGreaterThanOrEqual(4.5);
 				}
 			}
 		});

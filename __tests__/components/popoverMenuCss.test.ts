@@ -148,7 +148,7 @@ describe('Menu CSS', () => {
 		});
 
 		it('keeps destructive items on the danger text colour', () => {
-			expect(declarationsOf(item, '.menu-item.destructive')!.color).toBe('var(--_danger-text)');
+			expect(declarationsOf(item, '.menu-item.destructive')!.color).toBe('var(--color-danger-text, var(--glass-fg-danger, var(--_danger-text)))');
 		});
 
 		it.each([

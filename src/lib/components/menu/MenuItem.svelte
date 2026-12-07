@@ -146,8 +146,11 @@
 		outline-offset: calc(-1 * var(--glass-focus-ring-width, 2px));
 	}
 
+	/* A page's own --color-danger-text first. Then, on a toned menu, as much
+	   of the danger colour as holds 4.5:1 there (see adaptiveTone). Else the
+	   theme's danger text. */
 	.menu-item.destructive {
-		color: var(--_danger-text);
+		color: var(--color-danger-text, var(--glass-fg-danger, var(--_danger-text)));
 	}
 
 	/* Dimmed, but still readable: WCAG exempts disabled controls from the

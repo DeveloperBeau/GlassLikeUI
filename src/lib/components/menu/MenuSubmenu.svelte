@@ -185,7 +185,14 @@
 	}
 
 	/* The open submenu is set in by a faint fill under its items, with no lines. */
+	/* A submenu is a menu, so the library would start its text afresh, as
+	   for a menu floating over the page. It sits inside its panel, so it
+	   takes the panel's tone instead. */
 	.menu-submenu-panel {
+		--glass-fg: inherit;
+		--glass-fg-secondary: inherit;
+		--glass-fg-accent: inherit;
+		--glass-fg-danger: inherit;
 		background: var(--glass-hover-subtle);
 		border-radius: calc(var(--glass-radius-xl) - 8px);
 	}
