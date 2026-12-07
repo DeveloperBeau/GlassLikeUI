@@ -9,7 +9,7 @@ All tests live in `__tests__/` at the repo root, outside `src/lib`, so none of t
 - `__tests__/actions/`, `__tests__/constants/` and `__tests__/icons/` test the TypeScript modules. Which tests the mutation run uses is set out in [Stryker](stryker.md).
 - `__tests__/components/` renders the components with Testing Library in jsdom.
 - `__tests__/wrappers/` holds small Svelte components that pass snippets and bindings, so components that use Svelte 5 runes can be rendered under test.
-- `__tests__/helpers/` holds test-only code: colour and contrast maths, and readers for the compiled component CSS and its cascade. Layering and contrast are asserted on the compiled CSS, because jsdom does not paint.
+- `__tests__/helpers/` holds test-only code: colour and contrast maths, readers for the compiled component CSS and its cascade, and the time limits and setup for DOM fuzz properties (see Fuzz tests). Layering and contrast are asserted on the compiled CSS, because jsdom does not paint.
 - `__tests__/architecture/` holds the architecture check (see [Dependency rings](rings.md)) and `gateGlobs.test.ts`, which checks the Stryker and mutation Vitest globs against the real tree (see [Stryker](stryker.md)). `__tests__/helpers/globMatch.ts` reads those globs. `exactVersions.test.ts` checks that every dev dependency and override in `package.json` is pinned to an exact version, and that the `svelte` peer dependency stays a caret range. `.npmrc` sets `save-exact` so npm writes pins.
 - `__tests__/package/` checks the JavaScript `npm run package` writes to `dist`, the code consumers run: no ES5 iteration or spread helpers, and `adaptiveTone` imported from `dist` tones a surface again after load, on scroll and when the page size settles. Vitest runs the TypeScript source, so only this sees a build that transpiles too far. It is skipped when there is no `dist`, and it runs against whatever `dist` is there, so run `npm run package` first if an old build is lying around. CI runs it after `npm run package` with `REQUIRE_DIST=1`, which makes a missing `dist` fail.
 - `__tests__/publicSurface.test.ts` checks that internals stay off the public barrel. `__tests__/smoke.test.ts` checks the barrel exports the core components.
@@ -32,6 +32,8 @@ Coverage covers `src/lib`, minus the `index.ts` barrels. Its thresholds in `vite
 ## Fuzz tests
 
 `fast-check` properties live beside the example-based cases, in a `describe` block whose name carries the seed. Each states the invariant it protects, typically one guarding false positives and one guarding false negatives. Every property passes its seed to `fc.assert`.
+
+A property that renders a component or dispatches DOM events does a fixed amount of work on the CPU, so its wall time grows with the load on the machine. Such a test takes its time limit from `fuzzTimeout` in `__tests__/helpers/fuzzBudget.ts`, which scales the time the property was measured to take by a headroom for a busy machine, instead of Vitest's 5 second default. Before reaching for a longer limit, cut the work that is not part of the property. In jsdom, `getComputedStyle` is the usual cost: it matches every injected component rule, and any change to the DOM throws its answer away. A property that reads only the writing direction runs with the component styles taken out by `detachComponentStyles` from the same helper, and an action that takes the direction as an option is given it.
 
 ## Mutation tests
 
