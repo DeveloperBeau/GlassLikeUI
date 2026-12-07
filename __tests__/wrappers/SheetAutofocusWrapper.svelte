@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Sheet } from '$lib';
+	import Sheet from '$lib/components/glass/Sheet.svelte';
 	import { onMount } from 'svelte';
 
 	let isOpen = $state(true);

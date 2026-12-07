@@ -1,5 +1,6 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import fc from 'fast-check';
+import { scaledTimeout } from '../helpers/fuzzBudget';
 import {
 	FOCUSABLE_SELECTOR,
 	isTabbable,
@@ -292,7 +293,7 @@ describe('trapTab', () => {
 			),
 			{ seed: FUZZ_SEED, numRuns: 40 }
 		);
-	});
+	}, scaledTimeout(600));
 });
 
 describe('the work one Tab press costs', () => {

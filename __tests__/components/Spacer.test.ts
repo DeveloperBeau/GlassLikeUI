@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { render } from '@testing-library/svelte';
-import { Spacer } from '$lib';
+import Spacer from '$lib/components/layout/Spacer.svelte';
 
 describe('Spacer Component', () => {
 	describe('Rendering', () => {

@@ -1,5 +1,10 @@
 <script lang="ts">
-	import { Glass, List, ListRow, Toggle, Badge, NavigationLink } from '$lib';
+	import Glass from '$lib/components/glass/Glass.svelte';
+	import List from '$lib/components/list/List.svelte';
+	import ListRow from '$lib/components/list/ListRow.svelte';
+	import Toggle from '$lib/components/interactive/Toggle.svelte';
+	import Badge from '$lib/components/interactive/Badge.svelte';
+	import NavigationLink from '$lib/components/navigation/NavigationLink.svelte';
 
 	interface Props {
 		listStyle?: 'plain' | 'inset' | 'grouped' | 'insetGrouped';

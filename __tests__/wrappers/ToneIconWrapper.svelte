@@ -1,5 +1,7 @@
 <script lang="ts">
-	import { Glass, IconButton, SymbolImage } from '$lib';
+	import Glass from '$lib/components/glass/Glass.svelte';
+	import IconButton from '$lib/components/interactive/IconButton.svelte';
+	import SymbolImage from '$lib/components/media/SymbolImage.svelte';
 </script>
 
 <Glass tone="light">

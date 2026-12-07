@@ -1,5 +1,7 @@
 <script lang="ts">
-	import { Toolbar, ToolbarItemGroup, ToolbarSpacer } from '$lib';
+	import Toolbar from '$lib/components/toolbar/Toolbar.svelte';
+	import ToolbarItemGroup from '$lib/components/toolbar/ToolbarItemGroup.svelte';
+	import ToolbarSpacer from '$lib/components/toolbar/ToolbarSpacer.svelte';
 
 	interface Props {
 		label?: string;

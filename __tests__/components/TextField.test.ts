@@ -3,7 +3,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { tick } from 'svelte';
 import { render, screen, fireEvent } from '@testing-library/svelte';
 import fc from 'fast-check';
-import { TextField } from '../../src/lib';
+import TextField from '../../src/lib/components/interactive/TextField.svelte';
 import TextFieldWrapper from '../wrappers/TextFieldWrapper.svelte';
 import source from '../../src/lib/components/interactive/TextField.svelte?raw';
 import { componentRules, declarationsOf, specificity } from '../helpers/componentCss';

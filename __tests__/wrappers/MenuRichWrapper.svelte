@@ -1,5 +1,8 @@
 <script lang="ts">
-	import { Menu, MenuItem, MenuSection, MenuSubmenu } from '$lib';
+	import Menu from '$lib/components/menu/Menu.svelte';
+	import MenuItem from '$lib/components/menu/MenuItem.svelte';
+	import MenuSection from '$lib/components/menu/MenuSection.svelte';
+	import MenuSubmenu from '$lib/components/menu/MenuSubmenu.svelte';
 
 	interface Props {
 		morph?: boolean;

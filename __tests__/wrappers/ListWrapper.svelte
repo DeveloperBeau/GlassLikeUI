@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { List } from '$lib';
+	import List from '$lib/components/list/List.svelte';
 
 	type ListStyle = 'plain' | 'inset' | 'grouped' | 'insetGrouped';
 

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { render } from '@testing-library/svelte';
-import { SymbolImage } from '$lib';
+import SymbolImage from '$lib/components/media/SymbolImage.svelte';
 import { ICON_SIZES, TEXT_COLORS } from '$lib/constants';
 import { ICONS } from '$lib/icons';
 

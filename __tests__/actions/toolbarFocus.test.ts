@@ -1,5 +1,6 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import fc from 'fast-check';
+import { scaledTimeout } from '../helpers/fuzzBudget';
 import { isToolbarItem, ownsArrowKeys, toolbarFocus, toolbarItems, touchesControls } from '../../src/lib/actions/toolbarFocus';
 
 const FUZZ_SEED = 20261203;
@@ -835,6 +836,6 @@ describe('toolbarFocus', () => {
 				),
 				{ seed: FUZZ_SEED, numRuns: 100 }
 			);
-		});
+		}, scaledTimeout(1000));
 	});
 });

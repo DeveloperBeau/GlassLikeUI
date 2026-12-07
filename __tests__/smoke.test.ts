@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
+// Imported with the file, not in the first test: compiling every component
+// can take longer than a test's time limit on a busy machine, and a barrel
+// that fails to load still fails this file.
+import * as lib from '../src/lib';
 
 describe('library smoke test', () => {
-	it('exports core glass components', async () => {
-		const lib = await import('../src/lib');
+	it('exports core glass components', () => {
 		expect(lib.Glass).toBeDefined();
 		expect(lib.GlassCard).toBeDefined();
 		expect(lib.GlassSection).toBeDefined();
@@ -13,14 +16,12 @@ describe('library smoke test', () => {
 		expect(lib.GlassMorph).toBeDefined();
 	});
 
-	it('exports view transition helpers', async () => {
-		const lib = await import('../src/lib');
+	it('exports view transition helpers', () => {
 		expect(lib.withGlassTransition).toBeDefined();
 		expect(lib.isViewTransitionsSupported).toBeDefined();
 	});
 
-	it('exports action + a11y helpers', async () => {
-		const lib = await import('../src/lib');
+	it('exports action + a11y helpers', () => {
 		expect(lib.scrollEdge).toBeDefined();
 		expect(lib.dragSnap).toBeDefined();
 		expect(lib.syncAccessibilityPreferences).toBeDefined();
@@ -28,15 +29,13 @@ describe('library smoke test', () => {
 		expect(lib.DEFAULT_DETENT_FRACTIONS).toBeDefined();
 	});
 
-	it('exports device motion helpers', async () => {
-		const lib = await import('../src/lib');
+	it('exports device motion helpers', () => {
 		expect(lib.deviceMotion).toBeDefined();
 		expect(lib.requestMotionPermission).toBeDefined();
 		expect(lib.isDeviceMotionSupported).toBeDefined();
 	});
 
-	it('exports interactive + nav components', async () => {
-		const lib = await import('../src/lib');
+	it('exports interactive + nav components', () => {
 		expect(lib.Button).toBeDefined();
 		expect(lib.ProgressView).toBeDefined();
 		expect(lib.progressAria).toBeDefined();
@@ -52,21 +51,18 @@ describe('library smoke test', () => {
 		expect(lib.NavigationBar).toBeDefined();
 	});
 
-	it('exports toolbar components', async () => {
-		const lib = await import('../src/lib');
+	it('exports toolbar components', () => {
 		expect(lib.Toolbar).toBeDefined();
 		expect(lib.ToolbarItemGroup).toBeDefined();
 		expect(lib.ToolbarSpacer).toBeDefined();
 	});
 
-	it('exports dialog components', async () => {
-		const lib = await import('../src/lib');
+	it('exports dialog components', () => {
 		expect(lib.Alert).toBeDefined();
 		expect(lib.ActionSheet).toBeDefined();
 	});
 
-	it('exports menu components', async () => {
-		const lib = await import('../src/lib');
+	it('exports menu components', () => {
 		expect(lib.Menu).toBeDefined();
 		expect(lib.MenuItem).toBeDefined();
 		expect(lib.MenuSection).toBeDefined();
@@ -74,8 +70,7 @@ describe('library smoke test', () => {
 		expect(lib.Popover).toBeDefined();
 	});
 
-	it('exports design tokens', async () => {
-		const lib = await import('../src/lib');
+	it('exports design tokens', () => {
 		expect(lib.CORNER_RADIUS).toBeDefined();
 		expect(lib.SPACING).toBeDefined();
 		expect(lib.PADDING).toBeDefined();
@@ -83,8 +78,7 @@ describe('library smoke test', () => {
 		expect(lib.INTENSITY_CONFIG).toBeDefined();
 	});
 
-	it('exports icon utilities', async () => {
-		const lib = await import('../src/lib');
+	it('exports icon utilities', () => {
 		expect(lib.getIconPath).toBeDefined();
 		expect(lib.registerIcons).toBeDefined();
 		expect(lib.hasIcon).toBeDefined();

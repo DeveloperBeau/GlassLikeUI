@@ -1,7 +1,8 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen } from '@testing-library/svelte';
 import type { Component, ComponentProps, Snippet } from 'svelte';
-import { IconButton, Button } from '../../src/lib';
+import IconButton from '../../src/lib/components/interactive/IconButton.svelte';
+import Button from '../../src/lib/components/interactive/Button.svelte';
 import AnyComponentWrapper from '../wrappers/AnyComponentWrapper.svelte';
 import IconButtonForwardWrapper from '../wrappers/IconButtonForwardWrapper.svelte';
 

@@ -3,6 +3,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import fc from 'fast-check';
+import { detachComponentStyles, scaledTimeout } from '../helpers/fuzzBudget';
 import SegmentedControlWrapper from '../wrappers/SegmentedControlWrapper.svelte';
 import source from '../../src/lib/components/interactive/SegmentedControl.svelte?raw';
 import { componentRules, declarationsOf } from '../helpers/componentCss';
@@ -323,31 +324,39 @@ describe('SegmentedControl', () => {
 	describe(`fuzz (fast-check seed ${FUZZ_SEED})`, () => {
 		// Any sequence of arrows and clicks leaves exactly one checked radio, the
 		// one the binding names, and that radio holds the only tab stop.
+		// Every arrow key reads the group's direction, which no library rule sets
+		// (noDirectionRule.test.ts holds that), so the runs leave the component
+		// styles out of jsdom's cascade.
 		it('keeps aria-checked, the tab stop and the binding in agreement', async () => {
 			const step = fc.oneof(
 				fc.constantFrom('ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'Enter').map((key) => ({ key })),
 				fc.integer({ min: 0, max: 2 }).map((click) => ({ click }))
 			);
-			await fc.assert(
-				fc.asyncProperty(fc.array(step, { maxLength: 12 }), async (steps) => {
-					const { unmount } = render(SegmentedControlWrapper, {});
-					for (const s of steps) {
-						const checked = radios().find((r) => r.getAttribute('aria-checked') === 'true')!;
-						if ('key' in s) await fireEvent.keyDown(checked, { key: s.key });
-						else await fireEvent.click(radios()[s.click]!);
-						await tick();
-					}
-					const all = radios();
-					const checked = all.filter((r) => r.getAttribute('aria-checked') === 'true');
-					expect(checked).toHaveLength(1);
-					expect(checked[0]!.tabIndex).toBe(0);
-					expect(all.filter((r) => r.tabIndex === 0)).toHaveLength(1);
-					expect(checked[0]!.textContent?.trim().toLowerCase()).toBe(bound());
-					unmount();
-				}),
-				{ seed: FUZZ_SEED, numRuns: 40 }
-			);
-		});
+			const restoreStyles = detachComponentStyles();
+			try {
+				await fc.assert(
+					fc.asyncProperty(fc.array(step, { maxLength: 12 }), async (steps) => {
+						const { unmount } = render(SegmentedControlWrapper, {});
+						for (const s of steps) {
+							const checked = radios().find((r) => r.getAttribute('aria-checked') === 'true')!;
+							if ('key' in s) await fireEvent.keyDown(checked, { key: s.key });
+							else await fireEvent.click(radios()[s.click]!);
+							await tick();
+						}
+						const all = radios();
+						const checked = all.filter((r) => r.getAttribute('aria-checked') === 'true');
+						expect(checked).toHaveLength(1);
+						expect(checked[0]!.tabIndex).toBe(0);
+						expect(all.filter((r) => r.tabIndex === 0)).toHaveLength(1);
+						expect(checked[0]!.textContent?.trim().toLowerCase()).toBe(bound());
+						unmount();
+					}),
+					{ seed: FUZZ_SEED, numRuns: 40 }
+				);
+			} finally {
+				restoreStyles();
+			}
+		}, scaledTimeout(800));
 	});
 
 	describe('styles', () => {

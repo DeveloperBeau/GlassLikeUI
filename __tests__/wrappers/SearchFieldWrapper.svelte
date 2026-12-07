@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { SearchField } from '$lib';
+	import SearchField from '$lib/components/interactive/SearchField.svelte';
 	import { untrack, type ComponentProps } from 'svelte';
 
 	type FieldProps = ComponentProps<typeof SearchField>;

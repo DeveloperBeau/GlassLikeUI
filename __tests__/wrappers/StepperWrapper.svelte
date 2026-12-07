@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Stepper } from '$lib';
+	import Stepper from '$lib/components/interactive/Stepper.svelte';
 	import { untrack, type ComponentProps } from 'svelte';
 
 	type StepperProps = ComponentProps<typeof Stepper>;

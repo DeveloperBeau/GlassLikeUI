@@ -2,7 +2,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { tick } from 'svelte';
 import { render, screen, fireEvent } from '@testing-library/svelte';
-import { SearchField } from '../../src/lib';
+import SearchField from '../../src/lib/components/interactive/SearchField.svelte';
 import SearchFieldWrapper from '../wrappers/SearchFieldWrapper.svelte';
 import source from '../../src/lib/components/interactive/SearchField.svelte?raw';
 import { componentRules, declarationsOf, specificity } from '../helpers/componentCss';

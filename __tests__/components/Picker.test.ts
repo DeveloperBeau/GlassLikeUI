@@ -2,7 +2,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/svelte';
 import fc from 'fast-check';
-import { Picker } from '../../src/lib';
+import Picker from '../../src/lib/components/interactive/Picker.svelte';
 import PickerWrapper from '../wrappers/PickerWrapper.svelte';
 import source from '../../src/lib/components/interactive/Picker.svelte?raw';
 import { componentRules, declarationsOf, specificity } from '../helpers/componentCss';

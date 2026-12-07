@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { ZStack } from '$lib';
+	import ZStack from '$lib/components/layout/ZStack.svelte';
 
 	interface Props {
 		content?: string;

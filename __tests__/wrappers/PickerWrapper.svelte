@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { Picker, type PickerOption } from '$lib';
+	import Picker from '$lib/components/interactive/Picker.svelte';
+	import type { PickerOption } from '$lib/constants/pickerOption';
 	import { untrack, type ComponentProps } from 'svelte';
 
 	type PickerProps = ComponentProps<typeof Picker>;

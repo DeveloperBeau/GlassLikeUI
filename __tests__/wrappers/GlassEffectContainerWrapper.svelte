@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { GlassEffectContainer, Glass } from '$lib';
+	import GlassEffectContainer from '$lib/components/glass/GlassEffectContainer.svelte';
+	import Glass from '$lib/components/glass/Glass.svelte';
 
 	interface Props {
 		spacing?: 'none' | 'xs' | 'sm' | 'md' | 'lg' | 'xl' | '2xl';

@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { Alert, type AlertAction } from '$lib';
+	import Alert from '$lib/components/dialog/Alert.svelte';
+	import type { AlertAction } from '$lib/constants/alertAction';
 
 	interface Props {
 		isOpen?: boolean;

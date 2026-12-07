@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { render } from '@testing-library/svelte';
-import { Divider } from '$lib';
+import Divider from '$lib/components/layout/Divider.svelte';
 
 describe('Divider Component', () => {
 	describe('Rendering', () => {
