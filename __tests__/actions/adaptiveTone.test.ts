@@ -34,7 +34,7 @@ interface FakeStyle {
 	dangerStrengthLight?: string;
 	dangerStrengthDark?: string;
 	/** The --_glass-tone-keep-red custom property: veil the glass so danger text stays red. */
-	keepsRed?: string;
+	keepsRed?: string | undefined;
 }
 
 let styles: Map<Element, FakeStyle>;
