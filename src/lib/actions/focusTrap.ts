@@ -155,7 +155,7 @@ export function trapTab(event: KeyboardEvent, container: HTMLElement): void {
 		if (focusFirstOf(order, doc)) event.preventDefault();
 		return;
 	}
-	if (skipsControlsOnTab(doc.defaultView?.navigator.userAgent ?? '')) {
+	if (skipsControlsOnTab(navigator.userAgent)) {
 		if (focusFirstOf(stepOrder(deepTabbable(container), deepActive(doc)!, direction), doc)) event.preventDefault();
 		return;
 	}

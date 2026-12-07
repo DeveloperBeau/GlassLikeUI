@@ -19,13 +19,19 @@
   backdrop as it slides away; it only slides. See UPGRADING.md.
 - The modal focus trap (`Sheet`, `Alert`, `ActionSheet`, compact `Popover`
   and `trapTab`) keeps Safari's default Tab inside. Safari skips buttons and
-  links, so its step from the grabber passed the sheet's buttons and left the
-  sheet. The trap still leaves steps between the ends to the browser, so radio
-  groups, scrollable regions and shadow DOM keep the browser's order, and when
-  a step lands outside the container it brings focus back to the next control
-  inside. At the ends it skips controls the browser does not draw, such as one
+  links, so its step from the grabber passed the sheet's buttons and handed
+  focus to the browser toolbar, leaving `document.activeElement` where it was
+  (seen in Safari 27.2 through safaridriver). In Safari, and other browsers on
+  WebKit, told by the user agent, the trap now takes each step itself, open
+  shadow roots included. Chrome and Firefox still take the steps between the
+  ends, so radio groups, scrollable regions and shadow DOM keep their order,
+  and a step that lands outside is brought back to the next control inside. At the ends it skips controls the browser does not draw, such as one
   in a closed `<details>`, counts a named radio group as one stop, and leaves
   the key to the browser when no control takes focus.
+- A modal opened over another, such as a sheet opened from a sheet, keeps Tab.
+  The modal underneath also saw the key and, with all of its controls inert,
+  swallowed it, so focus stayed where it was. A trap whose container is inert
+  now leaves the key alone. 1.11.1 has the same fault.
 - `ListRow` swipe actions are reachable with Safari's default Tab. Safari
   stops only on text fields and elements with an explicit `tabindex`, so Tab
   from a row never reached its actions and Shift+Tab went to the page. The

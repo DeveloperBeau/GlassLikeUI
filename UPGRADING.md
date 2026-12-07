@@ -23,9 +23,11 @@ No exports, props or classes were removed or renamed. Check these:
   including controls added later. Snapshot tests of that markup need
   updating. Set a `tabindex` of your own to keep it out.
 - The modal focus trap (`Sheet`, `Alert`, `ActionSheet`, compact `Popover`,
-  `trapTab`) still leaves steps between the ends to the browser, but when a
-  step lands outside the container, as Safari's default Tab does, it moves
-  focus back to the next control inside on the next task. At the ends it
+  `trapTab`) takes the steps between the ends itself in Safari and other
+  browsers on WebKit (told by the user agent), calling `preventDefault`. In
+  Chrome and Firefox it leaves them to the browser, and moves focus back to
+  the next control inside if a step lands outside. A trap whose container is
+  inert does nothing, so the modal on top gets the key. At the ends it
   passes over controls that are not drawn and counts a named radio group as
   one stop, as the browser does, and it no longer calls `preventDefault` when
   no control takes focus. `nextFocusTarget` gives the same answers.

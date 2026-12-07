@@ -32,7 +32,7 @@ A bottom sheet with detents and drag to snap, as a SwiftUI `.sheet` with `presen
 
 ## Accessibility
 
-A modal `dialog` named by its title (pass `title`). While open, the rest of the page is `inert`, Tab is trapped (a step that leaves, as Safari's default Tab does, is brought back), and focus returns to the opener. `modal={false}` keeps the page usable: no trap, no inert, Escape only while focus is inside.
+A modal `dialog` named by its title (pass `title`). While open, the rest of the page is `inert`, Tab is trapped (in Safari the trap takes each step itself, as its default Tab would leave for the toolbar), and focus returns to the opener. `modal={false}` keeps the page usable: no trap, no inert, Escape only while focus is inside.
 
 ## Example
 

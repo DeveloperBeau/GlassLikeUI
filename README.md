@@ -1274,9 +1274,13 @@ either end and leaves the steps between to the browser, so its own Tab order
 holds: one stop per radio group, a scrollable region's stop, controls in open
 shadow roots. A control the browser does not draw, such as one in a closed
 `<details>`, is passed over at the ends. Safari's default Tab skips buttons
-and links, so its step can leave the sheet; when focus ends up outside, the
-trap brings it back to the next control inside. `Alert`, `ActionSheet` and the
-compact `Popover` use the same trap.
+and links, and from a sheet whose next stops are buttons it hands focus to the
+browser toolbar, where no script can take it back. So in Safari, and other
+browsers on WebKit such as every iOS browser (told by the user agent), the trap
+takes each step itself, in the same order, open shadow roots included. A trap
+whose container is inert, such as a sheet under a sheet opened from it, leaves
+the key to the one on top. `Alert`, `ActionSheet` and the compact `Popover` use
+the same trap.
 
 The dimmed backdrop and the sheet are siblings inside a `.sheet-root` wrapper,
 not the sheet inside the backdrop. The backdrop has a `backdrop-filter` and
