@@ -99,6 +99,22 @@ describe('Menu in a real browser', () => {
 		expect(paints(document.querySelector('.glass-menu-trigger')!, trigger.left + 4, trigger.top + trigger.height / 2)).toBe(true);
 	});
 
+	it('flips rather than collapsing when its button scrolls down to the bottom edge', async () => {
+		render({ cardTop: 1300 });
+		window.scrollTo(0, 1250);
+		const panel = await openMenu();
+		expect(panel.dataset.side).toBe('bottom');
+		// Scrolling back up carries the button to about 30px above the bottom.
+		const trigger = document.querySelector('.glass-menu-trigger')!;
+		window.scrollTo(0, window.scrollY + trigger.getBoundingClientRect().bottom - (window.innerHeight - 30));
+		await until(() => panel.dataset.side === 'top');
+		await wait(100);
+		expect(panel.dataset.side).toBe('top');
+		expect(panel.getBoundingClientRect().height).toBeGreaterThanOrEqual(60);
+		expect(panel.getBoundingClientRect().bottom).toBeLessThanOrEqual(trigger.getBoundingClientRect().top);
+		expect(panel.contains(document.activeElement)).toBe(true);
+	});
+
 	it('scrolls away with its button rather than staying pinned over the page', async () => {
 		render();
 		const panel = await openMenu();

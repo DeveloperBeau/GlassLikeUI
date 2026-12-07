@@ -96,9 +96,16 @@ export function placeAnchored(
 	};
 }
 
+/**
+ * The least height a scrolling panel is given, about one 44px menu row with
+ * the panel's padding, so it never collapses with focus inside it. When even
+ * that does not fit beside the anchor, the panel is kept on screen over it.
+ */
+export const MIN_SCROLLING_PANEL_HEIGHT = 60;
+
 /** An AnchorPlacement for a panel that scrolls inside when it is taller than its room. */
 export interface ScrollingPlacement extends AnchorPlacement {
-	/** The room on the chosen side, in pixels: the panel's max height. Never negative. */
+	/** The room on the chosen side, in pixels: the panel's max height. Never under a row (see MIN_SCROLLING_PANEL_HEIGHT). */
 	maxHeight: number;
 }
 
@@ -117,12 +124,18 @@ export function placeScrollingPanel(
 	rtl = false,
 	lockedSide?: AnchorSide | undefined
 ): ScrollingPlacement {
-	const side = placeAnchored(anchor, panel, viewport, align, rtl, lockedSide).side;
-	const room =
+	const roomOn = (side: AnchorSide) =>
 		side === 'bottom'
 			? viewport.height - (anchor.top + anchor.height) - ANCHOR_GAP - VIEWPORT_MARGIN
 			: anchor.top - ANCHOR_GAP - VIEWPORT_MARGIN;
-	const maxHeight = Math.max(0, room);
+	const floor = Math.min(panel.height, MIN_SCROLLING_PANEL_HEIGHT);
+	// A locked side that has shrunk below a row, as the trigger scrolls to an
+	// edge, is given up, so the panel flips rather than collapsing. Not once the
+	// trigger has left the viewport: the panel then goes with it (followAnchor).
+	const inView = anchor.top + anchor.height > 0 && anchor.top < viewport.height;
+	const lock = lockedSide !== undefined && (!inView || roomOn(lockedSide) >= floor) ? lockedSide : undefined;
+	const side = placeAnchored(anchor, panel, viewport, align, rtl, lock).side;
+	const maxHeight = Math.max(floor, roomOn(side));
 	const height = Math.min(panel.height, maxHeight);
 	return { ...placeAnchored(anchor, { width: panel.width, height }, viewport, align, rtl, side), maxHeight };
 }

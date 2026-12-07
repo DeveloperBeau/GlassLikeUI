@@ -13,6 +13,7 @@ import {
 	morphTransform,
 	placeAnchored,
 	placeScrollingPanel,
+	MIN_SCROLLING_PANEL_HEIGHT,
 	playGrow,
 	revealOffset,
 	revealSide
@@ -440,9 +441,47 @@ describe('placeScrollingPanel', () => {
 		expect(p.maxHeight).toBe(844 - 630 - ANCHOR_GAP - VIEWPORT_MARGIN);
 	});
 
-	it('never gives a negative cap when the anchor leaves no room at all', () => {
+	it('keeps room for about one row, so the panel never collapses with focus inside it', () => {
+		expect(MIN_SCROLLING_PANEL_HEIGHT).toBe(60);
 		const anchor = { top: 0, left: 0, width: 80, height: 844 };
-		expect(placeScrollingPanel(anchor, tallMenu, PHONE).maxHeight).toBe(0);
+		expect(placeScrollingPanel(anchor, tallMenu, PHONE).maxHeight).toBe(60);
+		// A panel shorter than that keeps its own height as the floor.
+		expect(placeScrollingPanel(anchor, { width: 250, height: 40 }, PHONE).maxHeight).toBe(40);
+	});
+
+	it('gives up a locked side that has shrunk below one row, and flips to the roomier side', () => {
+		// The trigger has scrolled to 30px from the bottom: 0px below, 798px above.
+		const anchor = { top: 806, left: 20, width: 80, height: 30 };
+		const p = placeScrollingPanel(anchor, tallMenu, PHONE, 'start', false, 'bottom');
+		expect(p.side).toBe('top');
+		expect(p.maxHeight).toBe(806 - ANCHOR_GAP - VIEWPORT_MARGIN);
+	});
+
+	it('keeps a locked side while it still has a row of room', () => {
+		const anchor = { top: 844 - 30 - 8 - 8 - 60, left: 20, width: 80, height: 30 };
+		const p = placeScrollingPanel(anchor, tallMenu, PHONE, 'start', false, 'bottom');
+		expect(p.side).toBe('bottom');
+		expect(p.maxHeight).toBe(60);
+		const smaller = placeScrollingPanel({ ...anchor, top: anchor.top + 1 }, tallMenu, PHONE, 'start', false, 'bottom');
+		expect(smaller.side).toBe('top');
+	});
+
+	it('keeps a locked side once the trigger has left the viewport, so the panel goes with it', () => {
+		const below = { top: 2000, left: 20, width: 80, height: 30 };
+		expect(placeScrollingPanel(below, tallMenu, PHONE, 'start', false, 'bottom').side).toBe('bottom');
+		const above = { top: -500, left: 20, width: 80, height: 30 };
+		expect(placeScrollingPanel(above, tallMenu, PHONE, 'start', false, 'top').side).toBe('top');
+		// Its last pixel row still in view counts as in view.
+		const edge = { top: 843, left: 20, width: 80, height: 30 };
+		expect(placeScrollingPanel(edge, tallMenu, PHONE, 'start', false, 'bottom').side).toBe('top');
+		const topEdge = { top: -29, left: 20, width: 80, height: 30 };
+		expect(placeScrollingPanel(topEdge, tallMenu, PHONE, 'start', false, 'top').side).toBe('bottom');
+	});
+
+	it('keeps a locked side when the panel itself is shorter than the room left', () => {
+		const anchor = { top: 844 - 30 - 16 - 40, left: 20, width: 80, height: 30 };
+		const p = placeScrollingPanel(anchor, { width: 250, height: 40 }, PHONE, 'start', false, 'bottom');
+		expect(p.side).toBe('bottom');
 	});
 
 	it('passes the alignment and direction through', () => {
@@ -465,7 +504,10 @@ describe('placeScrollingPanel', () => {
 				fc.property(rect, size, (anchor, panel) => {
 					const p = placeScrollingPanel(anchor, panel, VIEWPORT);
 					const height = Math.min(panel.height, p.maxHeight);
-					fc.pre(p.maxHeight > 0);
+					const below = VIEWPORT.height - anchor.top - anchor.height - ANCHOR_GAP - VIEWPORT_MARGIN;
+					const above = anchor.top - ANCHOR_GAP - VIEWPORT_MARGIN;
+					// Only while the chosen side has the floor of room.
+					fc.pre((p.side === 'bottom' ? below : above) >= Math.min(panel.height, MIN_SCROLLING_PANEL_HEIGHT));
 					if (p.side === 'bottom') expect(p.top).toBeGreaterThanOrEqual(anchor.top + anchor.height);
 					else expect(p.top + height).toBeLessThanOrEqual(anchor.top);
 					expect(p.top).toBeGreaterThanOrEqual(VIEWPORT_MARGIN);
