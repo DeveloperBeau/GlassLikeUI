@@ -122,14 +122,21 @@ function edgeTarget(
 
 /**
  * Handles a Tab keydown for a modal container: wraps focus at either end, and
- * keeps it on the container when nothing inside can take it. Between the ends
- * the browser takes the step, so its own order holds: one stop per radio
- * group, scrollable regions, controls in open shadow roots. Safari's default
- * Tab skips buttons and links, so its step can leave the container; when it
- * does, focus is brought back to the next control inside.
+ * keeps it on the container when nothing inside can take it.
+ *
+ * Between the ends, Chrome and Firefox take the step, so their own order holds:
+ * one stop per radio group, scrollable regions, controls in open shadow roots.
+ * Safari's default Tab skips buttons and links, and from a sheet whose next
+ * stops are buttons it hands focus to the browser's toolbar, out of the page,
+ * leaving `document.activeElement` where it was. A script cannot take that
+ * back, so in Safari the trap takes every step itself, in the order Chrome
+ * would, open shadow roots included. Where a step still lands outside, focus
+ * is brought back to the next control inside.
  */
 export function trapTab(event: KeyboardEvent, container: HTMLElement): void {
-	if (event.key !== 'Tab' || event.defaultPrevented) return;
+	// An inert container is a modal under another, such as a sheet opened from
+	// a sheet: the key is the top one's. Handling it here swallowed it.
+	if (event.key !== 'Tab' || event.defaultPrevented || container.closest('[inert]')) return;
 	const focusables = Array.from(container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR));
 	const direction: TabDirection = event.shiftKey ? 'backward' : 'forward';
 	const tabbable = tabbableAmong(focusables);
@@ -148,6 +155,10 @@ export function trapTab(event: KeyboardEvent, container: HTMLElement): void {
 		if (focusFirstOf(order, doc)) event.preventDefault();
 		return;
 	}
+	if (skipsControlsOnTab(doc.defaultView?.navigator.userAgent ?? '')) {
+		if (focusFirstOf(stepOrder(deepTabbable(container), deepActive(doc)!, direction), doc)) event.preventDefault();
+		return;
+	}
 	// The browser moves focus after this handler; look once it has.
 	setTimeout(() => {
 		// Inside, or a container that has gone, whose controls cannot take focus.
@@ -156,26 +167,69 @@ export function trapTab(event: KeyboardEvent, container: HTMLElement): void {
 	}, 0);
 }
 
+/**
+ * Whether this is Safari, or another browser on WebKit's Tab handling (every
+ * iOS browser): its default Tab passes over buttons and links. Told by the user
+ * agent, as no API reports the Tab setting.
+ */
+function skipsControlsOnTab(userAgent: string): boolean {
+	return /AppleWebKit\//.test(userAgent) && /Safari\//.test(userAgent) && !/(Chrome|Chromium|Edg|OPR|Android)\//.test(userAgent);
+}
+
+/** The focused element, inside open shadow roots. */
+function deepActive(doc: Document): Element | null {
+	let active = doc.activeElement;
+	while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement;
+	return active;
+}
+
+/** The tabbable elements in the container in tree order, those in open shadow roots where their host is. */
+function deepTabbable(container: HTMLElement): HTMLElement[] {
+	const found: HTMLElement[] = [];
+	const walk = (root: Element | ShadowRoot) => {
+		for (const element of root.querySelectorAll<HTMLElement>('*')) {
+			if (element.matches(FOCUSABLE_SELECTOR)) found.push(element);
+			if (element.shadowRoot) walk(element.shadowRoot);
+		}
+	};
+	walk(container);
+	return tabbableAmong(found);
+}
+
 /** Focuses the first of `candidates` that takes focus. False when none does. */
 function focusFirstOf(candidates: readonly HTMLElement[], doc: Document): boolean {
 	for (const candidate of candidates) {
 		candidate.focus({ preventScroll: true });
-		if (doc.activeElement === candidate) return true;
+		if (deepActive(doc) === candidate) return true;
 	}
 	return false;
 }
 
+/** The element in the document's own tree that holds `element`: itself, or its outermost shadow host. */
+function inDocumentTree(element: Element): Element {
+	let node = element;
+	for (let root = node.getRootNode(); root instanceof ShadowRoot; root = node.getRootNode()) node = root.host;
+	return node;
+}
+
 /**
  * The elements a step from `active` can land on, nearest first: those after it
- * in the direction of travel, then the rest from the other end, so a step that
- * finds nothing ahead wraps.
+ * in the direction of travel, then all of them from the other end, so a step
+ * that finds nothing ahead wraps.
  */
 function stepOrder(tabbable: readonly HTMLElement[], active: Element, direction: TabDirection): HTMLElement[] {
 	const forward = direction === 'forward';
 	const ordered = forward ? tabbable : [...tabbable].reverse();
-	const mask = forward ? Node.DOCUMENT_POSITION_FOLLOWING : Node.DOCUMENT_POSITION_PRECEDING;
-	const ahead = ordered.filter((element) => (active.compareDocumentPosition(element) & mask) !== 0);
-	// Then all of them from the other end, for the wrap. Those ahead come up
-	// twice; trying one again costs nothing.
+	const at = ordered.indexOf(active as HTMLElement);
+	let ahead: HTMLElement[];
+	if (at >= 0) {
+		ahead = ordered.slice(at + 1);
+	} else {
+		// Not a stop itself: place it against each stop in the document's tree.
+		const mask = forward ? Node.DOCUMENT_POSITION_FOLLOWING : Node.DOCUMENT_POSITION_PRECEDING;
+		const from = inDocumentTree(active);
+		ahead = ordered.filter((element) => (from.compareDocumentPosition(inDocumentTree(element)) & mask) !== 0);
+	}
+	// Those ahead come up twice; trying one again costs nothing.
 	return [...ahead, ...ordered];
 }
