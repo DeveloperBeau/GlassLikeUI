@@ -300,20 +300,21 @@ export interface Box {
 }
 
 /**
- * The points to sample on a surface, in viewport coordinates. Three across,
- * on one row, or two for a tall surface. Points outside the viewport are
- * dropped, because nothing can be hit there.
+ * The points to sample on a surface, in viewport coordinates: three across, on
+ * one row, or two for a tall surface, over the part of the surface inside the
+ * viewport, because nothing can be hit outside it. A sheet slid down to a low
+ * detent is sampled on the strip of it that shows. None when no part shows.
  */
 export function samplePoints(box: Box, viewportWidth: number, viewportHeight: number): Array<[number, number]> {
-	if (box.width <= 0 || box.height <= 0) return [];
-	const rows = box.height > TWO_ROW_HEIGHT ? [0.25, 0.75] : [0.5];
+	const left = Math.max(box.left, 0);
+	const top = Math.max(box.top, 0);
+	const width = Math.min(box.left + box.width, viewportWidth) - left;
+	const height = Math.min(box.top + box.height, viewportHeight) - top;
+	if (width <= 0 || height <= 0) return [];
+	const rows = height > TWO_ROW_HEIGHT ? [0.25, 0.75] : [0.5];
 	const points: Array<[number, number]> = [];
 	for (const row of rows) {
-		for (const column of SAMPLE_COLUMNS) {
-			const x = box.left + box.width * column;
-			const y = box.top + box.height * row;
-			if (x >= 0 && y >= 0 && x < viewportWidth && y < viewportHeight) points.push([x, y]);
-		}
+		for (const column of SAMPLE_COLUMNS) points.push([left + width * column, top + height * row]);
 	}
 	return points;
 }

@@ -4,7 +4,7 @@
 
 	interface Props {
 		/** Which surface to show over the light page. */
-		scene: 'sheet' | 'alert' | 'popover' | 'nav';
+		scene: 'sheet' | 'sheet-small' | 'alert' | 'popover' | 'nav';
 	}
 
 	let { scene }: Props = $props();
@@ -31,6 +31,9 @@
 
 {#if scene === 'sheet'}
 	<Sheet bind:isOpen={open} title="Sheet"><p class="sheet-text">Body</p></Sheet>
+{:else if scene === 'sheet-small'}
+	<!-- At the small detent only the top quarter of the sheet is in view. -->
+	<Sheet bind:isOpen={open} title="Sheet" detents={['small']}><p class="sheet-text">Body</p></Sheet>
 {/if}
 
 <style>

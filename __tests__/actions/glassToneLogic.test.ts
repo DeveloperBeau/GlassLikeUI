@@ -373,13 +373,36 @@ describe('samplePoints', () => {
 		expect(samplePoints({ left: 0, top: 0, width: 10, height: 56 }, 99, 99)).toHaveLength(3);
 	});
 
-	it('drops points outside the viewport', () => {
-		expect(samplePoints({ left: -50, top: 0, width: 100, height: 40 }, 1000, 1000)).toEqual([[0, 20], [35, 20]]);
-		expect(samplePoints({ left: 0, top: 0, width: 100, height: 40 }, 50, 1000)).toEqual([[15, 20]]);
-		expect(samplePoints({ left: 0, top: 0, width: 100, height: 40 }, 1000, 20)).toEqual([]);
-		expect(samplePoints({ left: 0, top: -20, width: 100, height: 40 }, 1000, 1000)).toEqual([[15, 0], [50, 0], [85, 0]]);
-		expect(samplePoints({ left: 0, top: -21, width: 100, height: 40 }, 1000, 1000)).toEqual([]);
-		expect(samplePoints({ left: 0, top: 0, width: 100, height: 40 }, 85, 1000)).toEqual([[15, 20], [50, 20]]);
+	it('samples only the part of the surface inside the viewport', () => {
+		const row = (y: number, xs: number[]) => xs.map((x) => [x, y]);
+		// Cut on the left or the right: three points across what shows.
+		expect(samplePoints({ left: -50, top: 0, width: 100, height: 40 }, 1000, 1000)).toEqual(row(20, [7.5, 25, 42.5]));
+		expect(samplePoints({ left: 0, top: 0, width: 100, height: 40 }, 50, 1000)).toEqual(row(20, [7.5, 25, 42.5]));
+		// Cut at the top or the bottom: the row moves into what shows.
+		expect(samplePoints({ left: 0, top: 0, width: 100, height: 40 }, 1000, 20)).toEqual(row(10, [15, 50, 85]));
+		expect(samplePoints({ left: 0, top: -20, width: 100, height: 40 }, 1000, 1000)).toEqual(row(10, [15, 50, 85]));
+		expect(samplePoints({ left: 0, top: -21, width: 100, height: 40 }, 1000, 1000)).toEqual(row(9.5, [15, 50, 85]));
+	});
+
+	it('samples a sheet whose low detent leaves only its top in view', () => {
+		// The sheet is a viewport tall and slid down to show its top 15%.
+		const points = samplePoints({ left: 0, top: 717, width: 390, height: 844 }, 390, 844);
+		expect(points.length).toBeGreaterThan(0);
+		for (const [x, y] of points) {
+			expect(x).toBeGreaterThanOrEqual(0);
+			expect(x).toBeLessThan(390);
+			expect(y).toBeGreaterThanOrEqual(717);
+			expect(y).toBeLessThan(844);
+		}
+		// 127px shows: two rows, a quarter and three quarters down it.
+		expect(new Set(points.map(([, y]) => y))).toEqual(new Set([717 + 127 * 0.25, 717 + 127 * 0.75]));
+	});
+
+	it('returns nothing for a surface wholly outside the viewport', () => {
+		expect(samplePoints({ left: 0, top: -40, width: 100, height: 40 }, 1000, 1000)).toEqual([]);
+		expect(samplePoints({ left: 0, top: 1000, width: 100, height: 40 }, 1000, 1000)).toEqual([]);
+		expect(samplePoints({ left: -100, top: 0, width: 100, height: 40 }, 1000, 1000)).toEqual([]);
+		expect(samplePoints({ left: 1000, top: 0, width: 100, height: 40 }, 1000, 1000)).toEqual([]);
 	});
 
 	it('returns nothing for a surface with no size', () => {

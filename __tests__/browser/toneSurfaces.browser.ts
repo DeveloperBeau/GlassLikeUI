@@ -11,7 +11,7 @@ import ToneSurfacesHarness from './ToneSurfacesHarness.svelte';
  * not paint backdrop-filter.
  */
 
-type Scene = 'sheet' | 'alert' | 'popover' | 'nav';
+type Scene = 'sheet' | 'sheet-small' | 'alert' | 'popover' | 'nav';
 
 let app: ReturnType<typeof mount> | null = null;
 let override: HTMLStyleElement | null = null;
@@ -125,6 +125,7 @@ function textContrast(selector: string): number {
 const CASES: [Scene, string, string[]][] = [
 	['nav', 'header.navigation-bar', ['.nav-title-compact']],
 	['sheet', '.sheet-container', ['.sheet-title', '.sheet-text']],
+	['sheet-small', '.sheet-container', ['.sheet-title']],
 	['popover', '.glass-popover-panel', ['.glass-popover-title', '.popover-text']],
 	['alert', '.glass-alert', ['.glass-alert-title', '.glass-alert-message', '.glass-alert-button.destructive', '.glass-alert-button:not(.destructive)']]
 ];
