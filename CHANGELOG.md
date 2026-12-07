@@ -87,9 +87,14 @@
   theme that suits the tone, through `--_glass-tone-label-fill-*` and
   `--_glass-tone-danger-strength-*`, and its glass is veiled where no tone
   holds on both, as on the `Alert`. A menu names the deepest row tint under
-  its labels (a pressed row in an open submenu) for each tone. Destructive
-  labels read `--color-danger-text`, then `--glass-fg-danger`, then the
-  theme's danger text: they keep as much red as holds 4.5:1. An open
+  its labels (a pressed row in an open submenu) for each tone. Its destructive
+  item sits on the glass, not on a light capsule, so where its red would not
+  hold 4.5:1 there, as over a mid grey, the menu veils its glass in 5% steps,
+  up to 40%, on whichever tone needs the least, until it does: under the
+  light tone the label stays clearly red, its red more than 60 above its
+  green and blue, and under the dark tone it keeps the theme's own danger
+  text. Destructive labels read `--color-danger-text`, then
+  `--glass-fg-danger`, then the theme's danger text. An open
   submenu, itself a `role="menu"`, takes its panel's tone instead of starting
   afresh. Every text holds 4.5:1 in both themes over light, dark, mid grey
   and swapped fills, checked in Chromium, Firefox and WebKit, and on

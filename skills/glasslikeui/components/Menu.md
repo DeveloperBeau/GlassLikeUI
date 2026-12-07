@@ -14,7 +14,7 @@ A pull-down menu, as SwiftUI's `Menu` with the iOS 26 layout. Fill it with [Menu
 
 The panel opens below the trigger, or above it when there is no room below. Taller than the room on that side, it is capped to the room and scrolls inside, so it never covers the trigger. It keeps at least about one row, and flips when its side gets smaller than that.
 
-The panel measures its adaptive tone, as the `Popover` does, and an open submenu takes it. Rows, section titles and destructive items follow it. A destructive item keeps as much red as holds 4.5:1, and `--color-danger-text` wins.
+The panel measures its adaptive tone, as the `Popover` does, and an open submenu takes it. Rows, section titles and destructive items follow it. A destructive item stays red: where its red would not hold 4.5:1 on the glass, as over a mid grey, the panel veils its glass a little (`data-glass-tone-veil`) until it does. `--color-danger-text` wins.
 
 ## Accessibility
 

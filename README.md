@@ -332,7 +332,11 @@ How it works:
   labels, lighter under black ones (`data-glass-tone-veil`). The
   `ActionSheet` does the same with its capsules. A `Menu` names the deepest
   row tint under its labels, a pressed row in an open submenu, so its labels
-  hold there too. The destructive
+  hold there too. Its destructive item sits on the glass, so where its red
+  would not hold, as over a mid grey, the menu veils its glass, in the same
+  5% steps up to 40% and on whichever tone needs the least, until the label
+  is clearly red under the light tone, or the theme's danger text under the
+  dark one. The destructive
   label keeps the danger strength
   where that holds 4.5:1 on its capsule, all that is behind it. Where it does not,
   the label steps toward the tone colour, 5% at a time, and is the tone colour
