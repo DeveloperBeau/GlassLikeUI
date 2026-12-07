@@ -1,0 +1,460 @@
+/// <reference types="vite/client" />
+import { describe, it, expect, vi, afterEach } from 'vitest';
+import { render, screen, fireEvent } from '@testing-library/svelte';
+import fc from 'fast-check';
+import { Stepper } from '../../src/lib';
+import StepperWrapper from '../wrappers/StepperWrapper.svelte';
+import source from '../../src/lib/components/interactive/Stepper.svelte?raw';
+import { componentRules, declarationsOf, specificity } from '../helpers/componentCss';
+
+const FUZZ_SEED = 20261207;
+
+const spin = () => screen.getByRole('spinbutton');
+const bound = () => screen.getByTestId('bound-value').textContent;
+const minus = () => screen.getByRole('button', { name: 'Decrease' }) as HTMLButtonElement;
+const plus = () => screen.getByRole('button', { name: 'Increase' }) as HTMLButtonElement;
+
+afterEach(() => {
+	vi.useRealTimers();
+	vi.restoreAllMocks();
+});
+
+describe('Stepper', () => {
+	describe('semantics', () => {
+		it('is a spin button named by its visible label, with its value and bounds', () => {
+			render(StepperWrapper, { props: { label: 'Guests', initial: 3, min: 1, max: 8 } });
+
+			const el = screen.getByRole('spinbutton', { name: 'Guests' });
+			expect(el).toHaveAttribute('aria-valuenow', '3');
+			expect(el).toHaveAttribute('aria-valuemin', '1');
+			expect(el).toHaveAttribute('aria-valuemax', '8');
+			expect(el).toHaveAttribute('tabindex', '0');
+			expect(screen.getByText('Guests')).toBeVisible();
+		});
+
+		it('shows the value', () => {
+			render(StepperWrapper, { props: { initial: 4 } });
+
+			expect(spin()).toHaveTextContent('4');
+		});
+
+		it('shows and reads the value text when given one', () => {
+			render(StepperWrapper, { props: { initial: 2, valueText: (v: number) => `${v} nights` } });
+
+			expect(spin()).toHaveTextContent('2 nights');
+			expect(spin()).toHaveAttribute('aria-valuetext', '2 nights');
+		});
+
+		it('has no value text unless asked', () => {
+			render(StepperWrapper, {});
+
+			expect(spin()).not.toHaveAttribute('aria-valuetext');
+		});
+
+		it('keeps the label for assistive technology when it is hidden', () => {
+			const { container } = render(StepperWrapper, { props: { label: 'Copies', hidesLabel: true } });
+
+			expect(screen.getByRole('spinbutton', { name: 'Copies' })).toBeInTheDocument();
+			expect(container.querySelector('.stepper-label')).toHaveClass('is-hidden');
+		});
+
+		it('has minus and plus buttons out of the Tab order, described by the label', () => {
+			render(StepperWrapper, {});
+
+			for (const button of [minus(), plus()]) {
+				expect(button).toHaveAttribute('type', 'button');
+				expect(button).toHaveAttribute('tabindex', '-1');
+				expect(button).toHaveAccessibleDescription('Guests');
+			}
+		});
+
+		it('takes the button names from the label props', () => {
+			render(StepperWrapper, { props: { decrementLabel: 'Moins', incrementLabel: 'Plus' } });
+
+			expect(screen.getByRole('button', { name: 'Moins' })).toBeInTheDocument();
+			expect(screen.getByRole('button', { name: 'Plus' })).toBeInTheDocument();
+		});
+
+		it('hides the glyphs and divider from assistive technology', () => {
+			const { container } = render(StepperWrapper, {});
+
+			for (const svg of container.querySelectorAll('svg')) expect(svg).toHaveAttribute('aria-hidden', 'true');
+			expect(container.querySelector('.stepper-divider')).toHaveAttribute('aria-hidden', 'true');
+		});
+
+		it('applies a custom class alongside its own', () => {
+			const { container } = render(StepperWrapper, { props: { class: 'mine' } });
+
+			expect(container.querySelector('.stepper')).toHaveClass('mine');
+		});
+	});
+
+	describe('value', () => {
+		it('starts at 0 with no value, at the bottom of the default range', () => {
+			render(Stepper, { props: { label: 'Count' } });
+
+			expect(spin()).toHaveAttribute('aria-valuenow', '0');
+			expect(spin()).toHaveAttribute('aria-valuemax', '100');
+		});
+
+		it('shows a value outside the bounds at the nearest bound, without writing it back', () => {
+			render(StepperWrapper, { props: { initial: 50, max: 10 } });
+
+			expect(spin()).toHaveAttribute('aria-valuenow', '10');
+			expect(bound()).toBe('50');
+		});
+
+		it('follows a value set from outside', async () => {
+			render(StepperWrapper, {});
+
+			await fireEvent.click(screen.getByTestId('set-outside'));
+
+			expect(spin()).toHaveAttribute('aria-valuenow', '7');
+		});
+
+		it('replaces bad bounds and step', () => {
+			render(StepperWrapper, { props: { min: 5, max: 1, step: -1, initial: 5 } });
+
+			expect(spin()).toHaveAttribute('aria-valuemin', '5');
+			expect(spin()).toHaveAttribute('aria-valuemax', '5');
+		});
+	});
+
+	describe('buttons', () => {
+		it('steps up and down by step, through the binding, and reports each change', async () => {
+			const onchange = vi.fn();
+			render(StepperWrapper, { props: { initial: 2, step: 2, onchange } });
+
+			await fireEvent.click(plus());
+			expect(bound()).toBe('4');
+			await fireEvent.click(minus());
+			await fireEvent.click(minus());
+			expect(bound()).toBe('0');
+			expect(onchange.mock.calls).toEqual([[4], [2], [0]]);
+		});
+
+		it('disables minus at min and plus at max', () => {
+			render(StepperWrapper, { props: { initial: 0, min: 0, max: 0 } });
+
+			expect(minus()).toBeDisabled();
+			expect(plus()).toBeDisabled();
+		});
+
+		it('disables only the button at its limit', async () => {
+			render(StepperWrapper, { props: { initial: 9, max: 10 } });
+
+			expect(plus()).toBeEnabled();
+			await fireEvent.click(plus());
+			expect(plus()).toBeDisabled();
+			expect(minus()).toBeEnabled();
+		});
+
+		it('keeps both buttons on when it wraps, and wraps past the ends', async () => {
+			render(StepperWrapper, { props: { initial: 10, max: 10, wraps: true } });
+
+			expect(plus()).toBeEnabled();
+			await fireEvent.click(plus());
+			expect(bound()).toBe('0');
+			await fireEvent.click(minus());
+			expect(bound()).toBe('10');
+		});
+
+		it('keeps focus where it is on a mouse press', () => {
+			render(StepperWrapper, {});
+
+			const event = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
+			plus().dispatchEvent(event);
+
+			expect(event.defaultPrevented).toBe(true);
+		});
+
+		it('ignores a scripted click on a button at its limit', async () => {
+			const onchange = vi.fn();
+			render(StepperWrapper, { props: { initial: 10, max: 10, onchange } });
+
+			plus().disabled = false;
+			await fireEvent.click(plus());
+
+			expect(bound()).toBe('10');
+			expect(onchange).not.toHaveBeenCalled();
+		});
+
+		it('works without a handler', async () => {
+			render(StepperWrapper, {});
+
+			await fireEvent.click(plus());
+
+			expect(bound()).toBe('3');
+		});
+	});
+
+	describe('press and hold', () => {
+		it('repeats after a pause while held, and the click that ends it adds nothing', async () => {
+			vi.useFakeTimers();
+			const onchange = vi.fn();
+			render(StepperWrapper, { props: { initial: 0, onchange } });
+
+			await fireEvent.pointerDown(plus(), { button: 0, isPrimary: true });
+			await vi.advanceTimersByTimeAsync(399);
+			expect(bound()).toBe('0');
+			await vi.advanceTimersByTimeAsync(1);
+			expect(bound()).toBe('1');
+			await vi.advanceTimersByTimeAsync(200);
+			expect(bound()).toBe('3');
+			await fireEvent.pointerUp(window);
+			await fireEvent.click(plus());
+			await vi.advanceTimersByTimeAsync(500);
+
+			expect(bound()).toBe('3');
+			expect(onchange.mock.calls).toEqual([[1], [2], [3]]);
+		});
+
+		it('steps once for a short press', async () => {
+			vi.useFakeTimers();
+			render(StepperWrapper, { props: { initial: 0 } });
+
+			await fireEvent.pointerDown(plus(), { button: 0, isPrimary: true });
+			await vi.advanceTimersByTimeAsync(100);
+			await fireEvent.pointerUp(window);
+			await fireEvent.click(plus());
+			await vi.advanceTimersByTimeAsync(1000);
+
+			expect(bound()).toBe('1');
+		});
+
+		it('stops repeating at the limit', async () => {
+			vi.useFakeTimers();
+			render(StepperWrapper, { props: { initial: 0, max: 3 } });
+
+			await fireEvent.pointerDown(plus(), { button: 0, isPrimary: true });
+			await vi.advanceTimersByTimeAsync(5000);
+
+			expect(bound()).toBe('3');
+			expect(vi.getTimerCount()).toBe(0);
+		});
+
+		it('lets a later click step again after a hold that ended at the limit', async () => {
+			vi.useFakeTimers();
+			render(StepperWrapper, { props: { initial: 0, max: 2 } });
+
+			await fireEvent.pointerDown(plus(), { button: 0, isPrimary: true });
+			await vi.advanceTimersByTimeAsync(1000);
+			await fireEvent.pointerUp(window);
+			await vi.advanceTimersByTimeAsync(10);
+			await fireEvent.click(minus());
+
+			expect(bound()).toBe('1');
+		});
+
+		it('stops on pointer cancel', async () => {
+			vi.useFakeTimers();
+			render(StepperWrapper, { props: { initial: 0 } });
+
+			await fireEvent.pointerDown(minus(), { button: 0, isPrimary: true });
+			await fireEvent.pointerDown(plus(), { button: 0, isPrimary: true });
+			await fireEvent.pointerCancel(window);
+			await vi.advanceTimersByTimeAsync(2000);
+
+			expect(bound()).toBe('0');
+		});
+
+		it('does not repeat with autorepeat off', async () => {
+			vi.useFakeTimers();
+			render(StepperWrapper, { props: { initial: 0, autorepeat: false } });
+
+			await fireEvent.pointerDown(plus(), { button: 0, isPrimary: true });
+			await vi.advanceTimersByTimeAsync(2000);
+
+			expect(bound()).toBe('0');
+		});
+
+		it('ignores a secondary button and a second finger', async () => {
+			vi.useFakeTimers();
+			render(StepperWrapper, { props: { initial: 0 } });
+
+			await fireEvent.pointerDown(plus(), { button: 2, isPrimary: true });
+			await fireEvent.pointerDown(plus(), { button: 0, isPrimary: false });
+			await vi.advanceTimersByTimeAsync(2000);
+
+			expect(bound()).toBe('0');
+		});
+
+		it('stops repeating when unmounted', async () => {
+			vi.useFakeTimers();
+			const { unmount } = render(StepperWrapper, { props: { initial: 0 } });
+
+			await fireEvent.pointerDown(plus(), { button: 0, isPrimary: true });
+			unmount();
+
+			expect(vi.getTimerCount()).toBe(0);
+		});
+	});
+
+	describe('keyboard', () => {
+		it.each([
+			['ArrowUp', 5, '6'],
+			['ArrowDown', 5, '4'],
+			['PageUp', 5, '15'],
+			['PageDown', 15, '5'],
+			['Home', 5, '0'],
+			['End', 5, '20']
+		])('%s from %i gives %s', async (key, initial, expected) => {
+			const onchange = vi.fn();
+			render(StepperWrapper, { props: { initial, max: 20, onchange } });
+
+			await fireEvent.keyDown(spin(), { key });
+
+			expect(bound()).toBe(expected);
+			expect(onchange).toHaveBeenCalledWith(Number(expected));
+		});
+
+		it('takes the keys it handles from the page', () => {
+			render(StepperWrapper, {});
+
+			const event = new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true, cancelable: true });
+			spin().dispatchEvent(event);
+
+			expect(event.defaultPrevented).toBe(true);
+		});
+
+		it('leaves other keys alone', async () => {
+			const onchange = vi.fn();
+			render(StepperWrapper, { props: { onchange } });
+
+			const event = new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true });
+			spin().dispatchEvent(event);
+			await fireEvent.keyDown(spin(), { key: 'Tab' });
+
+			expect(event.defaultPrevented).toBe(false);
+			expect(onchange).not.toHaveBeenCalled();
+		});
+
+		it('does not report a key that changes nothing', async () => {
+			const onchange = vi.fn();
+			render(StepperWrapper, { props: { initial: 0, onchange } });
+
+			await fireEvent.keyDown(spin(), { key: 'ArrowDown' });
+			await fireEvent.keyDown(spin(), { key: 'Home' });
+
+			expect(onchange).not.toHaveBeenCalled();
+		});
+
+		it('wraps with the arrows when it wraps', async () => {
+			render(StepperWrapper, { props: { initial: 0, max: 5, wraps: true } });
+
+			await fireEvent.keyDown(spin(), { key: 'ArrowDown' });
+
+			expect(bound()).toBe('5');
+		});
+	});
+
+	describe('disabled', () => {
+		it('takes the spin button out of the Tab order, marks it, and disables both buttons', () => {
+			const { container } = render(StepperWrapper, { props: { disabled: true } });
+
+			expect(spin()).not.toHaveAttribute('tabindex');
+			expect(spin()).toHaveAttribute('aria-disabled', 'true');
+			expect(minus()).toBeDisabled();
+			expect(plus()).toBeDisabled();
+			expect(container.querySelector('.stepper')).toHaveClass('is-disabled');
+		});
+
+		it('ignores keys, scripted clicks and holds', async () => {
+			vi.useFakeTimers();
+			const onchange = vi.fn();
+			render(StepperWrapper, { props: { disabled: true, onchange } });
+
+			await fireEvent.keyDown(spin(), { key: 'ArrowUp' });
+			plus().disabled = false;
+			await fireEvent.click(plus());
+			await fireEvent.pointerDown(plus(), { button: 0, isPrimary: true });
+			await vi.advanceTimersByTimeAsync(2000);
+
+			expect(bound()).toBe('2');
+			expect(onchange).not.toHaveBeenCalled();
+		});
+
+		it('is not marked disabled when enabled', () => {
+			render(StepperWrapper, {});
+
+			expect(spin()).not.toHaveAttribute('aria-disabled');
+		});
+	});
+
+	describe('developer misuse', () => {
+		it('warns about an empty label', () => {
+			const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+			render(Stepper, { props: { label: '' } });
+
+			expect(warn).toHaveBeenCalledWith('[glasslikeui] Stepper: the label is empty, so the control has no accessible name.');
+		});
+	});
+
+	describe(`fuzz (seed ${FUZZ_SEED})`, () => {
+		it('never leaves the bounds, however the keys are pressed', async () => {
+			const keys = fc.array(fc.constantFrom('ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End'), { maxLength: 12 });
+			await fc.assert(
+				fc.asyncProperty(fc.integer({ min: -20, max: 20 }), fc.integer({ min: 0, max: 30 }), keys, fc.boolean(), async (min, span, pressed, wraps) => {
+					const { unmount } = render(StepperWrapper, { props: { initial: min, min, max: min + span, wraps } });
+					const el = screen.getByRole('spinbutton', { hidden: true });
+					for (const key of pressed) await fireEvent.keyDown(el, { key });
+					const value = Number(screen.getByTestId('bound-value').textContent);
+					unmount();
+					return value >= min && value <= min + span;
+				}),
+				{ seed: FUZZ_SEED, numRuns: 40 }
+			);
+		});
+	});
+
+	describe('styles', () => {
+		const rules = componentRules(source);
+
+		it('gives each button a touch target of at least 44 by 44', () => {
+			const button = declarationsOf(rules, '.stepper-button')!;
+			expect(button['height']).toBe('44px');
+			expect(parseFloat(button['width']!)).toBeGreaterThanOrEqual(44);
+		});
+
+		it('follows the glass tone, else the theme text', () => {
+			expect(declarationsOf(rules, '.stepper')!['color']).toBe('var(--glass-fg, var(--color-text))');
+		});
+
+		it('fills the capsule with the token, the wash on toned glass, else the theme fill', () => {
+			expect(declarationsOf(rules, '.stepper-buttons')!['background']).toBe(
+				'var(--glass-stepper-fill, var(--glass-fg-wash, var(--_fill)))'
+			);
+		});
+
+		it('draws the shared focus ring on the capsule while the spin button has focus', () => {
+			const selector = ':where(.stepper-value:focus-visible + .stepper-buttons)';
+			const ring = declarationsOf(rules, selector)!;
+			expect(ring['outline']).toBe(
+				'var(--glass-focus-ring-width, 2px) solid var(--glass-focus-ring-color, var(--glass-focus-ring-color-default, #9ecbff))'
+			);
+			expect(ring['outline-offset']).toBe('var(--glass-focus-ring-offset, 2px)');
+			expect(specificity(selector)).toBe(0);
+		});
+
+		it('animates the press with the reduced motion aware token', () => {
+			expect(declarationsOf(rules, '.stepper-button::before')!['transition']).toBe('background-color var(--transition-fast)');
+		});
+
+		it('darkens the edge under more contrast', () => {
+			const edge = 'color-mix(in srgb, currentColor 60%, transparent)';
+			expect(declarationsOf(rules, '.stepper', '@media (prefers-contrast: more)')!['--_edge']).toBe(edge);
+			expect(declarationsOf(rules, ":where(:root[data-contrast='more']) .stepper")!['--_edge']).toBe(edge);
+		});
+
+		it('draws the capsule and divider in system colours under forced colours', () => {
+			const FC = '@media (forced-colors: active)';
+			expect(declarationsOf(rules, '.stepper-buttons', FC)!['border']).toBe('1px solid CanvasText');
+			expect(declarationsOf(rules, '.stepper-divider', FC)!['background']).toBe('CanvasText');
+			expect(declarationsOf(rules, '.stepper-button:disabled', FC)!['color']).toBe('GrayText');
+		});
+
+		it('uses tabular figures so the value does not jump as it changes', () => {
+			expect(declarationsOf(rules, '.stepper-value')!['font-variant-numeric']).toBe('tabular-nums');
+		});
+	});
+});
