@@ -9,7 +9,8 @@
  * worker could stall for 5 seconds at a time, so a property that needs a third
  * of a second once took 5.3 seconds. The limit is there to catch a hang, not a
  * busy machine, so a property gets a limit scaled to the work it does, plus
- * room for a stall.
+ * room for a stall. vitest.config.ts gives every jsdom test the limit for a
+ * quarter of a second of work.
  */
 
 /** How many times slower than on a quiet machine a property may run before it counts as hung. */
