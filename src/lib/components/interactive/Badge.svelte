@@ -61,7 +61,10 @@
 		align-items: center;
 		justify-content: center;
 		border-radius: var(--glass-radius-full);
-		font-weight: 500;
+		/* iOS draws a filled capsule with no outline, and sets the label
+		   semibold. */
+		border: none;
+		font-weight: 600;
 		white-space: nowrap;
 		--_accent-text: var(--color-accent-text, color-mix(in srgb, var(--color-accent) var(--glass-accent-text-strength, 33%), var(--glass-text-toward, white)));
 	}
@@ -114,13 +117,13 @@
 		   theme's. */
 		background: var(--glass-fg-wash, var(--glass-badge-bg));
 		color: var(--glass-fg-secondary, var(--color-text-secondary));
-		border: 1px solid var(--glass-border);
 	}
 
+	/* A tint of the accent with the label in the accent, as iOS tints a
+	   capsule. */
 	.badge.variant-accent {
 		background: var(--color-accent-15);
 		color: var(--_accent-text);
-		border: 1px solid var(--color-accent-25);
 	}
 
 	/* White on the danger red (#d23c3c by default) is 4.7:1, above the 4.5:1
@@ -128,7 +131,14 @@
 	.badge.variant-notification {
 		background: var(--glass-badge-notification-bg, var(--color-danger));
 		color: var(--glass-badge-notification-text, #ffffff);
-		border: none;
+	}
+
+	/* Forced colours drop the fill, so an outline keeps the capsule's edge.
+	   No variant sets a border of its own, so this one applies to them all. */
+	@media (forced-colors: active) {
+		.badge {
+			border: 1px solid CanvasText;
+		}
 	}
 
 	/* Read by assistive technology, not drawn. */

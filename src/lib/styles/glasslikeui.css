@@ -40,7 +40,8 @@
 	/* Component helpers */
 	--glass-button-bg: rgba(255, 255, 255, 0.1);
 	--glass-button-hover: rgba(255, 255, 255, 0.15);
-	--glass-badge-bg: rgba(255, 255, 255, 0.08);
+	/* The iOS grey fill (tertiarySystemFill) behind a default Badge. */
+	--glass-badge-bg: rgba(118, 118, 128, 0.24);
 
 	/* Navigation chrome */
 	--glass-nav-bg: rgba(0, 0, 0, 0.7);
@@ -336,7 +337,7 @@
 
 	--glass-button-bg: rgba(0, 0, 0, 0.05);
 	--glass-button-hover: rgba(0, 0, 0, 0.08);
-	--glass-badge-bg: rgba(0, 0, 0, 0.04);
+	--glass-badge-bg: rgba(118, 118, 128, 0.12);
 
 	--glass-nav-bg: rgba(255, 255, 255, 0.85);
 	--glass-sheet-bg: rgba(255, 255, 255, 0.88);
