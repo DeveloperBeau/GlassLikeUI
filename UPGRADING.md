@@ -22,6 +22,11 @@ No exports, props or classes were removed or renamed. Check these:
   is one) and on each control in its action strips that has no `tabindex`,
   including controls added later. Snapshot tests of that markup need
   updating. Set a `tabindex` of your own to keep it out.
+- In Safari, every iOS browser and apps on WKWebView, the focus trap in
+  `Sheet`, `Alert`, `ActionSheet` and the compact `Popover` now takes each Tab
+  step itself, because Safari's default Tab passes over buttons and links. It
+  steps in document order, so a positive `tabindex` inside those surfaces no
+  longer changes the order there. Chrome and Firefox keep their own order.
 - The modal focus trap (`Sheet`, `Alert`, `ActionSheet`, compact `Popover`,
   `trapTab`) takes the steps between the ends itself in Safari and other
   browsers on WebKit (told by the user agent), calling `preventDefault`. In

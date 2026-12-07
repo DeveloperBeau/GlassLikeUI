@@ -169,11 +169,13 @@ export function trapTab(event: KeyboardEvent, container: HTMLElement): void {
 
 /**
  * Whether this is Safari, or another browser on WebKit's Tab handling (every
- * iOS browser): its default Tab passes over buttons and links. Told by the user
- * agent, as no API reports the Tab setting.
+ * iOS browser, and apps built on WKWebView, which send no Safari token): its
+ * default Tab passes over buttons and links. Told by the user agent, as no API
+ * reports the Tab setting. jsdom also says AppleWebKit but has no Tab of its
+ * own, so unit tests there keep the browser's path.
  */
 function skipsControlsOnTab(userAgent: string): boolean {
-	return /AppleWebKit\//.test(userAgent) && /Safari\//.test(userAgent) && !/(Chrome|Chromium|Edg|OPR|Android)\//.test(userAgent);
+	return /AppleWebKit\//.test(userAgent) && !/(Chrome|Chromium|Edg|OPR|Android|jsdom)\//.test(userAgent);
 }
 
 /** The focused element, inside open shadow roots. */

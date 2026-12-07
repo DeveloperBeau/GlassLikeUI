@@ -478,6 +478,9 @@ describe('trapTab in Safari, which skips buttons on Tab', () => {
 	const IOS_CHROME = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/131.0 Mobile/15E148 Safari/604.1';
 	const CHROME = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36';
 	const EDGE_ANDROID = 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36 EdgA/131.0';
+	const WKWEBVIEW = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148';
+	const ANDROID_WEBVIEW = 'Mozilla/5.0 (Linux; Android 14; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/131.0 Mobile Safari/537.36';
+	const JSDOM = 'Mozilla/5.0 (darwin) AppleWebKit/537.36 (KHTML, like Gecko) jsdom/29.1.1';
 
 	function as(userAgent: string) {
 		vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(userAgent);
@@ -493,7 +496,7 @@ describe('trapTab in Safari, which skips buttons on Tab', () => {
 		return q('#box');
 	}
 
-	for (const [name, ua] of [['Safari', SAFARI], ['Chrome on iOS', IOS_CHROME]] as const) {
+	for (const [name, ua] of [['Safari', SAFARI], ['Chrome on iOS', IOS_CHROME], ['an app on WKWebView', WKWEBVIEW]] as const) {
 		it(`${name}: takes each step between the ends itself, both ways`, () => {
 			as(ua);
 			const box = sheet();
@@ -513,7 +516,7 @@ describe('trapTab in Safari, which skips buttons on Tab', () => {
 		});
 	}
 
-	for (const [name, ua] of [['Chrome', CHROME], ['Edge on Android', EDGE_ANDROID]] as const) {
+	for (const [name, ua] of [['Chrome', CHROME], ['Edge on Android', EDGE_ANDROID], ['an Android WebView', ANDROID_WEBVIEW], ['jsdom', JSDOM]] as const) {
 		it(`${name}: leaves the step to the browser`, () => {
 			as(ua);
 			const box = sheet();
