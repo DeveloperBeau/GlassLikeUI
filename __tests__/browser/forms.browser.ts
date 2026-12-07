@@ -273,11 +273,15 @@ describe('the glass SearchField', () => {
 	});
 
 	it('follows the glass tone over a light backdrop', async () => {
+		// The tone cross-fades the text colour. Reduced motion makes it switch at
+		// once, so the colour read below is the settled one.
+		document.documentElement.setAttribute('data-reduced-motion', 'true');
 		await render('glass-search-light');
 		const surface = $('.probe-glass-search .glass-surface');
+		const input = $('.probe-glass-search input');
 		await until(() => surface.getAttribute('data-glass-tone') === 'light');
 		expect(surface.getAttribute('data-glass-tone')).toBe('light');
-		await wait(400);
+		await until(() => getComputedStyle(input).color === 'rgb(0, 0, 0)');
 		const stage = channels(getComputedStyle($('.stage')).backgroundColor);
 		const painted = over(channels(getComputedStyle(surface).backgroundColor), stage);
 		expect(channels(getComputedStyle($('.probe-glass-search input')).color).slice(0, 3)).toEqual([0, 0, 0]);
