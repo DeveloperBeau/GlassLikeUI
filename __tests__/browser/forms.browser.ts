@@ -5,6 +5,7 @@ import { mount, unmount, flushSync, tick } from 'svelte';
 import FormsHarness from './FormsHarness.svelte';
 import GlassStageHarness from './GlassStageHarness.svelte';
 import type { MouseStep } from './commands';
+import { STEPPER_REPEAT_DELAY, STEPPER_REPEAT_INTERVAL } from '../../src/lib/actions/stepperLogic';
 
 type Scene = 'page' | 'glass-search' | 'glass-search-light' | 'glass-search-disabled' | 'glass-picker-light' | 'glass-picker-dark' | 'form' | 'sheet';
 
@@ -489,32 +490,93 @@ describe('the glass SearchField placeholder over the review stage', () => {
 /** Real mouse moves, presses and waits, through Playwright (see commands.ts). */
 const mouse = (steps: MouseStep[]) => commands.mouse(steps);
 
+/**
+ * Watches the plus button of the probe stepper: the order in which its value
+ * changed and the pointer left it. A step's timer runs its own task, and the
+ * value it writes reaches the DOM in that task's microtasks, so a step that
+ * lands in this log after 'leave' was started after the pointer had gone.
+ */
+function watchPlus() {
+	const plus = document.querySelectorAll<HTMLButtonElement>('.probe-stepper .stepper-button')[1]!;
+	const field = $('.probe-stepper [role="spinbutton"]');
+	const events: string[] = [];
+	const observer = new MutationObserver(() => events.push(`value ${field.getAttribute('aria-valuenow')}`));
+	observer.observe(field, { attributes: true, attributeFilter: ['aria-valuenow'] });
+	plus.addEventListener('pointerleave', () => events.push('leave'));
+	return {
+		plus,
+		events,
+		value: () => Number(field.getAttribute('aria-valuenow')),
+		/** What changed after the pointer left. */
+		afterLeave: () => events.slice(events.indexOf('leave') + 1),
+		/** Whether it stepped before the pointer left. */
+		steppedBeforeLeave: () => events.indexOf('leave') > 0,
+		stop: () => observer.disconnect()
+	};
+}
+
+/**
+ * Waits in the page for longer than the first repeat and three more. A timer
+ * set now fires after every repeat timer that would have fired in that time,
+ * however slowly the page runs, so a hold still going would have stepped.
+ */
+const outlastRepeats = () => wait(STEPPER_REPEAT_DELAY + 3 * STEPPER_REPEAT_INTERVAL);
+
+// The steps and the pointer are ordered by the page, not by the clock. A loaded
+// machine can take longer than the repeat delay between two mouse steps, so a
+// hold may step before the pointer leaves. What must never happen is a step
+// after it has left, or a click from a release outside.
 describe('Stepper with a real mouse', () => {
 	it('does not step for a press dragged off the button and let go outside, as a native button does not click', async () => {
 		await render('page');
-		const plus = document.querySelectorAll<HTMLButtonElement>('.probe-stepper .stepper-button')[1]!;
-		const box = plus.getBoundingClientRect();
-		await mouse([['move', box.x + 20, box.y + 20], ['down'], ['wait', 100], ['move', box.x + 20, box.y + 200], ['wait', 50], ['up'], ['wait', 100]]);
+		const watch = watchPlus();
+		const box = watch.plus.getBoundingClientRect();
+		await mouse([['move', box.x + 20, box.y + 20], ['down'], ['wait', 100], ['move', box.x + 20, box.y + 200]]);
+		await until(() => watch.events.includes('leave'));
+		const left = watch.value();
+		await mouse([['up']]);
+		await outlastRepeats();
 		await tick();
-		expect(bag.guests).toBe(2);
+		watch.stop();
+		expect(watch.events).toContain('leave');
+		expect(watch.afterLeave()).toEqual([]);
+		expect(watch.value()).toBe(left);
+		if (!watch.steppedBeforeLeave()) expect(bag.guests).toBe(2);
 	});
 
 	it('stops a hold once the pointer is dragged off the button', async () => {
 		await render('page');
-		const plus = document.querySelectorAll<HTMLButtonElement>('.probe-stepper .stepper-button')[1]!;
-		const box = plus.getBoundingClientRect();
-		await mouse([['move', box.x + 20, box.y + 20], ['down'], ['wait', 50], ['move', box.x + 20, box.y + 300], ['wait', 1200]]);
-		const held = bag.guests;
-		await mouse([['up'], ['wait', 100]]);
-		expect(held).toBe(2);
-		expect(bag.guests).toBe(2);
+		const watch = watchPlus();
+		const box = watch.plus.getBoundingClientRect();
+		await mouse([['move', box.x + 20, box.y + 20], ['down'], ['wait', 50], ['move', box.x + 20, box.y + 300]]);
+		await until(() => watch.events.includes('leave'));
+		const left = watch.value();
+		await outlastRepeats();
+		const held = watch.value();
+		await mouse([['up']]);
+		await outlastRepeats();
+		await tick();
+		watch.stop();
+		expect(watch.events).toContain('leave');
+		expect(watch.afterLeave()).toEqual([]);
+		expect(held).toBe(left);
+		expect(watch.value()).toBe(left);
+		if (!watch.steppedBeforeLeave()) expect(held).toBe(2);
 	});
 
 	it('still repeats while held on the button, and stops at max', async () => {
 		await render('page');
-		const plus = document.querySelectorAll<HTMLButtonElement>('.probe-stepper .stepper-button')[1]!;
-		const box = plus.getBoundingClientRect();
-		await mouse([['move', box.x + 20, box.y + 20], ['down'], ['wait', 900], ['up'], ['wait', 100]]);
+		const watch = watchPlus();
+		const box = watch.plus.getBoundingClientRect();
+		await mouse([['move', box.x + 20, box.y + 20], ['down']]);
+		await until(() => watch.value() === 4);
+		// Held at max: the repeat has stopped, so nothing more comes.
+		await outlastRepeats();
+		await mouse([['up']]);
+		await outlastRepeats();
+		await tick();
+		watch.stop();
+		expect(watch.events).toEqual(['value 3', 'value 4']);
 		expect(bag.guests).toBe(4);
 	});
 });
