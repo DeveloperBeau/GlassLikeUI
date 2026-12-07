@@ -2,6 +2,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/svelte';
 import fc from 'fast-check';
+import { detachComponentStyles, fuzzTimeout } from '../helpers/fuzzBudget';
 import ToggleWrapper from '../wrappers/ToggleWrapper.svelte';
 import source from '../../src/lib/components/interactive/Toggle.svelte?raw';
 import { componentRules, declarationsOf } from '../helpers/componentCss';
@@ -286,23 +287,30 @@ describe('Toggle knob', () => {
 	describe(`fuzz (fast-check seed ${FUZZ_SEED})`, () => {
 		// A drag ends on the side the knob was let go on, reports only a real
 		// change, and the click after it never flips the switch back.
+		// Each press reads the switch's direction, which no library rule sets, so
+		// the runs leave the component styles out of jsdom's cascade.
 		it('ends every drag on the side it was let go on', async () => {
-			await fc.assert(
-				fc.asyncProperty(fc.boolean(), fc.integer({ min: -60, max: 60 }), async (initial, dx) => {
-					const onchange = vi.fn();
-					const { unmount } = render(ToggleWrapper, { props: { knob: 'glass', initial, onchange } });
-					await drag(sw(), dx);
-					// Hand checked: a drag of 4px or less is a tap, which the click flips.
-					// Off starts at 0px and on at 22px, so the middle is crossed at 11px either way.
-					const tap = Math.abs(dx) <= 4;
-					const expected = tap ? !initial : initial ? dx > -11 : dx > 11;
-					expect(sw().checked).toBe(expected);
-					expect(onchange).toHaveBeenCalledTimes(expected === initial ? 0 : 1);
-					unmount();
-				}),
-				{ seed: FUZZ_SEED, numRuns: 60 }
-			);
-		});
+			const restoreStyles = detachComponentStyles();
+			try {
+				await fc.assert(
+					fc.asyncProperty(fc.boolean(), fc.integer({ min: -60, max: 60 }), async (initial, dx) => {
+						const onchange = vi.fn();
+						const { unmount } = render(ToggleWrapper, { props: { knob: 'glass', initial, onchange } });
+						await drag(sw(), dx);
+						// Hand checked: a drag of 4px or less is a tap, which the click flips.
+						// Off starts at 0px and on at 22px, so the middle is crossed at 11px either way.
+						const tap = Math.abs(dx) <= 4;
+						const expected = tap ? !initial : initial ? dx > -11 : dx > 11;
+						expect(sw().checked).toBe(expected);
+						expect(onchange).toHaveBeenCalledTimes(expected === initial ? 0 : 1);
+						unmount();
+					}),
+					{ seed: FUZZ_SEED, numRuns: 60 }
+				);
+			} finally {
+				restoreStyles();
+			}
+		}, fuzzTimeout(700));
 	});
 
 	describe('styles', () => {
