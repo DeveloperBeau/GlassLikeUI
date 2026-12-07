@@ -1,6 +1,6 @@
 <script lang="ts">
-	import { Sheet } from '$lib';
-	import type { SheetDetent, SheetLabels } from '$lib';
+	import Sheet from '$lib/components/glass/Sheet.svelte';
+	import type { SheetDetent, SheetLabels } from '$lib/actions/dragSnapMath';
 
 	interface Props {
 		isOpen?: boolean;

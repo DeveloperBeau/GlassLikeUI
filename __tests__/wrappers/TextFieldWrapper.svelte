@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { TextField } from '$lib';
+	import TextField from '$lib/components/interactive/TextField.svelte';
 	import { untrack, type ComponentProps } from 'svelte';
 
 	type FieldProps = ComponentProps<typeof TextField>;

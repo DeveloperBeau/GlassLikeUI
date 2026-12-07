@@ -2,7 +2,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/svelte';
 import fc from 'fast-check';
-import { Slider } from '../../src/lib';
+import Slider from '../../src/lib/components/interactive/Slider.svelte';
 import SliderWrapper from '../wrappers/SliderWrapper.svelte';
 import source from '../../src/lib/components/interactive/Slider.svelte?raw';
 import { componentRules, declarationsOf } from '../helpers/componentCss';

@@ -3,6 +3,12 @@ import * as lib from '../src/lib';
 import { dragSnap, type DragSnapOptions } from '../src/lib';
 
 describe('public surface', () => {
+	it('keeps the focus ring measuring internal', () => {
+		const surface: Record<string, unknown> = lib;
+		expect(surface.fitFocusRing).toBeUndefined();
+		expect(surface.isRingClipped).toBeUndefined();
+	});
+
 	it('keeps the body drag internals off the barrel', () => {
 		const surface: Record<string, unknown> = lib;
 		expect(surface.bodyDragIntent).toBeUndefined();

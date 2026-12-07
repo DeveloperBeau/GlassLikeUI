@@ -1,6 +1,6 @@
 <script lang="ts">
-	import { Glass } from '$lib';
-	import type { GlassShape } from '$lib';
+	import Glass from '$lib/components/glass/Glass.svelte';
+	import type { GlassShape } from '$lib/constants/shapes';
 
 	interface Props {
 		shape?: GlassShape;

@@ -2,7 +2,7 @@ import { describe, it, expect, afterEach, vi } from 'vitest';
 import { render, cleanup } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import SheetWrapper from '../wrappers/SheetWrapper.svelte';
-import { sheetYForFraction, DEFAULT_DETENT_FRACTIONS, type SheetDetentName } from '../../src/lib';
+import { sheetYForFraction, DEFAULT_DETENT_FRACTIONS, type SheetDetentName } from '../../src/lib/actions/dragSnapMath';
 
 /**
  * The sheet is a full viewport tall and pushed down to its detent, so the same

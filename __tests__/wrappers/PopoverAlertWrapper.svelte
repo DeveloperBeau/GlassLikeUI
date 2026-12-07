@@ -1,5 +1,7 @@
 <script lang="ts">
-	import { Popover, Alert, ActionSheet } from '$lib';
+	import Popover from '$lib/components/glass/Popover.svelte';
+	import Alert from '$lib/components/dialog/Alert.svelte';
+	import ActionSheet from '$lib/components/dialog/ActionSheet.svelte';
 
 	let alertOpen = $state(false);
 	let sheetOpen = $state(false);

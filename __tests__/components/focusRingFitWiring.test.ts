@@ -12,7 +12,6 @@ import SegmentedControlWrapper from '../wrappers/SegmentedControlWrapper.svelte'
 import SliderWrapper from '../wrappers/SliderWrapper.svelte';
 import TabViewWrapper from '../wrappers/TabViewWrapper.svelte';
 import ToggleWrapper from '../wrappers/ToggleWrapper.svelte';
-import * as lib from '../../src/lib';
 
 /** Each part measures its ring on focus, on the element that draws it. */
 
@@ -52,13 +51,5 @@ describe.each<[string, AnyWrapper, Record<string, unknown>, string, string]>([
 		Object.defineProperty(ring.parentElement!, 'clientWidth', { value: 1, configurable: true });
 		part.focus();
 		expect(ring).toHaveAttribute('data-focus-ring', 'inset');
-	});
-});
-
-describe('the public surface', () => {
-	it('keeps the ring measuring internal', () => {
-		const surface: Record<string, unknown> = lib;
-		expect(surface.fitFocusRing).toBeUndefined();
-		expect(surface.isRingClipped).toBeUndefined();
 	});
 });

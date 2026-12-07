@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Slider } from '$lib';
+	import Slider from '$lib/components/interactive/Slider.svelte';
 	import { untrack } from 'svelte';
 
 	interface Props {

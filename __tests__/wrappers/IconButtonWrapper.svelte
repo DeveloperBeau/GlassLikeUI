@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { IconButton, SymbolImage } from '$lib';
+	import IconButton from '$lib/components/interactive/IconButton.svelte';
+	import SymbolImage from '$lib/components/media/SymbolImage.svelte';
 
 	interface Props {
 		icon?: string;

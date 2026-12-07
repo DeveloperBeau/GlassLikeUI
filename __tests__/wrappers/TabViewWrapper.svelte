@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { TabView } from '$lib';
+	import TabView from '$lib/components/interactive/TabView.svelte';
 
 	interface Props {
 		activeTab?: string;

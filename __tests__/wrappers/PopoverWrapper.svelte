@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Popover } from '$lib';
+	import Popover from '$lib/components/glass/Popover.svelte';
 
 	interface Props {
 		title?: string;

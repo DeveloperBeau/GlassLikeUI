@@ -1,7 +1,7 @@
 /// <reference types="vite/client" />
 import { describe, it, expect } from 'vitest';
 import { render } from '@testing-library/svelte';
-import { Badge } from '$lib';
+import Badge from '$lib/components/interactive/Badge.svelte';
 import badgeSource from '../../src/lib/components/interactive/Badge.svelte?raw';
 import tabViewSource from '../../src/lib/components/interactive/TabView.svelte?raw';
 import tokensCss from '../../src/lib/styles/glasslikeui.css?raw';

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { ProgressView } from '$lib';
+	import ProgressView from '$lib/components/interactive/ProgressView.svelte';
 	import type { ComponentProps } from 'svelte';
 
 	type Props = Omit<ComponentProps<typeof ProgressView>, 'children'> & { customLabel?: string };

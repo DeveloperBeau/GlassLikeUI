@@ -1,5 +1,7 @@
 <script lang="ts">
-	import { Button, type ButtonVariant, type ButtonSize, type ButtonShape, type ButtonRoleInput } from '$lib';
+	import Button from '$lib/components/interactive/Button.svelte';
+	import type { ButtonVariant } from '$lib/constants/variants';
+	import type { ButtonSize, ButtonShape, ButtonRoleInput } from '$lib/constants/buttons';
 
 	interface Props {
 		text?: string;

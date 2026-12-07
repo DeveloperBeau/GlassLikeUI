@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Toggle } from '$lib';
+	import Toggle from '$lib/components/interactive/Toggle.svelte';
 	import { untrack } from 'svelte';
 
 	interface Props {

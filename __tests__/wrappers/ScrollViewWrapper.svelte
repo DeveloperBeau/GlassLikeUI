@@ -1,6 +1,6 @@
 <script lang="ts">
-	import { ScrollView } from '$lib';
-	import type { ScrollEdgeEffect, ScrollEdgeWhich } from '$lib';
+	import ScrollView from '$lib/components/layout/ScrollView.svelte';
+	import type { ScrollEdgeEffect, ScrollEdgeWhich } from '$lib/actions/scrollEdge';
 
 	interface Props {
 		text?: string;

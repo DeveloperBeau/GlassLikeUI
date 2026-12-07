@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Text } from '$lib';
+	import Text from '$lib/components/typography/Text.svelte';
 
 	interface Props {
 		content?: string;

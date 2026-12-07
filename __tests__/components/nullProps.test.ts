@@ -2,30 +2,28 @@ import { describe, it, expect } from 'vitest';
 import { render } from '@testing-library/svelte';
 import type { Component } from 'svelte';
 import AnyComponentWrapper from '../wrappers/AnyComponentWrapper.svelte';
-import {
-	Badge,
-	Divider,
-	GlassCard,
-	GlassDimLayer,
-	GlassEffectContainer,
-	GlassMorph,
-	GlassSection,
-	Grid,
-	HStack,
-	IconButton,
-	List,
-	MenuItem,
-	NavigationLink,
-	Picker,
-	ScrollView,
-	SearchField,
-	Stepper,
-	SymbolImage,
-	Text,
-	TextField,
-	VStack,
-	ZStack
-} from '$lib';
+import Badge from '$lib/components/interactive/Badge.svelte';
+import Divider from '$lib/components/layout/Divider.svelte';
+import GlassCard from '$lib/components/glass/GlassCard.svelte';
+import GlassDimLayer from '$lib/components/glass/GlassDimLayer.svelte';
+import GlassEffectContainer from '$lib/components/glass/GlassEffectContainer.svelte';
+import GlassMorph from '$lib/components/glass/GlassMorph.svelte';
+import GlassSection from '$lib/components/glass/GlassSection.svelte';
+import Grid from '$lib/components/layout/Grid.svelte';
+import HStack from '$lib/components/layout/HStack.svelte';
+import IconButton from '$lib/components/interactive/IconButton.svelte';
+import List from '$lib/components/list/List.svelte';
+import MenuItem from '$lib/components/menu/MenuItem.svelte';
+import NavigationLink from '$lib/components/navigation/NavigationLink.svelte';
+import Picker from '$lib/components/interactive/Picker.svelte';
+import ScrollView from '$lib/components/layout/ScrollView.svelte';
+import SearchField from '$lib/components/interactive/SearchField.svelte';
+import Stepper from '$lib/components/interactive/Stepper.svelte';
+import SymbolImage from '$lib/components/media/SymbolImage.svelte';
+import Text from '$lib/components/typography/Text.svelte';
+import TextField from '$lib/components/interactive/TextField.svelte';
+import VStack from '$lib/components/layout/VStack.svelte';
+import ZStack from '$lib/components/layout/ZStack.svelte';
 
 /**
  * Svelte compiles every `{value}` interpolation to `${value ?? ''}` so a nullish

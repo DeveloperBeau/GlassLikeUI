@@ -2,7 +2,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/svelte';
 import fc from 'fast-check';
-import { Stepper } from '../../src/lib';
+import Stepper from '../../src/lib/components/interactive/Stepper.svelte';
 import StepperWrapper from '../wrappers/StepperWrapper.svelte';
 import source from '../../src/lib/components/interactive/Stepper.svelte?raw';
 import { componentRules, declarationsOf, specificity } from '../helpers/componentCss';

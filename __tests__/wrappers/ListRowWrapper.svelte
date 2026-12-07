@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { ListRow } from '$lib';
+	import ListRow from '$lib/components/list/ListRow.svelte';
 
 	interface Props {
 		text?: string;
