@@ -1331,6 +1331,81 @@ describe('adaptiveTone: first paint', () => {
 	});
 });
 
+describe('adaptiveTone: a fill fading on the surface itself', () => {
+	function transition(target: Element, type: string, propertyName: string) {
+		const event = new Event(type);
+		Object.defineProperty(event, 'propertyName', { value: propertyName });
+		target.dispatchEvent(event);
+	}
+
+	/** A navigation bar: its scroll edge fill on ::before, hidden at rest, over black. */
+	function bar() {
+		const section = el('section', { backgroundColor: 'rgb(0, 0, 0)' });
+		const node = glass('rgba(0, 0, 0, 0)');
+		const edge: FakeStyle = { backgroundColor: 'rgb(255, 255, 255)', opacity: '0' };
+		pseudoStyles.set(`${node.id}::before`, edge);
+		stack = () => [node, section];
+		attach(node);
+		return { node, edge };
+	}
+
+	it('measures every frame while the fill fades, so the text follows it', () => {
+		const { node, edge } = bar();
+		expect(tone(node)).toBe('dark');
+		transition(node, 'transitionrun', 'opacity');
+		edge.opacity = '0.2';
+		runFrames();
+		expect(tone(node)).toBe('dark');
+		edge.opacity = '0.9';
+		runFrames();
+		expect(tone(node)).toBe('light');
+		// Still fading: the next frame is queued.
+		expect(frames).toHaveLength(1);
+	});
+
+	it('stops once the fade ends, after one last check', () => {
+		const { node, edge } = bar();
+		transition(node, 'transitionrun', 'opacity');
+		runFrames();
+		edge.opacity = '1';
+		transition(node, 'transitionend', 'opacity');
+		runFrames();
+		expect(tone(node)).toBe('light');
+		expect(frames).toHaveLength(0);
+	});
+
+	it('stops on a cancelled fade too', () => {
+		const { node } = bar();
+		transition(node, 'transitionrun', 'background-color');
+		runFrames();
+		transition(node, 'transitioncancel', 'background-color');
+		runFrames();
+		expect(frames).toHaveLength(0);
+	});
+
+	it('ignores the surface fading its text colour, and fades inside it', () => {
+		const { node } = bar();
+		const label = el('span', {}, node);
+		transition(node, 'transitionrun', 'color');
+		expect(frames).toHaveLength(0);
+		transition(label, 'transitionrun', 'opacity');
+		expect(frames).toHaveLength(0);
+	});
+
+	it('forgets a fading surface that goes', () => {
+		const section = el('section', { backgroundColor: 'rgb(0, 0, 0)' });
+		const node = glass('rgba(0, 0, 0, 0)');
+		stack = () => [node, section];
+		const keep = glass('rgba(0, 0, 0, 0)');
+		attach(keep);
+		const action = attach(node);
+		transition(node, 'transitionrun', 'opacity');
+		action.destroy();
+		runFrames();
+		expect(frames).toHaveLength(0);
+	});
+});
+
 describe('adaptiveTone: danger text on a label capsule', () => {
 	const danger = (node: Element) => node.getAttribute('data-glass-tone-danger');
 	const DANGER = 'rgb(210, 60, 60)';

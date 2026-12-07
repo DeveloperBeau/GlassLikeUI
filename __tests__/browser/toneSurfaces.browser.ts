@@ -147,3 +147,21 @@ describe.each(SETTINGS)('adaptive tone on the navigation bar and the floating su
 		});
 	}
 });
+
+describe('the navigation bar while its scroll edge fades in', () => {
+	it('takes the tone of the edge fill by the time the fade ends, not at the next 500ms check', async () => {
+		// The dark theme bar over a white page: dark text at rest, and light text
+		// once its dark scroll edge fill has faded in over the 0.25s transition.
+		await render('nav', { theme: 'dark', page: '#ffffff', fill: null });
+		const bar = document.querySelector<HTMLElement>('header.navigation-bar')!;
+		await until(() => bar.getAttribute('data-glass-tone') === 'light');
+		expect(bar.getAttribute('data-glass-tone')).toBe('light');
+		window.scrollTo(0, 200);
+		await until(() => bar.classList.contains('scrolled'));
+		const start = performance.now();
+		await until(() => bar.getAttribute('data-glass-tone') === 'dark', 1000);
+		expect(bar.getAttribute('data-glass-tone')).toBe('dark');
+		// The fade is 250ms. Allow a few frames after it, well short of the 500ms check.
+		expect(performance.now() - start).toBeLessThan(400);
+	});
+});

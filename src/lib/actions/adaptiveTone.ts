@@ -108,6 +108,16 @@ const MEDIA_QUERIES = [
 /** Document events after which what is behind a surface may have changed. */
 const CHANGE_EVENTS = ['transitionend', 'animationend', 'animationiteration'];
 
+/** Properties whose transition on a surface, or its ::before or ::after, changes its fill. */
+const FILL_PROPERTIES = new Set([
+	'opacity',
+	'background',
+	'background-color',
+	'background-image',
+	'backdrop-filter',
+	'-webkit-backdrop-filter'
+]);
+
 interface Entry {
 	visible: boolean;
 	tone: BackdropTone | null;
@@ -126,6 +136,8 @@ interface Decision {
 
 const entries = new Map<HTMLElement, Entry>();
 const dirty = new Set<HTMLElement>();
+/** Surfaces whose own fill is mid transition, measured again every frame until it ends. */
+const fading = new Set<HTMLElement>();
 let frame = 0;
 let settle: ReturnType<typeof setTimeout> | undefined;
 let pageSettle: ReturnType<typeof setTimeout> | undefined;
@@ -188,6 +200,33 @@ function onChangeEvent(event: Event) {
 	scheduleAll();
 }
 
+/** The surface a fill transition runs on, or null when it is not one. */
+function fadingSurface(event: Event): HTMLElement | null {
+	const target = event.target as HTMLElement | null;
+	if (!target || !entries.has(target)) return null;
+	return FILL_PROPERTIES.has((event as TransitionEvent).propertyName) ? target : null;
+}
+
+/**
+ * A surface's own fill starts to change, as the navigation bar's scroll edge
+ * fades in: measure it every frame until the change ends, so its text never
+ * keeps the tone of the fill it is leaving.
+ */
+function onFillTransitionStart(event: Event) {
+	const node = fadingSurface(event);
+	if (!node) return;
+	fading.add(node);
+	schedule(node);
+}
+
+/** The fill change ended, or was cancelled: one last check, and no more frames. */
+function onFillTransitionEnd(event: Event) {
+	const node = fadingSurface(event);
+	if (!node) return;
+	fading.delete(node);
+	schedule(node);
+}
+
 function flush() {
 	frame = 0;
 	const batch = [...dirty];
@@ -203,6 +242,7 @@ function flush() {
 	}
 	styleCache.clear();
 	for (const [node, entry, decision] of decisions) commit(node, entry, decision);
+	for (const node of fading) schedule(node);
 }
 
 function prefers(query: string): boolean {
@@ -533,6 +573,9 @@ function start() {
 	listen(window, 'popstate', scheduleAll);
 	listen(window, 'hashchange', scheduleAll);
 	for (const type of CHANGE_EVENTS) listen(document, type, onChangeEvent, { capture: true, passive: true });
+	listen(document, 'transitionrun', onFillTransitionStart, { capture: true, passive: true });
+	listen(document, 'transitionend', onFillTransitionEnd, { capture: true, passive: true });
+	listen(document, 'transitioncancel', onFillTransitionEnd, { capture: true, passive: true });
 	listen(document, 'visibilitychange', updatePoll);
 }
 
@@ -567,6 +610,7 @@ function watch(node: HTMLElement) {
 function unwatch(node: HTMLElement) {
 	entries.delete(node);
 	dirty.delete(node);
+	fading.delete(node);
 	intersection?.unobserve(node);
 	resize?.unobserve(node);
 	if (entries.size === 0) stop();
