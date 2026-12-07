@@ -96,6 +96,37 @@ export function placeAnchored(
 	};
 }
 
+/** An AnchorPlacement for a panel that scrolls inside when it is taller than its room. */
+export interface ScrollingPlacement extends AnchorPlacement {
+	/** The room on the chosen side, in pixels: the panel's max height. Never negative. */
+	maxHeight: number;
+}
+
+/**
+ * Places a panel that scrolls its own content, as an iOS menu does. The side
+ * is the one placeAnchored chooses (or `lockedSide`). A panel taller than the
+ * room on that side is capped to the room and scrolls inside, so it never
+ * covers its anchor. A panel that fits is placed exactly as placeAnchored
+ * places it.
+ */
+export function placeScrollingPanel(
+	anchor: AnchorRect,
+	panel: PanelSize,
+	viewport: PanelSize,
+	align: AnchorAlignment = 'start',
+	rtl = false,
+	lockedSide?: AnchorSide | undefined
+): ScrollingPlacement {
+	const side = placeAnchored(anchor, panel, viewport, align, rtl, lockedSide).side;
+	const room =
+		side === 'bottom'
+			? viewport.height - (anchor.top + anchor.height) - ANCHOR_GAP - VIEWPORT_MARGIN
+			: anchor.top - ANCHOR_GAP - VIEWPORT_MARGIN;
+	const maxHeight = Math.max(0, room);
+	const height = Math.min(panel.height, maxHeight);
+	return { ...placeAnchored(anchor, { width: panel.width, height }, viewport, align, rtl, side), maxHeight };
+}
+
 /** The transform that lays a panel exactly over its anchor, the first frame of the grow. */
 export interface MorphStart {
 	translateX: number;
@@ -209,12 +240,12 @@ export function revealOffset(
  * than being held at the viewport's edge over content it no longer belongs to.
  * While the anchor is in view the placement is returned as it is.
  */
-export function followAnchor(
-	placement: AnchorPlacement,
+export function followAnchor<T extends AnchorPlacement>(
+	placement: T,
 	anchor: AnchorRect,
 	panelHeight: number,
 	viewportHeight: number
-): AnchorPlacement {
+): T {
 	const inView = anchor.top + anchor.height > 0 && anchor.top < viewportHeight;
 	if (inView) return placement;
 	const top =

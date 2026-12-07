@@ -5,9 +5,11 @@
 	interface Props {
 		/** Where the card with the menu sits, from the top of the viewport. */
 		cardTop?: number;
+		/** Extra rows, to make the menu taller than the room beside its button. */
+		extraItems?: number;
 	}
 
-	let { cardTop = 40 }: Props = $props();
+	let { cardTop = 40, extraItems = 0 }: Props = $props();
 	let sheetOpen = $state(false);
 </script>
 
@@ -29,6 +31,13 @@
 					<MenuSection>
 						<MenuItem destructive>Delete</MenuItem>
 					</MenuSection>
+					{#if extraItems > 0}
+						<MenuSection>
+							{#each { length: extraItems }, i (i)}
+								<MenuItem>Extra {i + 1}</MenuItem>
+							{/each}
+						</MenuSection>
+					{/if}
 				{/snippet}
 			</Menu>
 		</Glass>

@@ -12,6 +12,7 @@ import {
 	morphStart,
 	morphTransform,
 	placeAnchored,
+	placeScrollingPanel,
 	playGrow,
 	revealOffset,
 	revealSide
@@ -399,5 +400,92 @@ describe('followAnchor', () => {
 		const above = { ...placed, side: 'top' as const };
 		expect(followAnchor(above, anchorAt(-500), 172, 844)).toEqual({ ...above, top: -500 - ANCHOR_GAP - 172 });
 		expect(followAnchor(above, anchorAt(900), 172, 844).top).toBe(900 - ANCHOR_GAP - 172);
+	});
+});
+
+describe('placeScrollingPanel', () => {
+	// An 844px tall phone viewport, as in the browser tests.
+	const PHONE = { width: 390, height: 844 };
+	const tallMenu = { width: 250, height: 900 };
+
+	it('places a panel that fits exactly as placeAnchored does, with its room as the cap', () => {
+		const anchor = { top: 100, left: 20, width: 80, height: 30 };
+		const p = placeScrollingPanel(anchor, PANEL, VIEWPORT);
+		expect(p).toEqual({ ...placeAnchored(anchor, PANEL, VIEWPORT), maxHeight: 800 - 130 - ANCHOR_GAP - VIEWPORT_MARGIN });
+	});
+
+	it('flips a tall panel above an anchor near the bottom and caps it to the room there', () => {
+		const anchor = { top: 760, left: 20, width: 80, height: 30 };
+		const p = placeScrollingPanel(anchor, tallMenu, PHONE);
+		expect(p.side).toBe('top');
+		expect(p.maxHeight).toBe(760 - ANCHOR_GAP - VIEWPORT_MARGIN);
+		// Its bottom sits the gap above the anchor, not over it.
+		expect(p.top).toBe(VIEWPORT_MARGIN);
+		expect(p.top + p.maxHeight).toBe(anchor.top - ANCHOR_GAP);
+	});
+
+	it('caps a tall panel below an anchor near the top to the room below', () => {
+		const anchor = { top: 40, left: 20, width: 80, height: 30 };
+		const p = placeScrollingPanel(anchor, tallMenu, PHONE);
+		expect(p.side).toBe('bottom');
+		expect(p.top).toBe(40 + 30 + ANCHOR_GAP);
+		expect(p.maxHeight).toBe(844 - 70 - ANCHOR_GAP - VIEWPORT_MARGIN);
+	});
+
+	it('keeps a locked side, capping the panel to the room left on it', () => {
+		const anchor = { top: 600, left: 20, width: 80, height: 30 };
+		const p = placeScrollingPanel(anchor, tallMenu, PHONE, 'start', false, 'bottom');
+		expect(p.side).toBe('bottom');
+		expect(p.top).toBe(638);
+		expect(p.maxHeight).toBe(844 - 630 - ANCHOR_GAP - VIEWPORT_MARGIN);
+	});
+
+	it('never gives a negative cap when the anchor leaves no room at all', () => {
+		const anchor = { top: 0, left: 0, width: 80, height: 844 };
+		expect(placeScrollingPanel(anchor, tallMenu, PHONE).maxHeight).toBe(0);
+	});
+
+	it('passes the alignment and direction through', () => {
+		const anchor = { top: 100, left: 300, width: 80, height: 30 };
+		expect(placeScrollingPanel(anchor, PANEL, VIEWPORT, 'end').left).toBe(180);
+		expect(placeScrollingPanel(anchor, PANEL, VIEWPORT, 'start', true).left).toBe(180);
+	});
+
+	describe(`fuzz (fast-check seed ${FUZZ_SEED})`, () => {
+		const rect = fc.record({
+			top: fc.integer({ min: 0, max: 800 }),
+			left: fc.integer({ min: 0, max: 900 }),
+			width: fc.integer({ min: 1, max: 100 }),
+			height: fc.integer({ min: 1, max: 100 })
+		});
+		const size = fc.record({ width: fc.integer({ min: 50, max: 300 }), height: fc.integer({ min: 10, max: 2000 }) });
+
+		it('never draws the capped panel over its anchor or past the viewport while there is room', () => {
+			fc.assert(
+				fc.property(rect, size, (anchor, panel) => {
+					const p = placeScrollingPanel(anchor, panel, VIEWPORT);
+					const height = Math.min(panel.height, p.maxHeight);
+					fc.pre(p.maxHeight > 0);
+					if (p.side === 'bottom') expect(p.top).toBeGreaterThanOrEqual(anchor.top + anchor.height);
+					else expect(p.top + height).toBeLessThanOrEqual(anchor.top);
+					expect(p.top).toBeGreaterThanOrEqual(VIEWPORT_MARGIN);
+					expect(p.top + height).toBeLessThanOrEqual(VIEWPORT.height - VIEWPORT_MARGIN);
+				}),
+				{ seed: FUZZ_SEED, numRuns: 500 }
+			);
+		});
+
+		it('never caps a panel that fits on its side', () => {
+			fc.assert(
+				fc.property(rect, size, (anchor, panel) => {
+					const p = placeScrollingPanel(anchor, panel, VIEWPORT);
+					const below = VIEWPORT.height - anchor.top - anchor.height - ANCHOR_GAP - VIEWPORT_MARGIN;
+					const above = anchor.top - ANCHOR_GAP - VIEWPORT_MARGIN;
+					const room = p.side === 'bottom' ? below : above;
+					if (panel.height <= room) expect(p.maxHeight).toBeGreaterThanOrEqual(panel.height);
+				}),
+				{ seed: FUZZ_SEED, numRuns: 500 }
+			);
+		});
 	});
 });
