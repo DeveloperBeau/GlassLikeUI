@@ -332,7 +332,8 @@ How it works:
   where that holds 4.5:1 on the glass and on its capsule. Where it does not,
   the label steps toward the tone colour, 5% at a time, and is the tone colour
   where no red holds (`data-glass-tone-danger`, read through
-  `--glass-fg-danger`). A page's `--color-danger-text` wins. Like every tone,
+  `--glass-fg-danger`). A page's `--color-danger-text` wins, used as given:
+  the library does not check its contrast. Like every tone,
   that holds over the backdrop the estimate can read, not over images it
   cannot. A modal `Sheet` or `Alert` makes the page inert, and the estimate
   walks the inert page under each point, since hit testing skips it.

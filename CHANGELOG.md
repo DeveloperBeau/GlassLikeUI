@@ -159,7 +159,8 @@
     `--glass-fg-danger`). It measured 3.07:1 on a mid grey page in the dark
     theme, and 3.24:1 under a dark fill in the light theme. Where no red
     holds, it is the tone colour, as Cancel is.
-  - A page's own `--color-danger-text` still wins.
+  - A page's own `--color-danger-text` still wins. It is used as given and
+    not checked for contrast.
   - The tone rules set only private variables. Where the tone is the
     theme's, a page's `--glass-highlight` and `--glass-danger-text-strength`,
     on `:root` or an ancestor, keep applying.

@@ -59,7 +59,8 @@ No exports, props or classes were removed or renamed. Check these:
     everywhere.
   - On a toned `Alert` the destructive label keeps the danger strength where
     it holds 4.5:1, and steps toward black or white where it does not.
-  - `--color-danger-text` still sets the label outright.
+  - `--color-danger-text` still sets the label outright, as given. The
+    alert does not check its contrast, so check it on every backdrop.
   - Where its labels would not hold on both the glass and their capsule, a
     toned alert veils its glass a little: darker under white labels, lighter
     under black ones. Screenshot tests of alerts over mid grey backdrops need
