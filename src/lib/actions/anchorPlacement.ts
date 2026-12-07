@@ -38,6 +38,17 @@ export function isCompactWidth(viewportWidth: number): boolean {
 	return viewportWidth < COMPACT_WIDTH;
 }
 
+/**
+ * Whether a panel can grow out of `anchor` and sit beside it: the element is
+ * in the document and has a box. A detached or hidden anchor has none, and a
+ * grow from it would start at the viewport's top left corner.
+ */
+export function isUsableAnchor(anchor: Element | null | undefined): anchor is Element {
+	if (!anchor || !anchor.isConnected) return false;
+	const box = anchor.getBoundingClientRect();
+	return box.width > 0 && box.height > 0;
+}
+
 /** Where an anchored panel goes, and the point inside it that it grows from. */
 export interface AnchorPlacement {
 	top: number;
@@ -94,6 +105,50 @@ export function placeAnchored(
 		originX: clamp(anchor.left + anchor.width / 2 - left, 0, panel.width),
 		originY: clamp(anchor.top + anchor.height / 2 - top, 0, panel.height)
 	};
+}
+
+/**
+ * The least height a scrolling panel is given, about one 44px menu row with
+ * the panel's padding, so it never collapses with focus inside it. When even
+ * that does not fit beside the anchor, the panel is kept on screen over it.
+ */
+export const MIN_SCROLLING_PANEL_HEIGHT = 60;
+
+/** An AnchorPlacement for a panel that scrolls inside when it is taller than its room. */
+export interface ScrollingPlacement extends AnchorPlacement {
+	/** The room on the chosen side, in pixels: the panel's max height. Never under a row (see MIN_SCROLLING_PANEL_HEIGHT). */
+	maxHeight: number;
+}
+
+/**
+ * Places a panel that scrolls its own content, as an iOS menu does. The side
+ * is the one placeAnchored chooses (or `lockedSide`). A panel taller than the
+ * room on that side is capped to the room and scrolls inside, so it never
+ * covers its anchor. A panel that fits is placed exactly as placeAnchored
+ * places it.
+ */
+export function placeScrollingPanel(
+	anchor: AnchorRect,
+	panel: PanelSize,
+	viewport: PanelSize,
+	align: AnchorAlignment = 'start',
+	rtl = false,
+	lockedSide?: AnchorSide | undefined
+): ScrollingPlacement {
+	const roomOn = (side: AnchorSide) =>
+		side === 'bottom'
+			? viewport.height - (anchor.top + anchor.height) - ANCHOR_GAP - VIEWPORT_MARGIN
+			: anchor.top - ANCHOR_GAP - VIEWPORT_MARGIN;
+	const floor = Math.min(panel.height, MIN_SCROLLING_PANEL_HEIGHT);
+	// A locked side that has shrunk below a row, as the trigger scrolls to an
+	// edge, is given up, so the panel flips rather than collapsing. Not once the
+	// trigger has left the viewport: the panel then goes with it (followAnchor).
+	const inView = anchor.top + anchor.height > 0 && anchor.top < viewport.height;
+	const lock = lockedSide !== undefined && (!inView || roomOn(lockedSide) >= floor) ? lockedSide : undefined;
+	const side = placeAnchored(anchor, panel, viewport, align, rtl, lock).side;
+	const maxHeight = Math.max(floor, roomOn(side));
+	const height = Math.min(panel.height, maxHeight);
+	return { ...placeAnchored(anchor, { width: panel.width, height }, viewport, align, rtl, side), maxHeight };
 }
 
 /** The transform that lays a panel exactly over its anchor, the first frame of the grow. */
@@ -209,12 +264,12 @@ export function revealOffset(
  * than being held at the viewport's edge over content it no longer belongs to.
  * While the anchor is in view the placement is returned as it is.
  */
-export function followAnchor(
-	placement: AnchorPlacement,
+export function followAnchor<T extends AnchorPlacement>(
+	placement: T,
 	anchor: AnchorRect,
 	panelHeight: number,
 	viewportHeight: number
-): AnchorPlacement {
+): T {
 	const inView = anchor.top + anchor.height > 0 && anchor.top < viewportHeight;
 	if (inView) return placement;
 	const top =

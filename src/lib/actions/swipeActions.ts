@@ -541,7 +541,9 @@ export function swipeActions(node: HTMLElement, initialOptions: SwipeActionsOpti
 	node.addEventListener('pointercancel', onPointerCancel);
 	watchStrips();
 
-	// Closed needs no direction: every gesture and focus reads it first.
+	// Every gesture and focus reads the direction again first. It is read now
+	// too, so the closed strips are moved out past the right edge of the row.
+	refreshDirection();
 	settle('closed', null);
 
 	return {

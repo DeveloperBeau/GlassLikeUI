@@ -1,7 +1,13 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { fitFocusRing } from '../../actions/focusRingFit';
-	import { sliderFraction, sliderRange, sliderValue } from '../../actions/sliderLogic';
+	import {
+		sliderFillSpan,
+		sliderFraction,
+		sliderRange,
+		sliderTickFractions,
+		sliderValue
+	} from '../../actions/sliderLogic';
 
 	interface Props {
 		/** Two-way bound value. Unset, the slider starts at the midpoint, as a native one does. */
@@ -21,6 +27,16 @@
 		oninput?: ((value: number) => void) | undefined;
 		/** Called with the value once the user lets go, or after a key press. */
 		onchange?: ((value: number) => void) | undefined;
+		/**
+		 * Tick marks on the track, as iOS 26 draws them: `true` for one at every
+		 * step (none past 51), or the values to mark. Off by default.
+		 */
+		ticks?: boolean | readonly number[] | undefined;
+		/**
+		 * The value the fill grows from, as SwiftUI's `neutralValue`: the fill
+		 * runs from here to the knob, on either side. Unset, it runs from the start.
+		 */
+		neutralValue?: number | undefined;
 		class?: string;
 	}
 
@@ -34,6 +50,8 @@
 		disabled = false,
 		oninput,
 		onchange,
+		ticks,
+		neutralValue,
 		class: className = ''
 	}: Props = $props();
 
@@ -41,6 +59,9 @@
 	// What the native input under the slider settles on, which is what it reports.
 	const shown = $derived(sliderValue(value ?? Number.NaN, range));
 	const fraction = $derived(sliderFraction(shown, range));
+	const fill = $derived(sliderFillSpan(shown, neutralValue, range));
+	const hasNeutral = $derived(neutralValue !== undefined && !Number.isNaN(neutralValue));
+	const tickFractions = $derived(sliderTickFractions(ticks, range));
 
 	let pressed = $state(false);
 
@@ -92,7 +113,10 @@
 	class="slider {className}"
 	class:is-disabled={disabled}
 	class:is-pressed={pressed}
-	style="--_fraction: {fraction};"
+	class:has-neutral={hasNeutral}
+	style:--_fraction={fraction}
+	style:--_fill-start={hasNeutral ? fill.start : undefined}
+	style:--_fill-end={hasNeutral ? fill.end : undefined}
 >
 	<input
 		type="range"
@@ -112,6 +136,13 @@
 	/>
 	<span class="slider-track" aria-hidden="true">
 		<span class="slider-fill"></span>
+		{#if tickFractions.length > 0}
+			<span class="slider-ticks" aria-hidden="true">
+				{#each tickFractions as tick (tick)}
+					<span class="slider-tick" class:is-filled={tick >= fill.start && tick <= fill.end} style:--_tick={tick}></span>
+				{/each}
+			</span>
+		{/if}
 	</span>
 	<span class="slider-knob" aria-hidden="true"></span>
 </div>
@@ -187,6 +218,37 @@
 		background: var(--glass-slider-fill, var(--color-accent));
 	}
 
+	/* With a neutral value, the fill runs between it and the knob, from centre
+	   to centre, on whichever side the knob is. */
+	.slider.has-neutral .slider-fill {
+		inset-inline-start: calc(var(--_knob-width) / 2 + var(--_fill-start) * (100% - var(--_knob-width)));
+		width: calc((var(--_fill-end) - var(--_fill-start)) * (100% - var(--_knob-width)));
+		border-radius: 0;
+	}
+
+	/* Tick marks: a small dot on the track under the knob centre at each
+	   marked value, light on the fill and grey off it. */
+	.slider-ticks {
+		position: absolute;
+		inset: 0;
+	}
+
+	.slider-tick {
+		position: absolute;
+		top: 50%;
+		inset-inline-start: calc(var(--_knob-width) / 2 + var(--_tick) * (100% - var(--_knob-width)));
+		width: 4px;
+		height: 4px;
+		margin-top: -2px;
+		margin-inline-start: -2px;
+		border-radius: 50%;
+		background: var(--glass-slider-tick, rgba(120, 120, 128, 0.7));
+	}
+
+	.slider-tick.is-filled {
+		background: var(--glass-slider-tick-filled, rgba(255, 255, 255, 0.75));
+	}
+
 	.slider-knob {
 		position: absolute;
 		top: 50%;
@@ -252,6 +314,13 @@
 		.slider-fill {
 			background: Highlight;
 			forced-color-adjust: none;
+		}
+		.slider-tick {
+			background: CanvasText;
+			forced-color-adjust: none;
+		}
+		.slider-tick.is-filled {
+			background: Canvas;
 		}
 		.slider-knob,
 		.slider.is-pressed .slider-knob,

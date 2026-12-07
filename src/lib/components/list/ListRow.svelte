@@ -331,6 +331,9 @@
 	.swipe-row {
 		position: relative;
 		overflow: hidden;
+		/* Not a scroll container, so focus on a closed action moved out of the
+		   row (below) cannot scroll the row sideways. */
+		overflow: clip;
 	}
 
 	/* iOS 26 draws each action as its own capsule, inset from the row with a
@@ -370,6 +373,24 @@
 
 	.swipe-row:global([data-swipe-direction='rtl']) .swipe-actions[data-swipe-edge='trailing'] {
 		clip-path: inset(0 calc(100% - var(--swipe-reveal-trailing, 0px)) 0 0);
+	}
+
+	/* A closed strip is moved far off to the left, past any row however wide,
+	   still clipped by the row, whose overflow: clip keeps it out of the page's
+	   scrollable area. Clip-path alone hides it
+	   from sight but not from an assistive tap: VoiceOver activates a web
+	   control by tapping the centre of its box, and with the strip in place,
+	   or just past the row, that tap landed on the row or on a control beside
+	   it. Off screen, the tap finds nothing, and WebKit clicks the action
+	   itself. It is the same in either direction. It comes back at once when
+	   the row opens or a drag starts, and leaves only after the closing clip
+	   has run. */
+	.swipe-row:not(:global([data-swipe-dragging])):not(:global([data-swipe-state='open'])):not(:global([data-swipe-state='fullSwipe'])) .swipe-actions {
+		transform: translateX(-100000px);
+		transition:
+			min-width var(--transition-fast),
+			clip-path var(--transition-fast),
+			transform 0s linear 0.15s;
 	}
 
 	/* Every action is a capsule. :where() has zero specificity, so a caller's
@@ -426,10 +447,14 @@
 	   both are left untransitioned while data-swipe-dragging is set. The
 	   attributes are written by the action, so the compiler cannot see them in
 	   the markup: :global keeps these rules from being pruned away. */
-	.swipe-row:global([data-swipe-state]):not(:global([data-swipe-dragging])) .swipe-content,
+	.swipe-row:global([data-swipe-state]):not(:global([data-swipe-dragging])) .swipe-content {
+		transition: transform var(--transition-fast);
+	}
+
+	/* The strip's own transform is not animated here: it comes back on screen
+	   at once (see the closed rule above). */
 	.swipe-row:global([data-swipe-state]):not(:global([data-swipe-dragging])) .swipe-actions {
 		transition:
-			transform var(--transition-fast),
 			min-width var(--transition-fast),
 			clip-path var(--transition-fast);
 	}

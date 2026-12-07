@@ -4,6 +4,7 @@ import { commands, userEvent } from 'vitest/browser';
 import { mount, unmount, flushSync, tick } from 'svelte';
 import FormsHarness from './FormsHarness.svelte';
 import GlassStageHarness from './GlassStageHarness.svelte';
+import type { MouseStep } from './commands';
 
 type Scene = 'page' | 'glass-search' | 'glass-search-light' | 'glass-search-disabled' | 'glass-picker-light' | 'glass-picker-dark' | 'form' | 'sheet';
 
@@ -485,8 +486,7 @@ describe('the glass SearchField placeholder over the review stage', () => {
 	});
 });
 
-/** Real mouse moves, presses and waits, through Playwright, in page coordinates. */
-type MouseStep = ['move', number, number] | ['down'] | ['up'] | ['wait', number];
+/** Real mouse moves, presses and waits, through Playwright (see commands.ts). */
 const mouse = (steps: MouseStep[]) => (commands as unknown as { mouse: (steps: MouseStep[]) => Promise<void> }).mouse(steps);
 
 describe('Stepper with a real mouse', () => {

@@ -1,3 +1,40 @@
+# Upgrading to the next release (unreleased)
+
+No exports, props or classes were removed or renamed. Check these:
+
+- `Menu`: the floating panel gets an inline `max-height`, the room on its side
+  of the trigger. A long menu near the bottom no longer covers its trigger. It
+  scrolls inside. The cap is at least 60px, and a menu whose side shrinks
+  below that as the page scrolls flips to the other side. CSS that set the
+  panel's `max-height` no longer applies to the floating panel.
+- `ActionSheet` with an `anchor` on a compact width (under 600px) grows out of
+  the anchor instead of scaling in, and has the `grows` class. Tests that
+  expect no `animate()` call or the `glass-action-sheet-pop` keyframes there
+  need updating. A centred sheet whose actions are all destructive now opens
+  with focus on the sheet, not the action. An anchor that is detached or
+  hidden counts as none: the sheet is centred and scales in.
+- Destructive labels are deeper: `--glass-danger-text-strength` is `25%` dark
+  and `70%` light. Set it, or `--color-danger-text`, to keep the old shade.
+- `Badge`: the default and accent variants have no border and a 600 weight,
+  so a text badge is 2px smaller each way. Count and dot badges keep their
+  size. Default and accent dots are solid grey or accent. Under more contrast
+  every badge has an outline. `--glass-badge-bg` is now
+  `rgba(118, 118, 128, 0.24)` dark and `rgba(118, 118, 128, 0.12)` light.
+  Screenshot tests need updating. Set `--glass-badge-bg` to keep the old fill.
+- `ListRow` swipe actions: a closed strip carries
+  `transform: translateX(-100000px)`, which moves it off screen to the left, and `.swipe-row` uses `overflow: clip`. Page CSS that set a
+  `transform` on `.swipe-actions`, or tests that measure a closed strip's box,
+  need checking. The row looks the same. An opening strip no longer slides.
+- `refreshable` and `ScrollView` with `onRefresh` add passive `touchstart`,
+  `touchend` and `touchcancel` listeners. A touch that can start a pull (one
+  finger, the scroller at its top, not inside an inner scroller that is
+  scrolled down) also gets an active `touchmove` listener until it lifts. When
+  that touch has moved 10px and went mostly down, its moves have
+  `preventDefault` called. That includes a pull that starts on a carousel. Nothing else is cancelled. A
+  parent that needs those moves, such as your own pull gesture, should not
+  also use `onRefresh`. A press inside a scrolled inner scroller, or a drag
+  that goes sideways first, no longer pulls with a mouse either.
+
 # Upgrading to v1.12
 
 No exports, props or classes were removed or renamed. Check these:

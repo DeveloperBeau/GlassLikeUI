@@ -13,6 +13,8 @@
 		dir?: 'ltr' | 'rtl';
 		oninput?: (value: number) => void;
 		onchange?: (value: number) => void;
+		ticks?: boolean | readonly number[];
+		neutralValue?: number;
 		class?: string;
 	}
 
@@ -27,6 +29,8 @@
 		dir = 'ltr',
 		oninput,
 		onchange,
+		ticks,
+		neutralValue,
 		class: className = ''
 	}: Props = $props();
 
@@ -37,7 +41,9 @@
 	const rest = $derived({
 		...(oninput === undefined ? {} : { oninput }),
 		...(onchange === undefined ? {} : { onchange }),
-		...(valueText === undefined ? {} : { valueText })
+		...(valueText === undefined ? {} : { valueText }),
+		...(ticks === undefined ? {} : { ticks }),
+		...(neutralValue === undefined ? {} : { neutralValue })
 	});
 </script>
 

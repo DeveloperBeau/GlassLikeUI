@@ -97,6 +97,25 @@ describe('Alert and ActionSheet styles', () => {
 			expect(worstContrast(ink, hover, panelsUnder(button, theme))).toBeGreaterThanOrEqual(4.5);
 		});
 
+		// iOS 26 tints a dialog capsule with a grey system fill (systemFill:
+		// rgba(120, 120, 128) at 20% light and 36% dark), darker than the glass
+		// highlight in light. The destructive label must hold 4.5:1 on that too.
+		const IOS_GREY_CAPSULE: Record<Theme, Rgba> = {
+			dark: { rgb: [120, 120, 128], alpha: 0.36 },
+			light: { rgb: [120, 120, 128], alpha: 0.2 }
+		};
+
+		it.each([
+			['alert', alert, '.glass-alert-button'],
+			['action sheet', sheet, '.glass-action-sheet-button']
+		] as const)('%s destructive text holds 4.5:1 on an iOS grey capsule tint, plain and hovered', (_name, rules, button) => {
+			const ink = colour(decl(rules, `${button}.destructive`).color!, { ...tokens, '--_danger-text': decl(rules, button)['--_danger-text']! });
+			const grey = IOS_GREY_CAPSULE[theme];
+			const [, hover] = capsules(tokens);
+			expect(worstContrast(ink, grey, PANELS[theme])).toBeGreaterThanOrEqual(4.5);
+			expect(worstContrast(ink, hover, panelsUnder(grey, theme))).toBeGreaterThanOrEqual(4.5);
+		});
+
 		it('alert preferred buttons put white on the accent and on the deep danger fill at 4.5:1', () => {
 			const ink = colour(decl(alert, '.glass-alert-button.preferred').color!);
 			const accent = colour(decl(alert, '.glass-alert-button.preferred').background!, tokens);

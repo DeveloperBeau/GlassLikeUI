@@ -23,7 +23,7 @@ Coverage covers `src/lib`, minus the `index.ts` barrels. Its thresholds in `vite
 
 ## Browser tests
 
-`npm run test:browser` runs `__tests__/browser/*.browser.ts` in Chromium, Firefox and WebKit with `vitest.browser.config.ts`. That config also gives the tests a `mouse` command for real Playwright mouse input, which synthetic events cannot stand in for, such as a press dragged off a button.
+`npm run test:browser` runs `__tests__/browser/*.browser.ts` with `vitest.browser.config.ts` in Chromium, Firefox and WebKit through Playwright, at a 390 by 844 viewport, for what jsdom cannot see: the top layer, clipping, painted geometry and real input. Each file mounts a harness component from the same folder. `__tests__/browser/commands.ts` holds server side commands the tests call through `commands` from `vitest/browser`: `touchDrag` drives one finger with real touch input through the Chromium DevTools protocol, `chromiumAxTree` reads Chromium's accessibility tree, `ariaSnapshot` takes Playwright's ARIA snapshot in any engine, and `mouse` drives real mouse input in any engine, which synthetic events cannot stand in for, such as a press dragged off a button. The first two are Chromium only, so their tests run only there.
 
 ## Server rendering tests
 

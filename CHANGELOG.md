@@ -34,12 +34,102 @@
 - All four follow the glass tone, keep 44px targets, draw the shared focus
   ring, inside a container that would clip it, and handle more contrast,
   forced colours and reduced motion.
+- `Slider` takes `ticks`, tick marks on the track as iOS 26 draws them: `true`
+  for one at every step (none past 51), or a list of values to mark. Ticks
+  under the fill are light and the rest grey, set with `--glass-slider-tick`
+  and `--glass-slider-tick-filled`. Off by default.
+- `Slider` takes `neutralValue`, as SwiftUI's: the fill runs from that value to
+  the knob, on either side, such as a balance control centred on 0. It changes
+  only the drawing. Unset, the fill runs from the start as before.
+- Browser tests for a long menu by a trigger near the bottom, the compact
+  action sheet growing from its anchor, touch pull to refresh (real touch
+  input in Chromium), swipe actions in Chromium's accessibility tree and the
+  ARIA snapshot of every engine, and slider ticks. Touch tests for a carousel,
+  an inner list, a text area and a horizontal `ScrollView` inside a
+  refreshable scroller, and a swipe row in a narrow column beside another
+  control, in both directions.
 
 ### Tests
 
 - `npm run test:ssr` renders every exported component with `svelte/server`
   in Node, with no window or document, and checks the first HTML of the form
   controls. CI runs it after the unit tests.
+
+### Fixed
+
+- `Menu`: a panel taller than the room on its side of the trigger, such as a
+  long menu by a trigger near the bottom of the viewport, covered the trigger
+  by up to the overflow (48px in the browser test). It is now capped to the
+  room on that side, as an inline `max-height`, and scrolls inside, as an iOS
+  menu does. A panel that fits is placed as before. A panel whose trigger
+  scrolls out of view keeps its height. The cap never goes below 60px, about
+  one row, so the panel never collapses with focus inside it. When the side it
+  opened on shrinks below that, as the trigger scrolls to an edge, it flips to
+  the other side.
+- `ActionSheet` never puts first focus on a destructive action. A centred sheet
+  with only a destructive action (or with a disabled Cancel and only
+  destructive actions) focused that action, so one Return ran it. Focus now
+  starts on the sheet. Tab still reaches the action, and Escape or a click
+  outside closes the sheet.
+- `ActionSheet` treats an anchor that is detached or hidden (no box) as none.
+  It grew from the viewport's top left corner, and on a regular width sat
+  there. It is now centred and scales in, at every width.
+- `ScrollView` pull to refresh, and the `refreshable` action, work with a
+  finger. The browser took a downward touch at the top over as a scroll and
+  sent `pointercancel`, which ended the pull, so it never refreshed. Now a
+  touch can start a pull only with one finger, with the scroller at its top,
+  and not inside an inner scroller that is scrolled down (a list or a text
+  area). Only for such a touch is an active `touchmove` listener added, and
+  taken off when the finger lifts. Once the finger has moved 10px from where
+  it started, so a pixel of jitter decides nothing, the direction decides the
+  whole touch: mostly down, its moves are cancelled so the browser does not
+  take it over. Sideways, diagonal or up, it is left to the browser. So a
+  straight pull that starts on a carousel refreshes, as on iOS, and a swipe on
+  it scrolls the carousel. A mouse drag follows the same rules.
+- `ListRow` swipe actions are activated by VoiceOver on iOS, not the row.
+  WebKit activates a web control by tapping the centre of its box, clip-path
+  ignored, whenever the page has pointer or touch listeners (any Svelte app
+  with a pointer handler does). A closed strip lay under the row, so that tap
+  landed on the row. A closed strip is now moved 100000px to the left, past
+  any row however wide, still clipped out of sight, in either direction. The
+  row's `overflow: clip` keeps it out of the page's scrollable area. There the tap finds nothing, not the row and not a control beside
+  a narrow list, and WebKit clicks the action itself. The strip comes back at
+  once, with no slide, when the row opens, a drag starts or an action takes
+  focus. The actions were already in the accessibility tree, named and not
+  ignored, in Chromium, and in the ARIA snapshot of Chromium, Firefox and
+  WebKit. The `swipeActions` action now writes `data-swipe-direction` from the
+  start, not only after the first gesture.
+
+### Changed
+
+- **Visible change:** an `ActionSheet` with an `anchor` on a compact width
+  grows out of that control, as an iPhone draws it, then settles centred as
+  before. It scaled in from the centre. Under reduced motion it only fades.
+  The sheet has a new `grows` class while it has an anchor.
+- **Visible change:** destructive text is deeper, so it holds 4.5:1 on the grey
+  capsule tint iOS 26 gives dialog buttons (`systemFill`) as well as on the
+  glass highlight. `--glass-danger-text-strength` is `25%` in the dark theme
+  (was `30%`) and `70%` in the light one (was `78%`). It colours destructive
+  `Alert`, `ActionSheet` and `MenuItem` labels, and `Text` with
+  `color="danger"`.
+- **Visible change:** the default and accent `Badge` are iOS filled capsules
+  with no outline and a semibold (600) label. They lose their 1px border, so a
+  text badge (a `label` with no `count` or `dot`) is 2px smaller each way.
+  Count and dot badges keep their size. `--glass-badge-bg` is the iOS
+  `tertiarySystemFill`: `rgba(118, 118, 128, 0.24)` dark and
+  `rgba(118, 118, 128, 0.12)` light (was a white or black wash). Under more
+  contrast every badge has a `currentColor` outline at `--glass-border-width`,
+  and under forced colours a `CanvasText` one.
+- **Visible change:** a `dot` `Badge` in the default or accent variant is drawn
+  solid, so it holds 3:1 on the page: grey (`#8e8e93` dark, `#7c7c80` light, or
+  the secondary tone on toned glass) or the accent as text. The default dot was
+  about 1.1:1 on white.
+
+### Documentation
+
+- README and the skill describe the menu cap, the compact action sheet grow,
+  the action sheet focus rule, touch pull to refresh, where a closed swipe
+  strip sits, the badge look and the slider's ticks and neutral value.
 
 ## 1.12.0
 

@@ -75,6 +75,8 @@ describe('Menu in the top layer', () => {
 		const panel = await openMenu();
 		expect(panel.dataset.side).toBe('top');
 		expect(panel.style.top).toBe(`${760 - 8 - 172}px`);
+		// It fits above, so the cap is the room there, not its own height.
+		expect(panel.style.maxHeight).toBe(`${760 - 8 - 8}px`);
 	});
 
 	it('lines its end edge up with the trigger when align is end', async () => {
@@ -97,9 +99,11 @@ describe('Menu in the top layer', () => {
 		});
 		window.dispatchEvent(new Event('scroll'));
 		expect(frame).toHaveBeenCalled();
-		// Locked below: clamped to stay inside the viewport rather than flipping.
+		// Locked below: it stays the gap under the trigger, capped to the room
+		// left there, and scrolls inside rather than flipping or covering it.
 		expect(panel.dataset.side).toBe('bottom');
-		expect(panel.style.top).toBe(`${844 - 8 - 172}px`);
+		expect(panel.style.top).toBe(`${700 + 30 + 8}px`);
+		expect(panel.style.maxHeight).toBe(`${844 - 738 - 8}px`);
 		window.dispatchEvent(new Event('resize'));
 		expect(frame).toHaveBeenCalledTimes(2);
 	});
@@ -108,6 +112,8 @@ describe('Menu in the top layer', () => {
 		fakeLayout(TRIGGER);
 		render(MenuWrapper);
 		const panel = await openMenu();
+		const capped = panel.style.maxHeight;
+		expect(capped).toBe(`${844 - 138 - 8}px`);
 		vi.restoreAllMocks();
 		fakeLayout({ ...TRIGGER, top: 2000 });
 		vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
@@ -116,6 +122,8 @@ describe('Menu in the top layer', () => {
 		});
 		window.dispatchEvent(new Event('scroll'));
 		expect(panel.style.top).toBe('2038px');
+		// It keeps the height it had, rather than shrinking to the room off screen.
+		expect(panel.style.maxHeight).toBe(capped);
 	});
 
 	it('stops following once closed', async () => {

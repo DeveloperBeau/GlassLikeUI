@@ -23,7 +23,7 @@ describe('TEXT_STYLE_COLORS', () => {
 	it('keeps white and danger explicit, so they do not follow the tone', () => {
 		expect(TEXT_STYLE_COLORS.white).toBe('#ffffff');
 		expect(TEXT_STYLE_COLORS.danger).toBe(
-			'var(--color-danger-text, color-mix(in srgb, var(--color-danger, #d23c3c) var(--glass-danger-text-strength, 30%), var(--glass-text-toward, white)))'
+			'var(--color-danger-text, color-mix(in srgb, var(--color-danger, #d23c3c) var(--glass-danger-text-strength, 25%), var(--glass-text-toward, white)))'
 		);
 	});
 

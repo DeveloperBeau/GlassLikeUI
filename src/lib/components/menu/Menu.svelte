@@ -10,9 +10,9 @@
 	} from '../../actions/menuLogic';
 	import {
 		followAnchor,
-		placeAnchored,
+		placeScrollingPanel,
 		playGrow,
-		type AnchorPlacement
+		type ScrollingPlacement
 	} from '../../actions/anchorPlacement';
 	import { prefersReducedMotion } from '../../actions/reducedMotion';
 	import { showInTopLayer } from '../../actions/topLayer';
@@ -47,10 +47,12 @@
 	 * is not there: before it opens, and in a browser without popover support,
 	 * where it stays absolutely positioned under its trigger.
 	 */
-	let placement = $state<AnchorPlacement | null>(null);
+	let placement = $state<ScrollingPlacement | null>(null);
 
 	/**
 	 * Places the floating panel by its trigger, below when it fits, else above.
+	 * Taller than the room on that side, it is capped to the room and scrolls
+	 * inside, as an iOS menu does, rather than covering the trigger.
 	 * Once placed it keeps its side, so an opening submenu grows it in place
 	 * rather than flipping it over the trigger. When the trigger scrolls out of
 	 * view the panel goes with it, as it did when it scrolled with the page.
@@ -59,7 +61,7 @@
 		if (!panelEl || !triggerEl || !placement) return;
 		const anchor = triggerEl.getBoundingClientRect();
 		const size = { width: panelEl.offsetWidth, height: panelEl.offsetHeight };
-		const next = placeAnchored(
+		const next = placeScrollingPanel(
 			anchor,
 			size,
 			{ width: window.innerWidth, height: window.innerHeight },
@@ -68,16 +70,19 @@
 			false,
 			placement.side
 		);
-		// Scrolled out of view, the trigger takes the panel with it.
-		applyPlacement(followAnchor(next, anchor, size.height, window.innerHeight));
+		// Scrolled out of view, the trigger takes the panel with it, at the
+		// height it had, rather than shrinking it to the room left off screen.
+		const followed = followAnchor(next, anchor, size.height, window.innerHeight);
+		applyPlacement(followed === next ? next : { ...followed, maxHeight: placement.maxHeight });
 	}
 
 	// Written straight onto the panel as well, so a measure taken right after
 	// (the start of the grow) sees the panel where it will be drawn.
-	function applyPlacement(next: AnchorPlacement) {
+	function applyPlacement(next: ScrollingPlacement) {
 		placement = next;
 		if (!panelEl) return;
 		panelEl.style.top = `${next.top}px`;
+		panelEl.style.maxHeight = `${next.maxHeight}px`;
 		panelEl.style.left = `${next.left}px`;
 		panelEl.style.transformOrigin = `${next.originX}px ${next.originY}px`;
 		panelEl.dataset.side = next.side;
@@ -92,7 +97,7 @@
 		if (!showInTopLayer(panel)) return false;
 		panel.dataset.floating = 'true';
 		applyPlacement(
-			placeAnchored(
+			placeScrollingPanel(
 				trigger.getBoundingClientRect(),
 				{ width: panel.offsetWidth, height: panel.offsetHeight },
 				{ width: window.innerWidth, height: window.innerHeight },

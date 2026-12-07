@@ -219,7 +219,7 @@ describe('the colours and the tokens behind them', () => {
 	it.each([
 		['--glass-accent-text-strength', '33%', '72%'],
 		['--glass-accent-text-strength-hover', '26%', '62%'],
-		['--glass-danger-text-strength', '30%', '78%'],
+		['--glass-danger-text-strength', '25%', '70%'],
 		['--glass-text-toward', 'white', 'black']
 	])('sets %s to %s in the dark theme and %s in the light one', (name, dark, lightValue) => {
 		expect(at('dark', name)).toBe(dark);
