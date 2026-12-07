@@ -12,7 +12,7 @@ import StepperFitHarness from './StepperFitHarness.svelte';
 
 let app: ReturnType<typeof mount> | null = null;
 
-async function render(width: number, props: Record<string, unknown>) {
+async function render(width: number, props: { valueText: (value: number) => string; label?: string }) {
 	await page.viewport(width, 844);
 	const target = document.createElement('div');
 	document.body.append(target);
