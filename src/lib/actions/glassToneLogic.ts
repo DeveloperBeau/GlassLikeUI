@@ -656,6 +656,66 @@ export function dangerMix(tone: BackdropTone, danger: Rgb, surfaces: readonly Rg
 }
 
 /**
+ * How far the red of danger text must stand above its green and blue to read
+ * as red. A share must clear it, not meet it, so the colour a browser mixes,
+ * rounded, still does.
+ */
+export const RED_MARGIN = 60;
+
+/**
+ * The least share of the danger colour, in DANGER_STEP steps, at which danger
+ * text mixed with the tone colour reads as red: its red more than RED_MARGIN
+ * above its green and blue. Null where no share does, for a danger colour
+ * that is not red.
+ */
+export function redShare(tone: BackdropTone, danger: Rgb): number | null {
+	for (let percent = DANGER_STEP; percent <= 100; percent += DANGER_STEP) {
+		const [r, g, b] = accentMix(tone, danger, percent);
+		if (r - Math.max(g, b) > RED_MARGIN) return percent;
+	}
+	return null;
+}
+
+/** A tone and how much the glass is veiled toward its background, in percent. */
+export interface ToneVeil {
+	tone: BackdropTone;
+	veil: number;
+}
+
+/**
+ * For a surface whose danger text sits on the glass, such as a Menu: the tone
+ * and veil under which the labels hold TEXT_CONTRAST (as toneVeil) and the
+ * danger text keeps the red it needs. That is the least of the tone's theme
+ * strength and its redShare: as red as the theme makes it, and recognisably
+ * red where the theme's red is. `start` is the tone and veil chosen for the
+ * labels alone, kept where it already does. Otherwise the least veil, in
+ * VEIL_STEP steps up to MAX_VEIL, on either tone, `start`'s tone on a tie.
+ * Null where none does. `capsules` is the tint under the labels for each tone.
+ */
+export function dangerVeil(
+	surfaces: readonly Rgb[],
+	capsules: Partial<Record<BackdropTone, Rgba>>,
+	danger: Rgb,
+	strengths: Record<BackdropTone, number>,
+	start: ToneVeil
+): ToneVeil | null {
+	const holds = (tone: BackdropTone, veil: number) => {
+		const glass = veilSurfaces(tone, surfaces, veil);
+		const capsule = capsules[tone];
+		if (toneVeil(tone, glass, capsule ?? null) !== 0) return false;
+		const under = capsule ? glass.map((surface) => paintOver(capsule, surface)) : glass;
+		const needed = Math.min(strengths[tone], redShare(tone, danger) ?? strengths[tone]);
+		return dangerMix(tone, danger, under, strengths[tone]) >= needed;
+	};
+	if (holds(start.tone, start.veil)) return start;
+	const other: BackdropTone = start.tone === 'light' ? 'dark' : 'light';
+	for (let veil = 0; veil <= MAX_VEIL; veil += VEIL_STEP) {
+		for (const tone of [start.tone, other]) if (holds(tone, veil)) return { tone, veil };
+	}
+	return null;
+}
+
+/**
  * How much of the accent colour accent text on glass keeps, as a percentage,
  * from the most. The rest is the tone colour. adaptiveTone picks the first
  * that holds TEXT_CONTRAST.

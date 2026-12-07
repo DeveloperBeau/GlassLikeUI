@@ -52,6 +52,10 @@ describe('Menu tone styling', () => {
 		});
 	});
 
+	it('asks the adaptive tone to veil its glass where the destructive item would lose its red', () => {
+		expect(declarationsOf(menu, '.glass-menu-panel')?.['--_glass-tone-keep-red']).toBe('1');
+	});
+
 	it("takes the other theme's danger strength for a tone that is not the theme's", () => {
 		expect(rule(menu, ":root:not([data-theme='light']) .glass-menu-panel")).toEqual({
 			'--_glass-tone-danger-strength-light': 'var(--glass-theme-light-danger-text-strength)'

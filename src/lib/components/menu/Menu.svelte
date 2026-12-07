@@ -309,6 +309,10 @@
 		--_glass-tone-label-fill-dark: rgba(255, 255, 255, 0.1);
 		--_glass-tone-danger-strength-light: var(--glass-danger-text-strength, 25%);
 		--_glass-tone-danger-strength-dark: var(--glass-danger-text-strength, 25%);
+		/* The destructive item sits on the glass, not on a light capsule as the
+		   Alert's does. Where its red would not hold there, as over a mid grey,
+		   the tone veils the glass until it does (see dangerVeil). */
+		--_glass-tone-keep-red: 1;
 	}
 
 	:global(:root:not([data-theme='light'])) .glass-menu-panel {

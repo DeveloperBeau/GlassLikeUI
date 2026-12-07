@@ -227,23 +227,11 @@ describe.each(SETTINGS)('adaptive tone on the navigation bar and the floating su
 			// grey capsule.)
 			const destructive = DESTRUCTIVE[scene];
 			if (destructive && surface!.getAttribute('data-glass-tone') === 'light') {
-				const label = document.querySelector<HTMLElement>(destructive)!;
-				const [r, g, b] = channels(getComputedStyle(label).color);
-				// Where the light theme's own danger text (the danger red 70% of
-				// the way, toward black) holds 4.5:1 on what is painted under the
-				// label, the label is at least that red. The alert and the action
-				// sheet put their labels on a light capsule, where it always does.
-				// The menu's sit on the glass: over a mid grey only a near black
-				// red holds, and adaptiveTone keeps as much red as still does.
-				const box = label.getBoundingClientRect();
-				const under = paintedAt(box.left + box.width / 2, box.top + box.height / 2);
-				const themeRed = [0xd2 * 0.7, 0x3c * 0.7, 0x3c * 0.7];
-				if (scene !== 'menu' || contrast(themeRed, under) >= 4.5) {
-					expect(r! - Math.max(g!, b!), 'the destructive label is not red').toBeGreaterThanOrEqual(60);
-				} else {
-					// Never another hue: the danger red mixed toward black, as far as holds.
-					expect(r!, 'the destructive label lost its red').toBeGreaterThanOrEqual(Math.max(g!, b!));
-				}
+				const [r, g, b] = channels(getComputedStyle(document.querySelector(destructive)!).color);
+				// As on the Alert: under the light tone the destructive label stays
+				// clearly red. The menu's label sits on its glass, so over a mid grey
+				// the menu veils its glass until it does.
+				expect(r! - Math.max(g!, b!), 'the destructive label is not red').toBeGreaterThanOrEqual(60);
 			}
 			// Chromium paints the sheet, blur and all, in a screenshot: hold the
 			// body text to the pixels too, not only to the computed fills.
