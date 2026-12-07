@@ -264,8 +264,10 @@ How it works:
   `elementsFromPoint`, open shadow roots included. The surface and its content
   are skipped, the background colours below it are painted together, alpha and
   opacity included, and the surface's own fill is painted on top. A gradient
-  is read as the glass blur paints it, averaged over the blur's reach, so fine
-  stripes count as their mix. A linear
+  is read as the glass blur paints it: a Gaussian average along its line, so
+  fine stripes count as their mix. Radial and conic gradients count each of
+  their colours instead, which is stricter. The content beside the gradient
+  is not blurred in. A linear
   gradient is read at each point; other gradients are read as their stops.
   Colours in any CSS colour space (`oklch()`, `lab()` and the rest) are
   converted to sRGB. The tone is the one whose text holds 4.5:1 over the result.
