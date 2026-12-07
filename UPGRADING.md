@@ -22,19 +22,18 @@ No exports, props or classes were removed or renamed. Check these:
   `rgba(118, 118, 128, 0.24)` dark and `rgba(118, 118, 128, 0.12)` light.
   Screenshot tests need updating. Set `--glass-badge-bg` to keep the old fill.
 - `ListRow` swipe actions: a closed strip carries
-  `transform: translateX(calc(-100vw - 100%))`, which moves it off screen to
-  the left, and `.swipe-row` uses `overflow: clip`. Page CSS that set a
+  `transform: translateX(-100000px)`, which moves it off screen to the left, and `.swipe-row` uses `overflow: clip`. Page CSS that set a
   `transform` on `.swipe-actions`, or tests that measure a closed strip's box,
   need checking. The row looks the same. An opening strip no longer slides.
 - `refreshable` and `ScrollView` with `onRefresh` add passive `touchstart`,
   `touchend` and `touchcancel` listeners. A touch that can start a pull (one
   finger, the scroller at its top, not inside an inner scroller that is
-  scrolled down or anything that scrolls sideways) also gets an active
-  `touchmove` listener until it lifts. When that touch's first move is mostly
-  down, its moves have `preventDefault` called. Nothing else is cancelled. A
+  scrolled down) also gets an active `touchmove` listener until it lifts. When
+  that touch has moved 10px and went mostly down, its moves have
+  `preventDefault` called. That includes a pull that starts on a carousel. Nothing else is cancelled. A
   parent that needs those moves, such as your own pull gesture, should not
   also use `onRefresh`. A press inside a scrolled inner scroller, or a drag
-  whose first move is sideways, no longer pulls with a mouse either.
+  that goes sideways first, no longer pulls with a mouse either.
 
 # Upgrading to v1.12
 

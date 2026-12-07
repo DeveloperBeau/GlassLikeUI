@@ -43,18 +43,20 @@
   sent `pointercancel`, which ended the pull, so it never refreshed. Now a
   touch can start a pull only with one finger, with the scroller at its top,
   and not inside an inner scroller that is scrolled down (a list or a text
-  area) or anything that scrolls sideways (a carousel). Only for such a touch
-  is an active `touchmove` listener added, and taken off when the finger
-  lifts. If its first move is mostly down, its moves are cancelled so the
-  browser does not take it over. A first move sideways, diagonal or up leaves
-  the whole touch to the browser. A mouse drag follows the same rules.
+  area). Only for such a touch is an active `touchmove` listener added, and
+  taken off when the finger lifts. Once the finger has moved 10px from where
+  it started, so a pixel of jitter decides nothing, the direction decides the
+  whole touch: mostly down, its moves are cancelled so the browser does not
+  take it over. Sideways, diagonal or up, it is left to the browser. So a
+  straight pull that starts on a carousel refreshes, as on iOS, and a swipe on
+  it scrolls the carousel. A mouse drag follows the same rules.
 - `ListRow` swipe actions are activated by VoiceOver on iOS, not the row.
   WebKit activates a web control by tapping the centre of its box, clip-path
   ignored, whenever the page has pointer or touch listeners (any Svelte app
   with a pointer handler does). A closed strip lay under the row, so that tap
-  landed on the row. A closed strip is now moved off screen to the left, a
-  viewport's width and its own, still clipped out of sight, in either
-  direction. There the tap finds nothing, not the row and not a control beside
+  landed on the row. A closed strip is now moved 100000px to the left, past
+  any row however wide, still clipped out of sight, in either direction. The
+  row's `overflow: clip` keeps it out of the page's scrollable area. There the tap finds nothing, not the row and not a control beside
   a narrow list, and WebKit clicks the action itself. The strip comes back at
   once, with no slide, when the row opens, a drag starts or an action takes
   focus. The actions were already in the accessibility tree, named and not

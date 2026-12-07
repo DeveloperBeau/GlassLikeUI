@@ -518,9 +518,9 @@ first, then the row, then trailing), so a screen reader reads them and Tab
 reaches them. Focus on an action opens its edge, so it is on screen, and the
 edge closes when focus leaves.
 
-While the row is closed, each strip is moved off screen to the left (a
-viewport's width and its own), still clipped out of sight, in either
-direction. VoiceOver on iOS activates a web control by tapping the centre of
+While the row is closed, each strip is moved 100000px to the left, past any
+row however wide, still clipped out of sight, in either direction. The row's
+`overflow: clip` keeps it out of the page's scrollable area. VoiceOver on iOS activates a web control by tapping the centre of
 its box, and with the strip under the row, or just past it in a narrow list,
 that tap landed on the row or on a control beside it. Off screen it finds
 nothing, and WebKit clicks the action itself. The strip comes back at once,
@@ -556,14 +556,16 @@ settles -- including when it rejects:
 
 A pull works with a finger too. The default is prevented only in this case:
 one finger, the scroller at its top, the touch not inside an inner scroller
-that is scrolled down (a list or a text area) or anything that scrolls
-sideways (a carousel), and the first move mostly down. Then every move of that
+that is scrolled down (a list or a text area), and the finger, once it has
+moved 10px from where it started, gone mostly down. Then every move of that
 touch has its `touchmove` cancelled, so the browser does not take it over for
 a scroll and send `pointercancel`, which ended the pull. The active
 `touchmove` listener is added only for such a touch and taken off when it
-lifts, so every other touch keeps the browser's passive scrolling. A first
-move sideways, diagonal or up leaves the whole touch to the browser. The
-`refreshable` action does the same on its own node.
+lifts, so every other touch keeps the browser's passive scrolling. A touch
+that goes sideways, diagonally or up first is left to the browser. The 10px
+keeps a pixel of jitter at the start from deciding. A touch on a carousel
+follows the same rule: a straight pull refreshes, as on iOS, and a swipe
+scrolls the carousel. The `refreshable` action does the same on its own node.
 
 Dragging past the width of the action strip is damped by a rubber band
 and never travels further than the row is wide. The strip grows to fill
