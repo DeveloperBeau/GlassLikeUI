@@ -1398,6 +1398,12 @@ describe('adaptiveTone: a fill fading on the surface itself', () => {
 		for (const type of ['transitionrun', 'transitionend', 'transitioncancel']) {
 			expect(added).toHaveBeenCalledWith(type, expect.any(Function), { capture: true, passive: true });
 		}
+		// transitionend has two listeners, the page change check and the end of a
+		// fill fade. Every one of them is capture and passive.
+		const ends = added.mock.calls.filter(([type]) => type === 'transitionend');
+		expect(ends).toHaveLength(2);
+		expect(new Set(ends.map(([, handler]) => handler)).size).toBe(2);
+		for (const [, , options] of ends) expect(options).toEqual({ capture: true, passive: true });
 	});
 
 	it('ignores the surface fading its text colour, and fades inside it', () => {
