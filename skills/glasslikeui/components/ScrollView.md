@@ -16,7 +16,7 @@ A scroll container, as SwiftUI's `ScrollView`, with optional edge fades where co
 
 ## Behaviour
 
-- `onRefresh` turns on pull to refresh. The indicator stays up until the returned promise settles, including when it rejects.
+- `onRefresh` turns on pull to refresh, with a mouse or a finger. The indicator stays up until the returned promise settles, including when it rejects. At the top, a finger pulling down is kept from becoming a scroll. A finger moving up, or a scrolled list, still scrolls.
 - `edgeEffect` fades the content at the chosen `edges` (`'soft'` or `'hard'`), for content that scrolls under a bar.
 - A scroll container clips focus rings and glass shadows. Give it padding on every side if it holds glass or buttons.
 

@@ -16,6 +16,7 @@ A small label, count or dot, as iOS badges. `variant="notification"` is the red 
 
 - `count` below 1 hides the badge. Above `max` it reads `99+`.
 - With `count` or `dot`, `label` is the text read aloud and is not shown. Without them, `label` is the visible text.
+- Every variant is a filled capsule with no outline, as on iOS: `default` on a grey fill (`--glass-badge-bg`), `accent` on a tint of the accent with the label in the accent. In forced colours each gets an outline.
 
 ## Example
 

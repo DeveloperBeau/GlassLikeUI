@@ -1,6 +1,6 @@
 # ActionSheet
 
-A confirmation dialog, as SwiftUI's `.confirmationDialog` on iOS 26. With an `anchor` on a regular width it grows out of that control. Otherwise it is centred with Cancel last.
+A confirmation dialog, as SwiftUI's `.confirmationDialog` on iOS 26. With an `anchor` it grows out of that control, and on a regular width it then sits beside it. Without one, or on a compact width, it is centred with Cancel last.
 
 ## Props
 
@@ -19,7 +19,7 @@ Takes the same `AlertAction` objects as [Alert](Alert.md).
 
 - Escape and a click outside run the cancel action, or just close it when there is none.
 - Anchored, Cancel is not drawn but stays for screen readers and the keyboard.
-- When every visible action is destructive, focus starts on the sheet itself, so one Return never deletes.
+- Focus never starts on a destructive action. When every visible action is destructive, as in a sheet with only Delete, focus starts on the sheet itself, so one Return never deletes.
 
 ## Accessibility
 

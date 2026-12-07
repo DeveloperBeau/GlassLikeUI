@@ -1,3 +1,31 @@
+# Upgrading to the next release (unreleased)
+
+No exports, props or classes were removed or renamed. Check these:
+
+- `Menu`: the floating panel gets an inline `max-height`, the room on its side
+  of the trigger. A long menu near the bottom no longer covers its trigger. It
+  scrolls inside. CSS that set the panel's `max-height` no longer applies to
+  the floating panel.
+- `ActionSheet` with an `anchor` on a compact width (under 600px) grows out of
+  the anchor instead of scaling in, and has the `grows` class. Tests that
+  expect no `animate()` call or the `glass-action-sheet-pop` keyframes there
+  need updating. A centred sheet whose actions are all destructive now opens
+  with focus on the sheet, not the action.
+- Destructive labels are deeper: `--glass-danger-text-strength` is `25%` dark
+  and `70%` light. Set it, or `--color-danger-text`, to keep the old shade.
+- `Badge`: the default and accent variants have no border and a 600 weight,
+  so they are 2px smaller each way. `--glass-badge-bg` is now
+  `rgba(118, 118, 128, 0.24)` dark and `rgba(118, 118, 128, 0.12)` light.
+  Screenshot tests need updating. Set `--glass-badge-bg` to keep the old fill.
+- `ListRow` swipe actions: a closed strip carries a `transform` that moves it
+  past its edge of the row, and `.swipe-row` uses `overflow: clip`. Page CSS
+  that set a `transform` on `.swipe-actions`, or tests that measure a closed
+  strip's box, need checking. The row looks the same.
+- `refreshable` and `ScrollView` with `onRefresh` add `touchstart`,
+  `touchmove` (not passive), `touchend` and `touchcancel` listeners, and cancel
+  a downward `touchmove` at the top. A parent that needs that move, such as
+  your own pull gesture, should not also use `onRefresh`.
+
 # Upgrading to v1.12
 
 No exports, props or classes were removed or renamed. Check these:

@@ -30,7 +30,7 @@ The last four are deprecated. See [deprecated.md](../deprecated.md).
 
 - `leadingSwipeActions` and `trailingSwipeActions` take `<button>`s. Each is its own capsule. Give each a background that holds 4.5:1 with its label, such as `var(--color-danger)` for delete.
 - A full swipe, past half the row, runs the edge-most action. It is on by default for both edges. With no `onLeadingFullSwipe` or `onTrailingFullSwipe`, it clicks the edge-most button. Pass `trailingAllowsFullSwipe={false}` to turn it off. Return `true` from the callback to keep the row swiped away, such as when the action removes it.
-- The actions follow the row in the reading order, so keyboard and screen reader users reach them without a swipe.
+- The actions follow the row in the reading order, so keyboard and screen reader users reach them without a swipe. While the row is closed each strip sits just past its edge of the row, clipped out of sight, so a screen reader's tap on an action lands on the action and not on the row.
 - The row's button or link and each action get `tabindex="0"` unless they have one, so Safari's default Tab, which skips buttons and links, reaches them too. Leave it in place.
 
 ## Example
