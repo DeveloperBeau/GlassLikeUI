@@ -20,7 +20,7 @@ export const TEXT_STYLE_COLORS = {
 		'var(--glass-fg-accent, var(--color-accent-text, color-mix(in srgb, var(--color-accent) var(--glass-accent-text-strength, 33%), var(--glass-text-toward, white))))',
 	white: '#ffffff',
 	danger:
-		'var(--color-danger-text, color-mix(in srgb, var(--color-danger, #d23c3c) var(--glass-danger-text-strength, 30%), var(--glass-text-toward, white)))'
+		'var(--color-danger-text, color-mix(in srgb, var(--color-danger, #d23c3c) var(--glass-danger-text-strength, 25%), var(--glass-text-toward, white)))'
 } as const;
 
 /**

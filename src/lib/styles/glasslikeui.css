@@ -101,7 +101,7 @@
 	   --color-danger-text to use a colour of your own instead. */
 	--glass-accent-text-strength: 33%;
 	--glass-accent-text-strength-hover: 26%;
-	--glass-danger-text-strength: 30%;
+	--glass-danger-text-strength: 25%;
 	--glass-text-toward: white;
 
 	/* ========================================
@@ -343,7 +343,7 @@
 
 	--glass-accent-text-strength: 72%;
 	--glass-accent-text-strength-hover: 62%;
-	--glass-danger-text-strength: 78%;
+	--glass-danger-text-strength: 70%;
 	--glass-text-toward: black;
 
 	--glass-focus-ring-color-default: #00408a;

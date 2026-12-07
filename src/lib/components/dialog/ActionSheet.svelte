@@ -378,8 +378,9 @@
 	}
 
 	/* Each action is a full width capsule on the glass highlight, as in Alert.
-	   iOS 26 tints the capsule darker in light, but that drops the destructive
-	   label under 4.5:1, so the lighter highlight stays. */
+	   The destructive label is dark enough (light) or light enough (dark) to
+	   hold 4.5:1 on the grey fill iOS 26 tints the capsule with as well, so a
+	   page that sets that fill keeps it readable. */
 	.glass-action-sheet-button {
 		min-height: 48px;
 		padding: 12px 20px;
@@ -391,7 +392,7 @@
 		border-radius: var(--glass-radius-full);
 		cursor: pointer;
 		transition: background var(--transition-fast);
-		--_danger-text: var(--color-danger-text, color-mix(in srgb, var(--color-danger) var(--glass-danger-text-strength, 30%), var(--glass-text-toward, white)));
+		--_danger-text: var(--color-danger-text, color-mix(in srgb, var(--color-danger) var(--glass-danger-text-strength, 25%), var(--glass-text-toward, white)));
 	}
 
 	.glass-action-sheet-button:hover:not(:disabled) {
