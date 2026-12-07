@@ -10,6 +10,7 @@ import {
 	alertLayout,
 	escapeActionIndex,
 	initialFocusIndex,
+	actionSheetFocusIndex,
 	submitActionIndex,
 	warnAlertActions
 } from '../../src/lib/actions/alertLogic';
@@ -158,6 +159,37 @@ describe('alertLogic', () => {
 		});
 	});
 
+	describe('actionSheetFocusIndex', () => {
+		it('focuses Cancel in the centred form, where it is drawn', () => {
+			expect(actionSheetFocusIndex([del, save, cancel], false)).toBe(2);
+		});
+
+		it('focuses the sheet, not the only action, when that action is destructive', () => {
+			// An unanchored sheet with only "Delete": one Return must not delete.
+			expect(actionSheetFocusIndex([del], false)).toBeNull();
+			expect(actionSheetFocusIndex([del, { ...del, label: 'Delete All' }], false)).toBeNull();
+		});
+
+		it('focuses the sheet when Cancel is disabled and every other action is destructive', () => {
+			expect(actionSheetFocusIndex([{ ...cancel, disabled: true }, del], false)).toBeNull();
+			expect(actionSheetFocusIndex([{ ...save, disabled: true }, del], false)).toBeNull();
+		});
+
+		it('still takes a safe action when there is no Cancel', () => {
+			expect(actionSheetFocusIndex([del, save], false)).toBe(1);
+		});
+
+		it('follows the anchored rules when Cancel is hidden', () => {
+			expect(actionSheetFocusIndex([cancel, del, save], true)).toBe(2);
+			expect(actionSheetFocusIndex([del, cancel], true)).toBeNull();
+		});
+
+		it('returns null when nothing can take focus', () => {
+			expect(actionSheetFocusIndex([], false)).toBeNull();
+			expect(actionSheetFocusIndex([{ ...ok, disabled: true }], false)).toBeNull();
+		});
+	});
+
 	describe('submitActionIndex', () => {
 		it('returns the first enabled preferred action', () => {
 			expect(submitActionIndex([cancel, save])).toBe(1);
@@ -276,6 +308,23 @@ describe('alertLogic', () => {
 					expect(initialFocusIndex(actions)).not.toBeNull();
 					const c = actions.findIndex((a) => a.role === 'cancel');
 					if (c >= 0 && !actions[c]!.disabled) expect(escapeActionIndex(actions)).toBe(c);
+				}),
+				{ seed: FUZZ_SEED, numRuns: 1000 }
+			);
+		});
+
+		it('never focuses a destructive action of an action sheet, and focuses a safe one when there is one', () => {
+			fc.assert(
+				fc.property(list, fc.boolean(), (actions, hidden) => {
+					const i = actionSheetFocusIndex(actions, hidden);
+					if (i !== null) {
+						expect(actions[i]!.disabled).toBeFalsy();
+						expect(actions[i]!.role).not.toBe('destructive');
+					}
+					const safe = actions.some(
+						(a) => !a.disabled && a.role !== 'destructive' && !(hidden && a.role === 'cancel')
+					);
+					expect(i === null).toBe(!safe);
 				}),
 				{ seed: FUZZ_SEED, numRuns: 1000 }
 			);

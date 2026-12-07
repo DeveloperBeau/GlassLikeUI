@@ -268,6 +268,27 @@ describe('ActionSheet', () => {
 			expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Cancel' }));
 		});
 
+		it('focuses the sheet, not the action, when an unanchored sheet has only a destructive action', async () => {
+			const onDelete = vi.fn();
+			await openWith({ actions: [{ label: 'Delete Photo', role: 'destructive', onclick: onDelete }] });
+			expect(document.activeElement).toBe(sheet());
+			await fireEvent.keyDown(sheet(), { key: 'Enter' });
+			expect(onDelete).not.toHaveBeenCalled();
+			// Tab still reaches it.
+			await fireEvent.keyDown(sheet(), { key: 'Tab' });
+			expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Delete Photo' }));
+		});
+
+		it('focuses the sheet when the centred Cancel is disabled and the rest are destructive', async () => {
+			await openWith({
+				actions: [
+					{ label: 'Delete Photo', role: 'destructive' },
+					{ label: 'Cancel', role: 'cancel', disabled: true }
+				]
+			});
+			expect(document.activeElement).toBe(sheet());
+		});
+
 		it('does not conceal Cancel in the centred form', async () => {
 			await openWith({});
 			expect(screen.getByRole('button', { name: 'Cancel' }).closest('.cancel-group')).not.toHaveClass('concealed');

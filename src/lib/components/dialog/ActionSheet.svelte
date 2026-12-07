@@ -3,8 +3,8 @@
 	import type { AlertAction } from '../../constants/alertAction';
 	import {
 		actionSheetDismissal,
+		actionSheetFocusIndex,
 		actionSheetGroups,
-		initialFocusIndex,
 		warnAlertActions
 	} from '../../actions/alertLogic';
 	import { openModalDialog } from '../../actions/modalDialog';
@@ -144,7 +144,7 @@
 			return openModalDialog(dialog, {
 				layer: dialog.parentElement,
 				initialFocus: () => {
-					const index = initialFocusIndex(actions, anchored);
+					const index = actionSheetFocusIndex(actions, anchored);
 					return index === null ? null : (buttonEls[index] ?? null);
 				},
 				onEscape: cancel

@@ -76,6 +76,21 @@ export function initialFocusIndex(
 	return pick ? pick.i : null;
 }
 
+/**
+ * The action that takes focus when an action sheet opens, or null to focus
+ * the sheet itself. It is initialFocusIndex, except that it never picks a
+ * destructive action: an action sheet can always be put away with Escape or a
+ * tap outside, so the sheet itself is a safe place to start, and one Return
+ * on a sheet that offers only "Delete" never deletes.
+ */
+export function actionSheetFocusIndex(
+	actions: readonly AlertAction[],
+	cancelHidden: boolean
+): number | null {
+	const index = initialFocusIndex(actions, cancelHidden);
+	return index !== null && actions[index]!.role === 'destructive' ? null : index;
+}
+
 /** The action Return runs from the alert's text field: the first enabled preferred one, or null. */
 export function submitActionIndex(actions: readonly AlertAction[]): number | null {
 	const index = actions.findIndex((action) => action.preferred && !action.disabled);
