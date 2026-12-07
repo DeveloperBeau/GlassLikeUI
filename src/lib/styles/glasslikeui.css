@@ -22,7 +22,14 @@
 	/* Edge + highlight tokens */
 	--glass-border: rgba(255, 255, 255, 0.12);
 	--glass-border-width: 0.5px;
-	--glass-highlight: rgba(255, 255, 255, 0.08);
+	/* Each theme's highlight and danger strength, kept apart from the live
+	   values, so a surface toned for the other theme (see the Alert) can take
+	   that theme's values. Set these to change a theme's value everywhere. */
+	--glass-theme-dark-highlight: rgba(255, 255, 255, 0.08);
+	--glass-theme-light-highlight: rgba(255, 255, 255, 0.8);
+	--glass-theme-dark-danger-text-strength: 25%;
+	--glass-theme-light-danger-text-strength: 70%;
+	--glass-highlight: var(--glass-theme-dark-highlight);
 	--glass-shadow: rgba(0, 0, 0, 0.5);
 	/* Deprecated: the library no longer uses it. */
 	--glass-shadow-inner: rgba(0, 0, 0, 0.2);
@@ -102,7 +109,7 @@
 	   --color-danger-text to use a colour of your own instead. */
 	--glass-accent-text-strength: 33%;
 	--glass-accent-text-strength-hover: 26%;
-	--glass-danger-text-strength: 25%;
+	--glass-danger-text-strength: var(--glass-theme-dark-danger-text-strength);
 	--glass-text-toward: white;
 
 	/* ========================================
@@ -174,7 +181,8 @@
 
 /* ========================================
    Adaptive tone: text on glass that follows the backdrop
-   The adaptiveTone action, which every Glass runs, marks a surface
+   The adaptiveTone action, which every Glass runs, as do the NavigationBar,
+   the Sheet, the Popover panel and the Alert, marks a surface
    data-glass-tone="light" over a light backdrop and "dark" over a dark one.
    These rules turn that into --glass-fg, --glass-fg-secondary and
    --glass-fg-accent, which text on glass reads with the theme colour as the
@@ -190,7 +198,8 @@
 
 /* A surface with its own fill and no tone of its own starts afresh, so it does
    not take the tone of the glass it sits in: an untoned Glass, glass and filled
-   buttons, whose fill holds the theme label over any backdrop, the ProgressView
+   buttons and the sheet's close button, whose fill holds the theme label over
+   any backdrop, the ProgressView
    glass platter, the opaque List card, and the menus, lists, popovers, tooltips
    and dialogs that float above the page. */
 :where(
@@ -200,6 +209,7 @@
 	.button.variant-destructive,
 	.icon-button.is-glass,
 	.icon-button.variant-filled,
+	.sheet-close-btn,
 	.progress-view.is-glass,
 	.list.list-card,
 	[popover],
@@ -212,6 +222,7 @@
 	--glass-fg: initial;
 	--glass-fg-secondary: initial;
 	--glass-fg-accent: initial;
+	--glass-fg-danger: initial;
 	--glass-fg-gradient: initial;
 	--glass-fg-wash: initial;
 	--glass-tone-active-bg: initial;
@@ -289,6 +300,15 @@
 	--glass-fg-accent: var(--glass-fg);
 }
 
+/* Danger text, such as a destructive Alert action, keeps as much of the
+   danger colour as still holds 4.5:1 over the backdrop and the capsule under
+   it, starting from the theme's strength (see adaptiveTone). The action
+   writes the share inline as --_glass-tone-danger-mix. Only a surface that
+   names its label capsule is measured for it, so it is unset elsewhere. */
+:where([data-glass-tone][data-glass-tone-danger]) {
+	--glass-fg-danger: color-mix(in srgb, var(--color-danger) var(--_glass-tone-danger-mix, 0%), var(--glass-fg));
+}
+
 /* Where no accent holds 4.5:1, the selected label is black or white, and the
    selection pill under it leans the other way, so the label stands out from
    the pill too. Read by the TabView indicator. */
@@ -324,7 +344,7 @@
 	--glass-opacity: 0.22;
 
 	--glass-border: rgba(0, 0, 0, 0.06);
-	--glass-highlight: rgba(255, 255, 255, 0.8);
+	--glass-highlight: var(--glass-theme-light-highlight);
 	--glass-shadow: rgba(0, 0, 0, 0.12);
 	--glass-shadow-inner: rgba(0, 0, 0, 0.04);
 	--glass-divider: rgba(0, 0, 0, 0.06);
@@ -344,7 +364,7 @@
 
 	--glass-accent-text-strength: 72%;
 	--glass-accent-text-strength-hover: 62%;
-	--glass-danger-text-strength: 70%;
+	--glass-danger-text-strength: var(--glass-theme-light-danger-text-strength);
 	--glass-text-toward: black;
 
 	--glass-focus-ring-color-default: #00408a;
@@ -454,9 +474,11 @@
 }
 
 /* ========================================
-   No backdrop-filter support — opaque fallback
+   No backdrop-filter support: opaque fallback
+   Safari 16.2 to 17.x have only the prefixed property, so both are asked for:
+   an engine with either one blurs.
    ======================================== */
-@supports not (backdrop-filter: blur(1px)) {
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
 	:root {
 		--glass-opacity: 0.92;
 	}

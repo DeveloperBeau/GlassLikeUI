@@ -14,7 +14,9 @@ No exports, props or classes were removed or renamed. Check these:
   with focus on the sheet, not the action. An anchor that is detached or
   hidden counts as none: the sheet is centred and scales in.
 - Destructive labels are deeper: `--glass-danger-text-strength` is `25%` dark
-  and `70%` light. Set it, or `--color-danger-text`, to keep the old shade.
+  and `70%` light, through `--glass-theme-dark-danger-text-strength` and
+  `--glass-theme-light-danger-text-strength`. Set those, or
+  `--color-danger-text`, to keep the old shade.
 - `Badge`: the default and accent variants have no border and a 600 weight,
   so a text badge is 2px smaller each way. Count and dot badges keep their
   size. Default and accent dots are solid grey or accent. Under more contrast
@@ -34,6 +36,45 @@ No exports, props or classes were removed or renamed. Check these:
   parent that needs those moves, such as your own pull gesture, should not
   also use `onRefresh`. A press inside a scrolled inner scroller, or a drag
   that goes sideways first, no longer pulls with a mouse either.
+- A fixed `TabView` dock (a search tab, a bottom accessory or
+  `minimizeBehavior`, without `inline`) now pads the bottom of the tab content
+  by its height, and the root gets the `fixed-dock` class. If you added your
+  own room at the end of the content for the dock, remove it, or the content
+  ends with twice the gap. The dock now sits above the bottom safe area too,
+  so on a device with a home indicator it is higher by that inset.
+- The `NavigationBar` header, the `.sheet-container`, the `.glass-popover-panel`
+  and the `.glass-alert` get `data-glass-tone`, `data-glass-tone-secondary`,
+  `data-glass-tone-accent` and `data-glass-tone-ready` at run time, as `Glass`
+  surfaces do. Snapshot tests of that markup need updating. Their text now
+  reads `--glass-fg`, black or white, where it read the theme colour. CSS that
+  set the text colour on these surfaces from the theme can be dropped. Put
+  `data-glass-adaptive="off"` on `<html>` or a wrapper to keep the theme
+  colours.
+- `--glass-highlight` and `--glass-danger-text-strength` now read
+  `--glass-theme-dark-*` and `--glass-theme-light-*` tokens.
+  - A value you set on `:root` or an ancestor still wins, including on an
+    `Alert` toned for the theme.
+  - An `Alert` toned for the other theme takes that theme's
+    `--glass-theme-*` value. Set those tokens to change a theme's value
+    everywhere.
+  - On a toned `Alert` the destructive label keeps the danger strength where
+    it holds 4.5:1, and steps toward black or white where it does not.
+  - `--color-danger-text` still sets the label outright, as given. The
+    alert does not check its contrast, so check it on every backdrop.
+  - Where its labels would not hold on both the glass and their capsule, a
+    toned alert veils its glass a little: darker under white labels, lighter
+    under black ones. Screenshot tests of alerts over mid grey backdrops need
+    updating.
+  - A toned `.glass-alert` also gets `data-glass-tone-danger` and
+    `data-glass-tone-veil`, and inline `--_glass-tone-danger-mix` and
+    `--_glass-tone-veil`.
+  - To change the highlight for the light theme from `:root`, set
+    `--glass-theme-light-highlight`. A plain `:root { --glass-highlight }`
+    is outranked in the light theme by the library's
+    `:root[data-theme='light']` rule, as before.
+- Glass `Button`s and `IconButton`s, the `Sheet` and its close button, and the
+  `Alert` draw the symmetric rim of `Glass` in place of a line along the top.
+  Screenshot tests of them need updating.
 
 # Upgrading to v1.12
 

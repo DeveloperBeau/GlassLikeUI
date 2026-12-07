@@ -24,7 +24,7 @@ A WAI-ARIA tabs pattern: a `tablist` named by `label`, roving focus, Left and Ri
 ## Layout
 
 - The bar is `position: fixed` at the bottom (or top). Keep `transform`, `filter` and `contain` off its ancestors.
-- With a search tab, an accessory or `minimizeBehavior`, the bar sits in `.tab-dock`. Position `.tab-dock`, not `.tab-bar-container`. The dock does not pad the content, so leave room at its end.
+- With a search tab, an accessory or `minimizeBehavior`, the bar sits in `.tab-dock`. Position `.tab-dock`, not `.tab-bar-container`. The fixed dock pads the end of the content by its own height, accessory included, as the single bar does.
 - Tabs on glass follow the adaptive tone. The selected tab reads `--glass-fg-accent`.
 
 ## Example

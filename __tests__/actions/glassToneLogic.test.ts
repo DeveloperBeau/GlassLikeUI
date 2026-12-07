@@ -6,10 +6,18 @@ import {
 	ACCENT_STEPS,
 	backdropCandidates,
 	readSaturation,
+	readBlur,
+	blurredGradientAt,
 	saturate,
 	linearGradientAt,
 	parseLinearGradient,
 	chooseTone,
+	dangerMix,
+	toneVeil,
+	veilSurfaces,
+	VEIL_STEP,
+	MAX_VEIL,
+	DANGER_STEP,
 	contrastRatio,
 	flattenFill,
 	GLYPH_CONTRAST,
@@ -229,6 +237,107 @@ describe('toneContrast', () => {
 	});
 });
 
+describe('chooseTone with label capsules', () => {
+	const grey = (v: number): Rgb => [v, v, v];
+
+	it('weighs the capsule each tone puts under its labels', () => {
+		// A mid grey glass: white text holds on it, black does not.
+		const glass = [grey(110)];
+		expect(chooseTone(glass, null)).toBe('dark');
+		// The dark tone's labels sit on a near white capsule: white fails there,
+		// so the light tone, black text, wins.
+		const capsules = { light: [grey(240)], dark: [grey(200)] };
+		expect(chooseTone(glass, null, capsules)).toBe('light');
+	});
+
+	it('adds nothing for a tone with no capsule named', () => {
+		expect(chooseTone([grey(110)], null, {})).toBe('dark');
+		expect(chooseTone([grey(110)], null, { light: [] })).toBe('dark');
+	});
+});
+
+describe('veilSurfaces', () => {
+	it('lays black over the glass for the dark tone, white for the light, the share given', () => {
+		expect(veilSurfaces('dark', [[200, 100, 50]], 50)).toEqual([[100, 50, 25]]);
+		expect(veilSurfaces('light', [[0, 100, 200]], 50)).toEqual([[127.5, 177.5, 227.5]]);
+		expect(veilSurfaces('dark', [[200, 100, 50]], 0)).toEqual([[200, 100, 50]]);
+		expect(veilSurfaces('light', [[10, 20, 30], [40, 50, 60]], 10)).toHaveLength(2);
+	});
+});
+
+describe('toneVeil', () => {
+	const grey = (v: number): Rgb => [v, v, v];
+	const LIFT = { rgb: [255, 255, 255] as Rgb, alpha: 0.08 };
+	const lum = (v: number) => referenceLuminance([v, v, v]);
+
+	it('needs no veil where the tone holds on the glass and on its capsule', () => {
+		expect(toneVeil('dark', [grey(40)], LIFT)).toBe(0);
+		expect(toneVeil('light', [grey(230)], null)).toBe(0);
+	});
+
+	it('darkens the glass under white labels until they hold on it and on the lighter capsule', () => {
+		// A mid grey glass: white holds on it, not on the white lift over it.
+		const glass = [grey(115)];
+		const p = toneVeil('dark', glass, LIFT)!;
+		expect(p).toBeGreaterThan(0);
+		expect(p % VEIL_STEP).toBe(0);
+		const veiled = 115 * (1 - p / 100);
+		const capsule = 255 * 0.08 + veiled * 0.92;
+		// The capsule stays lighter than the glass, and white holds on both.
+		expect(capsule).toBeGreaterThan(veiled);
+		expect(1.05 / (lum(capsule) + 0.05)).toBeGreaterThanOrEqual(4.5);
+		// One step less would not do.
+		const less = 115 * (1 - (p - VEIL_STEP) / 100);
+		expect(1.05 / (lum(255 * 0.08 + less * 0.92) + 0.05)).toBeLessThan(4.5);
+	});
+
+	it('lightens the glass under black labels the same way', () => {
+		const p = toneVeil('light', [grey(110)], null)!;
+		expect(p).toBeGreaterThan(0);
+		const veiled = 110 + (255 - 110) * (p / 100);
+		expect((lum(veiled) + 0.05) / 0.05).toBeGreaterThanOrEqual(4.5);
+	});
+
+	it('gives null where no veil up to the most holds', () => {
+		// Black text on black glass: lightening by MAX_VEIL is not enough.
+		expect(toneVeil('light', [grey(0)], null)).toBeNull();
+		expect(MAX_VEIL).toBeLessThanOrEqual(50);
+	});
+});
+
+describe('dangerMix', () => {
+	const RED: Rgb = [210, 60, 60];
+	const mixed = (tone: 'light' | 'dark', p: number): [number, number, number] => {
+		const fg = tone === 'light' ? 0 : 255;
+		const at = (c: number) => (p / 100) * c + (1 - p / 100) * fg;
+		return [at(RED[0]), at(RED[1]), at(RED[2])];
+	};
+
+	it('keeps the theme strength where it holds 4.5:1', () => {
+		// 25% red toward white on black holds easily.
+		expect(dangerMix('dark', RED, [[0, 0, 0]], 25)).toBe(25);
+		expect(dangerMix('light', RED, [[255, 255, 255]], 70)).toBe(70);
+	});
+
+	it('steps down 5% at a time from the theme strength to the most that holds', () => {
+		const surfaces: Rgb[] = [[0, 0, 0]];
+		const p = dangerMix('dark', RED, surfaces, 100);
+		expect(p % DANGER_STEP).toBe(0);
+		expect(referenceContrast(mixed('dark', p), [0, 0, 0])).toBeGreaterThanOrEqual(4.5);
+		// One step more red fails over black with the glass glow on it.
+		const glow: [number, number, number] = [12.75, 12.75, 12.75];
+		expect(referenceContrast(mixed('dark', p + DANGER_STEP), glow)).toBeLessThan(4.5);
+		expect(p).toBeGreaterThan(0);
+		expect(p).toBeLessThan(100);
+	});
+
+	it('gives 0, the tone colour, where no red holds, and clamps the strength', () => {
+		expect(dangerMix('dark', RED, [[150, 150, 150]], 25)).toBe(0);
+		expect(dangerMix('dark', RED, [[0, 0, 0]], 140)).toBeLessThanOrEqual(100);
+		expect(dangerMix('dark', RED, [[0, 0, 0]], -10)).toBe(0);
+	});
+});
+
 describe('chooseTone', () => {
 	it('returns null with nothing to go on, so the theme colours stay', () => {
 		expect(chooseTone([], null)).toBeNull();
@@ -373,13 +482,36 @@ describe('samplePoints', () => {
 		expect(samplePoints({ left: 0, top: 0, width: 10, height: 56 }, 99, 99)).toHaveLength(3);
 	});
 
-	it('drops points outside the viewport', () => {
-		expect(samplePoints({ left: -50, top: 0, width: 100, height: 40 }, 1000, 1000)).toEqual([[0, 20], [35, 20]]);
-		expect(samplePoints({ left: 0, top: 0, width: 100, height: 40 }, 50, 1000)).toEqual([[15, 20]]);
-		expect(samplePoints({ left: 0, top: 0, width: 100, height: 40 }, 1000, 20)).toEqual([]);
-		expect(samplePoints({ left: 0, top: -20, width: 100, height: 40 }, 1000, 1000)).toEqual([[15, 0], [50, 0], [85, 0]]);
-		expect(samplePoints({ left: 0, top: -21, width: 100, height: 40 }, 1000, 1000)).toEqual([]);
-		expect(samplePoints({ left: 0, top: 0, width: 100, height: 40 }, 85, 1000)).toEqual([[15, 20], [50, 20]]);
+	it('samples only the part of the surface inside the viewport', () => {
+		const row = (y: number, xs: number[]) => xs.map((x) => [x, y]);
+		// Cut on the left or the right: three points across what shows.
+		expect(samplePoints({ left: -50, top: 0, width: 100, height: 40 }, 1000, 1000)).toEqual(row(20, [7.5, 25, 42.5]));
+		expect(samplePoints({ left: 0, top: 0, width: 100, height: 40 }, 50, 1000)).toEqual(row(20, [7.5, 25, 42.5]));
+		// Cut at the top or the bottom: the row moves into what shows.
+		expect(samplePoints({ left: 0, top: 0, width: 100, height: 40 }, 1000, 20)).toEqual(row(10, [15, 50, 85]));
+		expect(samplePoints({ left: 0, top: -20, width: 100, height: 40 }, 1000, 1000)).toEqual(row(10, [15, 50, 85]));
+		expect(samplePoints({ left: 0, top: -21, width: 100, height: 40 }, 1000, 1000)).toEqual(row(9.5, [15, 50, 85]));
+	});
+
+	it('samples a sheet whose low detent leaves only its top in view', () => {
+		// The sheet is a viewport tall and slid down to show its top 15%.
+		const points = samplePoints({ left: 0, top: 717, width: 390, height: 844 }, 390, 844);
+		expect(points.length).toBeGreaterThan(0);
+		for (const [x, y] of points) {
+			expect(x).toBeGreaterThanOrEqual(0);
+			expect(x).toBeLessThan(390);
+			expect(y).toBeGreaterThanOrEqual(717);
+			expect(y).toBeLessThan(844);
+		}
+		// 127px shows: two rows, a quarter and three quarters down it.
+		expect(new Set(points.map(([, y]) => y))).toEqual(new Set([717 + 127 * 0.25, 717 + 127 * 0.75]));
+	});
+
+	it('returns nothing for a surface wholly outside the viewport', () => {
+		expect(samplePoints({ left: 0, top: -40, width: 100, height: 40 }, 1000, 1000)).toEqual([]);
+		expect(samplePoints({ left: 0, top: 1000, width: 100, height: 40 }, 1000, 1000)).toEqual([]);
+		expect(samplePoints({ left: -100, top: 0, width: 100, height: 40 }, 1000, 1000)).toEqual([]);
+		expect(samplePoints({ left: 1000, top: 0, width: 100, height: 40 }, 1000, 1000)).toEqual([]);
 	});
 
 	it('returns nothing for a surface with no size', () => {
@@ -720,6 +852,95 @@ describe('saturate and readSaturation', () => {
 		expect(readSaturation('blur(20px)')).toBe(1);
 		expect(readSaturation('none')).toBe(1);
 		expect(readSaturation('')).toBe(1);
+	});
+});
+
+describe('readBlur', () => {
+	it('reads the blur radius of a computed backdrop-filter, 0 for none', () => {
+		expect(readBlur('blur(20px) saturate(1.8)')).toBe(20);
+		expect(readBlur('saturate(1.8)')).toBe(0);
+		expect(readBlur('none')).toBe(0);
+		expect(readBlur('')).toBe(0);
+		expect(readBlur('blur(0px)')).toBe(0);
+		// Two Gaussian blurs make one of the root of their squares summed.
+		expect(readBlur('blur(3px) blur(4px)')).toBeCloseTo(5, 6);
+		expect(readBlur('blur(2.5px)')).toBe(2.5);
+		expect(readBlur('blur( 6px )')).toBe(6);
+	});
+});
+
+describe('blurredGradientAt', () => {
+	const box = { left: 0, top: 0, width: 600, height: 400 };
+	const stripes = parseLinearGradient('repeating-linear-gradient(90deg, rgb(0, 0, 0) 0px, rgb(0, 0, 0) 3px, rgb(255, 255, 255) 3px, rgb(255, 255, 255) 6px)')!;
+
+	it('reads the gradient at the point with no blur', () => {
+		expect(blurredGradientAt(stripes, box, 1, 10, 0).rgb).toEqual([0, 0, 0]);
+		expect(blurredGradientAt(stripes, box, 4, 10, 0).rgb).toEqual([255, 255, 255]);
+	});
+
+	it('averages fine stripes under a blur wider than them, as the painted glass does', () => {
+		for (const x of [1, 4, 90, 300]) {
+			const { rgb, alpha } = blurredGradientAt(stripes, box, x, 10, 20);
+			for (const c of rgb) expect(c).toBeGreaterThan(122);
+			for (const c of rgb) expect(c).toBeLessThan(133);
+			expect(alpha).toBe(1);
+		}
+	});
+
+	it('mixes stripes running either way', () => {
+		const across = parseLinearGradient('repeating-linear-gradient(180deg, rgb(0, 0, 0) 0px, rgb(0, 0, 0) 3px, rgb(255, 255, 255) 3px, rgb(255, 255, 255) 6px)')!;
+		for (const y of [1, 4, 101]) {
+			for (const c of blurredGradientAt(across, box, 300, y, 20).rgb) {
+				expect(c).toBeGreaterThan(122);
+				expect(c).toBeLessThan(133);
+			}
+		}
+	});
+
+	it('centres the blur on the point, along either axis', () => {
+		const down = parseLinearGradient('linear-gradient(rgb(0, 0, 0), rgb(255, 255, 255))')!;
+		for (const c of blurredGradientAt(down, box, 300, 200, 20).rgb) expect(c).toBeCloseTo(127.5, -1);
+	});
+
+	it('centres the window exactly: a hard edge under the point paints the even mix', () => {
+		const edge = parseLinearGradient('linear-gradient(90deg, rgb(0, 0, 0) 50%, rgb(255, 255, 255) 50%)')!;
+		for (const c of blurredGradientAt(edge, box, 300, 200, 20).rgb) expect(c).toBeCloseTo(127.5, 6);
+	});
+
+	it('weighs the gradient as a Gaussian of the blur radius, along a diagonal gradient', () => {
+		// A hard edge across the middle of a square, at 45deg. The point is 16px
+		// before the edge along the gradient line. blur(20px) is a Gaussian with
+		// a 20px standard deviation: 21% of it lies past 0.8 of that, so the mix
+		// is a dark grey, about 54.
+		const square = { left: 0, top: 0, width: 400, height: 400 };
+		const edge = parseLinearGradient('linear-gradient(45deg, rgb(0, 0, 0) 50%, rgb(255, 255, 255) 50%)')!;
+		const step = 16 / Math.SQRT2;
+		const { rgb } = blurredGradientAt(edge, square, 200 - step, 200 + step, 20);
+		for (const c of rgb) {
+			expect(c).toBeGreaterThan(48);
+			expect(c).toBeLessThan(60);
+		}
+		// Past the edge by the same, the mirror: a light grey.
+		const past = blurredGradientAt(edge, square, 200 + step, 200 - step, 20);
+		for (const c of past.rgb) {
+			expect(c).toBeGreaterThan(195);
+			expect(c).toBeLessThan(207);
+		}
+	});
+
+	it('weighs each colour by its alpha, and gives nothing for a clear gradient', () => {
+		const half = parseLinearGradient('linear-gradient(rgba(255, 0, 0, 0.5), rgba(255, 0, 0, 0.5))')!;
+		const red = blurredGradientAt(half, box, 300, 200, 20);
+		expect(red.rgb.map(Math.round)).toEqual([255, 0, 0]);
+		expect(red.alpha).toBeCloseTo(0.5, 6);
+		const clear = parseLinearGradient('linear-gradient(rgba(0, 0, 0, 0), rgba(0, 0, 0, 0))')!;
+		expect(blurredGradientAt(clear, box, 300, 200, 20)).toEqual({ rgb: [0, 0, 0], alpha: 0 });
+	});
+
+	it('keeps a wide gradient close to its value at the point', () => {
+		const wide = parseLinearGradient('linear-gradient(to right, rgb(0, 0, 0), rgb(255, 255, 255))')!;
+		const { rgb } = blurredGradientAt(wide, box, 300, 10, 20);
+		for (const c of rgb) expect(c).toBeCloseTo(127.5, 0);
 	});
 });
 

@@ -12,12 +12,21 @@ function box(height: number, connected = true) {
 	const el = document.createElement('div');
 	if (connected) document.body.appendChild(el);
 	let h = height;
-	// offsetHeight rounds; the fractional height is the one read.
+	// offsetHeight rounds; the fractional height is the one read. The drawn
+	// height is half the layout height, as inside a container scaled by 0.5.
 	Object.defineProperty(el, 'offsetHeight', { configurable: true, get: () => Math.round(h) });
-	el.getBoundingClientRect = () => ({ height: h }) as DOMRect;
+	el.getBoundingClientRect = () => ({ height: h / 2 }) as DOMRect;
+	el.style.height = `${h}px`;
 	const animate = vi.fn(() => ({}) as Animation);
 	(el as unknown as { animate: unknown }).animate = animate;
-	return { el, animate, setHeight: (v: number) => (h = v) };
+	return {
+		el,
+		animate,
+		setHeight: (v: number) => {
+			h = v;
+			el.style.height = `${v}px`;
+		}
+	};
 }
 
 describe('heightTransition', () => {
@@ -88,6 +97,19 @@ describe('heightTransition', () => {
 		a.setHeight(46.5);
 		playHeightTransition(before, false);
 		expect(a.animate).toHaveBeenCalledWith([{ height: '61.5px' }, { height: '46.5px' }], expect.anything());
+	});
+
+	it('reads the layout height, not the height drawn after an ancestor transform', () => {
+		const a = box(59);
+		expect(a.el.getBoundingClientRect().height).toBe(29.5);
+		expect(heightOf(a.el)).toBe(59);
+	});
+
+	it('reads 0 for an element with no height to read', () => {
+		const el = document.createElement('div');
+		document.body.appendChild(el);
+		expect(getComputedStyle(el).height).not.toMatch(/^[\d.]+px$/);
+		expect(heightOf(el)).toBe(0);
 	});
 
 	it('animates a half pixel change that offsetHeight would round away', () => {

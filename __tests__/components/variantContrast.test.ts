@@ -219,11 +219,22 @@ describe('the colours and the tokens behind them', () => {
 	it.each([
 		['--glass-accent-text-strength', '33%', '72%'],
 		['--glass-accent-text-strength-hover', '26%', '62%'],
-		['--glass-danger-text-strength', '25%', '70%'],
 		['--glass-text-toward', 'white', 'black']
 	])('sets %s to %s in the dark theme and %s in the light one', (name, dark, lightValue) => {
 		expect(at('dark', name)).toBe(dark);
 		expect(at('light', name)).toBe(lightValue);
+	});
+
+	it.each([
+		['--glass-danger-text-strength', 'danger-text-strength', '25%', '70%'],
+		['--glass-highlight', 'highlight', 'rgba(255, 255, 255, 0.08)', 'rgba(255, 255, 255, 0.8)']
+	])('sets %s from the theme token, %s per theme, so one value serves the theme and a toned surface', (name, part, dark, lightValue) => {
+		for (const theme of ['dark', 'light'] as const) {
+			expect(at(theme, `--glass-theme-dark-${part}`)).toBe(dark);
+			expect(at(theme, `--glass-theme-light-${part}`)).toBe(lightValue);
+		}
+		expect(at('dark', name)).toBe(`var(--glass-theme-dark-${part})`);
+		expect(at('light', name)).toBe(`var(--glass-theme-light-${part})`);
 	});
 
 	it('darkens the hover shades, which a white label needs', () => {

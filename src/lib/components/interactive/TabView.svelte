@@ -181,19 +181,24 @@
 	let trailEl = $state<HTMLDivElement | undefined>();
 	let leadWidth = $state(0);
 	let trailWidth = $state(0);
-	// The height of the single fixed capsule, so the content can end clear of
-	// it. The dock and an inline bar pad nothing.
+	// The height of the fixed capsule or dock, so the content can end clear of
+	// it. An inline bar pads nothing.
 	let barHeight = $state(0);
+	let dockEl = $state<HTMLDivElement | undefined>();
 
-	/** The single fixed capsule, or null for the dock and an inline bar. */
+	/** The fixed capsule or dock, or null for an inline bar. */
 	function fixedBar(): HTMLElement | null {
-		return dock || inline ? null : (wrapperEl?.closest<HTMLElement>('.tab-bar-container') ?? null);
+		if (inline) return null;
+		if (dock) return dockEl ?? null;
+		return wrapperEl?.closest<HTMLElement>('.tab-bar-container') ?? null;
 	}
 
 	function measure() {
 		leadWidth = leadEl?.offsetWidth ?? 0;
 		trailWidth = trailEl?.offsetWidth ?? 0;
-		barHeight = fixedBar()?.offsetHeight ?? 0;
+		// A minimised dock keeps the padding of the expanded one: shrinking it
+		// would shorten the page under a scroll that is minimising the bar.
+		if (!(dock && minimized)) barHeight = fixedBar()?.offsetHeight ?? 0;
 		const wrapper = wrapperEl;
 		const btn = buttonEls[activeTab];
 		// A selected search tab sits in its own circle: the pill stays hidden.
@@ -240,12 +245,19 @@
 		if (typeof ResizeObserver === 'undefined' || !wrapperEl) return;
 		const ro = new ResizeObserver(() => measure());
 		ro.observe(wrapperEl);
-		// The bar itself too, border box included: page CSS that pads or
-		// borders it changes its height without resizing the wrapper.
-		const bar = fixedBar();
-		if (bar) ro.observe(bar, { box: 'border-box' });
 		if (leadEl) ro.observe(leadEl);
 		if (trailEl) ro.observe(trailEl);
+		return () => ro.disconnect();
+	});
+
+	// The fixed capsule or dock itself, border box included: page CSS that pads
+	// or borders it, or an accessory that grows, changes its height without
+	// resizing the wrapper. Observed again when the bar turns into the dock.
+	$effect(() => {
+		const bar = fixedBar();
+		if (!bar || typeof ResizeObserver === 'undefined') return;
+		const ro = new ResizeObserver(() => measure());
+		ro.observe(bar, { box: 'border-box' });
 		return () => ro.disconnect();
 	});
 </script>
@@ -334,6 +346,8 @@
 	class:position-bottom={position === 'bottom' && !inline}
 	class:position-top={position === 'top' && !inline}
 	class:fixed-bar={!dock && !inline}
+	class:fixed-dock={dock && !inline}
+	class:has-accessory={dock && bottomAccessory !== undefined}
 	class:inline
 	style:--_tab-bar-height={barHeight ? `${barHeight}px` : undefined}
 	data-minimized={minimizeBehavior === 'never' ? undefined : String(minimized)}
@@ -364,6 +378,7 @@
 	{:else}
 		<div
 			class="tab-dock"
+			bind:this={dockEl}
 			class:dock-inline={inline}
 			class:minimized
 			class:has-search={groups.search.length > 0}
@@ -469,6 +484,19 @@
 
 	.tab-view.fixed-bar.position-top > .tab-content {
 		padding-top: calc(var(--_tab-bar-height, 4.8125rem) + var(--spacing-md) + env(safe-area-inset-top, 0px));
+	}
+
+	/* The dock floats at the bottom whatever the position, so the content ends
+	   clear of it the same way. Its measured height includes the accessory
+	   above the bar. */
+	.tab-view.fixed-dock > .tab-content {
+		padding-bottom: calc(var(--_tab-bar-height, 4.8125rem) + var(--spacing-md) + env(safe-area-inset-bottom, 0px));
+	}
+
+	/* Until it is measured, a dock with an accessory is the default bar, the
+	   gap and a one line accessory capsule above it: 143px at a 16px root. */
+	.tab-view.fixed-dock.has-accessory > .tab-content {
+		padding-bottom: calc(var(--_tab-bar-height, 8.9375rem) + var(--spacing-md) + env(safe-area-inset-bottom, 0px));
 	}
 
 	:global(.tab-bar-container-inline) {
@@ -608,7 +636,7 @@
 	   default bar looks exactly as before. */
 	.tab-dock {
 		position: fixed;
-		bottom: var(--spacing-md);
+		bottom: calc(var(--spacing-md) + env(safe-area-inset-bottom, 0px));
 		left: 50%;
 		transform: translateX(-50%);
 		z-index: 50;

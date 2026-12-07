@@ -200,7 +200,10 @@
 		border-radius: inherit;
 		pointer-events: none;
 		border: var(--glass-border-width) solid var(--glass-border);
-		box-shadow: inset 0 1px 0 0 var(--glass-highlight);
+		/* The rim of Glass: a thin line and a soft glow inside every edge. */
+		box-shadow:
+			inset 0 0 0 0.5px var(--glass-highlight),
+			inset 0 0 10px 0 rgba(255, 255, 255, 0.06);
 	}
 
 	.icon-button.is-glass > :global(*) {
@@ -290,6 +293,10 @@
 			backdrop-filter: none;
 			-webkit-backdrop-filter: none;
 		}
+		/* The line alone, as on Glass. */
+		.icon-button.is-glass::after {
+			box-shadow: inset 0 0 0 0.5px var(--glass-highlight);
+		}
 		.icon-button.is-glass {
 			background: color-mix(
 				in srgb,
@@ -326,6 +333,9 @@
 		content: none;
 		backdrop-filter: none;
 		-webkit-backdrop-filter: none;
+	}
+	:global(:where([data-reduced-transparency='true'])) .icon-button.is-glass::after {
+		box-shadow: inset 0 0 0 0.5px var(--glass-highlight);
 	}
 	:global(:where([data-reduced-transparency='true'])) .icon-button.is-glass {
 		background: color-mix(

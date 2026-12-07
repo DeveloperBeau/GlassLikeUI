@@ -1,5 +1,7 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
+	import { fromAction } from 'svelte/attachments';
+	import { adaptiveTone } from '../../actions/adaptiveTone';
 	import type { AlertAction } from '../../constants/alertAction';
 	import {
 		DEFAULT_ALERT_ACTIONS,
@@ -107,6 +109,7 @@
 			aria-labelledby={titleId}
 			aria-describedby={message ? messageId : undefined}
 			tabindex="-1"
+			{@attach fromAction(adaptiveTone, () => ({}))}
 		>
 			<div class="glass-alert-text">
 				<h2 class="glass-alert-title" id={titleId}>{title}</h2>
@@ -178,19 +181,80 @@
 		flex-direction: column;
 		gap: 16px;
 		padding: 22px 18px 18px;
-		background: var(--glass-sheet-bg);
+		/* The veil the adaptive tone lays over the glass where its labels would
+		   not hold 4.5:1 on the glass and on their lighter capsules: black
+		   under white labels, white under black ones (see adaptiveTone). */
+		background: linear-gradient(var(--_glass-tone-veil, transparent), var(--_glass-tone-veil, transparent)), var(--glass-sheet-bg);
 		backdrop-filter: blur(var(--glass-blur-nav)) saturate(var(--glass-saturation));
 		-webkit-backdrop-filter: blur(var(--glass-blur-nav)) saturate(var(--glass-saturation));
 		border: var(--glass-border-width) solid var(--glass-border);
 		border-radius: var(--glass-alert-radius, 34px);
+		/* A drop shadow, and the rim of Glass inside every edge. */
 		box-shadow:
 			0 24px 60px -12px var(--glass-shadow),
-			inset 0 1px 0 0 var(--glass-highlight);
+			inset 0 0 0 0.5px var(--glass-highlight),
+			inset 0 0 10px 0 rgba(255, 255, 255, 0.06);
 		color: var(--glass-fg, var(--color-text, var(--glass-text-color-default, #f5f5f7)));
 		font-family: var(--font-system);
 		text-align: center;
 		outline: none;
 		animation: glass-alert-pop var(--glass-alert-duration, 0.25s) cubic-bezier(0.32, 0.72, 0, 1);
+	}
+
+	/* Under reduced transparency the rim keeps its line and drops the glow, as on Glass. */
+	@media (prefers-reduced-transparency: reduce) {
+		.glass-alert {
+			box-shadow:
+				0 24px 60px -12px var(--glass-shadow),
+				inset 0 0 0 0.5px var(--glass-highlight);
+		}
+	}
+	:global(:where([data-reduced-transparency='true'])) .glass-alert {
+		box-shadow:
+			0 24px 60px -12px var(--glass-shadow),
+			inset 0 0 0 0.5px var(--glass-highlight);
+	}
+
+	/* The text follows the tone of the backdrop (see adaptiveTone). The button
+	   capsules and the destructive label follow it too, through private
+	   variables, so a page's own --glass-highlight, --glass-danger-text-strength
+	   and --glass-text-toward, on :root or any ancestor, keep applying.
+	   Where the tone is the theme's, each tone value is the live one. Where it
+	   is the other theme's, it is that theme's --glass-theme-* token.
+	   adaptiveTone reads the capsule and the strength for each tone from here:
+	   it measures the danger text on that capsule, starting from that
+	   strength. Each capsule is the theme's highlight, lighter than the glass.
+	   Where the labels would not hold on both, adaptiveTone veils the glass
+	   instead (--_glass-tone-veil). */
+	.glass-alert {
+		--_glass-tone-label-fill-light: var(--glass-highlight);
+		--_glass-tone-label-fill-dark: var(--glass-highlight);
+		--_glass-tone-danger-strength-light: var(--glass-danger-text-strength, 25%);
+		--_glass-tone-danger-strength-dark: var(--glass-danger-text-strength, 25%);
+	}
+
+	/* The dark theme: a light tone takes the light theme's values. */
+	:global(:root:not([data-theme='light'])) .glass-alert {
+		--_glass-tone-label-fill-light: var(--glass-theme-light-highlight);
+		--_glass-tone-danger-strength-light: var(--glass-theme-light-danger-text-strength);
+	}
+
+	/* The light theme: a dark tone takes the dark theme's values. */
+	:global(:root[data-theme='light']) .glass-alert {
+		--_glass-tone-label-fill-dark: var(--glass-theme-dark-highlight);
+		--_glass-tone-danger-strength-dark: var(--glass-theme-dark-danger-text-strength);
+	}
+
+	.glass-alert:global([data-glass-tone='light']) {
+		--_alert-capsule: var(--_glass-tone-label-fill-light);
+		--_alert-danger-strength: var(--_glass-tone-danger-strength-light);
+		--_alert-toward: black;
+	}
+
+	.glass-alert:global([data-glass-tone='dark']) {
+		--_alert-capsule: var(--_glass-tone-label-fill-dark);
+		--_alert-danger-strength: var(--_glass-tone-danger-strength-dark);
+		--_alert-toward: white;
 	}
 
 	/* iOS 26 leads the title and message from the inline start, with a bold
@@ -255,12 +319,12 @@
 		color: inherit;
 		/* The glass highlight: a faint white lift on a dark alert and a near white
 		   capsule on a light one, so every label, red included, keeps its contrast. */
-		background-color: var(--glass-highlight);
+		background-color: var(--_alert-capsule, var(--glass-highlight));
 		border: none;
 		border-radius: var(--glass-radius-full);
 		cursor: pointer;
 		transition: background var(--transition-fast), transform var(--transition-fast);
-		--_danger-text: var(--color-danger-text, color-mix(in srgb, var(--color-danger) var(--glass-danger-text-strength, 25%), var(--glass-text-toward, white)));
+		--_danger-text: var(--color-danger-text, color-mix(in srgb, var(--color-danger) var(--_alert-danger-strength, var(--glass-danger-text-strength, 25%)), var(--_alert-toward, var(--glass-text-toward, white))));
 	}
 
 	.glass-alert-button:hover:not(:disabled) {
@@ -271,8 +335,11 @@
 		transform: scale(0.97);
 	}
 
+	/* A page's own --color-danger-text first. Then, on a measured tone, the
+	   theme's danger strength, or as much below it as holds 4.5:1 on the
+	   capsule and the glass (see adaptiveTone). Else the theme's danger text. */
 	.glass-alert-button.destructive {
-		color: var(--_danger-text);
+		color: var(--color-danger-text, var(--glass-fg-danger, var(--_danger-text)));
 	}
 
 	/* The default action is filled with the accent, white text on it. */

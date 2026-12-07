@@ -48,6 +48,17 @@
   an inner list, a text area and a horizontal `ScrollView` inside a
   refreshable scroller, and a swipe row in a narrow column beside another
   control, in both directions.
+- Tokens `--glass-theme-dark-highlight`, `--glass-theme-light-highlight`,
+  `--glass-theme-dark-danger-text-strength` and
+  `--glass-theme-light-danger-text-strength`: each theme's value, which
+  `--glass-highlight` and `--glass-danger-text-strength` now read, and which a
+  toned `Alert` reads for the theme that suits its tone.
+- `--glass-fg-danger` and `data-glass-tone-danger`: danger text on a toned
+  surface that names a label capsule, as the `Alert` does.
+- Browser tests, in Chromium, Firefox and WebKit, for the fixed `TabView` bar
+  and dock, the height transition in a scaled container, the adaptive tone on
+  the navigation bar and the floating surfaces, and how soon the tone follows
+  a theme change, a scroll and a change under a fixed surface.
 
 ### Tests
 
@@ -99,6 +110,107 @@
   ignored, in Chromium, and in the ARIA snapshot of Chromium, Firefox and
   WebKit. The `swipeActions` action now writes `data-swipe-direction` from the
   start, not only after the first gesture.
+- Safari 16.2 to 17.x blur glass again at the declared opacity. They support
+  only `-webkit-backdrop-filter`, and the opaque fallback for engines without
+  a blur asked for the unprefixed property alone, so they took
+  `--glass-opacity: 0.92` and every glass surface was near opaque. The
+  fallback now applies only where neither form is supported:
+  `@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)))`.
+- **Visible change:** the fixed `TabView` dock (a search tab, a bottom
+  accessory or `minimizeBehavior`) pads the end of the tab content by its own
+  height, the accessory included, as the single fixed bar already did. The
+  dock and its accessory, about 140px, used to cover the last lines of the
+  content. A minimised dock keeps the padding of the expanded one, so the page
+  does not shorten under the scroll that minimised it. The root gets a
+  `fixed-dock` class. The dock also keeps clear of the bottom safe area, as
+  the single bar does. An inline dock is unchanged. See UPGRADING.md.
+- `TabView` tabs no longer snap when the bar minimises inside a scaled
+  container. The height played from was read with `getBoundingClientRect`,
+  which includes the transforms of every ancestor, so in a container drawn at
+  half size each tab jumped to half its height and grew back. It is now the
+  computed height, which also follows the element's `box-sizing`.
+- **Visible change:** glass `Button`s and `IconButton`s, the `Sheet` and its
+  close button, and the `Alert` draw the rim of `Glass`: a thin
+  `--glass-highlight` line and a soft white glow inside every edge. They drew
+  a line along the top edge only, so they did not match the glass beside
+  them. Under reduced transparency they keep the line and drop the glow, as
+  `Glass` does. The sheet and the alert keep their drop shadows.
+- **Visible change:** text on the `NavigationBar`, the `Sheet`, the `Popover`
+  panel and the `Alert` follows the backdrop, as on `Glass`. Each runs the
+  adaptive tone and gets `data-glass-tone`, so its title, its text and plain
+  controls on it read black or white, whichever holds 4.5:1 there. They kept
+  the theme colours, so a page that set a lighter fill in the dark theme, or a
+  page that is light under a dark theme bar, left light text on a light
+  surface. With the default fills the tone matches the theme, and the text is
+  black where it was `#1d1d1f` or white where it was `#f5f5f7`. The sheet
+  colours its content with the tone, as `Glass` does. The sheet's close
+  button keeps the theme colour on its own glass. On a toned `Alert`:
+  - The tone is chosen so the labels hold on their button capsules as well
+    as on the glass.
+  - The capsules keep the theme's highlight, a little lighter than the glass.
+    Where the labels would not hold 4.5:1 on both the glass and the capsule,
+    the alert veils its glass, 5% at a time up to 40%: black under white
+    labels, white under black ones. It takes the other tone where that needs
+    less veil. On a mid grey page in the dark theme, white labels measured
+    4.04:1 on their capsule. They now hold, under a light tone and a 5% veil.
+  - The destructive label starts from the danger strength of the theme that
+    suits the tone and steps toward the tone colour, 5% at a time, until it
+    holds 4.5:1 on its capsule, which is all that is behind it
+    (`data-glass-tone-danger`, `--glass-fg-danger`). Mixed toward black or
+    white it keeps its hue, so on a light capsule it stays a clear red. It
+    measured 3.07:1 on a mid grey page in the dark theme, and 3.24:1 under a
+    dark fill in the light theme. Where no red holds, as on a mid grey capsule
+    under white labels, it is the tone colour, as Cancel is.
+  - A page's own `--color-danger-text` still wins. It is used as given and
+    not checked for contrast.
+  - The tone rules set only private variables. Where the tone is the
+    theme's, a page's `--glass-highlight` and `--glass-danger-text-strength`,
+    on `:root` or an ancestor, keep applying.
+
+  All of this holds over the backdrop the tone can read, not over images.
+  `Menu` and `ActionSheet` are unchanged. Pass `data-glass-adaptive="off"` on
+  `<html>` or a wrapper to keep the theme colours.
+- The adaptive tone leaves out a `::before` or `::after` that draws nothing,
+  with `content: none` or faded to `opacity: 0`, and paints a faded one at its
+  opacity. It counted the navigation bar's scroll edge fill at rest, where it
+  is hidden. A layer with `display: none` or `visibility: hidden` is left out
+  too, and a faded layer's `saturate()` counts by its opacity.
+- The adaptive tone reads the page behind a modal `Sheet` or `Alert`. The
+  modal makes the page inert, and hit testing skips inert elements, so the
+  estimate read the canvas and the scrim. A sheet over a mid grey page took
+  the light tone, and its text measured 3.66:1 or less. The inert part under
+  each sample point is now walked and read below the modal layers.
+  - The inert parts are found once a frame, and only those the surface lies
+    over are walked.
+  - A `display: contents` wrapper is looked through.
+  - Inert elements are ordered by the z-index of their positioned
+    ancestors. One painted above the surface is left out.
+  - What stays approximate: a child outside its parent's box is not looked
+    for, and within one stacking layer the order is the document's.
+- The adaptive tone reads a linear gradient under blurring glass as the blur
+  paints it, not the colour under each sample point. It takes a Gaussian
+  average along the gradient's line, with the blur radius as its standard
+  deviation, and a faded layer blurs only as far as it shows. Over fine
+  black and white stripes it read the stripe under the point, so dark-tone
+  secondary text sat at 3.40:1 on the mid grey the glass really paints. Only
+  engines that paint `backdrop-filter` mix it.
+  - Radial and conic gradients are not mixed. Each of their colours is a
+    possible backdrop, which is stricter.
+  - Past the element's box the gradient is read on, and the content beside
+    it is not.
+- The adaptive tone samples the part of a surface inside the viewport. It
+  sampled fixed fractions of the whole box and dropped the points outside, so
+  a `Sheet` at a detent of a quarter of the viewport or less, whose sampled
+  rows were below the screen, was never toned.
+- While a surface's own fill changes in a transition, as the navigation bar's
+  scroll edge fades in, the adaptive tone measures it every frame until the
+  last fill transition on it ends, each property and pseudo-element counted
+  apart. The title kept the tone of the bare page until the next
+  500ms check.
+- Before it is measured, as before hydration or with no script, a fixed
+  `TabView` dock with a bottom accessory pads the content by 8.9375rem (143px),
+  the height of the default bar and a one line accessory. It used the single
+  bar's 4.8125rem, so the content ended under the accessory and then jumped.
 
 ### Changed
 
@@ -130,6 +242,7 @@
 - README and the skill describe the menu cap, the compact action sheet grow,
   the action sheet focus rule, touch pull to refresh, where a closed swipe
   strip sits, the badge look and the slider's ticks and neutral value.
+
 
 ## 1.12.0
 

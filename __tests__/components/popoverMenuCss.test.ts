@@ -18,7 +18,8 @@ describe('Popover CSS', () => {
 		const panel = declarationsOf(rules, '.glass-popover-panel')!;
 		expect(panel.background).toBe('var(--glass-sheet-bg)');
 		expect(panel['backdrop-filter']).toBe('blur(var(--glass-blur-nav)) saturate(var(--glass-saturation))');
-		expect(panel.color).toBe('var(--color-text, var(--glass-text-color-default, #f5f5f7))');
+		// The adaptive tone first, then the theme colour.
+		expect(panel.color).toBe('var(--glass-fg, var(--color-text, var(--glass-text-color-default, #f5f5f7)))');
 	});
 
 	it('insets the compact sheet 8px from the screen edges with the largest radius', () => {

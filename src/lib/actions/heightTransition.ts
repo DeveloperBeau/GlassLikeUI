@@ -23,15 +23,21 @@ export function shouldAnimateHeight(from: number, to: number): boolean {
 }
 
 /**
- * An element's border box height, fractional (offsetHeight rounds to whole
- * pixels, and Firefox and WebKit lay tabs out at heights such as 61.5px, so a
- * rounded start would jump half a pixel).
+ * An element's layout height, the value its `height` property needs to keep
+ * it the size it is: the computed height, which follows its box-sizing.
+ * Fractional, as offsetHeight rounds to whole pixels and Firefox and WebKit
+ * lay tabs out at heights such as 61.5px, so a rounded start would jump half
+ * a pixel. Not the drawn height from getBoundingClientRect, which includes
+ * the transforms of every ancestor: in a scaled container that height played
+ * into `height` snapped the element to the scaled size and back. 0 when the
+ * element has no box, as with display none.
  */
 export function heightOf(el: HTMLElement): number {
-	return el.getBoundingClientRect().height;
+	const height = Number.parseFloat(getComputedStyle(el).height);
+	return Number.isFinite(height) ? height : 0;
 }
 
-/** Each element's border box height, read before the change. */
+/** Each element's layout height, read before the change. */
 export function captureHeights(elements: Iterable<HTMLElement>): Map<HTMLElement, number> {
 	const heights = new Map<HTMLElement, number>();
 	for (const el of elements) heights.set(el, heightOf(el));

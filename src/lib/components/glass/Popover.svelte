@@ -1,6 +1,8 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import { tick } from 'svelte';
+	import { fromAction } from 'svelte/attachments';
+	import { adaptiveTone } from '../../actions/adaptiveTone';
 	import { fitFocusRing } from '../../actions/focusRingFit';
 	import { FOCUSABLE_SELECTOR, isTabbable, trapTab } from '../../actions/focusTrap';
 	import { inertSiblings } from '../../actions/inertSiblings';
@@ -232,6 +234,7 @@
 				tabindex="-1"
 				data-presentation="sheet"
 				onkeydown={handleOwnKeydown}
+				{@attach fromAction(adaptiveTone, () => ({}))}
 			>
 				{@render body()}
 			</div>
@@ -255,6 +258,7 @@
 				data-presentation="popover"
 				data-side={placement?.side}
 				onkeydown={handleOwnKeydown}
+				{@attach fromAction(adaptiveTone, () => ({}))}
 			>
 				{@render body()}
 			</div>
@@ -333,7 +337,8 @@
 		max-height: calc(100vh - 16px);
 		overflow: auto;
 		padding: 16px;
-		color: var(--color-text, var(--glass-text-color-default, #f5f5f7));
+		/* The adaptive tone (see adaptiveTone), or the theme colour. */
+		color: var(--glass-fg, var(--color-text, var(--glass-text-color-default, #f5f5f7)));
 		background: var(--glass-sheet-bg);
 		backdrop-filter: blur(var(--glass-blur-nav)) saturate(var(--glass-saturation));
 		-webkit-backdrop-filter: blur(var(--glass-blur-nav)) saturate(var(--glass-saturation));

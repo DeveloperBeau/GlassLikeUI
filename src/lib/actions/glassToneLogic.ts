@@ -259,11 +259,14 @@ export function toneContrast(tone: BackdropTone, surfaces: readonly Rgb[], perce
  */
 export function chooseTone(
 	surfaces: readonly Rgb[],
-	current: BackdropTone | null
+	current: BackdropTone | null,
+	capsules: Partial<Record<BackdropTone, readonly Rgb[]>> = {}
 ): BackdropTone | null {
 	if (surfaces.length === 0) return null;
-	const light = toneContrast('light', surfaces);
-	const dark = toneContrast('dark', surfaces);
+	// Labels on a capsule the surface draws for a tone, such as the Alert's
+	// buttons, must hold on it too.
+	const light = toneContrast('light', [...surfaces, ...(capsules.light ?? [])]);
+	const dark = toneContrast('dark', [...surfaces, ...(capsules.dark ?? [])]);
 	const best: BackdropTone = light >= dark ? 'light' : 'dark';
 	if (current === null) return best;
 	const kept = current === 'light' ? light : dark;
@@ -300,20 +303,21 @@ export interface Box {
 }
 
 /**
- * The points to sample on a surface, in viewport coordinates. Three across,
- * on one row, or two for a tall surface. Points outside the viewport are
- * dropped, because nothing can be hit there.
+ * The points to sample on a surface, in viewport coordinates: three across, on
+ * one row, or two for a tall surface, over the part of the surface inside the
+ * viewport, because nothing can be hit outside it. A sheet slid down to a low
+ * detent is sampled on the strip of it that shows. None when no part shows.
  */
 export function samplePoints(box: Box, viewportWidth: number, viewportHeight: number): Array<[number, number]> {
-	if (box.width <= 0 || box.height <= 0) return [];
-	const rows = box.height > TWO_ROW_HEIGHT ? [0.25, 0.75] : [0.5];
+	const left = Math.max(box.left, 0);
+	const top = Math.max(box.top, 0);
+	const width = Math.min(box.left + box.width, viewportWidth) - left;
+	const height = Math.min(box.top + box.height, viewportHeight) - top;
+	if (width <= 0 || height <= 0) return [];
+	const rows = height > TWO_ROW_HEIGHT ? [0.25, 0.75] : [0.5];
 	const points: Array<[number, number]> = [];
 	for (const row of rows) {
-		for (const column of SAMPLE_COLUMNS) {
-			const x = box.left + box.width * column;
-			const y = box.top + box.height * row;
-			if (x >= 0 && y >= 0 && x < viewportWidth && y < viewportHeight) points.push([x, y]);
-		}
+		for (const column of SAMPLE_COLUMNS) points.push([left + width * column, top + height * row]);
 	}
 	return points;
 }
@@ -551,6 +555,104 @@ export function readSaturation(backdropFilter: string): number {
 		amount *= Number(m[1]) / (m[2] ? 100 : 1);
 	}
 	return amount;
+}
+
+/**
+ * The blur radius a computed backdrop-filter applies, in px, 0 for none.
+ * Several blurs make one whose radius is the root of their squares summed,
+ * as Gaussian blurs combine.
+ */
+export function readBlur(backdropFilter: string): number {
+	let squares = 0;
+	for (const m of backdropFilter.matchAll(/blur\(\s*([\d.]+)px\s*\)/g)) squares += Number(m[1]) ** 2;
+	return Math.sqrt(squares);
+}
+
+/** How many points across the blur a blurred gradient is read at. */
+export const BLUR_SAMPLES = 96;
+
+/** How many standard deviations each side of the point the blur is read to. */
+export const BLUR_REACH = 3;
+
+/**
+ * A linear gradient at a point as glass with a backdrop blur of `radius` px
+ * paints it. `blur(r)` is a Gaussian with a standard deviation of r, so the
+ * gradient is read at evenly spaced points from 3r before the point to 3r
+ * after it, weighted by that Gaussian. A linear gradient only changes along
+ * its own line, so the points lie on that line. Fine stripes under the glass,
+ * narrower than the blur, paint as their mix, not as the stripe under the
+ * point. Past the element's box the gradient is read on, not the content
+ * beside it. With no blur, the gradient at the point.
+ */
+export function blurredGradientAt(gradient: LinearGradient, box: Box, x: number, y: number, radius: number): Rgba {
+	if (!(radius > 0)) return linearGradientAt(gradient, box, x, y);
+	const radians = (angleFor(gradient.direction, box.width, box.height) * Math.PI) / 180;
+	const along = [Math.sin(radians), -Math.cos(radians)];
+	const sum = [0, 0, 0];
+	let alpha = 0;
+	let weights = 0;
+	for (let k = 0; k < BLUR_SAMPLES; k++) {
+		const reach = (2 * (k + 0.5)) / BLUR_SAMPLES - 1;
+		const offset = reach * BLUR_REACH * radius;
+		const weight = Math.exp(-((reach * BLUR_REACH) ** 2) / 2);
+		const at = linearGradientAt(gradient, box, x + offset * along[0]!, y + offset * along[1]!);
+		for (let c = 0; c < 3; c++) sum[c]! += at.rgb[c]! * at.alpha * weight;
+		alpha += at.alpha * weight;
+		weights += weight;
+	}
+	if (alpha === 0) return { rgb: [0, 0, 0], alpha: 0 };
+	return { rgb: sum.map((total) => total / alpha) as unknown as Rgb, alpha: alpha / weights };
+}
+
+/**
+ * The glass with a veil of the tone's background colour over it, `percent`
+ * of the way: black under the dark tone's white text, white under the light
+ * tone's black text.
+ */
+export function veilSurfaces(tone: BackdropTone, surfaces: readonly Rgb[], percent: number): Rgb[] {
+	const veil: Rgba = { rgb: tone === 'dark' ? [0, 0, 0] : [255, 255, 255], alpha: percent / 100 };
+	return surfaces.map((surface) => paintOver(veil, surface));
+}
+
+/** How far a veil over the glass deepens at a time, in percent. */
+export const VEIL_STEP = 5;
+
+/** The most a veil may cover the glass, in percent, so it stays glass. */
+export const MAX_VEIL = 40;
+
+/**
+ * How much a veil of the tone's background colour (black under white text,
+ * white under black) must cover the glass, in percent, for the tone's labels
+ * to hold TEXT_CONTRAST on the glass and on the `capsule` the surface draws
+ * under its labels over the glass. 0 where they already hold. Null where no
+ * veil up to MAX_VEIL is enough. The capsule stays as it is over the veiled
+ * glass, so a lighter capsule stays lighter.
+ */
+export function toneVeil(tone: BackdropTone, surfaces: readonly Rgb[], capsule: Rgba | null): number | null {
+	for (let percent = 0; percent <= MAX_VEIL; percent += VEIL_STEP) {
+		const veiled = veilSurfaces(tone, surfaces, percent);
+		const all = capsule ? [...veiled, ...veiled.map((surface) => paintOver(capsule, surface))] : veiled;
+		if (toneContrast(tone, all) >= TEXT_CONTRAST) return percent;
+	}
+	return null;
+}
+
+/** How far danger text steps down from its theme strength at a time, in percent. */
+export const DANGER_STEP = 5;
+
+/**
+ * How much danger colour danger text keeps, in percent, mixed with the tone
+ * colour: the theme's strength `most` where it holds TEXT_CONTRAST over every
+ * surface, else the most below it, in DANGER_STEP steps, that does. 0, the
+ * tone colour alone, where none does.
+ */
+export function dangerMix(tone: BackdropTone, danger: Rgb, surfaces: readonly Rgb[], most: number): number {
+	const lit = paintedRange(surfaces);
+	for (let percent = Math.min(100, most); percent > 0; percent -= DANGER_STEP) {
+		const colour = accentMix(tone, danger, percent);
+		if (lit.every((s) => contrastRatio(colour, s) >= TEXT_CONTRAST)) return percent;
+	}
+	return 0;
 }
 
 /**

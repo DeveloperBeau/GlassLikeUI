@@ -221,7 +221,9 @@ Glass is see-through, so text on it must suit what is behind it, not only the
 theme. As on iOS 26, `Glass` flips its text between dark and light to suit the
 backdrop: dark glyphs over a white page, light glyphs over a dark photo. Every
 component built on `Glass` gets this, including the `TabView` bar and
-`ToolbarItemGroup` capsules.
+`ToolbarItemGroup` capsules. The `NavigationBar`, the `Sheet`, the `Popover`
+panel and the `Alert` measure their own tone in the same way, so their text
+and the controls on them follow the backdrop too.
 
 ```svelte
 <Glass>...</Glass>                <!-- tone="auto", the default -->
@@ -261,7 +263,11 @@ How it works:
   estimated. A few points on the surface are hit tested with
   `elementsFromPoint`, open shadow roots included. The surface and its content
   are skipped, the background colours below it are painted together, alpha and
-  opacity included, and the surface's own fill is painted on top. A linear
+  opacity included, and the surface's own fill is painted on top. A gradient
+  is read as the glass blur paints it: a Gaussian average along its line, so
+  fine stripes count as their mix. Radial and conic gradients count each of
+  their colours instead, which is stricter. The content beside the gradient
+  is not blurred in. A linear
   gradient is read at each point; other gradients are read as their stops.
   Colours in any CSS colour space (`oklch()`, `lab()` and the rest) are
   converted to sRGB. The tone is the one whose text holds 4.5:1 over the result.
@@ -310,12 +316,27 @@ How it works:
   win.
 - To turn the automatic tone off for a whole page, or a part of it, put
   `data-glass-adaptive="off"` on `<html>` or the element around it.
-- Untoned `Glass`, glass and filled `Button`s and `IconButton`s, the opaque
-  `List` card, the `ProgressView` glass platter, and floating layers
+- Untoned `Glass`, glass and filled `Button`s and `IconButton`s, the `Sheet`
+  close button, the opaque `List` card, the `ProgressView` glass platter, and
+  floating layers
   (`[popover]`, `role="dialog"`, `role="alertdialog"`, `role="menu"`,
   `role="listbox"`, `role="tooltip"`) start afresh, so they do not take the tone
-  of glass they sit in. A glass button's smoked fill already holds its theme
-  label at 4.5:1 over any backdrop.
+  of glass they sit in. The navigation bar, sheet, popover panel and alert
+  then measure a tone of their own. A glass button's smoked fill already holds
+  its theme label at 4.5:1 over any backdrop. On a toned `Alert` the tone is
+  chosen so the labels hold on their button capsules too. The capsules keep
+  the theme's highlight, a little lighter than the glass. Where no tone would
+  hold on both, the alert veils its glass, up to 40%: darker under white
+  labels, lighter under black ones (`data-glass-tone-veil`). The destructive
+  label keeps the danger strength
+  where that holds 4.5:1 on its capsule, all that is behind it. Where it does not,
+  the label steps toward the tone colour, 5% at a time, and is the tone colour
+  where no red holds (`data-glass-tone-danger`, read through
+  `--glass-fg-danger`). A page's `--color-danger-text` wins, used as given:
+  the library does not check its contrast. Like every tone,
+  that holds over the backdrop the estimate can read, not over images it
+  cannot. A modal `Sheet` or `Alert` makes the page inert, and the estimate
+  walks the inert page under each point, since hit testing skips it.
 - The library's text follows the tone: `Text` (`primary`, `secondary`,
   `tertiary` and `accent`; `white` and `danger` stay as set), `Label`,
   `SymbolImage`, a plain `IconButton`, `NavigationLink`, the default `Badge`
@@ -779,11 +800,14 @@ Any of these options lays the bar out as a dock: one fixed (or, with `inline`,
 static) wrapper, `.tab-dock`, holding the glass groups. The main capsule keeps
 its `.tab-bar-container` class but is placed by the dock, so page CSS that
 moves `.tab-bar-container` no longer applies. Position `.tab-dock` instead.
+The fixed dock sits at the bottom of the viewport, clear of the safe area,
+whatever `position` is. The tab content is padded at the bottom by the dock's
+height, the accessory included, so its end scrolls clear of the dock. A
+minimised dock keeps the padding of the expanded one.
 
 Without them the bar is fixed to the bottom of the viewport (the top with
 `position="top"`), clear of the safe area. The tab content is padded by the
-bar's height, so its end scrolls clear of the bar. The dock does not pad the
-content yet, so give the end of your content room for it. A fixed element is
+bar's height, so its end scrolls clear of the bar. A fixed element is
 placed against its nearest ancestor with a `transform`, `filter` or `contain`,
 not against the viewport, so keep those off the elements around a `TabView`.
 
@@ -1713,6 +1737,7 @@ These are unset by default, so you can set them on `:root` or on any ancestor.
 | `--glass-fg`              | Text on a toned glass surface (see Adaptive text on glass). Set by `data-glass-tone`. | `#000000` on `light`, `#ffffff` on `dark`, unset elsewhere |
 | `--glass-fg-secondary`    | Secondary text on a toned glass surface.          | `--glass-fg` at 60%, or 80% or 100% near a mid backdrop |
 | `--glass-fg-accent`       | Accent text on a toned glass surface, such as the selected tab. | `--color-accent` mixed toward `--glass-fg` until it holds 4.5:1 |
+| `--glass-fg-danger`       | Danger text on a toned surface that names a label capsule, such as a destructive `Alert` action. | `--color-danger` at the theme's danger strength, mixed further toward `--glass-fg` until it holds 4.5:1 there, unset elsewhere |
 | `--glass-fg-gradient`     | Gradient text on a toned glass surface. Read before `--glass-text-gradient`. | `--glass-fg` to `--glass-fg-secondary`, unset elsewhere |
 | `--glass-fg-wash`         | Faint fill for a small part with text on toned glass, such as the default `Badge`. Leans away from `--glass-fg`. | `rgba(255, 255, 255, 0.12)` on `light`, `rgba(0, 0, 0, 0.12)` on `dark`, unset elsewhere |
 | `--glass-text-gradient`   | The `GlassSection` title and `Text` with `gradient`. Set in `glasslikeui.css`. | `#ffffff` to `#c7c7cc` dark, `#1d1d1f` to `#48484a` light |
@@ -1790,7 +1815,14 @@ nothing to mark:
 
 They are unset by default. The strengths and direction are
 `--glass-accent-text-strength`, `--glass-accent-text-strength-hover`,
-`--glass-danger-text-strength` and `--glass-text-toward`. If you set an accent
+`--glass-danger-text-strength` and `--glass-text-toward`. The highlight and
+the danger strength take each theme's value from
+`--glass-theme-dark-highlight`, `--glass-theme-light-highlight`,
+`--glass-theme-dark-danger-text-strength` and
+`--glass-theme-light-danger-text-strength`. An `Alert` toned for the other
+theme reads those for that theme. Set them to change a theme's value in both
+places. Values you set on `:root` for the theme still apply to an alert toned
+for it. If you set an accent
 that suits the other theme, such as a pale accent in the light theme, set
 `--color-accent-text` yourself.
 

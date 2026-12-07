@@ -139,7 +139,8 @@ describe('Alert and ActionSheet styles', () => {
 	});
 
 	it('paints the panels with the sheet material, which turns opaque under reduced transparency', () => {
-		expect(decl(alert, '.glass-alert').background).toBe('var(--glass-sheet-bg)');
+		// The sheet material, under the veil the adaptive tone may lay over it.
+		expect(decl(alert, '.glass-alert').background).toMatch(/, var\(--glass-sheet-bg\)$/);
 		expect(decl(sheet, '.glass-action-sheet-group').background).toBe('var(--glass-sheet-bg)');
 		const reduced = resolveToken(tokensCss, '--glass-sheet-bg', { attributes: { 'data-reduced-transparency': 'true' }, features: {} });
 		expect(reduced).toBe('rgba(28, 28, 30, 0.98)');

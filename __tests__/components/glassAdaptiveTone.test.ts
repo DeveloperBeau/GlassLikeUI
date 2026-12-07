@@ -145,6 +145,7 @@ describe('tone tokens in glasslikeui.css', () => {
 		'.button.variant-destructive',
 		'.icon-button.is-glass',
 		'.icon-button.variant-filled',
+		'.sheet-close-btn',
 		'.progress-view.is-glass',
 		'.list.list-card',
 		'[popover]',
@@ -304,11 +305,19 @@ describe('Glass tone prop', () => {
 			if (node === black && !pseudo) return { backgroundColor: 'rgb(0, 0, 0)', backgroundImage: 'none', opacity: '1' };
 			return real(node, pseudo);
 		});
+		// Frames run by hand, so the test waits on nothing real and cannot time
+		// out on a loaded machine.
+		const frames: FrameRequestCallback[] = [];
+		vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => frames.push(callback));
+		vi.stubGlobal('cancelAnimationFrame', () => {});
+		const runFrames = () => {
+			for (const callback of frames.splice(0)) callback(0);
+		};
 		const { container, rerender } = render(GlassWrapper, { props: { tone: 'light' } });
 		const surface = container.querySelector('.glass-surface') as HTMLElement;
 		surface.getBoundingClientRect = () => ({ left: 0, top: 0, width: 200, height: 40 }) as DOMRect;
 		await rerender({ tone: 'auto' });
-		await new Promise((resolve) => requestAnimationFrame(resolve));
+		runFrames();
 		expect(surface).toHaveAttribute('data-glass-tone', 'dark');
 		black.remove();
 	});

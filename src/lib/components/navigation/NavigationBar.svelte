@@ -1,6 +1,8 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
+	import { fromAction } from 'svelte/attachments';
 	import { HStack } from '../layout';
+	import { adaptiveTone } from '../../actions/adaptiveTone';
 	import { watchScrollUnder } from '../../actions/scrollUnder';
 
 	interface Props {
@@ -62,7 +64,7 @@
 
 {#if largeTitle}
 	<div class="nav-large {className}" class:is-collapsed={collapsed}>
-		<header class="navigation-bar large" class:transparent class:scrolled={showsEdge}>
+		<header class="navigation-bar large" class:transparent class:scrolled={showsEdge} {@attach fromAction(adaptiveTone, () => ({}))}>
 			<nav class="nav-content">
 				<HStack spacing="sm" alignment="center" justify="between">
 					<div class="nav-leading">
@@ -90,7 +92,7 @@
 		</div>
 	</div>
 {:else}
-	<header class="navigation-bar {className}" class:transparent class:scrolled={showsEdge}>
+	<header class="navigation-bar {className}" class:transparent class:scrolled={showsEdge} {@attach fromAction(adaptiveTone, () => ({}))}>
 		<nav class="nav-content">
 			<HStack spacing="sm" alignment="center" justify="between">
 				<div class="nav-leading">

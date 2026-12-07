@@ -468,12 +468,11 @@ describe('form behaviour the review probed', () => {
 });
 
 describe('the glass SearchField placeholder over the review stage', () => {
-	// Skipped: the placeholder reads --glass-fg-secondary, and over this stage
-	// the shared adaptiveTone secondary step stays at 60%, which measures
-	// 3.37:1 in all three engines. The step lives in actions/adaptiveTone.ts,
-	// which pull request #50 owns. The same backdrop in FormsHarness steps to
-	// 100% and holds 6.13:1, in the test above. Unskip once that step is fixed.
-	it.skip('holds 4.5:1 on dark-toned glass over black and white stripes', async () => {
+	// The placeholder reads --glass-fg-secondary. The adaptive tone reads the
+	// stripes as the glass blur paints them, their even mix, so the secondary
+	// step rises above 60%, which measured 3.37:1 here when each sample point
+	// read the one stripe under it.
+	it('holds 4.5:1 on dark-toned glass over black and white stripes', async () => {
 		document.documentElement.setAttribute('data-theme', 'dark');
 		document.documentElement.setAttribute('data-reduced-motion', 'true');
 		const target = document.createElement('div');
