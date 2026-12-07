@@ -30,7 +30,7 @@ A labelled text field over a native `<input>`, as SwiftUI's `TextField` in a for
 - `onsubmit` fires on Return, as SwiftUI's `onSubmit`. It does not stop the form around the field from submitting.
 - A non-blank `error` sets `aria-invalid="true"`, outlines the box in the danger colour and is announced from a polite live region. Blank means valid.
 - `aria-describedby` points at the error, then the help.
-- `clearable` shows a clear button while the field has text and can be edited. The button is out of the Tab order: Escape clears from the keyboard, and keeps that Escape from a sheet around the field.
+- `clearable` shows a clear button while the field has text and can be edited. It is the next Tab stop after the input, with its own focus ring, and is removed while there is nothing to clear. Escape clears too, and keeps that Escape from a sheet around the field. Clearing puts focus back in the input.
 
 ## Accessibility
 

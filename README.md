@@ -952,13 +952,17 @@ in an iOS 26 form.
   form around the field to submit as usual. None fires on render, and a
   disabled field never reports a value.
 - `clearable` shows a clear button while the field has text and can be edited.
-  `clearLabel` names it (default "Clear"). It is out of the Tab order: Escape
-  empties the field from the keyboard and is kept from a sheet or popover
-  around it. A press of the button keeps focus in the field. Both call
+  `clearLabel` names it (default "Clear"). It is the next Tab stop after the
+  input, with `tabindex="0"` because Safari's default Tab passes over buttons.
+  It is removed, not hidden, while the field is empty, disabled or read only,
+  so it is never an empty stop. Escape also empties the field, and that Escape
+  is kept from a sheet or popover around it. Clearing puts focus back in the
+  input, and a mouse press of the button never takes it out. Both call
   `oninput` with `''` and then `onclear`.
 - The box is at least 44px tall and the clear button is 44 by 44. The shared
   focus ring is drawn around the box while the input has focus, and inside it
-  when a container would clip it.
+  when a container would clip it. The clear button has its own ring, drawn
+  inside its target, and the box is not ringed while the button has focus.
 
 ## Search field
 
@@ -986,10 +990,12 @@ A capsule with a magnifier, the text and a clear button, over a native
 - `oninput` fires after each edit and `onsubmit` on Return or the search key,
   with the text, empty included. The touch keyboard shows a search key
   (`enterkeyhint="search"`), and autocomplete and spellcheck are off.
-- The clear button shows while there is text. Escape clears too, and stops
-  there. On an empty field Escape passes on, so a sheet around the field can
-  close. Both call `oninput` with `''` and then `onclear`. The browser's own
-  cancel button is hidden.
+- The clear button shows while there is text, as the next Tab stop after the
+  input (`tabindex="0"`, for Safari), with its own focus ring. It is removed
+  while the field is empty or disabled. Escape clears too, and stops there. On
+  an empty field Escape passes on, so a sheet around the field can close.
+  Clearing puts focus back in the input. Both call `oninput` with `''` and then
+  `onclear`. The browser's own cancel button is hidden.
 - The capsule is at least 44px tall and the clear button 44 by 44.
 
 ## Stepper
@@ -1040,8 +1046,9 @@ UIStepper.
 <Picker label="Size" bind:value={size} options={sizes} placeholder="Choose a size" />
 ```
 
-A menu picker, as SwiftUI's `Picker` with the menu style: the label, then the
-chosen value with up and down chevrons. A native `<select>` takes the role,
+A menu picker in the iOS Settings style: the label at the start, and the bare
+chosen value with up and down chevrons at the end, in the accent text colour,
+with no fill or edge at rest. A native `<select>` takes the role,
 the keys, type-ahead and the platform's own list, so it works with every
 screen reader and on touch.
 
@@ -1055,8 +1062,16 @@ screen reader and on touch.
   select.
 - In development it warns about an empty label, no options, a value used by
   two options and an option with no label.
-- The select is at least 44px tall. Its list opens in the theme's colour
-  scheme (`color-scheme: dark`, or `light` under `data-theme="light"`).
+- The value and chevrons are `--glass-fg-accent` on toned glass, the accent
+  step the tone measured to hold 4.5:1, and elsewhere `--color-accent-text`,
+  else the accent mixed toward white (dark theme) or black (light theme).
+  Measured with the default colours: 13.09:1 on the dark page, 6.92:1 on the
+  light page, 5.14:1 on glass over a light backdrop and 8.08:1 on glass over a
+  dark one. If you set `--color-accent`, check yours.
+- The select is the 44px tall hit area across the value and chevrons. It
+  shows `--glass-hover-bg` on hover and `--glass-active-bg` while pressed, and
+  the shared focus ring. Its list opens in the theme's colour scheme
+  (`color-scheme: dark`, or `light` under `data-theme="light"`).
 
 For two to five choices shown at once, use `SegmentedControl`.
 
@@ -1064,14 +1079,16 @@ For two to five choices shown at once, use `SegmentedControl`.
 
 `TextField`, `SearchField`, `Stepper` and `Picker` read `--glass-fg` first, so
 on glass their text follows the glass tone, and elsewhere they keep
-`--color-text`. Help text, placeholders, the magnifier and the chevrons read
-`--glass-fg-secondary`, else `--color-text-secondary`. Their fills are
+`--color-text`. Help text, placeholders and the magnifier read
+`--glass-fg-secondary`, else `--color-text-secondary`. The `Picker` value is
+in the accent text colour, above. The `TextField` and `SearchField` fills are
 `--glass-field-fill` (`--glass-stepper-fill` for the stepper), else
 `--glass-fg-wash` on toned glass, else `rgba(118, 118, 128, 0.24)` in the dark
 theme and `0.12` alpha in the light one. On toned glass the error text is
 `--glass-fg`, and the glyph and danger outline carry the error. Under more
 contrast (`prefers-contrast: more` or `data-contrast="more"`) each gets an edge
-of its text colour at 60%, so the control holds 3:1 without its fill. Under
+of its text colour at 60%, so the control holds 3:1 without its fill. The
+`Picker`, bare at rest, gets the same edge. Under
 forced colours each draws a `CanvasText` edge. Under reduced motion nothing
 animates, as every transition reads the library's motion tokens. None of them
 blurs, so reduced transparency changes only the glass `SearchField`, through
@@ -1606,7 +1623,7 @@ These are unset by default, so you can set them on `:root` or on any ancestor.
 | `--glass-slider-track`    | The unfilled `Slider` track.                      | `rgba(120, 120, 128, 0.24)` |
 | `--glass-slider-fill`     | The filled part of the `Slider` track.            | `--color-accent`      |
 | `--glass-slider-knob`     | The resting `Slider` knob.                        | `#ffffff`             |
-| `--glass-field-fill`      | The `TextField` box, the filled `SearchField` and the `Picker` select. | `--glass-fg-wash` on toned glass, else `rgba(118, 118, 128, 0.24)` dark, `0.12` alpha light |
+| `--glass-field-fill`      | The `TextField` box and the filled `SearchField`. | `--glass-fg-wash` on toned glass, else `rgba(118, 118, 128, 0.24)` dark, `0.12` alpha light |
 | `--glass-stepper-fill`    | The `Stepper` capsule.                            | as `--glass-field-fill` |
 | `--color-on-accent`       | Labels on accent fills: filled `Button`, filled `IconButton` and `glassProminent`. | `white` |
 | `--color-on-danger`       | The `destructive` `Button` label.                 | `white`               |

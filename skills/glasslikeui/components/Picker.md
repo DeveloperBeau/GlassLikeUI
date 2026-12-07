@@ -1,6 +1,6 @@
 # Picker
 
-A menu picker over a native `<select>`, as SwiftUI's `Picker` with the menu style: the label, then the chosen value with up and down chevrons. The platform opens its own list, with full keyboard and screen reader support. For two to five choices shown at once, use [SegmentedControl](SegmentedControl.md).
+A menu picker over a native `<select>`, in the iOS Settings style: the label at the start, and the bare chosen value with up and down chevrons at the end, in the accent text colour. The platform opens its own list, with full keyboard and screen reader support. For two to five choices shown at once, use [SegmentedControl](SegmentedControl.md).
 
 ## Props
 
@@ -25,7 +25,7 @@ A menu picker over a native `<select>`, as SwiftUI's `Picker` with the menu styl
 
 ## Glass and tone
 
-The text reads `--glass-fg` first. The fill is `--glass-field-fill`, else `--glass-fg-wash` on toned glass. The list opens in the theme's colour scheme.
+No fill or edge at rest. The label reads `--glass-fg` first. The value and chevrons read `--glass-fg-accent` on toned glass, else `--color-accent-text`, else the accent mixed toward the theme's text, so they hold 4.5:1 with the default colours. Hover and press show `--glass-hover-bg` and `--glass-active-bg`. Under more contrast it gets an edge. The list opens in the theme's colour scheme.
 
 ## Example
 

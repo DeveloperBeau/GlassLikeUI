@@ -47,9 +47,11 @@ const PARTS: [string, string, string, string | undefined][] = [
 	['NavigationLink', navLinkSource, ':where(.navigation-link:focus-visible)', OUTSET],
 	// The Sheet grabber: the ring goes on the pill, the row it sits in is clipped.
 	['Sheet grabber', sheetSource, ':where(.sheet-handle-container:focus-visible .sheet-handle)', OUTSET],
-	// The field boxes ring the input and their clear button together.
-	['TextField', textFieldSource, ':where(.text-field-box:focus-within)', OUTSET],
-	['SearchField', searchFieldSource, ':where(.search-field-box:focus-within)', OUTSET],
+	// The field boxes ring their input. The clear button is its own stop, ringed inside its target.
+	['TextField', textFieldSource, ':where(.text-field-box:has(.text-field-input:focus-visible))', OUTSET],
+	['TextField clear button', textFieldSource, ':where(.text-field-clear:focus-visible)', INSET],
+	['SearchField', searchFieldSource, ':where(.search-field-box:has(.search-field-input:focus-visible))', OUTSET],
+	['SearchField clear button', searchFieldSource, ':where(.search-field-clear:focus-visible)', INSET],
 	['Stepper', stepperSource, ':where(.stepper-value:focus-visible + .stepper-buttons)', OUTSET],
 	['Picker', pickerSource, ':where(.picker-select:focus-visible)', OUTSET]
 ];
@@ -70,7 +72,8 @@ describe.each(PARTS)('%s focus ring', (_name, source, selector, offset) => {
 	it('has no other rule that hides or repaints the outline', () => {
 		// Rules for the element the ring is drawn on (the last class) only: one
 		// component can hold several parts' rings.
-		const part = [...selector.matchAll(/\.[\w-]+/g)].at(-1)![0];
+		// A part ringed while a child has focus names that child in :has(), which is not the part.
+		const part = [...selector.replace(/:has\([^)]*\)/g, '').matchAll(/\.[\w-]+/g)].at(-1)![0];
 		const onPart = new RegExp(`\\${part}(?![\\w-])`);
 		const others = rules.filter(
 			(r) => r !== ring && 'outline' in r.declarations && onPart.test(unscoped(r.selector))

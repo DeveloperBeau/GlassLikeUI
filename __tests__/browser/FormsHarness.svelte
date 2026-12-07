@@ -1,10 +1,10 @@
 <script lang="ts">
 	import '$lib/styles/glasslikeui.css';
-	import { Picker, SearchField, Stepper, TextField, type PickerOption } from '$lib';
+	import { Glass, Picker, SearchField, Stepper, TextField, type PickerOption } from '$lib';
 
 	interface Props {
 		/** Which arrangement to show. */
-		scene: 'page' | 'glass-search' | 'glass-search-light' | 'glass-search-disabled';
+		scene: 'page' | 'glass-search' | 'glass-search-light' | 'glass-search-disabled' | 'glass-picker-light' | 'glass-picker-dark';
 		/** Collects what the controls report, for the test to read. */
 		log: string[];
 	}
@@ -32,6 +32,12 @@
 		<Stepper label="Guests" bind:value={guests} min={1} max={4} class="probe-stepper" />
 		<Picker label="Flavour" bind:value={flavour} options={flavours} class="probe-picker" />
 		<output class="probe-values">{name}|{query}|{guests}|{flavour}</output>
+	</div>
+{:else if scene === 'glass-picker-light' || scene === 'glass-picker-dark'}
+	<div class="stage" class:light={scene === 'glass-picker-light'} class:dark={scene === 'glass-picker-dark'}>
+		<Glass class="probe-glass-picker" padding="sm">
+			<Picker label="Flavour" bind:value={flavour} options={flavours} />
+		</Glass>
 	</div>
 {:else}
 	<div class="stage" class:light={scene === 'glass-search-light'}>
@@ -69,5 +75,9 @@
 	/* A light backdrop, solid so the tone is known. */
 	.stage.light {
 		background: #e9ebee;
+	}
+
+	.stage.dark {
+		background: #1b1d22;
 	}
 </style>

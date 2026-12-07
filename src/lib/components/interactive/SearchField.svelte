@@ -112,11 +112,14 @@
 			{@attach (input: HTMLInputElement) => fitFocusRing(input, (node) => node.parentElement)}
 		/>
 		{#if showsClear}
+			<!-- tabindex="0" because Safari's default Tab passes over buttons. The
+			     button is removed while it has nothing to clear, so it is never an
+			     empty stop. -->
 			<button
 				type="button"
 				class="search-field-clear"
 				aria-label={clearLabel}
-				tabindex="-1"
+				tabindex="0"
 				onmousedown={(event) => event.preventDefault()}
 				onclick={handleClearClick}
 			>
@@ -243,7 +246,17 @@
 		color: var(--glass-fg-secondary, var(--color-text-secondary, var(--color-text)));
 		background: none;
 		border: none;
+		border-radius: var(--glass-radius-full);
 		cursor: pointer;
+	}
+
+	/* The clear button is its own Tab stop after the input. Its ring is drawn
+	   inside its 44px target, so the box and the glass around it never cut it
+	   off, with the halo inside the outline. */
+	:where(.search-field-clear:focus-visible) {
+		outline: var(--glass-focus-ring-width, 2px) solid var(--glass-focus-ring-color, var(--glass-focus-ring-color-default, #9ecbff));
+		outline-offset: calc(-1 * var(--glass-focus-ring-width, 2px));
+		box-shadow: inset 0 0 0 calc(2 * var(--glass-focus-ring-width, 2px)) var(--glass-focus-ring-halo-color, var(--glass-focus-ring-halo-color-default, #000000));
 	}
 
 	@media (prefers-contrast: more) {
@@ -257,7 +270,7 @@
 
 	/* Shared focus ring, on the capsule while the input has focus. :where keeps
 	   it at zero specificity, so a page's own focus rules win. */
-	:where(.search-field-box:focus-within) {
+	:where(.search-field-box:has(.search-field-input:focus-visible)) {
 		outline: var(--glass-focus-ring-width, 2px) solid var(--glass-focus-ring-color, var(--glass-focus-ring-color-default, #9ecbff));
 		outline-offset: var(--glass-focus-ring-offset, 2px);
 		box-shadow: 0 0 0 var(--glass-focus-ring-offset, 2px) var(--glass-focus-ring-halo-color, var(--glass-focus-ring-halo-color-default, #000000));
@@ -265,11 +278,11 @@
 
 	/* Inside the glass, which clips, the ring is drawn within the capsule
 	   (see focusRingFit). */
-	:where(.search-field-box:global([data-focus-ring='inset']):focus-within) {
+	:where(.search-field-box:global([data-focus-ring='inset']):has(.search-field-input:focus-visible)) {
 		outline-color: var(--glass-focus-ring-color, currentColor);
 	}
 
-	.search-field-box:global([data-focus-ring='inset']):where(:focus-within) {
+	.search-field-box:global([data-focus-ring='inset']):where(:has(.search-field-input:focus-visible)) {
 		outline-offset: calc(-2 * var(--glass-focus-ring-width, 2px));
 	}
 

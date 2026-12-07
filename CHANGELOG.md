@@ -8,20 +8,26 @@
   `error` text wired through `aria-describedby`, `aria-invalid` and a polite
   live region, `hidesLabel`, the `text`, `email`, `password`, `url`, `tel`
   and `number` types, `name`, `autocomplete`, `required`, `readonly`, and an
-  optional clear button (`clearable`, `clearLabel`, `onclear`). Escape clears
-  a clearable field too. `onsubmit` fires on Return.
+  optional clear button (`clearable`, `clearLabel`, `onclear`). The clear
+  button is the Tab stop after the input and is removed while there is
+  nothing to clear. Escape clears a clearable field too, and clearing puts
+  focus back in the input. `onsubmit` fires on Return.
 - `SearchField`: a search capsule with a magnifier and a clear button, in a
   named `search` landmark that `landmark={false}` drops. Escape clears it and
   only passes on when it is empty. `onsubmit` fires on Return or the search
-  key. `variant="glass"` sets it on a `Glass` capsule.
+  key. The clear button is a Tab stop after the input, as in `TextField`.
+  `variant="glass"` sets it on a `Glass` capsule.
 - `Stepper`: a minus and plus capsule over a WAI-ARIA spin button, with
   `min`, `max`, `step`, `wraps`, `autorepeat` on press and hold, `valueText`,
   and the buttons disabled at the bounds. Up, Down, Page Up, Page Down, Home
   and End work on the spin button.
-- `Picker`: a menu picker over a native select, with `options` of the new
+- `Picker`: a menu picker over a native select, in the iOS Settings style:
+  the bare value and chevrons in the accent text colour, `--glass-fg-accent`
+  on glass, with no fill at rest. It has `options` of the new
   exported `PickerOption` type, disabled options, a `placeholder`, `name` and
   `required`. A value that matches no option chooses nothing.
-- Tokens `--glass-field-fill` and `--glass-stepper-fill` for the new fills.
+- Tokens `--glass-field-fill` (`TextField` and `SearchField`) and
+  `--glass-stepper-fill` for the new fills.
 - All four follow the glass tone, keep 44px targets, draw the shared focus
   ring, inside a container that would clip it, and handle more contrast,
   forced colours and reduced motion.

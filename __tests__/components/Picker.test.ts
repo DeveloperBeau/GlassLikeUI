@@ -266,14 +266,34 @@ describe('Picker', () => {
 			expect(declarationsOf(rules, '.picker-glyph')!['pointer-events']).toBe('none');
 		});
 
-		it('follows the glass tone, else the theme text', () => {
+		const ACCENT_TEXT =
+			'var(--glass-fg-accent, var(--color-accent-text, color-mix(in srgb, var(--color-accent) var(--glass-accent-text-strength, 33%), var(--glass-text-toward, white))))';
+
+		it('shows the bare value with no fill and no edge at rest, as in iOS Settings', () => {
+			const select = declarationsOf(rules, '.picker-select')!;
+			expect(select['background']).toBe('transparent');
+			expect(select['border']).toBe('var(--glass-border-width, 0.5px) solid var(--_edge)');
+			expect(declarationsOf(rules, '.picker')!['--_edge']).toBe('transparent');
+		});
+
+		it('draws the value and chevrons in the accent text colour, the measured glass accent first', () => {
+			expect(declarationsOf(rules, '.picker')!['--_value']).toBe(ACCENT_TEXT);
+			expect(declarationsOf(rules, '.picker-select')!['color']).toBe('var(--_value)');
+			expect(declarationsOf(rules, '.picker-glyph')!['color']).toBe('var(--_value)');
+		});
+
+		it('keeps the label in the text colour', () => {
 			expect(declarationsOf(rules, '.picker')!['color']).toBe('var(--glass-fg, var(--color-text))');
 		});
 
-		it('fills with the token, the wash on toned glass, else the theme fill', () => {
-			expect(declarationsOf(rules, '.picker-select')!['background']).toBe(
-				'var(--glass-field-fill, var(--glass-fg-wash, var(--_fill)))'
-			);
+		it('shows a hover and a pressed state', () => {
+			expect(declarationsOf(rules, '.picker-select:hover:not(:disabled)', '@media (hover: hover)')!['background']).toBe('var(--glass-hover-bg)');
+			expect(declarationsOf(rules, '.picker-select:active:not(:disabled)')!['background']).toBe('var(--glass-active-bg)');
+		});
+
+		it('sits at the end of the row, value and chevrons together', () => {
+			expect(declarationsOf(rules, '.picker')!['justify-content']).toBe('space-between');
+			expect(declarationsOf(rules, '.picker-select')!['text-align']).toBe('end');
 		});
 
 		it('opens the native list in the theme colours, so its options stay readable', () => {

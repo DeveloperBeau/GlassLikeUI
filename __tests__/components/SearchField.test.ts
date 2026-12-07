@@ -176,7 +176,9 @@ describe('SearchField', () => {
 			await type('a');
 			expect(clearButton()).toBeInTheDocument();
 			expect(clearButton()).toHaveAttribute('type', 'button');
-			expect(clearButton()).toHaveAttribute('tabindex', '-1');
+			// Explicit, as Safari's default Tab passes over buttons.
+			expect(clearButton()).toHaveAttribute('tabindex', '0');
+			expect(field().compareDocumentPosition(clearButton()!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 		});
 
 		it('takes the clear button name from clearLabel', () => {
@@ -229,6 +231,16 @@ describe('SearchField', () => {
 
 			expect(event.defaultPrevented).toBe(false);
 			expect(onescape).toHaveBeenCalledTimes(1);
+		});
+
+		it('puts focus back in the field when the focused button clears it', async () => {
+			render(SearchFieldWrapper, { props: { initial: 'tea' } });
+
+			clearButton()!.focus();
+			await fireEvent.click(clearButton()!);
+
+			expect(document.activeElement).toBe(field());
+			expect(clearButton()).toBeNull();
 		});
 
 		it('works without handlers', async () => {
@@ -286,6 +298,20 @@ describe('SearchField', () => {
 	describe('styles', () => {
 		const rules = componentRules(source);
 
+		it('rings the clear button itself, inside its 44px target, with no specificity', () => {
+			const selector = ':where(.search-field-clear:focus-visible)';
+			const ring = declarationsOf(rules, selector)!;
+			expect(ring['outline']).toBe('var(--glass-focus-ring-width, 2px) solid var(--glass-focus-ring-color, var(--glass-focus-ring-color-default, #9ecbff))');
+			expect(ring['outline-offset']).toBe('calc(-1 * var(--glass-focus-ring-width, 2px))');
+			expect(ring['box-shadow']).toContain('--glass-focus-ring-halo-color');
+			expect(specificity(selector)).toBe(0);
+			expect(declarationsOf(rules, '.search-field-clear')!['border-radius']).toBe('var(--glass-radius-full)');
+		});
+
+		it('rings the box only for the input, so the clear button does not get two rings', () => {
+			expect(declarationsOf(rules, ':where(.search-field-box:focus-within)')).toBeUndefined();
+		});
+
 		it('is a capsule at least 44px tall, with a 44px clear button', () => {
 			const box = declarationsOf(rules, '.search-field-box')!;
 			expect(box['min-height']).toBe('44px');
@@ -328,10 +354,10 @@ describe('SearchField', () => {
 		});
 
 		it('draws the shared focus ring on the box with no specificity, inside when clipped', () => {
-			const selector = ':where(.search-field-box:focus-within)';
+			const selector = ':where(.search-field-box:has(.search-field-input:focus-visible))';
 			expect(declarationsOf(rules, selector)!['outline']).toContain('--glass-focus-ring-color');
 			expect(specificity(selector)).toBe(0);
-			const offset = ".search-field-box[data-focus-ring='inset']:where(:focus-within)";
+			const offset = ".search-field-box[data-focus-ring='inset']:where(:has(.search-field-input:focus-visible))";
 			expect(declarationsOf(rules, offset)!['outline-offset']).toBe('calc(-2 * var(--glass-focus-ring-width, 2px))');
 		});
 

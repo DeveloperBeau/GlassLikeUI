@@ -88,12 +88,16 @@
 </div>
 
 <style>
-	/* A menu picker in the iOS 26 style: the label, then the chosen value with
-	   up and down chevrons. The native select underneath gives the role, the
-	   keys and the platform's own list. */
+	/* A menu picker as in iOS Settings: the label at the start, and the chosen
+	   value with up and down chevrons at the end, bare, in the accent text
+	   colour. The native select underneath gives the role, the keys and the
+	   platform's own list. */
 	.picker {
-		--_fill: rgba(118, 118, 128, 0.24);
 		--_edge: transparent;
+		/* On toned glass, the accent the tone measured to hold 4.5:1. Elsewhere
+		   the library's accent text, mixed toward white in the dark theme and
+		   black in the light one. */
+		--_value: var(--glass-fg-accent, var(--color-accent-text, color-mix(in srgb, var(--color-accent) var(--glass-accent-text-strength, 33%), var(--glass-text-toward, white))));
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
@@ -104,10 +108,6 @@
 		/* On glass the text follows the glass tone. Elsewhere --glass-fg is
 		   unset, so the page text colour stays. */
 		color: var(--glass-fg, var(--color-text));
-	}
-
-	:global(:where(:root[data-theme='light'])) .picker {
-		--_fill: rgba(118, 118, 128, 0.12);
 	}
 
 	.picker.is-disabled {
@@ -140,12 +140,14 @@
 		min-height: 44px;
 		margin: 0;
 		padding-block: 0;
-		padding-inline: 12px 30px;
+		padding-inline: 10px 30px;
 		font: inherit;
 		font-size: 17px;
+		text-align: end;
+		text-align-last: end;
 		text-overflow: ellipsis;
-		color: inherit;
-		background: var(--glass-field-fill, var(--glass-fg-wash, var(--_fill)));
+		color: var(--_value);
+		background: transparent;
 		border: var(--glass-border-width, 0.5px) solid var(--_edge);
 		border-radius: var(--glass-radius-sm);
 		appearance: none;
@@ -154,6 +156,16 @@
 		/* The native list opens in the theme's colours. */
 		color-scheme: dark;
 		transition: background-color var(--transition-fast);
+	}
+
+	@media (hover: hover) {
+		.picker-select:hover:not(:disabled) {
+			background: var(--glass-hover-bg);
+		}
+	}
+
+	.picker-select:active:not(:disabled) {
+		background: var(--glass-active-bg);
 	}
 
 	:global(:where(:root[data-theme='light'])) .picker-select {
@@ -175,7 +187,7 @@
 		position: absolute;
 		inset-inline-end: 12px;
 		pointer-events: none;
-		color: var(--glass-fg-secondary, var(--color-text-secondary, var(--color-text)));
+		color: var(--_value);
 	}
 
 	@media (prefers-contrast: more) {
@@ -207,7 +219,7 @@
 		outline-offset: calc(-2 * var(--glass-focus-ring-width, 2px));
 	}
 
-	/* Forced colours drop the fill, so the select needs a real edge. */
+	/* Forced colours: a real edge, so the control is found without its colour. */
 	@media (forced-colors: active) {
 		.picker-select {
 			border: 1px solid CanvasText;

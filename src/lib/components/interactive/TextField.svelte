@@ -157,11 +157,14 @@
 			{@attach (input: HTMLInputElement) => fitFocusRing(input, (node) => node.parentElement)}
 		/>
 		{#if showsClear}
+			<!-- tabindex="0" because Safari's default Tab passes over buttons. The
+			     button is removed while it has nothing to clear, so it is never an
+			     empty stop. -->
 			<button
 				type="button"
 				class="text-field-clear"
 				aria-label={clearLabel}
-				tabindex="-1"
+				tabindex="0"
 				onmousedown={(event) => event.preventDefault()}
 				onclick={handleClearClick}
 			>
@@ -284,7 +287,17 @@
 		color: var(--glass-fg-secondary, var(--color-text-secondary, var(--color-text)));
 		background: none;
 		border: none;
+		border-radius: var(--glass-radius-full);
 		cursor: pointer;
+	}
+
+	/* The clear button is its own Tab stop after the input. Its ring is drawn
+	   inside its 44px target, so the box and the glass around it never cut it
+	   off, with the halo inside the outline. */
+	:where(.text-field-clear:focus-visible) {
+		outline: var(--glass-focus-ring-width, 2px) solid var(--glass-focus-ring-color, var(--glass-focus-ring-color-default, #9ecbff));
+		outline-offset: calc(-1 * var(--glass-focus-ring-width, 2px));
+		box-shadow: inset 0 0 0 calc(2 * var(--glass-focus-ring-width, 2px)) var(--glass-focus-ring-halo-color, var(--glass-focus-ring-halo-color-default, #000000));
 	}
 
 	.text-field-message:empty {
@@ -326,7 +339,7 @@
 
 	/* Shared focus ring, drawn on the box while the input inside has focus.
 	   :where keeps it at zero specificity, so a page's own focus rules win. */
-	:where(.text-field-box:focus-within) {
+	:where(.text-field-box:has(.text-field-input:focus-visible)) {
 		outline: var(--glass-focus-ring-width, 2px) solid var(--glass-focus-ring-color, var(--glass-focus-ring-color-default, #9ecbff));
 		outline-offset: var(--glass-focus-ring-offset, 2px);
 		box-shadow: 0 0 0 var(--glass-focus-ring-offset, 2px) var(--glass-focus-ring-halo-color, var(--glass-focus-ring-halo-color-default, #000000));
@@ -334,13 +347,13 @@
 
 	/* The same ring moved inside, for a field flush in a container that would
 	   clip it (see focusRingFit). */
-	:where(.text-field-box:global([data-focus-ring='inset']):focus-within) {
+	:where(.text-field-box:global([data-focus-ring='inset']):has(.text-field-input:focus-visible)) {
 		outline-color: var(--glass-focus-ring-color, currentColor);
 	}
 
 	/* A page's own focus rule must not push the ring back out, where the
 	   container cuts it off. Only the offset outranks it. */
-	.text-field-box:global([data-focus-ring='inset']):where(:focus-within) {
+	.text-field-box:global([data-focus-ring='inset']):where(:has(.text-field-input:focus-visible)) {
 		outline-offset: calc(-2 * var(--glass-focus-ring-width, 2px));
 	}
 

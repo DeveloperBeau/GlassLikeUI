@@ -4,7 +4,7 @@ import { userEvent } from 'vitest/browser';
 import { mount, unmount, flushSync, tick } from 'svelte';
 import FormsHarness from './FormsHarness.svelte';
 
-type Scene = 'page' | 'glass-search' | 'glass-search-light' | 'glass-search-disabled';
+type Scene = 'page' | 'glass-search' | 'glass-search-light' | 'glass-search-disabled' | 'glass-picker-light' | 'glass-picker-dark';
 
 let app: ReturnType<typeof mount> | null = null;
 let log: string[] = [];
@@ -147,9 +147,13 @@ describe('form controls on the page', () => {
 			expect(textContrast($('.probe-stepper .stepper-value'), page), 'stepper value').toBeGreaterThanOrEqual(4.5);
 			expect(textContrast($('.probe-stepper .stepper-button'), capsule), 'stepper glyph').toBeGreaterThanOrEqual(3);
 
-			const select = onFill('.probe-picker .picker-select');
-			expect(textContrast($('.probe-picker .picker-select'), select), 'picker value').toBeGreaterThanOrEqual(4.5);
-			expect(textContrast($('.probe-picker .picker-glyph'), select), 'chevrons').toBeGreaterThanOrEqual(3);
+			// The bare value sits on the page itself.
+			expect(channels(getComputedStyle($('.probe-picker .picker-select')).backgroundColor)[3]).toBe(0);
+			const value = textContrast($('.probe-picker .picker-select'), page);
+			console.info(`picker value contrast, ${theme} theme: ${value.toFixed(2)}`);
+			expect(value, 'picker value').toBeGreaterThanOrEqual(4.5);
+			expect(textContrast($('.probe-picker .picker-glyph'), page), 'chevrons').toBeGreaterThanOrEqual(4.5);
+			expect(textContrast($('.probe-picker .picker-label'), page), 'picker label').toBeGreaterThanOrEqual(4.5);
 		});
 	}
 
@@ -200,6 +204,32 @@ describe('form controls on the page', () => {
 		await until(() => $<HTMLInputElement>('.probe-name input').value === '');
 		expect($('.probe-values').textContent).toBe('||2|vanilla');
 		expect(document.activeElement).toBe($('.probe-name input'));
+	});
+
+	it('TextField: Tab reaches the clear button after the input, rings it alone, and Enter clears back to the input', async () => {
+		await render('page');
+		await userEvent.click($('.probe-name input'));
+		await userEvent.keyboard('Ada');
+		await userEvent.keyboard('{Tab}');
+		await until(() => document.activeElement === $('.probe-name .text-field-clear'));
+		expect(document.activeElement).toBe($('.probe-name .text-field-clear'));
+		expect(getComputedStyle($('.probe-name .text-field-clear')).outlineStyle).toBe('solid');
+		expect(getComputedStyle($('.probe-name .text-field-box')).outlineStyle).toBe('none');
+		await userEvent.keyboard('{Enter}');
+		await until(() => $<HTMLInputElement>('.probe-name input').value === '');
+		expect(document.activeElement).toBe($('.probe-name input'));
+		expect(document.querySelector('.probe-name .text-field-clear')).toBeNull();
+	});
+
+	it('SearchField: Tab reaches the clear button, and Space clears back to the input', async () => {
+		await render('page');
+		await userEvent.click($('.probe-search input'));
+		await userEvent.keyboard('tea{Tab}');
+		await until(() => document.activeElement === $('.probe-search .search-field-clear'));
+		expect(getComputedStyle($('.probe-search .search-field-clear')).outlineStyle).toBe('solid');
+		await userEvent.keyboard(' ');
+		await until(() => $<HTMLInputElement>('.probe-search input').value === '');
+		expect(document.activeElement).toBe($('.probe-search input'));
 	});
 
 	it('TextField: the clear button empties the field and keeps focus there', async () => {
@@ -254,6 +284,25 @@ describe('form controls on the page', () => {
 		expect(getComputedStyle($('.probe-picker select')).transitionDuration).toBe('0s');
 		expect(getComputedStyle($('.probe-name .text-field-box')).transitionDuration).toBe('0s');
 	});
+});
+
+describe('the Picker on glass', () => {
+	for (const scene of ['glass-picker-light', 'glass-picker-dark'] as const) {
+		it(`${scene}: the accent value holds 4.5:1 on the toned glass`, async () => {
+			// The tone cross-fades the text. Reduced motion settles it at once.
+			document.documentElement.setAttribute('data-reduced-motion', 'true');
+			await render(scene);
+			const surface = $('.probe-glass-picker');
+			await until(() => surface.hasAttribute('data-glass-tone-ready') && surface.hasAttribute('data-glass-tone-accent'));
+			expect(surface.getAttribute('data-glass-tone')).toBe(scene === 'glass-picker-light' ? 'light' : 'dark');
+			const stage = channels(getComputedStyle($('.stage')).backgroundColor);
+			const painted = over(channels(getComputedStyle(surface).backgroundColor), stage);
+			const value = textContrast($('.probe-glass-picker .picker-select'), painted);
+			console.info(`picker value contrast on glass, ${scene}: ${value.toFixed(2)}`);
+			expect(value).toBeGreaterThanOrEqual(4.5);
+			expect(textContrast($('.probe-glass-picker .picker-glyph'), painted)).toBeGreaterThanOrEqual(4.5);
+		});
+	}
 });
 
 describe('the glass SearchField', () => {

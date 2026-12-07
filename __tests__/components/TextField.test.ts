@@ -298,10 +298,29 @@ describe('TextField', () => {
 			expect(screen.getByRole('button', { name: 'Effacer' })).toBeInTheDocument();
 		});
 
-		it('is out of the Tab order, as Escape clears from the keyboard', () => {
+		it('is in the Tab order, right after the input', () => {
 			render(TextFieldWrapper, { props: { initial: 'text', clearable: true } });
 
-			expect(clearButton()).toHaveAttribute('tabindex', '-1');
+			// Explicit, as Safari's default Tab passes over buttons.
+			expect(clearButton()).toHaveAttribute('tabindex', '0');
+			expect(field().compareDocumentPosition(clearButton()!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+		});
+
+		it('is removed, not hidden, while the field is empty, so it is never an empty Tab stop', async () => {
+			const { container } = render(TextFieldWrapper, { props: { initial: 'a', clearable: true } });
+
+			await type('');
+
+			expect(container.querySelector('.text-field-clear')).toBeNull();
+		});
+
+		it('puts focus back in the field when the focused button clears it', async () => {
+			render(TextFieldWrapper, { props: { initial: 'text', clearable: true } });
+
+			clearButton()!.focus();
+			await fireEvent.click(clearButton()!);
+
+			expect(document.activeElement).toBe(field());
 		});
 
 		it('hides on an empty field and appears once there is text', async () => {
@@ -458,6 +477,20 @@ describe('TextField', () => {
 	describe('styles', () => {
 		const rules = componentRules(source);
 
+		it('rings the clear button itself, inside its 44px target, with no specificity', () => {
+			const selector = ':where(.text-field-clear:focus-visible)';
+			const ring = declarationsOf(rules, selector)!;
+			expect(ring['outline']).toBe('var(--glass-focus-ring-width, 2px) solid var(--glass-focus-ring-color, var(--glass-focus-ring-color-default, #9ecbff))');
+			expect(ring['outline-offset']).toBe('calc(-1 * var(--glass-focus-ring-width, 2px))');
+			expect(ring['box-shadow']).toContain('--glass-focus-ring-halo-color');
+			expect(specificity(selector)).toBe(0);
+			expect(declarationsOf(rules, '.text-field-clear')!['border-radius']).toBe('var(--glass-radius-full)');
+		});
+
+		it('rings the box only for the input, so the clear button does not get two rings', () => {
+			expect(declarationsOf(rules, ':where(.text-field-box:focus-within)')).toBeUndefined();
+		});
+
 		it('gives the field a touch target of at least 44px', () => {
 			expect(declarationsOf(rules, '.text-field-box')!['min-height']).toBe('44px');
 			const clear = declarationsOf(rules, '.text-field-clear')!;
@@ -503,7 +536,7 @@ describe('TextField', () => {
 		});
 
 		it('draws the shared focus ring around the box while the input has focus, with no specificity', () => {
-			const selector = ':where(.text-field-box:focus-within)';
+			const selector = ':where(.text-field-box:has(.text-field-input:focus-visible))';
 			const ring = declarationsOf(rules, selector)!;
 			expect(ring['outline']).toBe(
 				'var(--glass-focus-ring-width, 2px) solid var(--glass-focus-ring-color, var(--glass-focus-ring-color-default, #9ecbff))'
@@ -513,10 +546,10 @@ describe('TextField', () => {
 		});
 
 		it('moves the ring inside when a container would clip it', () => {
-			expect(declarationsOf(rules, ":where(.text-field-box[data-focus-ring='inset']:focus-within)")!['outline-color']).toBe(
+			expect(declarationsOf(rules, ":where(.text-field-box[data-focus-ring='inset']:has(.text-field-input:focus-visible))")!['outline-color']).toBe(
 				'var(--glass-focus-ring-color, currentColor)'
 			);
-			const offset = ".text-field-box[data-focus-ring='inset']:where(:focus-within)";
+			const offset = ".text-field-box[data-focus-ring='inset']:where(:has(.text-field-input:focus-visible))";
 			expect(declarationsOf(rules, offset)!['outline-offset']).toBe('calc(-2 * var(--glass-focus-ring-width, 2px))');
 			expect(specificity(offset)).toBe(200);
 		});
