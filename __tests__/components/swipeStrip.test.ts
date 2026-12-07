@@ -1,7 +1,7 @@
 /// <reference types="vite/client" />
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import fc from 'fast-check';
-import { detachComponentStyles, fuzzTimeout } from '../helpers/fuzzBudget';
+import { detachComponentStyles, scaledTimeout } from '../helpers/fuzzBudget';
 import { render } from '@testing-library/svelte';
 import { compile } from 'svelte/compiler';
 import listRowSource from '../../src/lib/components/list/ListRow.svelte?raw';
@@ -227,7 +227,7 @@ describe('swipe strip DOM wiring', () => {
 		} finally {
 			restoreStyles();
 		}
-	}, fuzzTimeout(1300));
+	}, scaledTimeout(1300));
 });
 
 describe('closed swipe strips and assistive taps', () => {

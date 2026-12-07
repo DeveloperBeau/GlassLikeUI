@@ -1,5 +1,6 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import fc from 'fast-check';
+import { scaledTimeout } from '../helpers/fuzzBudget';
 import { inertSiblings } from '../../src/lib/actions/inertSiblings';
 
 const FUZZ_SEED = 20260701;
@@ -149,7 +150,7 @@ describe('inertSiblings', () => {
 			}),
 			{ seed: FUZZ_SEED, numRuns: 200 }
 		);
-	});
+	}, scaledTimeout(300));
 	describe('two surfaces open at once', () => {
 		function twoModals() {
 			page(`

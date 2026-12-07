@@ -2,7 +2,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/svelte';
 import fc from 'fast-check';
-import { detachComponentStyles, fuzzTimeout } from '../helpers/fuzzBudget';
+import { detachComponentStyles, scaledTimeout } from '../helpers/fuzzBudget';
 import ToggleWrapper from '../wrappers/ToggleWrapper.svelte';
 import source from '../../src/lib/components/interactive/Toggle.svelte?raw';
 import { componentRules, declarationsOf } from '../helpers/componentCss';
@@ -310,7 +310,7 @@ describe('Toggle knob', () => {
 			} finally {
 				restoreStyles();
 			}
-		}, fuzzTimeout(700));
+		}, scaledTimeout(700));
 	});
 
 	describe('styles', () => {

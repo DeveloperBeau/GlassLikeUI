@@ -1,7 +1,7 @@
 /// <reference types="vite/client" />
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import fc from 'fast-check';
-import { detachComponentStyles, fuzzTimeout } from '../helpers/fuzzBudget';
+import { detachComponentStyles, scaledTimeout } from '../helpers/fuzzBudget';
 import { render, fireEvent } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import SheetWrapper from '../wrappers/SheetWrapper.svelte';
@@ -306,6 +306,6 @@ describe('Tab stays inside the sheet', () => {
 				{ seed: FUZZ_SEED, numRuns: 25 }
 			);
 		},
-		fuzzTimeout(400)
+		scaledTimeout(400)
 	);
 });

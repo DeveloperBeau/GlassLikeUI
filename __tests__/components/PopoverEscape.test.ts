@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/svelte';
 import { tick } from 'svelte';
+import { scaledTimeout } from '../helpers/fuzzBudget';
 import PopoverNestingWrapper from '../wrappers/PopoverNestingWrapper.svelte';
 import PopoverWrapper from '../wrappers/PopoverWrapper.svelte';
 
@@ -17,6 +18,9 @@ describe('Popover Escape', () => {
 		Object.defineProperty(window, 'innerHeight', { configurable: true, value: 800 });
 	});
 
+	// The first test of the file pays for jsdom's first computed style, which
+	// costs several times what later ones do, and opens a Menu inside a Popover
+	// through role queries: about half a second of work.
 	it('Escape in a Menu inside a Popover closes only the menu', async () => {
 		const onOuterClose = vi.fn();
 		render(PopoverNestingWrapper, { mode: 'menu', onOuterClose });
@@ -34,7 +38,7 @@ describe('Popover Escape', () => {
 		await fireEvent.keyDown(focused(), { key: 'Escape' });
 		expect(screen.queryByRole('dialog', { name: 'Outer' })).not.toBeInTheDocument();
 		expect(onOuterClose).toHaveBeenCalledTimes(1);
-	});
+	}, scaledTimeout(500));
 
 	it('Escape in a nested Popover closes only the inner one, returning focus to its trigger', async () => {
 		const onOuterClose = vi.fn();

@@ -1,25 +1,30 @@
 /**
- * Time limits and setup for seeded fuzz properties that drive the DOM.
+ * Time limits and setup for seeded fuzz properties that drive the DOM, and for
+ * other jsdom tests that do as much work.
  *
  * Vitest's default limit is 5 seconds of wall time. A seeded property does the
  * same work on every run, all of it on the CPU, so its wall time depends on
- * what else the machine runs. With a load average of 25 to 50 on a 10 core
- * machine, properties that take half a second on a quiet one took ten times
- * as long and ran out of time. The limit is there to catch a hang, not a busy
- * machine, so a property gets a limit scaled to the work it does.
+ * what else the machine runs. With a load average of 25 to 90 on a 10 core
+ * machine, two things stretched it: the work ran up to 20 times slower, and a
+ * worker could stall for 5 seconds at a time, so a property that needs a third
+ * of a second once took 5.3 seconds. The limit is there to catch a hang, not a
+ * busy machine, so a property gets a limit scaled to the work it does, plus
+ * room for a stall.
  */
 
 /** How many times slower than on a quiet machine a property may run before it counts as hung. */
 export const LOAD_HEADROOM = 20;
 
+/** Room for a worker that a busy machine stops running for a while, on top of the scaled work. */
+export const STALL_ALLOWANCE_MS = 10_000;
+
 /**
- * The time limit for a property that takes `quietMs` on a quiet machine, and
- * never less than Vitest's default. Pass the time the property was measured to
- * take in a run of its whole file, rounded up, and measure it again when its
- * runs or its setup change.
+ * The time limit for a test that takes `quietMs` on a quiet machine. Pass the
+ * time it was measured to take in a run of its whole file, rounded up, and
+ * measure it again when its runs or its setup change.
  */
-export function fuzzTimeout(quietMs: number): number {
-	return Math.max(5_000, quietMs * LOAD_HEADROOM);
+export function scaledTimeout(quietMs: number): number {
+	return STALL_ALLOWANCE_MS + quietMs * LOAD_HEADROOM;
 }
 
 /**

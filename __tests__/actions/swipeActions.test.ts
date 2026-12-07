@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import fc from 'fast-check';
-import { fuzzTimeout } from '../helpers/fuzzBudget';
+import { scaledTimeout } from '../helpers/fuzzBudget';
 import {
 	swipeActions,
 	edgeSign,
@@ -1141,7 +1141,7 @@ describe('swipeActions action', () => {
 				),
 				{ seed: FUZZ_SEED, numRuns: 300 }
 			);
-		}, fuzzTimeout(400));
+		}, scaledTimeout(400));
 
 		// FALSE POSITIVE validation: a destructive full swipe must never fire from
 		// a gesture that stayed inside the action strip.
@@ -1168,7 +1168,7 @@ describe('swipeActions action', () => {
 				}),
 				{ seed: FUZZ_SEED, numRuns: 300 }
 			);
-		}, fuzzTimeout(400));
+		}, scaledTimeout(400));
 
 		it('reports each settled state exactly once per gesture', () => {
 			fc.assert(
@@ -1193,7 +1193,7 @@ describe('swipeActions action', () => {
 				}),
 				{ seed: FUZZ_SEED, numRuns: 300 }
 			);
-		}, fuzzTimeout(400));
+		}, scaledTimeout(400));
 	});
 });
 

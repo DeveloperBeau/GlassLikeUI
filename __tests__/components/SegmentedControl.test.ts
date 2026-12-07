@@ -3,7 +3,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import fc from 'fast-check';
-import { detachComponentStyles, fuzzTimeout } from '../helpers/fuzzBudget';
+import { detachComponentStyles, scaledTimeout } from '../helpers/fuzzBudget';
 import SegmentedControlWrapper from '../wrappers/SegmentedControlWrapper.svelte';
 import source from '../../src/lib/components/interactive/SegmentedControl.svelte?raw';
 import { componentRules, declarationsOf } from '../helpers/componentCss';
@@ -355,7 +355,7 @@ describe('SegmentedControl', () => {
 			} finally {
 				restoreStyles();
 			}
-		}, fuzzTimeout(800));
+		}, scaledTimeout(800));
 	});
 
 	describe('styles', () => {
