@@ -5,6 +5,7 @@ import buttonSource from '../../src/lib/components/interactive/Button.svelte?raw
 import iconButtonSource from '../../src/lib/components/interactive/IconButton.svelte?raw';
 import sheetSource from '../../src/lib/components/glass/Sheet.svelte?raw';
 import alertSource from '../../src/lib/components/dialog/Alert.svelte?raw';
+import actionSheetSource from '../../src/lib/components/dialog/ActionSheet.svelte?raw';
 import { componentRules, declarationsOf } from '../helpers/componentCss';
 import type { CssRule } from '../helpers/cssCascade';
 
@@ -52,7 +53,9 @@ const SURFACES: [string, CssRule[], string][] = [
 	['IconButton', componentRules(iconButtonSource), '.icon-button.is-glass::after'],
 	['Sheet close button', componentRules(sheetSource), '.sheet-close-btn::after'],
 	['Sheet', componentRules(sheetSource), '.sheet-container'],
-	['Alert', componentRules(alertSource), '.glass-alert']
+	['Alert', componentRules(alertSource), '.glass-alert'],
+	['ActionSheet, centred', componentRules(actionSheetSource), '.glass-action-sheet:not(.anchored)'],
+	['ActionSheet, anchored group', componentRules(actionSheetSource), '.glass-action-sheet-group']
 ];
 
 describe('the glass rim', () => {
@@ -73,6 +76,12 @@ describe('the glass rim', () => {
 			expect(insetOnly(boxShadow(rules, selector, MEDIA))).toEqual(RIM_REDUCED);
 			expect(insetOnly(boxShadow(rules, `${ATTRIBUTE}${selector}`))).toEqual(RIM_REDUCED);
 		});
+	});
+
+	it('the action sheet keeps its drop shadows', () => {
+		const rules = componentRules(actionSheetSource);
+		expect(shadows(boxShadow(rules, '.glass-action-sheet:not(.anchored)'))[0]).toBe('0 24px 60px -12px var(--glass-shadow)');
+		expect(shadows(boxShadow(rules, '.glass-action-sheet-group'))[0]).toBe('0 16px 48px -12px var(--glass-shadow)');
 	});
 
 	it('the sheet and the alert keep their drop shadows', () => {

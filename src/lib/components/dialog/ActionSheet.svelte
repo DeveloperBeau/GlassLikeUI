@@ -285,9 +285,11 @@
 		-webkit-backdrop-filter: blur(var(--glass-blur-nav)) saturate(var(--glass-saturation));
 		border: var(--glass-border-width) solid var(--glass-border);
 		border-radius: var(--glass-action-sheet-radius, 40px);
+		/* A drop shadow, and the rim of Glass inside every edge. */
 		box-shadow:
 			0 24px 60px -12px var(--glass-shadow),
-			inset 0 1px 0 0 var(--glass-highlight);
+			inset 0 0 0 0.5px var(--glass-highlight),
+			inset 0 0 10px 0 rgba(255, 255, 255, 0.06);
 	}
 
 	.glass-action-sheet:not(.anchored) > .glass-action-sheet-group {
@@ -323,7 +325,33 @@
 		border-radius: var(--glass-action-sheet-radius, 40px);
 		box-shadow:
 			0 16px 48px -12px var(--glass-shadow),
-			inset 0 1px 0 0 var(--glass-highlight);
+			inset 0 0 0 0.5px var(--glass-highlight),
+			inset 0 0 10px 0 rgba(255, 255, 255, 0.06);
+	}
+
+	/* Under reduced transparency the rim keeps its line and drops the glow, as
+	   on Glass. */
+	@media (prefers-reduced-transparency: reduce) {
+		.glass-action-sheet:not(.anchored) {
+			box-shadow:
+				0 24px 60px -12px var(--glass-shadow),
+				inset 0 0 0 0.5px var(--glass-highlight);
+		}
+		.glass-action-sheet-group {
+			box-shadow:
+				0 16px 48px -12px var(--glass-shadow),
+				inset 0 0 0 0.5px var(--glass-highlight);
+		}
+	}
+	:global(:where([data-reduced-transparency='true'])) .glass-action-sheet:not(.anchored) {
+		box-shadow:
+			0 24px 60px -12px var(--glass-shadow),
+			inset 0 0 0 0.5px var(--glass-highlight);
+	}
+	:global(:where([data-reduced-transparency='true'])) .glass-action-sheet-group {
+		box-shadow:
+			0 16px 48px -12px var(--glass-shadow),
+			inset 0 0 0 0.5px var(--glass-highlight);
 	}
 
 	.glass-action-sheet.anchored > .glass-action-sheet-group:first-child {
