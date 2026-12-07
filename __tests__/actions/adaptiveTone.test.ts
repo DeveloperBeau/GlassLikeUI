@@ -33,6 +33,8 @@ interface FakeStyle {
 	/** The danger text strength the surface gives each tone. */
 	dangerStrengthLight?: string;
 	dangerStrengthDark?: string;
+	/** The --_glass-tone-keep-red custom property: veil the glass so danger text stays red. */
+	keepsRed?: string | undefined;
 }
 
 let styles: Map<Element, FakeStyle>;
@@ -105,6 +107,7 @@ function styleFor(el: Element, pseudo?: string | null): CSSStyleDeclaration {
 				'--_glass-tone-label-fill-dark': own?.labelFillDark,
 				'--_glass-tone-danger-strength-light': own?.dangerStrengthLight,
 				'--_glass-tone-danger-strength-dark': own?.dangerStrengthDark,
+				'--_glass-tone-keep-red': own?.keepsRed,
 				'-webkit-backdrop-filter': own?.webkitBackdropFilter
 			})[name] ?? ''
 	} as unknown as CSSStyleDeclaration;
@@ -1920,6 +1923,90 @@ describe('adaptiveTone: danger text on a label capsule', () => {
 			expect(referenceContrast(mixed(p + 5), [shaded, shaded, shaded])).toBeLessThan(4.5);
 			// Still clearly red.
 			expect(p).toBeGreaterThanOrEqual(50);
+		});
+
+		// A Menu: labels on the glass, a faint row tint under them, and the
+		// theme strengths. It asks to keep its danger text red.
+		const menuOver = (grey: number, keepsRed: string | undefined) => {
+			const node = surfaceOver(`rgb(${grey}, ${grey}, ${grey})`, {
+				danger: 'rgb(210, 60, 60)',
+				labelFillLight: 'rgba(0, 0, 0, 0.06)',
+				labelFillDark: 'rgba(255, 255, 255, 0.1)',
+				dangerStrengthLight: '70%',
+				dangerStrengthDark: '25%',
+				keepsRed
+			});
+			attach(node);
+			return {
+				tone: tone(node),
+				veil: Number(node.getAttribute('data-glass-tone-veil') ?? 0),
+				danger: Number(danger(node))
+			};
+		};
+
+		it('veils a surface that keeps its danger text red, where the red would not hold on the bare glass', () => {
+			const plain = menuOver(128, undefined);
+			expect(plain).toMatchObject({ tone: 'light', veil: 0 });
+			expect(plain.danger).toBeLessThan(45);
+			const kept = menuOver(128, '1');
+			expect(kept.veil).toBeGreaterThan(0);
+			expect(kept.veil % 5).toBe(0);
+			// Recognisably red under the light tone, the theme's own red under the dark one.
+			expect(kept.danger).toBeGreaterThanOrEqual(kept.tone === 'light' ? 45 : 25);
+		});
+
+		it('leaves a surface that keeps its danger text red alone where the red already holds', () => {
+			expect(menuOver(250, '1')).toMatchObject({ tone: 'light', veil: 0, danger: 70 });
+			expect(menuOver(10, '1')).toMatchObject({ tone: 'dark', veil: 0, danger: 25 });
+		});
+
+		it('asks the dark tone only for the theme danger strength the surface gives it', () => {
+			// Grey 52: the dark theme's 25% holds with no veil. Asked for a
+			// recognisable red, the dark tone would need a 20% veil.
+			expect(menuOver(52, '1')).toMatchObject({ tone: 'dark', veil: 0 });
+		});
+
+		it('takes a full strength where the surface names none, and still keeps the red', () => {
+			const node = surfaceOver('rgb(128, 128, 128)', {
+				danger: 'rgb(210, 60, 60)',
+				labelFillLight: 'rgba(0, 0, 0, 0.06)',
+				labelFillDark: 'rgba(255, 255, 255, 0.1)',
+				keepsRed: '1'
+			});
+			attach(node);
+			expect(Number(node.getAttribute('data-glass-tone-veil'))).toBeGreaterThan(0);
+		});
+
+		it('reads the keep red flag with space around it', () => {
+			expect(menuOver(128, ' 1 ').veil).toBeGreaterThan(0);
+		});
+
+		it('asks nothing of a surface whose keep red is not 1', () => {
+			expect(menuOver(128, '0')).toMatchObject({ tone: 'light', veil: 0 });
+		});
+
+		it('keeps the plain choice where no veil keeps the red', () => {
+			// An opaque mid grey row under the labels: nothing reaches it.
+			const node = surfaceOver('rgb(128, 128, 128)', {
+				danger: 'rgb(210, 60, 60)',
+				labelFillLight: 'rgb(128, 128, 128)',
+				labelFillDark: 'rgb(128, 128, 128)',
+				keepsRed: '1'
+			});
+			attach(node);
+			expect(tone(node)).toBe('light');
+			expect(node.getAttribute('data-glass-tone-veil')).toBe('0');
+		});
+
+		it('keeps the red only for an opaque danger colour', () => {
+			const node = surfaceOver('rgb(128, 128, 128)', {
+				danger: 'rgba(210, 60, 60, 0.5)',
+				labelFillLight: 'rgba(0, 0, 0, 0.06)',
+				labelFillDark: 'rgba(255, 255, 255, 0.1)',
+				keepsRed: '1'
+			});
+			attach(node);
+			expect(node.getAttribute('data-glass-tone-veil')).toBe('0');
 		});
 
 		it('measures secondary text on the veiled glass', () => {

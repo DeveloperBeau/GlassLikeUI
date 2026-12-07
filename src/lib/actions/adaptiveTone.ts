@@ -40,6 +40,7 @@ import {
 	chooseTone,
 	accentStep,
 	dangerMix,
+	dangerVeil,
 	toneVeil,
 	veilSurfaces,
 	backdropCandidates,
@@ -86,6 +87,12 @@ const DANGER_STRENGTH = {
 	light: '--_glass-tone-danger-strength-light',
 	dark: '--_glass-tone-danger-strength-dark'
 } as const;
+/**
+ * Set to 1 by a surface whose danger text sits on its glass, such as a Menu,
+ * to have the glass veiled, as the Alert's is for its labels, until the danger
+ * text keeps its red.
+ */
+const KEEP_RED = '--_glass-tone-keep-red';
 /** The danger mix measured, written inline for glasslikeui.css to read. */
 const DANGER_MIX_PROPERTY = '--_glass-tone-danger-mix';
 const VEIL_ATTRIBUTE = 'data-glass-tone-veil';
@@ -641,6 +648,28 @@ function dangerStepOf(node: HTMLElement, tone: BackdropTone, capsules: Partial<R
 	return dangerMix(tone, danger.rgb, onCapsule, tokenPercent(node, DANGER_STRENGTH[tone]) ?? 100);
 }
 
+/**
+ * For a surface that keeps its danger text red: the tone and veil under which
+ * the labels hold and the danger text keeps its red (see dangerVeil), or the
+ * given ones where it does not ask, its danger colour is not opaque, or no
+ * veil does.
+ */
+function keepRed(
+	node: HTMLElement,
+	surfaces: readonly Rgb[],
+	colours: Partial<Record<BackdropTone, Rgba>>,
+	chosen: { tone: BackdropTone; veil: number }
+): { tone: BackdropTone; veil: number } {
+	if (getComputedStyle(node).getPropertyValue(KEEP_RED).trim() !== '1') return chosen;
+	const danger = tokenColour(node, '--color-danger');
+	if (!danger || danger.alpha < 1) return chosen;
+	const strengths = {
+		light: tokenPercent(node, DANGER_STRENGTH.light) ?? 100,
+		dark: tokenPercent(node, DANGER_STRENGTH.dark) ?? 100
+	};
+	return dangerVeil(surfaces, colours, danger.rgb, strengths, chosen) ?? chosen;
+}
+
 /** Works out one surface's tone without writing anything. Null keeps what it has. */
 function measure(node: HTMLElement, entry: Entry): Decision | null {
 	if (!node.isConnected) return null;
@@ -673,7 +702,10 @@ function measure(node: HTMLElement, entry: Entry): Decision | null {
 	// A surface that names its label capsules may veil its glass so its labels
 	// hold on both. The rest is measured on the veiled glass.
 	let veil: number | null = null;
-	if (colours.light || colours.dark) ({ tone, veil } = veilFor(tone, surfaces, colours));
+	if (colours.light || colours.dark) {
+		({ tone, veil } = veilFor(tone, surfaces, colours));
+		({ tone, veil } = keepRed(node, surfaces, colours, { tone, veil }));
+	}
 	const glass = veilSurfaces(tone, surfaces, veil ?? 0);
 	const accent = tokenColour(node, '--color-accent');
 	return {

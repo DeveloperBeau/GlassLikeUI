@@ -1,10 +1,10 @@
 <script lang="ts">
 	import '$lib/styles/glasslikeui.css';
-	import { Alert, Glass, NavigationBar, Popover, Sheet } from '$lib';
+	import { ActionSheet, Alert, Glass, Menu, MenuItem, MenuSection, MenuSubmenu, NavigationBar, Popover, Sheet } from '$lib';
 
 	interface Props {
 		/** Which surface to show over the light page. */
-		scene: 'sheet' | 'sheet-small' | 'alert' | 'popover' | 'nav' | 'stripes';
+		scene: 'sheet' | 'sheet-small' | 'alert' | 'popover' | 'nav' | 'stripes' | 'action-sheet' | 'action-sheet-anchored' | 'menu' | 'menu-glass';
 	}
 
 	let { scene }: Props = $props();
@@ -27,6 +27,46 @@
 		<NavigationBar title="Library" />
 	{:else if scene === 'popover' && anchor}
 		<Popover bind:isOpen={open} {anchor} title="Popover"><p class="popover-text">Popover body</p></Popover>
+	{:else if scene === 'action-sheet'}
+		<ActionSheet
+			bind:isOpen={open}
+			title="Delete this photo?"
+			message="It is removed from every device."
+			actions={[{ label: 'Delete Photo', role: 'destructive' }, { label: 'Duplicate' }, { label: 'Cancel', role: 'cancel' }]}
+		/>
+	{:else if scene === 'action-sheet-anchored' && anchor}
+		<ActionSheet
+			bind:isOpen={open}
+			{anchor}
+			title="Delete this photo?"
+			message="It is removed from every device."
+			actions={[{ label: 'Delete Photo', role: 'destructive' }, { label: 'Duplicate' }, { label: 'Cancel', role: 'cancel' }]}
+		/>
+	{:else if scene === 'menu'}
+		<Menu>
+			{#snippet label()}Options{/snippet}
+			{#snippet children()}
+				<MenuSection title="Arrange">
+					<MenuItem>Show grid</MenuItem>
+					<MenuSubmenu label="Sort by">
+						<MenuItem>Name</MenuItem>
+						<MenuItem>Date</MenuItem>
+					</MenuSubmenu>
+				</MenuSection>
+				<MenuSection>
+					<MenuItem destructive>Delete</MenuItem>
+				</MenuSection>
+			{/snippet}
+		</Menu>
+	{:else if scene === 'menu-glass'}
+		<!-- Glass a page puts inside a menu, such as a preview card. -->
+		<Menu>
+			{#snippet label()}Options{/snippet}
+			{#snippet children()}
+				<Glass class="menu-glass" padding="md"><span class="menu-glass-text">Preview</span></Glass>
+				<MenuItem destructive>Delete</MenuItem>
+			{/snippet}
+		</Menu>
 	{:else if scene === 'alert'}
 		<Alert
 			bind:isOpen={open}

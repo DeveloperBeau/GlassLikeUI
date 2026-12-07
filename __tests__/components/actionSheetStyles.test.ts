@@ -62,7 +62,7 @@ describe('ActionSheet iOS 26 styles', () => {
 
 		it('draws a single glass panel, rounded concentric with its capsules', () => {
 			const panel = decl('.glass-action-sheet:not(.anchored)');
-			expect(panel.background).toBe('var(--glass-sheet-bg)');
+			expect(panel.background).toMatch(/, var\(--glass-sheet-bg\)$/);
 			expect(panel['backdrop-filter']).toBe('blur(var(--glass-blur-nav)) saturate(var(--glass-saturation))');
 			expect(panel.padding).toBe('16px');
 			expect(decl('.glass-action-sheet').gap).toBe('8px');
@@ -93,7 +93,7 @@ describe('ActionSheet iOS 26 styles', () => {
 			expect(group.padding).toBe('16px');
 			expect(group.gap).toBe('8px');
 			expect(group['border-radius']).toBe('var(--glass-action-sheet-radius, 40px)');
-			expect(group.background).toBe('var(--glass-sheet-bg)');
+			expect(group.background).toMatch(/, var\(--glass-sheet-bg\)$/);
 		});
 
 		it('reveals the hidden Cancel as a glass capsule of its own', () => {
@@ -110,7 +110,7 @@ describe('ActionSheet iOS 26 styles', () => {
 			expect(button['border-radius']).toBe('var(--glass-radius-full)');
 			// The glass highlight, as in Alert. The destructive label also holds
 			// 4.5:1 on the grey tint iOS 26 draws (see dialogStyles.test.ts).
-			expect(button['background-color']).toBe('var(--glass-highlight)');
+			expect(button['background-color']).toBe('var(--_sheet-capsule, var(--glass-highlight))');
 			expect(button.border).toBe('none');
 			expect(button['border-top']).toBeUndefined();
 			expect(button['font-size']).toBe('17px');

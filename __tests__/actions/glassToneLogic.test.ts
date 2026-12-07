@@ -13,6 +13,9 @@ import {
 	parseLinearGradient,
 	chooseTone,
 	dangerMix,
+	dangerVeil,
+	redShare,
+	RED_MARGIN,
 	toneVeil,
 	veilSurfaces,
 	VEIL_STEP,
@@ -1098,5 +1101,130 @@ describe('glass tone properties (seed 20261204)', () => {
 			}),
 			{ seed, numRuns: 300 }
 		);
+	});
+});
+
+describe('redShare', () => {
+	const RED: Rgb = [210, 60, 60];
+
+	it('is the least danger share, in DANGER_STEP steps, whose red stands more than RED_MARGIN above its green and blue', () => {
+		expect(RED_MARGIN).toBe(60);
+		// #d23c3c mixed toward black or white keeps 150 of red over green per 100%:
+		// 40% gives exactly 60, which a browser's rounding can take under, so 45%.
+		expect(redShare('light', RED)).toBe(45);
+		expect(redShare('dark', RED)).toBe(45);
+	});
+
+	it('is null for a danger colour that is not red enough even at full strength', () => {
+		expect(redShare('light', [200, 160, 150])).toBeNull();
+		expect(redShare('dark', [90, 90, 90])).toBeNull();
+	});
+
+	it('takes a deeper red sooner', () => {
+		expect(redShare('light', [255, 0, 0])).toBe(25);
+	});
+
+	it('can need the full danger colour', () => {
+		// 62 of red over green at 100%, 58.9 at 95%.
+		expect(redShare('light', [122, 60, 60])).toBe(100);
+	});
+
+	it('measures the red against the larger of green and blue', () => {
+		// An orange: 150 over blue, but only 60 over green, never more than 60.
+		expect(redShare('light', [210, 150, 60])).toBeNull();
+	});
+});
+
+describe('dangerVeil', () => {
+	const RED: Rgb = [210, 60, 60];
+	const grey = (v: number): Rgb => [v, v, v];
+	const ROW = { light: { rgb: [0, 0, 0] as Rgb, alpha: 0.06 }, dark: { rgb: [255, 255, 255] as Rgb, alpha: 0.1 } };
+	const STRENGTH = { light: 70, dark: 25 };
+	const onRow = (tone: 'light' | 'dark', glass: Rgb[], veil: number) =>
+		veilSurfaces(tone, glass, veil).map((s) => paintOver(ROW[tone], s));
+
+	it('keeps the tone and veil it is given where the danger text is already red enough', () => {
+		expect(dangerVeil([grey(240)], ROW, RED, STRENGTH, { tone: 'light', veil: 0 })).toEqual({ tone: 'light', veil: 0 });
+		// The dark tone needs only its own theme strength, 25%, which holds over black.
+		expect(dangerVeil([grey(10)], ROW, RED, STRENGTH, { tone: 'dark', veil: 0 })).toEqual({ tone: 'dark', veil: 0 });
+	});
+
+	it('veils a mid grey glass under black labels until the danger text keeps a recognisable red', () => {
+		const glass = [grey(128)];
+		expect(dangerMix('light', RED, onRow('light', glass, 0), 70)).toBeLessThan(45);
+		const found = dangerVeil(glass, ROW, RED, STRENGTH, { tone: 'light', veil: 0 })!;
+		expect(found).not.toBeNull();
+		expect(found.veil % VEIL_STEP).toBe(0);
+		expect(found.veil).toBeLessThanOrEqual(MAX_VEIL);
+		const required = found.tone === 'light' ? 45 : 25;
+		expect(dangerMix(found.tone, RED, onRow(found.tone, glass, found.veil), STRENGTH[found.tone])).toBeGreaterThanOrEqual(required);
+		// The labels still hold on the veiled glass and the row.
+		expect(toneVeil(found.tone, veilSurfaces(found.tone, glass, found.veil), ROW[found.tone])).toBe(0);
+		// And no smaller veil on either tone would do.
+		for (const tone of ['light', 'dark'] as const) {
+			for (let v = 0; v < found.veil; v += VEIL_STEP) {
+				const need = tone === 'light' ? 45 : 25;
+				const labels = toneVeil(tone, veilSurfaces(tone, glass, v), ROW[tone]) === 0;
+				expect(labels && dangerMix(tone, RED, onRow(tone, glass, v), STRENGTH[tone]) >= need, `${tone} ${v}`).toBe(false);
+			}
+		}
+	});
+
+	it('prefers the tone it is given when both need the same veil', () => {
+		// Over a glass where both tones hold at once with no veil, it keeps the given one.
+		const glass = [grey(255)];
+		expect(dangerVeil(glass, ROW, RED, { light: 70, dark: 25 }, { tone: 'light', veil: 0 })!.tone).toBe('light');
+	});
+
+	it('is null where no veil up to MAX_VEIL keeps the red on either tone', () => {
+		// An opaque mid grey capsule under the labels: no veil reaches it.
+		const opaque = { rgb: [128, 128, 128] as Rgb, alpha: 1 };
+		expect(dangerVeil([grey(128)], { light: opaque, dark: opaque }, RED, STRENGTH, { tone: 'light', veil: 0 })).toBeNull();
+	});
+
+	it('asks only for the theme strength of a danger colour that cannot be red', () => {
+		// No red share at all: the theme strength is what it asks for.
+		const strengths = { light: 20, dark: 20 };
+		const found = dangerVeil([grey(128)], ROW, [120, 120, 120], strengths, { tone: 'light', veil: 0 })!;
+		expect(found).not.toBeNull();
+		expect(dangerMix(found.tone, [120, 120, 120], onRow(found.tone, [grey(128)], found.veil), 20)).toBe(20);
+		// A theme strength no veil reaches asks for too much.
+		expect(dangerVeil([grey(128)], ROW, [120, 120, 120], { light: 70, dark: 70 }, { tone: 'light', veil: 0 })).toBeNull();
+	});
+
+	it('keeps a start that already does, even with more veil than it needs', () => {
+		expect(dangerVeil([grey(240)], ROW, RED, STRENGTH, { tone: 'light', veil: 20 })).toEqual({ tone: 'light', veil: 20 });
+	});
+
+	it('takes the other tone where it needs less veil, either way', () => {
+		expect(dangerVeil([grey(140)], ROW, RED, STRENGTH, { tone: 'dark', veil: 0 })).toEqual({ tone: 'light', veil: 25 });
+		expect(dangerVeil([grey(60)], ROW, RED, STRENGTH, { tone: 'light', veil: 0 })).toEqual({ tone: 'dark', veil: 0 });
+	});
+
+	it('keeps the chosen tone on a tie, not the other', () => {
+		// Grey 112, a 5% danger strength and no row tint: each tone first holds
+		// at a 10% veil, so the tone it started from wins, whichever that is.
+		const strengths = { light: 5, dark: 5 };
+		expect(dangerVeil([grey(112)], {}, RED, strengths, { tone: 'dark', veil: 0 })).toEqual({ tone: 'dark', veil: 10 });
+		expect(dangerVeil([grey(112)], {}, RED, strengths, { tone: 'light', veil: 0 })).toEqual({ tone: 'light', veil: 10 });
+	});
+
+	it('goes as far as MAX_VEIL', () => {
+		expect(dangerVeil([grey(104)], ROW, RED, STRENGTH, { tone: 'dark', veil: 0 })).toEqual({ tone: 'dark', veil: 40 });
+	});
+
+	it('needs the labels to hold on the glass as well as the danger text on the capsule', () => {
+		// The Alert's light capsule: the red holds on it at once, but black
+		// labels do not hold on the darker glass beside it without a veil.
+		const capsules = { light: { rgb: [255, 255, 255] as Rgb, alpha: 0.8 }, dark: { rgb: [255, 255, 255] as Rgb, alpha: 0.08 } };
+		const found = dangerVeil([grey(100)], capsules, RED, STRENGTH, { tone: 'light', veil: 0 })!;
+		expect(found.veil).toBeGreaterThan(0);
+		expect(toneVeil(found.tone, veilSurfaces(found.tone, [grey(100)], found.veil), capsules[found.tone])).toBe(0);
+	});
+
+	it('works without a row tint, on the glass alone', () => {
+		const found = dangerVeil([grey(128)], {}, RED, STRENGTH, { tone: 'light', veil: 0 })!;
+		expect(found).not.toBeNull();
+		expect(dangerMix(found.tone, RED, veilSurfaces(found.tone, [grey(128)], found.veil), STRENGTH[found.tone])).toBeGreaterThanOrEqual(found.tone === 'light' ? 45 : 25);
 	});
 });

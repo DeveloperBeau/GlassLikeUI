@@ -222,8 +222,10 @@ theme. As on iOS 26, `Glass` flips its text between dark and light to suit the
 backdrop: dark glyphs over a white page, light glyphs over a dark photo. Every
 component built on `Glass` gets this, including the `TabView` bar and
 `ToolbarItemGroup` capsules. The `NavigationBar`, the `Sheet`, the `Popover`
-panel and the `Alert` measure their own tone in the same way, so their text
-and the controls on them follow the backdrop too.
+panel, the `Alert`, `Menu` panels and the `ActionSheet` measure their own tone
+in the same way, so their text and the controls on them follow the backdrop
+too. An open `MenuSubmenu` takes its panel's tone. An `ActionSheet` by its
+anchor tones each of its glass groups.
 
 ```svelte
 <Glass>...</Glass>                <!-- tone="auto", the default -->
@@ -321,13 +323,20 @@ How it works:
   floating layers
   (`[popover]`, `role="dialog"`, `role="alertdialog"`, `role="menu"`,
   `role="listbox"`, `role="tooltip"`) start afresh, so they do not take the tone
-  of glass they sit in. The navigation bar, sheet, popover panel and alert
-  then measure a tone of their own. A glass button's smoked fill already holds
+  of glass they sit in. The navigation bar, sheet, popover panel, alert, menu
+  panel and action sheet then measure a tone of their own. A glass button's smoked fill already holds
   its theme label at 4.5:1 over any backdrop. On a toned `Alert` the tone is
   chosen so the labels hold on their button capsules too. The capsules keep
   the theme's highlight, a little lighter than the glass. Where no tone would
   hold on both, the alert veils its glass, up to 40%: darker under white
-  labels, lighter under black ones (`data-glass-tone-veil`). The destructive
+  labels, lighter under black ones (`data-glass-tone-veil`). The
+  `ActionSheet` does the same with its capsules. A `Menu` names the deepest
+  row tint under its labels, a pressed row in an open submenu, so its labels
+  hold there too. Its destructive item sits on the glass, so where its red
+  would not hold, as over a mid grey, the menu veils its glass, in the same
+  5% steps up to 40% and on whichever tone needs the least, until the label
+  is clearly red under the light tone, or the theme's danger text under the
+  dark one. The destructive
   label keeps the danger strength
   where that holds 4.5:1 on its capsule, all that is behind it. Where it does not,
   the label steps toward the tone colour, 5% at a time, and is the tone colour
@@ -1100,6 +1109,10 @@ UIStepper.
   end goes to the other and both stay enabled. Holding a button steps again
   after 400ms and then every 100ms (`autorepeat`, on by default), and stops at
   a bound. `onchange` fires once per step, never on render.
+- The value stays on one line, even on a phone. The label gives way first,
+  wrapping down to its longest word. A `valueText` still too long for the row
+  is then cut short with an ellipsis, so the stepper never grows past its
+  container. `aria-valuetext` still holds all of it.
 - The value is a WAI-ARIA spin button named by the label, with
   `aria-valuenow`, `aria-valuemin`, `aria-valuemax` and, from `valueText`,
   `aria-valuetext`. Tab reaches it. Up and Down step, Page Up and Page Down

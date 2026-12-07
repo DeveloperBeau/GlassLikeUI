@@ -1,5 +1,7 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
+	import { fromAction } from 'svelte/attachments';
+	import { adaptiveTone } from '../../actions/adaptiveTone';
 	import type { AlertAction } from '../../constants/alertAction';
 	import {
 		actionSheetDismissal,
@@ -64,6 +66,13 @@
 	// so the sheet treats it as none. Read when the sheet opens.
 	const hasAnchor = $derived(isOpen && isUsableAnchor(anchor));
 	const anchored = $derived(hasAnchor && !isCompactWidth(viewportWidth));
+
+	/**
+	 * The adaptive tone, run where the glass is: on the sheet when it is one
+	 * centred panel, and on each group when it sits by its anchor, where the
+	 * sheet itself draws nothing.
+	 */
+	const tone = fromAction(adaptiveTone, () => ({}));
 
 	let dialogEl = $state<HTMLElement | undefined>();
 	const buttonEls: (HTMLButtonElement | undefined)[] = $state([]);
@@ -197,8 +206,9 @@
 			aria-label={title ? undefined : label}
 			aria-describedby={message ? messageId : undefined}
 			tabindex="-1"
+			{@attach anchored ? undefined : tone}
 		>
-			<div class="glass-action-sheet-group">
+			<div class="glass-action-sheet-group" {@attach anchored ? tone : undefined}>
 				{#if title || message}
 					<div class="glass-action-sheet-header">
 						{#if title}
@@ -222,7 +232,7 @@
 			     the sheet, out of the sheet's flow, so the sheet and its rows never
 			     move under the pointer. -->
 			{#if groups.cancel !== null}
-				<div class="glass-action-sheet-group cancel-group" class:concealed={anchored}>
+				<div class="glass-action-sheet-group cancel-group" class:concealed={anchored} {@attach anchored ? tone : undefined}>
 					{@render actionButton(groups.cancel)}
 				</div>
 			{/if}
@@ -280,14 +290,18 @@
 	   concentric. */
 	.glass-action-sheet:not(.anchored) {
 		padding: 16px;
-		background: var(--glass-sheet-bg);
+		/* The veil the adaptive tone lays over the glass where the labels would
+		   not hold 4.5:1 on the glass and on their capsules (see adaptiveTone). */
+		background: linear-gradient(var(--_glass-tone-veil, transparent), var(--_glass-tone-veil, transparent)), var(--glass-sheet-bg);
 		backdrop-filter: blur(var(--glass-blur-nav)) saturate(var(--glass-saturation));
 		-webkit-backdrop-filter: blur(var(--glass-blur-nav)) saturate(var(--glass-saturation));
 		border: var(--glass-border-width) solid var(--glass-border);
 		border-radius: var(--glass-action-sheet-radius, 40px);
+		/* A drop shadow, and the rim of Glass inside every edge. */
 		box-shadow:
 			0 24px 60px -12px var(--glass-shadow),
-			inset 0 1px 0 0 var(--glass-highlight);
+			inset 0 0 0 0.5px var(--glass-highlight),
+			inset 0 0 10px 0 rgba(255, 255, 255, 0.06);
 	}
 
 	.glass-action-sheet:not(.anchored) > .glass-action-sheet-group {
@@ -316,14 +330,43 @@
 		gap: 8px;
 		padding: 16px;
 		overflow: hidden;
-		background: var(--glass-sheet-bg);
+		background: linear-gradient(var(--_glass-tone-veil, transparent), var(--_glass-tone-veil, transparent)), var(--glass-sheet-bg);
+		/* By its anchor each group is toned on its own, so its text reads its
+		   own tone. Centred, it is the sheet's. */
+		color: var(--glass-fg, var(--color-text, var(--glass-text-color-default, #f5f5f7)));
 		backdrop-filter: blur(var(--glass-blur-nav)) saturate(var(--glass-saturation));
 		-webkit-backdrop-filter: blur(var(--glass-blur-nav)) saturate(var(--glass-saturation));
 		border: var(--glass-border-width) solid var(--glass-border);
 		border-radius: var(--glass-action-sheet-radius, 40px);
 		box-shadow:
 			0 16px 48px -12px var(--glass-shadow),
-			inset 0 1px 0 0 var(--glass-highlight);
+			inset 0 0 0 0.5px var(--glass-highlight),
+			inset 0 0 10px 0 rgba(255, 255, 255, 0.06);
+	}
+
+	/* Under reduced transparency the rim keeps its line and drops the glow, as
+	   on Glass. */
+	@media (prefers-reduced-transparency: reduce) {
+		.glass-action-sheet:not(.anchored) {
+			box-shadow:
+				0 24px 60px -12px var(--glass-shadow),
+				inset 0 0 0 0.5px var(--glass-highlight);
+		}
+		.glass-action-sheet-group {
+			box-shadow:
+				0 16px 48px -12px var(--glass-shadow),
+				inset 0 0 0 0.5px var(--glass-highlight);
+		}
+	}
+	:global(:where([data-reduced-transparency='true'])) .glass-action-sheet:not(.anchored) {
+		box-shadow:
+			0 24px 60px -12px var(--glass-shadow),
+			inset 0 0 0 0.5px var(--glass-highlight);
+	}
+	:global(:where([data-reduced-transparency='true'])) .glass-action-sheet-group {
+		box-shadow:
+			0 16px 48px -12px var(--glass-shadow),
+			inset 0 0 0 0.5px var(--glass-highlight);
 	}
 
 	.glass-action-sheet.anchored > .glass-action-sheet-group:first-child {
@@ -355,6 +398,51 @@
 		clip-path: inset(50%);
 		white-space: nowrap;
 		border: 0;
+	}
+
+	/* The text follows the tone of the backdrop (see adaptiveTone), on the sheet
+	   when centred and on each group by its anchor. The button capsules and the
+	   destructive label follow it too, through private variables, as on the
+	   Alert, so a page's own --glass-highlight, --glass-danger-text-strength and
+	   --glass-text-toward keep applying. Where the tone is the theme's, each
+	   tone value is the live one. Where it is the other theme's, it is that
+	   theme's --glass-theme-* token. adaptiveTone reads the capsule and the
+	   strength for each tone from here, measures the danger text on that
+	   capsule, and veils the glass where the labels would not hold on both. */
+	.glass-action-sheet,
+	.glass-action-sheet-group {
+		--_glass-tone-label-fill-light: var(--glass-highlight);
+		--_glass-tone-label-fill-dark: var(--glass-highlight);
+		--_glass-tone-danger-strength-light: var(--glass-danger-text-strength, 25%);
+		--_glass-tone-danger-strength-dark: var(--glass-danger-text-strength, 25%);
+	}
+
+	/* The dark theme: a light tone takes the light theme's values. */
+	:global(:root:not([data-theme='light'])) .glass-action-sheet,
+	:global(:root:not([data-theme='light'])) .glass-action-sheet-group {
+		--_glass-tone-label-fill-light: var(--glass-theme-light-highlight);
+		--_glass-tone-danger-strength-light: var(--glass-theme-light-danger-text-strength);
+	}
+
+	/* The light theme: a dark tone takes the dark theme's values. */
+	:global(:root[data-theme='light']) .glass-action-sheet,
+	:global(:root[data-theme='light']) .glass-action-sheet-group {
+		--_glass-tone-label-fill-dark: var(--glass-theme-dark-highlight);
+		--_glass-tone-danger-strength-dark: var(--glass-theme-dark-danger-text-strength);
+	}
+
+	.glass-action-sheet:global([data-glass-tone='light']),
+	.glass-action-sheet-group:global([data-glass-tone='light']) {
+		--_sheet-capsule: var(--_glass-tone-label-fill-light);
+		--_sheet-danger-strength: var(--_glass-tone-danger-strength-light);
+		--_sheet-toward: black;
+	}
+
+	.glass-action-sheet:global([data-glass-tone='dark']),
+	.glass-action-sheet-group:global([data-glass-tone='dark']) {
+		--_sheet-capsule: var(--_glass-tone-label-fill-dark);
+		--_sheet-danger-strength: var(--_glass-tone-danger-strength-dark);
+		--_sheet-toward: white;
 	}
 
 	.glass-action-sheet-header {
@@ -391,12 +479,12 @@
 		font: inherit;
 		font-size: 17px;
 		color: inherit;
-		background-color: var(--glass-highlight);
+		background-color: var(--_sheet-capsule, var(--glass-highlight));
 		border: none;
 		border-radius: var(--glass-radius-full);
 		cursor: pointer;
 		transition: background var(--transition-fast);
-		--_danger-text: var(--color-danger-text, color-mix(in srgb, var(--color-danger) var(--glass-danger-text-strength, 25%), var(--glass-text-toward, white)));
+		--_danger-text: var(--color-danger-text, color-mix(in srgb, var(--color-danger) var(--_sheet-danger-strength, var(--glass-danger-text-strength, 25%)), var(--_sheet-toward, var(--glass-text-toward, white))));
 	}
 
 	.glass-action-sheet-button:hover:not(:disabled) {
@@ -407,8 +495,11 @@
 		background-image: linear-gradient(var(--glass-active-bg), var(--glass-active-bg));
 	}
 
+	/* A page's own --color-danger-text first. Then, on a measured tone, the
+	   theme's danger strength, or as much below it as holds 4.5:1 on the
+	   capsule and the glass (see adaptiveTone). Else the theme's danger text. */
 	.glass-action-sheet-button.destructive {
-		color: var(--_danger-text);
+		color: var(--color-danger-text, var(--glass-fg-danger, var(--_danger-text)));
 	}
 
 	/* iOS 26 sets Cancel in the regular weight. */

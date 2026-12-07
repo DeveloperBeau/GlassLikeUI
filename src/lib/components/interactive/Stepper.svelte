@@ -237,6 +237,10 @@
 		--_fill: rgba(118, 118, 128, 0.24);
 		--_edge: transparent;
 		display: inline-flex;
+		/* As wide as its content, but never wider than its container: a long
+		   value text is cut short instead (see .stepper-value). */
+		max-width: 100%;
+		box-sizing: border-box;
 		align-items: center;
 		gap: var(--spacing-sm);
 		min-height: 44px;
@@ -255,8 +259,10 @@
 		opacity: 0.5;
 	}
 
+	/* The label gives way first, down to its longest word, before the value
+	   does anything: it shrinks a thousand times faster. */
 	.stepper-label {
-		flex: 1 1 auto;
+		flex: 1 1000 auto;
 	}
 
 	/* Read by assistive technology, not drawn. */
@@ -271,8 +277,15 @@
 	}
 
 	/* The spin button. The capsule beside it draws its focus ring. */
+	/* One line. Once the label is down to its longest word, a value text too
+	   long for the row is cut short with an ellipsis, so the stepper never
+	   grows past its container. aria-valuetext still reads all of it. */
 	.stepper-value {
+		flex: 0 1 auto;
 		min-width: 2ch;
+		overflow: hidden;
+		white-space: nowrap;
+		text-overflow: ellipsis;
 		text-align: end;
 		font-variant-numeric: tabular-nums;
 		outline: none;

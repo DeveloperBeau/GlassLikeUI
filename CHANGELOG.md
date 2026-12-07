@@ -68,6 +68,43 @@
 
 ### Fixed
 
+- `Stepper`: on a phone the value text, such as "2 guests", wrapped onto two
+  lines, squeezed by the label. The value now stays on one line. The label
+  gives way first, wrapping down to its longest word. A value text still too
+  long for the row is then cut short with an ellipsis, and the stepper takes
+  `max-width: 100%`, so it never grows past its container, whether it is as
+  wide as its content or stretched. `aria-valuetext` still holds all of it.
+  Checked in Chromium, Firefox and WebKit at 320 and 390px, left to right and
+  right to left.
+- **Visible change:** the `ActionSheet` draws the rim of `Glass`, a thin
+  `--glass-highlight` line and a soft white glow inside every edge, on its
+  centred panel and on each group by its anchor, as the `Alert` does. It drew
+  a line along the top edge only. Under reduced transparency it keeps the
+  line and drops the glow. It keeps its drop shadows.
+- **Visible change:** text on `Menu` panels, their open submenus and the
+  `ActionSheet` follows the backdrop, as on the `Alert`. Each runs the
+  adaptive tone and gets `data-glass-tone`: the menu panel, the centred action
+  sheet, and each glass group of an action sheet by its anchor. Section
+  titles, disabled items and the sheet message follow the secondary tone. The
+  action sheet's capsules and its destructive label take the values of the
+  theme that suits the tone, through `--_glass-tone-label-fill-*` and
+  `--_glass-tone-danger-strength-*`, and its glass is veiled where no tone
+  holds on both, as on the `Alert`. A menu names the deepest row tint under
+  its labels (a pressed row in an open submenu) for each tone. Its destructive
+  item sits on the glass, not on a light capsule, so where its red would not
+  hold 4.5:1 there, as over a mid grey, the menu veils its glass in 5% steps,
+  up to 40%, on whichever tone needs the least, until it does: under the
+  light tone the label stays clearly red, its red more than 60 above its
+  green and blue, and under the dark tone it keeps the theme's own danger
+  text. Destructive labels read `--color-danger-text`, then
+  `--glass-fg-danger`, then the theme's danger text. An open
+  submenu, itself a `role="menu"`, takes its panel's tone instead of starting
+  afresh. Every text holds 4.5:1 in both themes over light, dark, mid grey
+  and swapped fills, checked in Chromium, Firefox and WebKit, and on
+  Chromium's painted pixels.
+- The last em dashes are gone from comments in `glasslikeui.css`, and a test
+  keeps the repository free of them.
+
 - `Menu`: a panel taller than the room on its side of the trigger, such as a
   long menu by a trigger near the bottom of the viewport, covered the trigger
   by up to the overflow (48px in the browser test). It is now capped to the

@@ -2,6 +2,20 @@
 
 No exports, props or classes were removed or renamed. Check these:
 
+- `Menu` panels and the `ActionSheet` run the adaptive tone. The menu panel,
+  the centred action sheet, and each glass group of an action sheet by its
+  anchor get `data-glass-tone` (and the other `data-glass-tone-*`
+  attributes), and their text follows the backdrop instead of the theme. CSS
+  that set a text colour on them by the theme, or tests that read those
+  colours, need checking. Set your own `--glass-fg` on them, or turn the tone
+  off with `data-glass-adaptive="off"` on an ancestor. A destructive menu item or action reads `--color-danger-text`
+  first, as before.
+- The `ActionSheet` draws the symmetric glass rim: its `box-shadow` has an
+  inset 0.5px line and a 10px glow instead of a 1px top line.
+- `Stepper`: the stepper has `max-width: 100%`, and its value has
+  `white-space: nowrap`, `flex: 0 1 auto`, `min-width: 2ch` and an ellipsis.
+  The label shrinks first (`flex: 1 1000 auto`).
+
 - `Menu`: the floating panel gets an inline `max-height`, the room on its side
   of the trigger. A long menu near the bottom no longer covers its trigger. It
   scrolls inside. The cap is at least 60px, and a menu whose side shrinks

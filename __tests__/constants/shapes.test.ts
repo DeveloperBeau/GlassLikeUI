@@ -27,7 +27,7 @@ describe('shapes', () => {
 		});
 	});
 
-	describe('glassShapeStyle — rect', () => {
+	describe('glassShapeStyle: rect', () => {
 		it.each(RADII)('passes the %s corner-radius token straight through', (r) => {
 			expect(glassShapeStyle('rect', r).radius).toBe(CORNER_RADIUS[r]);
 		});
@@ -41,7 +41,7 @@ describe('shapes', () => {
 		});
 	});
 
-	describe('glassShapeStyle — capsule', () => {
+	describe('glassShapeStyle: capsule', () => {
 		it('pins the radius to the full token regardless of cornerRadius', () => {
 			for (const r of RADII) {
 				expect(glassShapeStyle('capsule', r).radius).toBe('var(--glass-radius-full)');
@@ -53,7 +53,7 @@ describe('shapes', () => {
 		});
 	});
 
-	describe('glassShapeStyle — circle', () => {
+	describe('glassShapeStyle: circle', () => {
 		it('uses a 50% radius regardless of cornerRadius', () => {
 			for (const r of RADII) {
 				expect(glassShapeStyle('circle', r).radius).toBe('50%');
@@ -66,7 +66,7 @@ describe('shapes', () => {
 		});
 	});
 
-	describe('glassShapeStyle — failure cases', () => {
+	describe('glassShapeStyle: failure cases', () => {
 		it('falls back to the rect radius for an unknown shape', () => {
 			expect(glassShapeStyle('blob' as GlassShape, 'md')).toEqual({
 				radius: 'var(--glass-radius-md)',
