@@ -217,7 +217,9 @@ Glass is see-through, so text on it must suit what is behind it, not only the
 theme. As on iOS 26, `Glass` flips its text between dark and light to suit the
 backdrop: dark glyphs over a white page, light glyphs over a dark photo. Every
 component built on `Glass` gets this, including the `TabView` bar and
-`ToolbarItemGroup` capsules.
+`ToolbarItemGroup` capsules. The `NavigationBar`, the `Sheet`, the `Popover`
+panel and the `Alert` measure their own tone in the same way, so their text
+and the controls on them follow the backdrop too.
 
 ```svelte
 <Glass>...</Glass>                <!-- tone="auto", the default -->
@@ -306,12 +308,16 @@ How it works:
   win.
 - To turn the automatic tone off for a whole page, or a part of it, put
   `data-glass-adaptive="off"` on `<html>` or the element around it.
-- Untoned `Glass`, glass and filled `Button`s and `IconButton`s, the opaque
-  `List` card, the `ProgressView` glass platter, and floating layers
+- Untoned `Glass`, glass and filled `Button`s and `IconButton`s, the `Sheet`
+  close button, the opaque `List` card, the `ProgressView` glass platter, and
+  floating layers
   (`[popover]`, `role="dialog"`, `role="alertdialog"`, `role="menu"`,
   `role="listbox"`, `role="tooltip"`) start afresh, so they do not take the tone
-  of glass they sit in. A glass button's smoked fill already holds its theme
-  label at 4.5:1 over any backdrop.
+  of glass they sit in. The navigation bar, sheet, popover panel and alert
+  then measure a tone of their own. A glass button's smoked fill already holds
+  its theme label at 4.5:1 over any backdrop. The `Alert` button capsules and
+  its destructive label take the values of the theme that suits the tone, so
+  a label keeps its contrast on its capsule.
 - The library's text follows the tone: `Text` (`primary`, `secondary`,
   `tertiary` and `accent`; `white` and `danger` stay as set), `Label`,
   `SymbolImage`, a plain `IconButton`, `NavigationLink`, the default `Badge`

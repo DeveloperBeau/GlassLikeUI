@@ -19,6 +19,8 @@ interface FakeStyle {
 	selection?: string;
 	backdropFilter?: string;
 	webkitBackdropFilter?: string;
+	/** A pseudo-element's content: none draws no box. */
+	content?: string;
 }
 
 let styles: Map<Element, FakeStyle>;
@@ -78,6 +80,7 @@ function styleFor(el: Element, pseudo?: string | null): CSSStyleDeclaration {
 		colorScheme: own?.colorScheme ?? 'normal',
 		position: own?.position ?? 'static',
 		backdropFilter: own?.backdropFilter ?? '',
+		content: own?.content ?? (pseudo ? '""' : 'normal'),
 		getPropertyValue: (name: string) =>
 			({
 				'--color-accent': own?.accent,
@@ -286,6 +289,50 @@ describe('adaptiveTone: detection', () => {
 		stack = () => [other, section];
 		attach(other);
 		expect(tone(other)).toBe('light');
+	});
+
+	it('leaves out a ::before fill faded to nothing, as the navigation bar edge is at rest', () => {
+		const section = el('section', { backgroundColor: 'rgb(0, 0, 0)' });
+		const node = glass('rgba(0, 0, 0, 0)');
+		pseudoStyles.set(`${node.id}::before`, { backgroundColor: 'rgb(255, 255, 255)', opacity: '0' });
+		stack = () => [node, section];
+		attach(node);
+		expect(tone(node)).toBe('dark');
+	});
+
+	it('fades a pseudo-element fill by its opacity', () => {
+		const section = el('section', { backgroundColor: 'rgb(0, 0, 0)' });
+		// White at 0.2 over black is a dark grey: light text.
+		const node = glass('rgba(0, 0, 0, 0)');
+		pseudoStyles.set(`${node.id}::after`, { backgroundColor: 'rgb(255, 255, 255)', opacity: '0.2' });
+		stack = () => [node, section];
+		attach(node);
+		expect(tone(node)).toBe('dark');
+
+		// At full strength the same layer is white: dark text.
+		const full = glass('rgba(0, 0, 0, 0)');
+		pseudoStyles.set(`${full.id}::after`, { backgroundColor: 'rgb(255, 255, 255)', opacity: '1' });
+		stack = () => [full, section];
+		attach(full);
+		expect(tone(full)).toBe('light');
+	});
+
+	it('leaves out a pseudo-element with content none, which draws no box', () => {
+		const section = el('section', { backgroundColor: 'rgb(0, 0, 0)' });
+		const node = glass('rgba(0, 0, 0, 0)');
+		pseudoStyles.set(`${node.id}::before`, { backgroundColor: 'rgb(255, 255, 255)', content: 'none' });
+		stack = () => [node, section];
+		attach(node);
+		expect(tone(node)).toBe('dark');
+	});
+
+	it('keeps the fill of the surface itself whatever its content reads', () => {
+		const section = el('section', { backgroundColor: 'rgb(0, 0, 0)' });
+		const node = glass('rgb(255, 255, 255)');
+		styles.set(node, { backgroundColor: 'rgb(255, 255, 255)', position: 'fixed', content: 'none' });
+		stack = () => [node, section];
+		attach(node);
+		expect(tone(node)).toBe('light');
 	});
 
 	it('shows the canvas where the page paints nothing: dark for a dark color-scheme', () => {

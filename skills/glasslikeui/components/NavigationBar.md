@@ -16,7 +16,7 @@ The iOS 26 top bar: no fill or divider of its own, with a scroll edge effect (bl
 
 - It watches the window scroll. If content scrolls in its own container, set `scrolled` while it is scrolled.
 - `transparent` is deprecated and changes nothing but a class.
-- Titles read `--glass-fg`, then `--color-text`, then the library default.
+- The bar measures its adaptive tone, as `Glass` does, so its title and plain controls follow the backdrop. Titles read `--glass-fg`, then `--color-text`, then the library default.
 - Under reduced transparency the effect is a solid bar. Token: `--glass-nav-bg`, `--glass-nav-edge-fade`.
 
 ## Example

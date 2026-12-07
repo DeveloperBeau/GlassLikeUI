@@ -62,6 +62,7 @@
 	import { fromAction } from 'svelte/attachments';
 	import { getIconPath } from '../../icons';
 	import { dragSurface } from '../../actions/dragSurface';
+	import { adaptiveTone } from '../../actions/adaptiveTone';
 	import {
 		detentLabel,
 		sheetLabels,
@@ -369,6 +370,7 @@
 		aria-labelledby={title ? titleId : undefined}
 		aria-label={title ? undefined : 'Sheet'}
 		tabindex="-1"
+		{@attach fromAction(adaptiveTone, () => ({}))}
 		{@attach fromAction(dragSurface, () => ({
 			detents: fractions,
 			initial: currentIndex,
@@ -507,6 +509,9 @@
 		box-sizing: border-box;
 		margin: 0 auto;
 		background: var(--glass-sheet-bg);
+		/* The adaptive tone (see adaptiveTone), as on Glass, or the colour
+		   around it, for the content inside. */
+		color: var(--glass-fg, currentColor);
 		backdrop-filter: blur(var(--glass-blur-nav)) saturate(var(--glass-saturation));
 		-webkit-backdrop-filter: blur(var(--glass-blur-nav)) saturate(var(--glass-saturation));
 		border-radius: var(--glass-radius-xl) var(--glass-radius-xl) 0 0;

@@ -173,7 +173,8 @@
 
 /* ========================================
    Adaptive tone: text on glass that follows the backdrop
-   The adaptiveTone action, which every Glass runs, marks a surface
+   The adaptiveTone action, which every Glass runs, as do the NavigationBar,
+   the Sheet, the Popover panel and the Alert, marks a surface
    data-glass-tone="light" over a light backdrop and "dark" over a dark one.
    These rules turn that into --glass-fg, --glass-fg-secondary and
    --glass-fg-accent, which text on glass reads with the theme colour as the
@@ -189,7 +190,8 @@
 
 /* A surface with its own fill and no tone of its own starts afresh, so it does
    not take the tone of the glass it sits in: an untoned Glass, glass and filled
-   buttons, whose fill holds the theme label over any backdrop, the ProgressView
+   buttons and the sheet's close button, whose fill holds the theme label over
+   any backdrop, the ProgressView
    glass platter, the opaque List card, and the menus, lists, popovers, tooltips
    and dialogs that float above the page. */
 :where(
@@ -199,6 +201,7 @@
 	.button.variant-destructive,
 	.icon-button.is-glass,
 	.icon-button.variant-filled,
+	.sheet-close-btn,
 	.progress-view.is-glass,
 	.list.list-card,
 	[popover],

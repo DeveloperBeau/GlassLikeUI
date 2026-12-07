@@ -29,6 +29,23 @@
   a line along the top edge only, so they did not match the glass beside
   them. Under reduced transparency they keep the line and drop the glow, as
   `Glass` does. The sheet and the alert keep their drop shadows.
+- **Visible change:** text on the `NavigationBar`, the `Sheet`, the `Popover`
+  panel and the `Alert` follows the backdrop, as on `Glass`. Each runs the
+  adaptive tone and gets `data-glass-tone`, so its title, its text and plain
+  controls on it read black or white, whichever holds 4.5:1 there. They kept
+  the theme colours, so a page that set a lighter fill in the dark theme, or a
+  page that is light under a dark theme bar, left light text on a light
+  surface. With the default fills the tone matches the theme, and the text is
+  black where it was `#1d1d1f` or white where it was `#f5f5f7`. The sheet
+  colours its content with the tone, as `Glass` does. The sheet's close
+  button keeps the theme colour on its own glass. The `Alert` button capsules
+  and destructive label take the values of the theme that suits the tone.
+  `Menu` and `ActionSheet` are unchanged. Pass `data-glass-adaptive="off"` on
+  `<html>` or a wrapper to keep the theme colours.
+- The adaptive tone leaves out a `::before` or `::after` that draws nothing,
+  with `content: none` or faded to `opacity: 0`, and paints a faded one at its
+  opacity. It counted the navigation bar's scroll edge fill at rest, where it
+  is hidden.
 
 ## 1.12.0
 

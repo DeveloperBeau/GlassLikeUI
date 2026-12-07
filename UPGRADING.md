@@ -8,6 +8,17 @@ No exports, props or classes were removed or renamed. Check these:
   own room at the end of the content for the dock, remove it, or the content
   ends with twice the gap. The dock now sits above the bottom safe area too,
   so on a device with a home indicator it is higher by that inset.
+- The `NavigationBar` header, the `.sheet-container`, the `.glass-popover-panel`
+  and the `.glass-alert` get `data-glass-tone`, `data-glass-tone-secondary`,
+  `data-glass-tone-accent` and `data-glass-tone-ready` at run time, as `Glass`
+  surfaces do. Snapshot tests of that markup need updating. Their text now
+  reads `--glass-fg`, black or white, where it read the theme colour. CSS that
+  set the text colour on these surfaces from the theme can be dropped. Put
+  `data-glass-adaptive="off"` on `<html>` or a wrapper to keep the theme
+  colours.
+- Glass `Button`s and `IconButton`s, the `Sheet` and its close button, and the
+  `Alert` draw the symmetric rim of `Glass` in place of a line along the top.
+  Screenshot tests of them need updating.
 
 # Upgrading to v1.12
 

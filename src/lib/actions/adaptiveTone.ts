@@ -298,15 +298,24 @@ function layersAt(element: Element, x: number, y: number): BackdropLayer[] {
 
 /**
  * The surface's own fill (its background, then its ::before and ::after), and
- * the saturation its backdrop-filter gives the fill and the page under it.
+ * the saturation its backdrop-filter gives the fill and the page under it. A
+ * pseudo-element with no content draws nothing, and one that is faded, such
+ * as the navigation bar's scroll edge at rest, draws its fill at its opacity.
  */
 function surfaceOf(node: HTMLElement): { fill: Rgba; saturation: number } {
 	const layers: Rgba[] = [];
 	let saturation = 1;
 	for (const pseudo of [null, '::before', '::after']) {
 		const style = getComputedStyle(node, pseudo);
+		let opacity = 1;
+		if (pseudo) {
+			if (style.content === 'none') continue;
+			const parsed = Number.parseFloat(style.opacity);
+			opacity = Number.isFinite(parsed) ? parsed : 1;
+			if (opacity <= 0) continue;
+		}
 		const colour = readColour(style.backgroundColor);
-		if (colour) layers.push(colour);
+		if (colour) layers.push(faded(colour, opacity));
 		saturation *= readSaturation(style.backdropFilter || style.getPropertyValue('-webkit-backdrop-filter'));
 	}
 	return { fill: flattenFill(layers), saturation };

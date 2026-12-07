@@ -1,5 +1,7 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
+	import { fromAction } from 'svelte/attachments';
+	import { adaptiveTone } from '../../actions/adaptiveTone';
 	import type { AlertAction } from '../../constants/alertAction';
 	import {
 		DEFAULT_ALERT_ACTIONS,
@@ -107,6 +109,7 @@
 			aria-labelledby={titleId}
 			aria-describedby={message ? messageId : undefined}
 			tabindex="-1"
+			{@attach fromAction(adaptiveTone, () => ({}))}
 		>
 			<div class="glass-alert-text">
 				<h2 class="glass-alert-title" id={titleId}>{title}</h2>
@@ -207,6 +210,20 @@
 		box-shadow:
 			0 24px 60px -12px var(--glass-shadow),
 			inset 0 0 0 0.5px var(--glass-highlight);
+	}
+
+	/* The text follows the tone of the backdrop (see adaptiveTone). The button
+	   capsules and the destructive label follow it too, with the values the
+	   theme of that tone uses, so a label on its capsule holds its contrast
+	   when the tone differs from the theme, as over a lighter fill a page sets. */
+	.glass-alert:global([data-glass-tone='light']) {
+		--glass-highlight: rgba(255, 255, 255, 0.8);
+		--glass-text-toward: black;
+	}
+
+	.glass-alert:global([data-glass-tone='dark']) {
+		--glass-highlight: rgba(255, 255, 255, 0.08);
+		--glass-text-toward: white;
 	}
 
 	/* iOS 26 leads the title and message from the inline start, with a bold

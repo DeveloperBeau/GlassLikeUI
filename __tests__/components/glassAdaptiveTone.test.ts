@@ -145,6 +145,7 @@ describe('tone tokens in glasslikeui.css', () => {
 		'.button.variant-destructive',
 		'.icon-button.is-glass',
 		'.icon-button.variant-filled',
+		'.sheet-close-btn',
 		'.progress-view.is-glass',
 		'.list.list-card',
 		'[popover]',

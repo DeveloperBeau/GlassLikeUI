@@ -1,0 +1,135 @@
+/// <reference types="@vitest/browser-playwright" />
+import { describe, it, expect, afterEach } from 'vitest';
+import { mount, unmount, flushSync, tick } from 'svelte';
+import ToneSurfacesHarness from './ToneSurfacesHarness.svelte';
+
+/**
+ * Text on the navigation bar, the sheet, the popover and the alert follows the
+ * backdrop, as on Glass, and holds 4.5:1 there. The page is light in the dark
+ * theme, and the floating surfaces take a light fill a page might set, so the
+ * theme's light text would fail. The painted colour is worked out from the
+ * computed fills under the text, since Firefox and WebKit in Playwright do
+ * not paint backdrop-filter.
+ */
+
+type Scene = 'sheet' | 'alert' | 'popover' | 'nav';
+
+let app: ReturnType<typeof mount> | null = null;
+let override: HTMLStyleElement | null = null;
+
+interface Setting {
+	theme: 'dark' | 'light';
+	page: string;
+	fill: string;
+	tone: 'light' | 'dark';
+}
+
+/** Each theme with a page and a surface fill of the other: the theme's text would fail. */
+const SETTINGS: Setting[] = [
+	{ theme: 'dark', page: '#ffffff', fill: 'rgba(255, 255, 255, 0.6)', tone: 'light' },
+	{ theme: 'light', page: '#000000', fill: 'rgba(28, 28, 30, 0.6)', tone: 'dark' }
+];
+
+async function render(scene: Scene, setting: Setting) {
+	document.documentElement.setAttribute('data-theme', setting.theme);
+	override = document.createElement('style');
+	// The page's own fill on the floating surfaces, and its own background.
+	override.textContent = `:root:root { --glass-sheet-bg: ${setting.fill}; } .tone-page.tone-page { background: ${setting.page}; }`;
+	document.head.append(override);
+	const target = document.createElement('div');
+	document.body.append(target);
+	app = mount(ToneSurfacesHarness, { target, props: { scene } });
+	flushSync();
+	await tick();
+}
+
+afterEach(() => {
+	if (app) unmount(app);
+	app = null;
+	override?.remove();
+	override = null;
+	document.body.innerHTML = '';
+	document.documentElement.removeAttribute('data-theme');
+	window.scrollTo(0, 0);
+});
+
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+async function until(check: () => boolean, timeout = 3000): Promise<void> {
+	const end = performance.now() + timeout;
+	while (!check() && performance.now() < end) await wait(30);
+}
+
+async function settled(): Promise<void> {
+	await wait(50);
+	await Promise.all(document.getAnimations().map((animation) => animation.finished.catch(() => undefined)));
+	await wait(500);
+}
+
+type Rgba = [number, number, number, number];
+
+function channels(colour: string): Rgba {
+	const parts = colour.match(/[\d.]+/g)!.map(Number);
+	if (colour.startsWith('color(')) return [parts[0]! * 255, parts[1]! * 255, parts[2]! * 255, parts[3] ?? 1];
+	return [parts[0]!, parts[1]!, parts[2]!, parts[3] ?? 1];
+}
+
+function luminance([r, g, b]: number[]): number {
+	const lin = (v: number) => {
+		const c = v / 255;
+		return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+	};
+	return 0.2126 * lin(r!) + 0.7152 * lin(g!) + 0.0722 * lin(b!);
+}
+
+function contrast(a: number[], b: number[]): number {
+	const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+	return (hi! + 0.05) / (lo! + 0.05);
+}
+
+/** The colour painted under a point: every fill in the stack, from the white canvas up. */
+function paintedAt(x: number, y: number): number[] {
+	const layers: Rgba[] = [];
+	for (const element of document.elementsFromPoint(x, y)) {
+		const style = getComputedStyle(element);
+		const [r, g, b, a] = channels(style.backgroundColor);
+		const alpha = a * Number.parseFloat(style.opacity);
+		if (alpha > 0) layers.push([r, g, b, alpha]);
+		if (alpha >= 1) break;
+	}
+	let base = [255, 255, 255];
+	for (const [r, g, b, a] of layers.reverse()) base = [r * a + base[0]! * (1 - a), g * a + base[1]! * (1 - a), b * a + base[2]! * (1 - a)];
+	return base;
+}
+
+function textContrast(selector: string): number {
+	const text = document.querySelector<HTMLElement>(selector)!;
+	expect(text, selector).not.toBeNull();
+	const box = text.getBoundingClientRect();
+	const colour = channels(getComputedStyle(text).color);
+	return contrast(colour, paintedAt(box.left + box.width / 2, box.top + box.height / 2));
+}
+
+const CASES: [Scene, string, string[]][] = [
+	['nav', 'header.navigation-bar', ['.nav-title-compact']],
+	['sheet', '.sheet-container', ['.sheet-title', '.sheet-text']],
+	['popover', '.glass-popover-panel', ['.glass-popover-title', '.popover-text']],
+	['alert', '.glass-alert', ['.glass-alert-title', '.glass-alert-message', '.glass-alert-button.destructive', '.glass-alert-button:not(.destructive)']]
+];
+
+describe.each(SETTINGS)('adaptive tone on the navigation bar and the floating surfaces, $theme theme over $page', (setting) => {
+	for (const [scene, surfaceSelector, texts] of CASES) {
+		it(`${scene}: is toned for the backdrop, and its text holds 4.5:1`, async () => {
+			await render(scene, setting);
+			let surface: HTMLElement | null = null;
+			await until(() => {
+				surface = document.querySelector<HTMLElement>(surfaceSelector);
+				return !!surface?.hasAttribute('data-glass-tone');
+			});
+			expect(surface, `${surfaceSelector} was never toned`).not.toBeNull();
+			expect(surface!.getAttribute('data-glass-tone')).toBe(setting.tone);
+			await settled();
+			for (const selector of texts) expect(textContrast(selector), selector).toBeGreaterThanOrEqual(4.5);
+		});
+	}
+});

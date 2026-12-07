@@ -19,7 +19,7 @@
 		{ id: 'home', label: 'Home', icon: dot },
 		{ id: 'inbox', label: 'Inbox', icon: dot }
 	];
-	const tabs = scene === 'capsule' || scene === 'capsule-top' ? main : [...main, { id: 'find', label: 'Search', role: 'search' as const }];
+	const tabs = $derived(scene === 'capsule' || scene === 'capsule-top' ? main : [...main, { id: 'find', label: 'Search', role: 'search' as const }]);
 	const rows = Array.from({ length: 40 }, (_, i) => i);
 </script>
 
@@ -45,13 +45,12 @@
 		</TabView>
 	</div>
 	<div style="height: 3000px"></div>
+{:else if scene === 'dock'}
+	<TabView {tabs} label="Sections" bottomAccessory={accessory}>
+		{#snippet children()}{@render content()}{/snippet}
+	</TabView>
 {:else}
-	<TabView
-		{tabs}
-		label="Sections"
-		position={scene === 'capsule-top' ? 'top' : 'bottom'}
-		bottomAccessory={scene === 'dock' ? accessory : undefined}
-	>
+	<TabView {tabs} label="Sections" position={scene === 'capsule-top' ? 'top' : 'bottom'}>
 		{#snippet children()}{@render content()}{/snippet}
 	</TabView>
 {/if}
