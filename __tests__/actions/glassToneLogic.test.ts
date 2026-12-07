@@ -795,6 +795,11 @@ describe('blurredGradientAt', () => {
 		for (const c of blurredGradientAt(down, box, 300, 200, 20).rgb) expect(c).toBeCloseTo(127.5, -1);
 	});
 
+	it('centres the window exactly: a hard edge under the point paints the even mix', () => {
+		const edge = parseLinearGradient('linear-gradient(90deg, rgb(0, 0, 0) 50%, rgb(255, 255, 255) 50%)')!;
+		for (const c of blurredGradientAt(edge, box, 300, 200, 20).rgb) expect(c).toBeCloseTo(127.5, 6);
+	});
+
 	it('spans the blur radius along a diagonal gradient, no wider', () => {
 		// A hard edge across the middle of a square, at 45deg. The point is 16px
 		// before the edge along the gradient line: a 20px blur reaches 4px past
