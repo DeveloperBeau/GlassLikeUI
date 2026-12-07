@@ -195,3 +195,29 @@ describe('inset Sheet in a real browser', () => {
 		expect(paints(sheet, title.left + title.width / 2, title.top + title.height / 2)).toBe(true);
 	});
 });
+
+describe('ActionSheet on a phone in a real browser', () => {
+	it('grows out of its anchor and settles centred', async () => {
+		render();
+		const opener = document.querySelector<HTMLButtonElement>('.open-actions')!;
+		opener.click();
+		await tick();
+		const sheet = document.querySelector<HTMLElement>('.glass-action-sheet')!;
+		expect(sheet.dataset.placement).toBe('centered');
+		const [grow] = sheet.getAnimations();
+		expect(grow).toBeDefined();
+		// At its first frame the sheet lies over the button it came from.
+		grow!.pause();
+		grow!.currentTime = 0;
+		const from = opener.getBoundingClientRect();
+		const start = sheet.getBoundingClientRect();
+		expect(Math.abs(start.left - from.left)).toBeLessThan(2);
+		expect(Math.abs(start.top - from.top)).toBeLessThan(2);
+		expect(Math.abs(start.width - from.width)).toBeLessThan(2);
+		expect(Math.abs(start.height - from.height)).toBeLessThan(2);
+		grow!.finish();
+		const end = sheet.getBoundingClientRect();
+		expect(Math.abs(end.left + end.width / 2 - window.innerWidth / 2)).toBeLessThan(2);
+		expect(Math.abs(end.top + end.height / 2 - window.innerHeight / 2)).toBeLessThan(2);
+	});
+});

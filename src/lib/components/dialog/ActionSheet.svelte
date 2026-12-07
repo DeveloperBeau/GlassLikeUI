@@ -28,9 +28,10 @@
 		/** The choices. A `cancel` action is drawn apart, and runs on Escape or a tap outside. */
 		actions: readonly AlertAction[];
 		/**
-		 * The control that opened the sheet. On a regular width the sheet grows out
-		 * of it, as iOS 26 does. Without one, or on a compact width, the sheet is
-		 * centred on the page, with Cancel as its last button.
+		 * The control that opened the sheet. The sheet grows out of it, as iOS 26
+		 * does. On a regular width it then sits beside it. Without one, or on a
+		 * compact width, the sheet is centred on the page, with Cancel as its last
+		 * button.
 		 */
 		anchor?: HTMLElement | null | undefined;
 		/** The dialog's accessible name when there is no title. */
@@ -140,7 +141,9 @@
 		return untrack(() => {
 			lockedSide = undefined;
 			measure();
-			if (anchored && anchor) playGrow(dialog, anchor, prefersReducedMotion());
+			// Centred on a compact width, it still grows out of its anchor, as an
+			// iPhone draws it. Only a sheet with no anchor scales in from the CSS.
+			if (anchor) playGrow(dialog, anchor, prefersReducedMotion());
 			return openModalDialog(dialog, {
 				layer: dialog.parentElement,
 				initialFocus: () => {
@@ -182,6 +185,7 @@
 			bind:this={dialogEl}
 			class="glass-action-sheet {className}"
 			class:anchored
+			class:grows={anchor !== null}
 			data-placement={anchored ? 'anchored' : 'centered'}
 			role="alertdialog"
 			aria-modal="true"
@@ -294,6 +298,11 @@
 		max-height: none;
 		overflow: visible;
 		/* playGrow animates the grow from the anchor. */
+		animation: none;
+	}
+
+	/* With an anchor, centred or not, playGrow animates the grow from it. */
+	.glass-action-sheet.grows {
 		animation: none;
 	}
 

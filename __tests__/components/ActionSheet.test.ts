@@ -92,6 +92,55 @@ describe('ActionSheet', () => {
 		});
 	});
 
+	describe('compact width with an anchor', () => {
+		beforeEach(() => setViewport(390, 844));
+
+		it('stays centred but grows out of its anchor, as on an iPhone', async () => {
+			const animate = vi.fn(() => ({}) as Animation);
+			(HTMLElement.prototype as { animate?: unknown }).animate = animate;
+			vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+				return this.id === 'opener'
+					? ({ top: 780, left: 300, width: 60, height: 40, right: 360, bottom: 820, x: 300, y: 780 } as DOMRect)
+					: this.classList.contains('glass-action-sheet')
+						? ({ top: 300, left: 35, width: 320, height: 240, right: 355, bottom: 540, x: 35, y: 300 } as DOMRect)
+						: ({ top: 0, left: 0, width: 0, height: 0, right: 0, bottom: 0, x: 0, y: 0 } as DOMRect);
+			});
+			await openWith({ anchored: true });
+			expect(sheet()).toHaveAttribute('data-placement', 'centered');
+			expect(sheet()).toHaveClass('grows');
+			// Not placed by script: the backdrop centres it.
+			expect(sheet().style.top).toBe('');
+			expect(animate).toHaveBeenCalledTimes(1);
+			const [frames] = animate.mock.calls[0] as unknown as [Keyframe[]];
+			// The first frame lays the sheet over the 60 by 40 opener at (300, 780).
+			expect(frames[0]!.transform).toBe('translate(265px, 480px) scale(0.1875, 0.16666666666666666)');
+			expect(frames.at(-1)!.transform).toBe('none');
+			// Cancel is drawn, as in any centred sheet, and takes focus first.
+			expect(screen.getByRole('button', { name: 'Cancel' }).closest('.cancel-group')).not.toHaveClass('concealed');
+			expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Cancel' }));
+		});
+
+		it('only fades in under reduced motion', async () => {
+			const animate = vi.fn(() => ({}) as Animation);
+			(HTMLElement.prototype as { animate?: unknown }).animate = animate;
+			document.documentElement.setAttribute('data-reduced-motion', 'true');
+			try {
+				await openWith({ anchored: true });
+				expect(animate).toHaveBeenCalledWith([{ opacity: 0 }, { opacity: 1 }], { duration: 150, easing: 'linear' });
+			} finally {
+				document.documentElement.removeAttribute('data-reduced-motion');
+			}
+		});
+
+		it('keeps the scale in from the CSS when there is no anchor', async () => {
+			const animate = vi.fn(() => ({}) as Animation);
+			(HTMLElement.prototype as { animate?: unknown }).animate = animate;
+			await openWith({});
+			expect(sheet()).not.toHaveClass('grows');
+			expect(animate).not.toHaveBeenCalled();
+		});
+	});
+
 	describe('anchored placement', () => {
 		it('sits next to its anchor and grows out of it, with its cancel button hidden from sight', async () => {
 			const animate = vi.fn(() => ({}) as Animation);

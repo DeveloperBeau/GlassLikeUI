@@ -78,6 +78,8 @@ describe('ActionSheet iOS 26 styles', () => {
 			expect(decl('.glass-action-sheet').animation).toContain('glass-action-sheet-pop');
 			// Anchored, playGrow runs the grow, so the keyframes must not fight it.
 			expect(decl('.glass-action-sheet.anchored').animation).toBe('none');
+			// Centred on a compact width with an anchor, playGrow runs it too.
+			expect(decl('.glass-action-sheet.grows').animation).toBe('none');
 			expect(actionSheetSource).not.toContain('glass-action-sheet-rise');
 			expect(actionSheetSource).toMatch(/@keyframes glass-action-sheet-pop \{\s*from \{\s*opacity: 0;\s*transform: scale\(1\.12\);/);
 			expect(actionSheetSource).toMatch(/@media \(prefers-reduced-motion: reduce\) \{\s*\.glass-action-sheet:not\(\.anchored\) \{\s*animation-name: glass-action-sheet-fade;/);
