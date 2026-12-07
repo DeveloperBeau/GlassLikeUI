@@ -21,6 +21,10 @@ Packaging note: `src/lib/test-setup.ts` is the one test file in `src/lib`, so it
 
 Coverage covers `src/lib`, minus the `index.ts` barrels. Its thresholds in `vitest.config.ts` are a ratchet set just under the current numbers.
 
+## Browser tests
+
+`npm run test:browser` runs `__tests__/browser/*.browser.ts` with `vitest.browser.config.ts` in Chromium, Firefox and WebKit through Playwright, at a 390 by 844 viewport, for what jsdom cannot see: the top layer, clipping, painted geometry and real input. Each file mounts a harness component from the same folder. `__tests__/browser/commands.ts` holds server side commands the tests call through `commands` from `vitest/browser`: `touchDrag` drives one finger with real touch input through the Chromium DevTools protocol, `chromiumAxTree` reads Chromium's accessibility tree, and `ariaSnapshot` takes Playwright's ARIA snapshot in any engine. The first two are Chromium only, so their tests run only there.
+
 ## Fuzz tests
 
 `fast-check` properties live beside the example-based cases, in a `describe` block whose name carries the seed. Each states the invariant it protects, typically one guarding false positives and one guarding false negatives. Every property passes its seed to `fc.assert`.
