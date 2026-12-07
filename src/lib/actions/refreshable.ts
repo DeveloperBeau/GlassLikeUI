@@ -69,7 +69,8 @@ export function pullAxis(dx: number, dy: number): 'pull' | 'pass' | null {
 	const x = Number.isFinite(dx) ? dx : 0;
 	const y = Number.isFinite(dy) ? dy : 0;
 	if (x === 0 && y === 0) return null;
-	return y > 0 && y > Math.abs(x) ? 'pull' : 'pass';
+	// More down than sideways, which also means down at all.
+	return y > Math.abs(x) ? 'pull' : 'pass';
 }
 
 /** Whether an element scrolls sideways: wider content and an overflow that scrolls. */

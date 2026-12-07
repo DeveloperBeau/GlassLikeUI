@@ -214,6 +214,35 @@ describe('resistPull', () => {
 			handle.destroy();
 		});
 
+		it('measures the first move from where the press started', () => {
+			const node = makeNode();
+			const handle = refreshable(node, { onRefresh: vi.fn() });
+			firePointerEvent(node, 'pointerdown', { clientX: 200, clientY: 100 });
+			firePointerEvent(node, 'pointermove', { clientX: 200, clientY: 160 });
+			expect(pullOf(node)).toBeGreaterThan(0);
+			handle.destroy();
+			const up = makeNode();
+			const other = refreshable(up, { onRefresh: vi.fn() });
+			firePointerEvent(up, 'pointerdown', { clientX: 200, clientY: 100 });
+			// An upward first move leaves the drag to the scroller, even if it comes back down.
+			firePointerEvent(up, 'pointermove', { clientX: 200, clientY: 90 });
+			firePointerEvent(up, 'pointermove', { clientX: 200, clientY: 300 });
+			expect(pullOf(up)).toBe(0);
+			other.destroy();
+		});
+
+		it('stops claiming the drag once it is pulled back to where it started', () => {
+			const node = makeNode();
+			const handle = refreshable(node, { onRefresh: vi.fn() });
+			firePointerEvent(node, 'pointerdown', { clientY: 100 });
+			firePointerEvent(node, 'pointermove', { clientY: 200 });
+			const back = new Event('pointermove', { bubbles: true, cancelable: true });
+			Object.assign(back, { pointerId: 1, clientX: 0, clientY: 100 });
+			node.dispatchEvent(back);
+			expect(back.defaultPrevented).toBe(false);
+			handle.destroy();
+		});
+
 		it('drops a drag whose first move is sideways', () => {
 			const node = makeNode();
 			const handle = refreshable(node, { onRefresh: vi.fn() });
@@ -972,8 +1001,38 @@ describe('refreshable action', () => {
 				touch(inner, 'touchend', null);
 				touch(el, 'touchstart', 100);
 				expect(active()).toBe(1);
+				removed.mockClear();
 				touch(el, 'touchend', null);
 				expect(removed.mock.calls.some(([type]) => type === 'touchmove')).toBe(true);
+				handle.destroy();
+			});
+
+			it('drops the active listener when a touch that cannot pull starts without the last one ending', () => {
+				const inner = document.createElement('div');
+				Object.defineProperty(inner, 'scrollTop', { value: 50 });
+				node.append(inner);
+				const removed = vi.spyOn(node, 'removeEventListener');
+				const handle = refreshable(node, { onRefresh: vi.fn() });
+				touch(node, 'touchstart', 100);
+				removed.mockClear();
+				touch(inner, 'touchstart', 100);
+				expect(removed.mock.calls.some(([type]) => type === 'touchmove')).toBe(true);
+				handle.destroy();
+			});
+
+			it('leaves a move alone once the action is disabled mid touch', () => {
+				const handle = refreshable(node, { onRefresh: vi.fn() });
+				touch(node, 'touchstart', 100);
+				handle.update({ onRefresh: vi.fn(), disabled: true });
+				expect(touch(node, 'touchmove', 200).defaultPrevented).toBe(false);
+				handle.destroy();
+			});
+
+			it('ignores a move that carries no finger', () => {
+				const handle = refreshable(node, { onRefresh: vi.fn() });
+				touch(node, 'touchstart', 100);
+				expect(() => touch(node, 'touchmove', null)).not.toThrow();
+				expect(touch(node, 'touchmove', 200).defaultPrevented).toBe(true);
 				handle.destroy();
 			});
 

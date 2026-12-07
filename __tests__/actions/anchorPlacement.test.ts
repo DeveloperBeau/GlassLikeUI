@@ -477,6 +477,11 @@ describe('placeScrollingPanel', () => {
 		expect(placeScrollingPanel(edge, tallMenu, PHONE, 'start', false, 'bottom').side).toBe('top');
 		const topEdge = { top: -29, left: 20, width: 80, height: 30 };
 		expect(placeScrollingPanel(topEdge, tallMenu, PHONE, 'start', false, 'top').side).toBe('bottom');
+		// Just gone: its bottom on the viewport's top edge, or its top on the bottom edge.
+		const goneUp = { top: -30, left: 20, width: 80, height: 30 };
+		expect(placeScrollingPanel(goneUp, tallMenu, PHONE, 'start', false, 'top').side).toBe('top');
+		const goneDown = { top: 844, left: 20, width: 80, height: 30 };
+		expect(placeScrollingPanel(goneDown, tallMenu, PHONE, 'start', false, 'bottom').side).toBe('bottom');
 	});
 
 	it('keeps a locked side when the panel itself is shorter than the room left', () => {
