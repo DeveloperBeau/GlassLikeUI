@@ -177,9 +177,10 @@
 - The adaptive tone reads a linear gradient under blurring glass as the blur
   paints it, not the colour under each sample point. It takes a Gaussian
   average along the gradient's line, with the blur radius as its standard
-  deviation, and a faded layer blurs only as far as it shows. Over fine black and white stripes it read the stripe under the point,
-  so dark-tone secondary text sat at 3.40:1 on the mid grey the glass really
-  paints. Only engines that paint `backdrop-filter` mix it.
+  deviation, and a faded layer blurs only as far as it shows. Over fine
+  black and white stripes it read the stripe under the point, so dark-tone
+  secondary text sat at 3.40:1 on the mid grey the glass really paints. Only
+  engines that paint `backdrop-filter` mix it.
   - Radial and conic gradients are not mixed. Each of their colours is a
     possible backdrop, which is stricter.
   - Past the element's box the gradient is read on, and the content beside
