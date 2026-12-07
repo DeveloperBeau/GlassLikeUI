@@ -12,7 +12,7 @@ import StepperFitHarness from './StepperFitHarness.svelte';
 
 let app: ReturnType<typeof mount> | null = null;
 
-async function render(width: number, props: { valueText: (value: number) => string; label?: string }) {
+async function render(width: number, props: { valueText: (value: number) => string; label?: string; fill?: boolean; dir?: 'ltr' | 'rtl' }) {
 	await page.viewport(width, 844);
 	const target = document.createElement('div');
 	document.body.append(target);
@@ -38,9 +38,47 @@ function lines(element: Element): number {
 
 const value = () => document.querySelector<HTMLElement>('.fit-stepper .stepper-value')!;
 
-describe.each([320, 390])('Stepper value at %ipx', (width) => {
+const LONG = (n: number) => `${n} guests, two of them under twelve and one in a high chair`;
+
+/** The stepper and its buttons lie inside the row's 16px margins, and the page does not scroll sideways. */
+function fitsRow(width: number) {
+	const stepper = document.querySelector('.fit-stepper')!.getBoundingClientRect();
+	const buttons = document.querySelector('.fit-stepper .stepper-buttons')!.getBoundingClientRect();
+	for (const box of [stepper, buttons]) {
+		expect(box.left).toBeGreaterThanOrEqual(16 - 0.5);
+		expect(box.right).toBeLessThanOrEqual(width - 16 + 0.5);
+	}
+	expect(document.scrollingElement!.scrollWidth).toBeLessThanOrEqual(width);
+}
+
+describe.each([
+	[320, 'ltr'],
+	[390, 'ltr'],
+	[320, 'rtl'],
+	[390, 'rtl']
+] as const)('Stepper as wide as its content, at %ipx, %s', (width, dir) => {
+	it('keeps "2 guests" whole on one line, inside the row', async () => {
+		await render(width, { valueText: (n: number) => `${n} guests`, dir });
+		expect(lines(value())).toBe(1);
+		expect(value().scrollWidth).toBeLessThanOrEqual(value().clientWidth);
+		fitsRow(width);
+	});
+
+	it('never grows past the row for a long value text: it is cut short on one line', async () => {
+		await render(width, { valueText: LONG, dir });
+		expect(lines(value())).toBe(1);
+		expect(getComputedStyle(value()).textOverflow).toBe('ellipsis');
+		expect(value().scrollWidth).toBeGreaterThan(value().clientWidth);
+		expect(value().getAttribute('aria-valuetext')).toBe(LONG(2));
+		fitsRow(width);
+		// The label keeps at least its longest word.
+		expect(document.querySelector('.fit-stepper .stepper-label')!.getBoundingClientRect().width).toBeGreaterThan(30);
+	});
+});
+
+describe.each([320, 390])('Stepper stretched across the row, at %ipx', (width) => {
 	it('keeps "2 guests" on one line, beside the buttons', async () => {
-		await render(width, { valueText: (n: number) => `${n} guests` });
+		await render(width, { valueText: (n: number) => `${n} guests`, fill: true });
 		expect(lines(value())).toBe(1);
 		expect(value().textContent).toBe('2 guests');
 		// Nothing is cut: the whole text shows.
@@ -51,7 +89,7 @@ describe.each([320, 390])('Stepper value at %ipx', (width) => {
 
 	it('cuts a value text too long for the row short on one line, and still reads all of it', async () => {
 		const long = (n: number) => `${n} guests, two of them under twelve and one in a high chair`;
-		await render(width, { valueText: long });
+		await render(width, { valueText: long, fill: true });
 		expect(lines(value())).toBe(1);
 		expect(getComputedStyle(value()).textOverflow).toBe('ellipsis');
 		expect(value().scrollWidth).toBeGreaterThan(value().clientWidth);

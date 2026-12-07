@@ -1109,9 +1109,10 @@ UIStepper.
   end goes to the other and both stay enabled. Holding a button steps again
   after 400ms and then every 100ms (`autorepeat`, on by default), and stops at
   a bound. `onchange` fires once per step, never on render.
-- The value stays on one line, even on a phone, and never gives way to the
-  label, which wraps first. A `valueText` longer than half the row is cut
-  short with an ellipsis. `aria-valuetext` still holds all of it.
+- The value stays on one line, even on a phone. The label gives way first,
+  wrapping down to its longest word. A `valueText` still too long for the row
+  is then cut short with an ellipsis, so the stepper never grows past its
+  container. `aria-valuetext` still holds all of it.
 - The value is a WAI-ARIA spin button named by the label, with
   `aria-valuenow`, `aria-valuemin`, `aria-valuemax` and, from `valueText`,
   `aria-valuetext`. Tab reaches it. Up and Down step, Page Up and Page Down

@@ -12,8 +12,9 @@ No exports, props or classes were removed or renamed. Check these:
   first, as before.
 - The `ActionSheet` draws the symmetric glass rim: its `box-shadow` has an
   inset 0.5px line and a 10px glow instead of a 1px top line.
-- `Stepper`: the value has `white-space: nowrap`, `flex: none`,
-  `max-width: 50%` and an ellipsis.
+- `Stepper`: the stepper has `max-width: 100%`, and its value has
+  `white-space: nowrap`, `flex: 0 1 auto`, `min-width: 2ch` and an ellipsis.
+  The label shrinks first (`flex: 1 1000 auto`).
 
 - `Menu`: the floating panel gets an inline `max-height`, the room on its side
   of the trigger. A long menu near the bottom no longer covers its trigger. It

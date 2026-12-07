@@ -570,16 +570,19 @@ describe('Stepper', () => {
 			expect(declarationsOf(rules, '.stepper-value')!['font-variant-numeric']).toBe('tabular-nums');
 		});
 
-		it('keeps the value on one line and unsqueezed, cutting only a text longer than half the row', () => {
+		it('keeps the value on one line, cutting it short only once the label is down to its longest word', () => {
 			expect(declarationsOf(rules, '.stepper-value')).toMatchObject({
-				flex: 'none',
-				'max-width': '50%',
+				flex: '0 1 auto',
+				'min-width': '2ch',
 				overflow: 'hidden',
 				'white-space': 'nowrap',
 				'text-overflow': 'ellipsis'
 			});
-			// The label wraps first.
-			expect(declarationsOf(rules, '.stepper-label')).toMatchObject({ flex: '1 1 auto', 'min-width': '0' });
+			expect(declarationsOf(rules, '.stepper-value')!['max-width']).toBeUndefined();
+			// The stepper itself never grows past its container.
+			expect(declarationsOf(rules, '.stepper')).toMatchObject({ 'max-width': '100%', 'box-sizing': 'border-box' });
+			// The label gives way first, and only to its longest word.
+			expect(declarationsOf(rules, '.stepper-label')).toEqual({ flex: '1 1000 auto' });
 		});
 	});
 });

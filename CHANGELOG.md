@@ -69,10 +69,13 @@
 ### Fixed
 
 - `Stepper`: on a phone the value text, such as "2 guests", wrapped onto two
-  lines, squeezed by the label. The value now stays on one line and never
-  gives way to the label, which wraps first. A value text longer than half
-  the row is cut short with an ellipsis. `aria-valuetext` still holds all of
-  it. Checked in Chromium, Firefox and WebKit at 320 and 390px.
+  lines, squeezed by the label. The value now stays on one line. The label
+  gives way first, wrapping down to its longest word. A value text still too
+  long for the row is then cut short with an ellipsis, and the stepper takes
+  `max-width: 100%`, so it never grows past its container, whether it is as
+  wide as its content or stretched. `aria-valuetext` still holds all of it.
+  Checked in Chromium, Firefox and WebKit at 320 and 390px, left to right and
+  right to left.
 - **Visible change:** the `ActionSheet` draws the rim of `Glass`, a thin
   `--glass-highlight` line and a soft white glow inside every edge, on its
   centred panel and on each group by its anchor, as the `Alert` does. It drew
