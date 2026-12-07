@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import fc from 'fast-check';
+import { fuzzTimeout } from '../helpers/fuzzBudget';
 import {
 	swipeActions,
 	edgeSign,
@@ -1104,6 +1105,9 @@ describe('swipeActions action', () => {
 		});
 	});
 
+	// Each run gives the row its direction. Read from the node instead, it
+	// costs two getComputedStyle calls, which in jsdom take longer than the
+	// whole gesture. Reading it is covered by the swipeEdges tests.
 	describe(`fuzz (fast-check seed ${FUZZ_SEED})`, () => {
 		// FALSE NEGATIVE validation: every completed gesture must leave the row in
 		// a declared resting position -- never mid-drag.
@@ -1116,6 +1120,7 @@ describe('swipeActions action', () => {
 						const el = makeNode();
 						const handle = swipeActions(el, {
 							edge,
+							direction: 'ltr',
 							actionsWidth: 80,
 							rowWidth: 320,
 							allowsFullSwipe: true
@@ -1136,7 +1141,7 @@ describe('swipeActions action', () => {
 				),
 				{ seed: FUZZ_SEED, numRuns: 300 }
 			);
-		});
+		}, fuzzTimeout(400));
 
 		// FALSE POSITIVE validation: a destructive full swipe must never fire from
 		// a gesture that stayed inside the action strip.
@@ -1146,6 +1151,7 @@ describe('swipeActions action', () => {
 					const el = makeNode();
 					const onFullSwipe = vi.fn();
 					const handle = swipeActions(el, {
+						direction: 'ltr',
 						actionsWidth: 80,
 						rowWidth: 320,
 						allowsFullSwipe: true,
@@ -1162,7 +1168,7 @@ describe('swipeActions action', () => {
 				}),
 				{ seed: FUZZ_SEED, numRuns: 300 }
 			);
-		});
+		}, fuzzTimeout(400));
 
 		it('reports each settled state exactly once per gesture', () => {
 			fc.assert(
@@ -1170,6 +1176,7 @@ describe('swipeActions action', () => {
 					const el = makeNode();
 					const onStateChange = vi.fn();
 					const handle = swipeActions(el, {
+						direction: 'ltr',
 						actionsWidth: 80,
 						rowWidth: 320,
 						allowsFullSwipe: true,
@@ -1186,7 +1193,7 @@ describe('swipeActions action', () => {
 				}),
 				{ seed: FUZZ_SEED, numRuns: 300 }
 			);
-		});
+		}, fuzzTimeout(400));
 	});
 });
 
