@@ -43,7 +43,6 @@ export interface AxNode {
 	name: string;
 	ignored: boolean;
 	ignoredReasons: string[];
-	offscreen: boolean;
 }
 
 /**
@@ -69,8 +68,7 @@ export const chromiumAxTree: BrowserCommand<[]> = async (context) => {
 				role: String(n.role?.value ?? ''),
 				name: String(n.name?.value ?? ''),
 				ignored: n.ignored,
-				ignoredReasons: (n.ignoredReasons ?? []).map((r) => r.name),
-				offscreen: (n.properties ?? []).some((p) => p.name === 'offscreen' && p.value.value === true)
+				ignoredReasons: (n.ignoredReasons ?? []).map((r) => r.name)
 			})
 		);
 	} finally {
