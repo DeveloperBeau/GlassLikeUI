@@ -16,9 +16,13 @@ import {
 	List,
 	MenuItem,
 	NavigationLink,
+	Picker,
 	ScrollView,
+	SearchField,
+	Stepper,
 	SymbolImage,
 	Text,
+	TextField,
 	VStack,
 	ZStack
 } from '$lib';
@@ -67,7 +71,11 @@ const CASES: [string, unknown, Record<string, unknown>][] = [
 		VStack,
 		{ spacing: null, alignment: null, justify: null, padding: null, class: null }
 	],
-	['ZStack', ZStack, { alignment: null, class: null }]
+	['ZStack', ZStack, { alignment: null, class: null }],
+	['TextField', TextField, { label: 'Name', placeholder: null, help: null, error: null, name: null, autocomplete: null, class: null }],
+	['SearchField', SearchField, { placeholder: null, name: null, class: null }],
+	['Stepper', Stepper, { label: 'Guests', valueText: null, class: null }],
+	['Picker', Picker, { label: 'Size', options: [{ value: 's', label: 'Small' }], placeholder: null, name: null, class: null }]
 ];
 
 describe('nullish prop handling', () => {

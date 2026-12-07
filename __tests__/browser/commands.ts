@@ -92,5 +92,28 @@ declare module 'vitest/browser' {
 		touchDrag: (points: TouchPoint[], stepMs?: number) => Promise<void>;
 		chromiumAxTree: () => Promise<AxNode[]>;
 		ariaSnapshot: (selector: string) => Promise<string>;
+		mouse: (steps: MouseStep[]) => Promise<void>;
 	}
 }
+
+/** One step of `mouse`: a move to a point, a press, a release, or a wait in ms. */
+export type MouseStep = ['move', number, number] | ['down'] | ['up'] | ['wait', number];
+
+/**
+ * Real mouse input through Playwright, in any engine, with points in the test
+ * frame's coordinates. Unlike synthetic events, the browser decides hit
+ * testing, pointerleave and whether a release makes a click, which a press
+ * dragged off a button needs.
+ */
+export const mouse: BrowserCommand<[steps: MouseStep[]]> = async (context, steps) => {
+	if (context.provider.name !== 'playwright') throw new Error('mouse needs the playwright provider');
+	const page = (context as unknown as { page: import('playwright').Page }).page;
+	const frame = await (context as unknown as { frame: () => Promise<import('playwright').Frame> }).frame();
+	const box = (await (await frame.frameElement()).boundingBox())!;
+	for (const step of steps) {
+		if (step[0] === 'move') await page.mouse.move(box.x + step[1], box.y + step[2]);
+		else if (step[0] === 'down') await page.mouse.down();
+		else if (step[0] === 'up') await page.mouse.up();
+		else await new Promise((resolve) => setTimeout(resolve, step[1]));
+	}
+};

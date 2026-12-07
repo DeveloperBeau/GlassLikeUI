@@ -1,6 +1,6 @@
 # Test layout
 
-The gate, from the repository root after `npm ci`, is `npx svelte-check --tsconfig ./tsconfig.json`, `npm run test:coverage`, `npm run test:mutation`, `npm run package` and then `REQUIRE_DIST=1 npx vitest run __tests__/package`. The CI workflow in `.github/workflows/ci.yml` runs the same steps on every pull request and uploads the mutation report. The publish workflow runs `npm test` again before it publishes a tag.
+The gate, from the repository root after `npm ci`, is `npx svelte-check --tsconfig ./tsconfig.json`, `npm run test:coverage`, `npm run test:ssr`, `npm run test:mutation`, `npm run package` and then `REQUIRE_DIST=1 npx vitest run __tests__/package`. The CI workflow in `.github/workflows/ci.yml` runs the same steps on every pull request and uploads the mutation report. The publish workflow runs `npm test` again before it publishes a tag.
 
 ## Unit tests
 
@@ -23,7 +23,11 @@ Coverage covers `src/lib`, minus the `index.ts` barrels. Its thresholds in `vite
 
 ## Browser tests
 
-`npm run test:browser` runs `__tests__/browser/*.browser.ts` with `vitest.browser.config.ts` in Chromium, Firefox and WebKit through Playwright, at a 390 by 844 viewport, for what jsdom cannot see: the top layer, clipping, painted geometry, fixed placement, real input, and the adaptive tone against real hit testing and its timing. Each file mounts a harness component from the same folder. `__tests__/browser/commands.ts` holds server side commands the tests call through `commands` from `vitest/browser`: `touchDrag` drives one finger with real touch input through the Chromium DevTools protocol, `chromiumAxTree` reads Chromium's accessibility tree, and `ariaSnapshot` takes Playwright's ARIA snapshot in any engine. The first two are Chromium only, so their tests run only there. Playwright's Firefox and WebKit do not paint `backdrop-filter` in screenshots, so colour checks read the computed fills. Chromium paints it, so a check there may read pixels too. The jsdom and mutation runs skip these files. CI runs them.
+`npm run test:browser` runs `__tests__/browser/*.browser.ts` with `vitest.browser.config.ts` in Chromium, Firefox and WebKit through Playwright, at a 390 by 844 viewport, for what jsdom cannot see: the top layer, clipping, painted geometry, fixed placement, real input, and the adaptive tone against real hit testing and its timing. Each file mounts a harness component from the same folder. `__tests__/browser/commands.ts` holds server side commands the tests call through `commands` from `vitest/browser`: `touchDrag` drives one finger with real touch input through the Chromium DevTools protocol, `chromiumAxTree` reads Chromium's accessibility tree, `ariaSnapshot` takes Playwright's ARIA snapshot in any engine, and `mouse` drives real mouse input in any engine, which synthetic events cannot stand in for, such as a press dragged off a button. The first two are Chromium only, so their tests run only there. Playwright's Firefox and WebKit do not paint `backdrop-filter` in screenshots, so colour checks read the computed fills. Chromium paints it, so a check there may read pixels too. The jsdom and mutation runs skip these files. CI runs them.
+
+## Server rendering tests
+
+`npm run test:ssr` runs `__tests__/ssr/*.ssr.ts` with `vitest.ssr.config.ts`: plain Node with the Svelte server build, no window and no document, as SvelteKit renders a page. It renders every component the public barrel `src/lib/index.ts` exports with `render` from `svelte/server` and fails if one throws or writes `undefined`, `null` or `NaN` into its markup. A table holds the props each one needs, and the test fails when an export has no entry or an entry has no export. The form controls are also checked for their first HTML: labels tied to their controls by `for` and `id`, `aria-describedby`, the live region, the search landmark, the spin button values and the chosen option. Effects and attachments do not run on the server. The `.ssr.ts` suffix keeps these files out of the jsdom, mutation and browser runs. CI runs them after the unit tests.
 
 ## Fuzz tests
 

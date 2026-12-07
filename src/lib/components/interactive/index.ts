@@ -11,3 +11,7 @@ export { default as ProgressView } from './ProgressView.svelte';
 export { default as SegmentedControl } from './SegmentedControl.svelte';
 export type { Segment } from './Segment';
 export { default as Slider } from './Slider.svelte';
+export { default as TextField } from './TextField.svelte';
+export { default as SearchField } from './SearchField.svelte';
+export { default as Stepper } from './Stepper.svelte';
+export { default as Picker } from './Picker.svelte';

@@ -175,6 +175,10 @@ drops behind the container's background and dims nothing.
 | `ProgressView`           | Spinner, bar or ring; determinate or not.        |
 | `Badge`                  | `default` / `accent` / `notification`; text, count or dot. |
 | `Slider`                 | iOS-style slider over a native range input.      |
+| `TextField`              | Labelled text field with help, error and an optional clear button. |
+| `SearchField`            | Search capsule, filled or on glass, in a search landmark. |
+| `Stepper`                | Minus and plus capsule over a WAI-ARIA spin button. |
+| `Picker`                 | Menu picker over a native select.                |
 | `Text`                   | Dynamic-Type-aware text. `leading` and `trailing` alignment follow the writing direction. |
 | `Label`                  | Icon + title pair with SwiftUI label styles.     |
 | `List` / `ListRow`       | `plain`, `inset`, `grouped` or `insetGrouped` list on an opaque card, with swipe actions on either edge. |
@@ -978,6 +982,198 @@ accent fill when on, and a knob that slides across with the spring
 - The label is coloured `var(--glass-fg, var(--color-text))`, so on glass it
   follows the glass tone and elsewhere keeps the page text colour.
 
+## Text field
+
+```svelte
+<script lang="ts">
+  import { TextField } from 'glasslikeui';
+  let email = $state('');
+  let error = $state<string | undefined>();
+  // Checked when the user commits the text, not on every key press.
+  const check = (text: string) => (error = text && !text.includes('@') ? 'Enter an email address.' : undefined);
+</script>
+
+<TextField label="Email" type="email" autocomplete="email" bind:value={email}
+  help="For the receipt only." {error} onchange={check} clearable />
+```
+
+A filled rounded box with its label above and notes below, like a text field
+in an iOS 26 form.
+
+- `value` is bindable and always a string, for a `number` field too. `type` is
+  `text` (the default), `email`, `password`, `url`, `tel` or `number`, which
+  picks the keyboard on touch devices. `name`, `autocomplete`, `required` and
+  `readonly` go to the input.
+- `label` is a real `<label for>` and the accessible name. `hidesLabel` keeps
+  it for assistive technology only. `placeholder` is a hint and never a label.
+- `help` and `error` show under the field and describe it through
+  `aria-describedby`, the error first. A non-blank `error` sets
+  `aria-invalid="true"`, outlines the box in `--color-danger` and is announced
+  from a polite live region that is there from the first render. A glyph
+  marks the error, so colour is not the only sign.
+- `oninput` fires after each edit and `onchange` when the user commits the
+  text. `onsubmit` fires on Return, as SwiftUI's `onSubmit`, and leaves the
+  form around the field to submit as usual. None fires on render, and a
+  disabled field never reports a value.
+- `clearable` shows a clear button while the field has text and can be edited.
+  `clearLabel` names it (default "Clear"). It is the next Tab stop after the
+  input, with `tabindex="0"` because Safari's default Tab passes over buttons.
+  It is removed, not hidden, while the field is empty, disabled or read only,
+  so it is never an empty stop. Escape also empties the field, and that Escape
+  is kept from a sheet or popover around it. Clearing puts focus back in the
+  input, and a mouse press of the button never takes it out. Escape on the
+  focused button clears too. A clear goes through a native `input` event, so
+  form listeners see it, and calls `oninput` with `''` and then `onclear`.
+- A form reset puts the first value back, in the field and the binding, as
+  `bind:value` on a plain input does. The first value is also the input's
+  `defaultValue`.
+- The box is at least 44px tall and the clear button is 44 by 44. The shared
+  focus ring is drawn around the box while the input has focus, and inside it
+  when a container would clip it. The clear button has its own ring, drawn
+  inside its target, and the box is not ringed while the button has focus.
+
+## Search field
+
+```svelte
+<script lang="ts">
+  import { SearchField } from 'glasslikeui';
+  let query = $state('');
+</script>
+
+<SearchField label="Search recipes" bind:value={query} onsubmit={(text) => search(text)} />
+<SearchField variant="glass" bind:value={query} />
+```
+
+A capsule with a magnifier, the text and a clear button, over a native
+`<input type="search">`, like the iOS 26 search field.
+
+- `label` (default "Search") names the field and the `search` landmark around
+  it, and is the placeholder unless you pass `placeholder`. Pass
+  `landmark={false}` for a filter inside a list or menu, so the page keeps one
+  search landmark per search.
+- `variant="glass"` sets it on a `Glass` capsule, as in an iOS 26 toolbar,
+  with the adaptive tone and the reduced transparency fallback of `Glass`. A
+  disabled glass field dims inside the capsule, never on the glass itself, so
+  the blur keeps working. The default `fill` variant is the grey capsule.
+- `oninput` fires after each edit and `onsubmit` on Return or the search key,
+  with the text, empty included. The touch keyboard shows a search key
+  (`enterkeyhint="search"`), and autocomplete and spellcheck are off.
+- The clear button shows while there is text, as the next Tab stop after the
+  input (`tabindex="0"`, for Safari), with its own focus ring. It is removed
+  while the field is empty or disabled. Escape clears too, and stops there. On
+  an empty field Escape passes on, so a sheet around the field can close.
+  Clearing puts focus back in the input, also from Escape on the focused
+  button. A clear goes through a native `input` event and calls `oninput` with
+  `''` and then `onclear`. A form reset puts the first value back. The
+  browser's own cancel button is hidden.
+- The capsule is at least 44px tall and the clear button 44 by 44.
+
+## Stepper
+
+```svelte
+<script lang="ts">
+  import { Stepper } from 'glasslikeui';
+  let guests = $state(2);
+</script>
+
+<Stepper label="Guests" bind:value={guests} min={1} max={12}
+  valueText={(n) => `${n} guests`} />
+```
+
+The label, the value and a 94 by 32 capsule split into minus and plus, like
+UIStepper.
+
+- `value` is bindable. `min`, `max` and `step` default to 0, 100 and 1, with
+  the same fixes as `Slider` for bad values. A value outside the bounds is
+  shown at the nearest bound and written back only when the user steps. It is
+  not snapped to the step, as on iOS.
+- Minus is disabled at `min` and plus at `max`. With `wraps`, a step past one
+  end goes to the other and both stay enabled. Holding a button steps again
+  after 400ms and then every 100ms (`autorepeat`, on by default), and stops at
+  a bound. `onchange` fires once per step, never on render.
+- The value is a WAI-ARIA spin button named by the label, with
+  `aria-valuenow`, `aria-valuemin`, `aria-valuemax` and, from `valueText`,
+  `aria-valuetext`. Tab reaches it. Up and Down step, Page Up and Page Down
+  step ten, Home and End go to the bounds. The minus and plus buttons are out
+  of the Tab order, as the pattern describes, named by `decrementLabel` and
+  `incrementLabel` and described by the label.
+- With `name`, a hidden input sends the shown value with its form, unless the
+  stepper is disabled, and a form reset puts the first value back. A bound
+  value outside the bounds is written back clamped by the first key that lands
+  on a bound.
+- A hold stops when the pointer comes up or is cancelled anywhere, leaves the
+  button, or the window loses focus or the page is hidden, so a wrapping
+  stepper never cycles on its own. The buttons do not capture the pointer: as
+  with a native button, a press dragged off the button and let go outside
+  does not step.
+- Each button is a 47 by 44 target that reaches past the drawn capsule. The
+  shared focus ring is drawn on the capsule while the spin button has focus.
+
+## Picker
+
+```svelte
+<script lang="ts">
+  import { Picker, type PickerOption } from 'glasslikeui';
+  let size = $state('');
+  const sizes: PickerOption[] = [
+    { value: 's', label: 'Small' },
+    { value: 'm', label: 'Medium' },
+    { value: 'l', label: 'Large', disabled: true }
+  ];
+</script>
+
+<Picker label="Size" bind:value={size} options={sizes} placeholder="Choose a size" />
+```
+
+A menu picker in the iOS Settings style: the label at the start, and the bare
+chosen value with up and down chevrons at the end, in the accent text colour,
+with no fill or edge at rest. A native `<select>` takes the role,
+the keys, type-ahead and the platform's own list, so it works with every
+screen reader and on touch.
+
+- `options` is a list of `{ value, label, disabled? }`. The `PickerOption` type
+  is exported. A disabled option is listed but cannot be chosen.
+- `value` is bindable. A value that matches no option chooses nothing and
+  shows `placeholder`, or a blank; it never falls back to the first option.
+  `onchange` fires when the user chooses, never on render.
+- `label` is a `<label for>`, so the name is the label alone. `hidesLabel`
+  keeps it for assistive technology only. `name` and `required` go to the
+  select.
+- A form reset puts the first value back, in the select and the binding.
+- In development it warns about an empty label, no options, a value used by
+  two options and an option with no label.
+- The value and chevrons are `--glass-fg-accent` on toned glass, the accent
+  step the tone measured to hold 4.5:1, and elsewhere `--color-accent-text`,
+  else the accent mixed toward white (dark theme) or black (light theme).
+  Measured with the default colours: 13.09:1 on the dark page, 6.92:1 on the
+  light page, 5.14:1 on glass over a light backdrop and 8.08:1 on glass over a
+  dark one. If you set `--color-accent`, check yours.
+- The select is the 44px tall hit area across the value and chevrons. It
+  shows `--glass-hover-bg` on hover and `--glass-active-bg` while pressed, and
+  the shared focus ring. Its list opens in the theme's colour scheme
+  (`color-scheme: dark`, or `light` under `data-theme="light"`).
+
+For two to five choices shown at once, use `SegmentedControl`.
+
+### Forms on glass
+
+`TextField`, `SearchField`, `Stepper` and `Picker` read `--glass-fg` first, so
+on glass their text follows the glass tone, and elsewhere they keep
+`--color-text`. Help text, placeholders and the magnifier read
+`--glass-fg-secondary`, else `--color-text-secondary`. The `Picker` value is
+in the accent text colour, above. The `TextField` and `SearchField` fills are
+`--glass-field-fill` (`--glass-stepper-fill` for the stepper), else
+`--glass-fg-wash` on toned glass, else `rgba(118, 118, 128, 0.24)` in the dark
+theme and `0.12` alpha in the light one. On toned glass the error text is
+`--glass-fg`, and the glyph and danger outline carry the error. Under more
+contrast (`prefers-contrast: more` or `data-contrast="more"`) each gets an edge
+of its text colour at 60%, so the control holds 3:1 without its fill. The
+`Picker`, bare at rest, gets the same edge. Under
+forced colours each draws a `CanvasText` edge. Under reduced motion nothing
+animates, as every transition reads the library's motion tokens. None of them
+blurs, so reduced transparency changes only the glass `SearchField`, through
+`Glass`.
+
 ## Toolbar
 
 ```svelte
@@ -1440,8 +1636,8 @@ the pointer, as a disabled `IconButton` does.
 
 ### Focus ring
 
-The library's buttons, links, rows, tabs, menu items and switch draw one shared
-ring for keyboard users. Restyle the rings with these tokens, set on `:root` or
+The library's buttons, links, rows, tabs, menu items, switch and form controls
+draw one shared ring for keyboard users. Restyle the rings with these tokens, set on `:root` or
 on any ancestor:
 
 | Token                           | Default                              |
@@ -1471,8 +1667,8 @@ marked that way. To change one on purpose, use a heavier selector.
 A container that clips can also cut off the ring of a part flush against its
 edge: a full width `Button` in `<Glass padding="none">`, in a `ScrollView` or at
 the top of `Sheet` content. When `Button`, `IconButton`, a `TabView` item,
-`NavigationLink`, the `Menu` trigger or `Toggle` takes focus with no room for
-its ring, it sets `data-focus-ring="inset"` and draws the ring inside, in its
+`NavigationLink`, the `Menu` trigger, `Toggle`, `TextField`, `SearchField` or
+`Picker` takes focus with no room for its ring, it sets `data-focus-ring="inset"` and draws the ring inside, in its
 label colour unless `--glass-focus-ring-color` is set. A colour you set should
 then stand out on the part's own fill as well as on the page. This is measured
 when the part takes focus.
@@ -1519,6 +1715,8 @@ These are unset by default, so you can set them on `:root` or on any ancestor.
 | `--glass-slider-tick`     | A `Slider` tick mark off the fill.                | `rgba(120, 120, 128, 0.7)` |
 | `--glass-slider-tick-filled` | A `Slider` tick mark under the fill.           | `rgba(255, 255, 255, 0.75)` |
 | `--glass-badge-bg`        | The default `Badge` fill.                         | `rgba(118, 118, 128, 0.24)` dark, `0.12` alpha light |
+| `--glass-field-fill`      | The `TextField` box and the filled `SearchField`. | `--glass-fg-wash` on toned glass, else `rgba(118, 118, 128, 0.24)` dark, `0.12` alpha light |
+| `--glass-stepper-fill`    | The `Stepper` capsule.                            | as `--glass-field-fill` |
 | `--color-on-accent`       | Labels on accent fills: filled `Button`, filled `IconButton` and `glassProminent`. | `white` |
 | `--color-on-danger`       | The `destructive` `Button` label.                 | `white`               |
 | `--glass-sheet-max-width` | `Sheet` width cap on viewports from 769px.        | `900px`               |
