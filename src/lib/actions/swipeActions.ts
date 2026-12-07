@@ -223,6 +223,52 @@ function clearState(el: HTMLElement) {
 	el.removeAttribute('data-swipe-dragging');
 }
 
+/**
+ * The controls Safari's default Tab passes over: it stops only on text fields
+ * and on elements with an explicit tabindex, so a row's buttons and links are
+ * skipped and its actions can never be reached from the keyboard.
+ */
+const SKIPPED_BY_SAFARI_TAB = 'a[href], area[href], button, select, summary, input:not([type="hidden"])';
+
+/**
+ * Gives the controls in the row and every action in its strips an explicit
+ * `tabindex="0"`, which Safari's default Tab stops on, so Tab from the row
+ * reaches its actions and Shift+Tab comes back. A container that is such a
+ * control itself, such as `use:swipeActions` on a `<button>`, is marked too,
+ * and so are controls added later. Other engines already stop on them, so
+ * their order is unchanged. Elements with a tabindex of their own are left
+ * alone. Returns a function that removes exactly the tabindex it added.
+ */
+function makeSwipeRowTabbable(containers: readonly (Element | null | undefined)[]): () => void {
+	const added: Element[] = [];
+	const mark = (element: Element) => {
+		if (!element.matches(SKIPPED_BY_SAFARI_TAB) || element.hasAttribute('tabindex')) return;
+		element.setAttribute('tabindex', '0');
+		added.push(element);
+	};
+	const markWithin = (root: Element) => {
+		mark(root);
+		for (const element of root.querySelectorAll(SKIPPED_BY_SAFARI_TAB)) mark(element);
+	};
+	const present = containers.filter((container): container is Element => !!container);
+	for (const container of present) markWithin(container);
+	const observer =
+		typeof MutationObserver === 'function'
+			? new MutationObserver((records) => {
+					for (const record of records) {
+						for (const node of record.addedNodes) if (node instanceof Element) markWithin(node);
+					}
+				})
+			: null;
+	for (const container of present) observer?.observe(container, { childList: true, subtree: true });
+	return () => {
+		observer?.disconnect();
+		for (const element of added) {
+			if (element.getAttribute('tabindex') === '0') element.removeAttribute('tabindex');
+		}
+	};
+}
+
 /** Close functions of the rows that are open now, so opening one closes the rest. */
 const openRows = new Set<() => void>();
 
@@ -462,6 +508,10 @@ export function swipeActions(node: HTMLElement, initialOptions: SwipeActionsOpti
 
 	function watchStrips() {
 		unwatchStrips();
+		const untabbable = makeSwipeRowTabbable([
+			...EDGES.map((edge) => edgeActions(edge)?.actionsElement),
+			node
+		]);
 		const stops = EDGES.flatMap((edge) => {
 			const strip = edgeActions(edge)?.actionsElement;
 			if (!strip) return [];
@@ -481,6 +531,7 @@ export function swipeActions(node: HTMLElement, initialOptions: SwipeActionsOpti
 		});
 		unwatchStrips = () => {
 			for (const stop of stops) stop();
+			untabbable();
 		};
 	}
 

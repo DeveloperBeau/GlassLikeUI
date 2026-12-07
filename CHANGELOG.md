@@ -1,5 +1,77 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- `Sheet` blurs the page again. The sheet sat inside its dimmed backdrop,
+  which has a `backdrop-filter` and fades its `opacity`. Either makes an
+  element the backdrop root of everything inside it, so the sheet's own blur
+  saw only the dimmed backdrop, and the page showed through it sharp behind
+  the backdrop's light 4px blur. Chrome paints it that way, and Safari and
+  Firefox follow the same rule. The backdrop is now a sibling of the sheet,
+  inside a `.sheet-root` wrapper, a fixed layer over the viewport at
+  `--glass-sheet-z` that ignores the pointer, so a sheet opened from another
+  covers it with its own backdrop. The page behind is made inert from the
+  wrapper, so the backdrop still takes the press that
+  closes the sheet. Drag, detents, the focus trap, Escape, reduced motion and
+  reduced transparency work as before. The sheet no longer fades out with the
+  backdrop as it slides away; it only slides. See UPGRADING.md.
+- The modal focus trap (`Sheet`, `Alert`, `ActionSheet`, compact `Popover`
+  and `trapTab`) keeps Safari's default Tab inside. Safari skips buttons and
+  links, so its step from the grabber passed the sheet's buttons and handed
+  focus to the browser toolbar, leaving `document.activeElement` where it was
+  (seen in Safari 27.2 through safaridriver). In Safari, and other browsers on
+  WebKit, told by the user agent, the trap now takes each step itself, open
+  shadow roots included. Chrome and Firefox still take the steps between the
+  ends, so radio groups, scrollable regions and shadow DOM keep their order,
+  and a step that lands outside is brought back to the next control inside. At the ends it skips controls the browser does not draw, such as one
+  in a closed `<details>`, counts a named radio group as one stop, and leaves
+  the key to the browser when no control takes focus.
+- A modal opened over another, such as a sheet opened from a sheet, keeps Tab.
+  The modal underneath also saw the key and, with all of its controls inert,
+  swallowed it, so focus stayed where it was. A trap whose container is inert
+  now leaves the key alone. 1.11.1 has the same fault.
+- `ListRow` swipe actions are reachable with Safari's default Tab. Safari
+  stops only on text fields and elements with an explicit `tabindex`, so Tab
+  from a row never reached its actions and Shift+Tab went to the page. The
+  row's button or link and every control in its action strips now get
+  `tabindex="0"`, unless they have a `tabindex` already, and lose it when the
+  row goes. The `swipeActions` action does the same for its node, the node
+  itself included when it is a button or link, and its strips, and marks
+  controls added to them later.
+  Chrome and Firefox already stopped on them, so their Tab order is the same.
+- Under reduced transparency, glass `Button`s, `IconButton`s and the sheet
+  close button also clear the `backdrop-filter` of their `::before`. The layer
+  already had `content: none`, so nothing was drawn, but the computed style
+  still reported the blur, and a rule that gave the layer content back drew
+  it.
+- `syncAccessibilityPreferences()` leaves the attribute of a preference the
+  browser does not report alone. Safari (WebKit 27.2) and Firefox 159 do not
+  report `prefers-reduced-transparency`, so the call removed a
+  `data-reduced-transparency` the page had set from its own setting or on the
+  server.
+
+### Documentation
+
+- The README browser table gives the floors the code needs: `popover` for the
+  top layer (Chrome 114, Safari 17, Firefox 125), `:has()` (Firefox 121) and
+  `color-mix()` (Chrome 111, Safari 16.2, Firefox 113). Safari is no longer
+  said to support `prefers-reduced-transparency`; only Chrome and Edge report
+  it, from 118. Relative colours need Safari 18 in full.
+- New "Nested glass" section in the README and the skill's glass rules: which
+  elements stop a blur inside them, what the library does about it, and the
+  limit left to the page.
+- The adaptive tone notes say the estimate reads the computed fill, and why a
+  page should not force theme text on glass under more contrast.
+
+### Added
+
+- Token `--glass-sheet-z` (default `1000`) places each open sheet's layer,
+  which holds its backdrop and the sheet.
+- Browser tests for nested glass, reduced transparency, the Safari Tab order
+  and the adaptive tone over a heavier fill, in Chromium, Firefox and WebKit.
+
 ## 1.11.1
 
 ### Fixed

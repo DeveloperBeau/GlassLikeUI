@@ -74,4 +74,14 @@ query.addEventListener('change', apply);
 
 ## Accessibility attributes
 
-The library honours `prefers-reduced-transparency`, `prefers-contrast: more`, `prefers-reduced-motion` and `forced-colors` with no setup. `syncAccessibilityPreferences()` also writes them on `<html>` as `data-reduced-transparency="true"`, `data-contrast="more"` and `data-reduced-motion="true"`, for browsers without the media queries. Set those attributes yourself only to force a mode, such as an in-app setting.
+The library honours `prefers-reduced-transparency`, `prefers-contrast: more`, `prefers-reduced-motion` and `forced-colors` with no setup, where the browser reports them. `syncAccessibilityPreferences()` also writes them on `<html>` as `data-reduced-transparency="true"`, `data-contrast="more"` and `data-reduced-motion="true"`. Set those attributes yourself to force a mode, such as an in-app setting.
+
+Safari (WebKit 27.2) and Firefox 159 do not report `prefers-reduced-transparency`: the query never matches, whatever the system setting. Only Chrome and Edge do, from 118. For Safari and Firefox users, offer an in-app setting that sets `data-reduced-transparency="true"` on `<html>`. `syncAccessibilityPreferences()` leaves the attribute of a preference the browser does not report alone, so it does not clear yours. Where the browser reports it (Chrome), the attribute mirrors the system setting and the call clears yours when there is none: set it again after the call, or do not call it.
+
+## Browser support
+
+- Full: Chrome and Edge 114 (118 for `prefers-reduced-transparency`), Safari 17, Firefox 125. Floating panels (`Menu`, `Alert`, `ActionSheet`, `Popover`) use the top layer through `popover` from those versions; before them they sit at a high `z-index`, where a clipping ancestor can cut them off.
+- `:has()` (Firefox 121) centres a lone label in `Glass`, draws `MenuSection` separators and hides labels in a minimised `TabView`.
+- `color-mix()` (Chrome 111, Safari 16.2, Firefox 113) is needed for button, badge and focus ring shades.
+- `prefers-reduced-transparency` is reported by Chrome and Edge only, from 118.
+- Relative colours (full height `Sheet` opacity) need Safari 18, Chrome 119, Firefox 128; older engines keep `--glass-sheet-bg`.

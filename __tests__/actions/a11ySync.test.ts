@@ -3,14 +3,30 @@ import { syncAccessibilityPreferences } from '../../src/lib/actions/a11ySync';
 
 type Listener = (event: Event) => void;
 
-function mockMatchMedia(matches: Record<string, boolean>) {
+/**
+ * A matchMedia that reports every preference, as a browser with the media
+ * features does: a `no-preference` query matches while the preference is
+ * off. Features in `unreported` match no query, as in a browser without them.
+ */
+function mockMatchMedia(matches: Record<string, boolean>, unreported: readonly string[] = []) {
 	const listeners: Record<string, Listener[]> = {};
+	const featureOf = (query: string) => query.slice(1, query.includes(':') ? query.indexOf(':') : -1);
+	const setOn = (feature: string) =>
+		Object.entries(matches).some(([query, on]) => on && featureOf(query) === feature && !query.includes('no-preference'));
+	const answer = (query: string): boolean => {
+		const feature = featureOf(query);
+		if (unreported.includes(feature)) return false;
+		if (query in matches) return matches[query]!;
+		if (query.includes('no-preference')) return !setOn(feature);
+		if (!query.includes(':')) return setOn(feature);
+		return false;
+	};
 
 	const mm = vi.fn((query: string) => {
 		listeners[query] ??= [];
 		const mql = {
 			get matches() {
-				return matches[query] ?? false;
+				return answer(query);
 			},
 			media: query,
 			onchange: null,
@@ -174,10 +190,15 @@ describe('syncAccessibilityPreferences', () => {
 
 			syncAccessibilityPreferences();
 
-			expect(mm.mock.calls.map(([q]) => q)).toEqual([
+			// Each preference is asked whether it is set, and whether the browser
+			// reports it at all, through its no-preference value.
+			expect([...new Set(mm.mock.calls.map(([q]) => q))]).toEqual([
 				'(prefers-reduced-transparency: reduce)',
+				'(prefers-reduced-transparency: no-preference)',
 				'(prefers-contrast: more)',
-				'(prefers-reduced-motion: reduce)'
+				'(prefers-contrast: no-preference)',
+				'(prefers-reduced-motion: reduce)',
+				'(prefers-reduced-motion: no-preference)'
 			]);
 		});
 
@@ -217,8 +238,10 @@ describe('syncAccessibilityPreferences', () => {
 			const mm = vi.fn((query: string) => {
 				listeners[query] ??= [];
 				return {
+					// Reported, as in an old Safari: no-preference matches while off.
 					get matches() {
-						return matches[query] ?? false;
+						if (query in matches) return matches[query]!;
+						return query.includes('no-preference');
 					},
 					media: query,
 					onchange: null,
@@ -302,5 +325,60 @@ describe('syncAccessibilityPreferences', () => {
 			expect(document.documentElement.getAttribute('data-contrast')).toBe('more');
 			expect(() => cleanup()).not.toThrow();
 		});
+	});
+});
+
+describe('syncAccessibilityPreferences where a preference is not reported', () => {
+	let originalMatchMedia: typeof window.matchMedia;
+
+	beforeEach(() => {
+		originalMatchMedia = window.matchMedia;
+	});
+
+	afterEach(() => {
+		window.matchMedia = originalMatchMedia;
+		for (const name of ['data-reduced-transparency', 'data-contrast', 'data-reduced-motion']) {
+			document.documentElement.removeAttribute(name);
+		}
+	});
+
+	it('keeps the attribute the page set, as in Safari and Firefox for reduced transparency', () => {
+		document.documentElement.setAttribute('data-reduced-transparency', 'true');
+		const { mm, trigger } = mockMatchMedia({}, ['prefers-reduced-transparency']);
+		window.matchMedia = mm;
+		const stop = syncAccessibilityPreferences();
+		expect(document.documentElement.getAttribute('data-reduced-transparency')).toBe('true');
+		// Nothing listens to it, so a stray change event cannot clear it either.
+		trigger('(prefers-reduced-transparency: reduce)', false);
+		expect(document.documentElement.getAttribute('data-reduced-transparency')).toBe('true');
+		stop();
+	});
+
+	it('does not set it either', () => {
+		const { mm } = mockMatchMedia({}, ['prefers-reduced-transparency']);
+		window.matchMedia = mm;
+		syncAccessibilityPreferences()();
+		expect(document.documentElement.hasAttribute('data-reduced-transparency')).toBe(false);
+	});
+
+	it('still syncs the preferences that are reported', () => {
+		document.documentElement.setAttribute('data-reduced-motion', 'true');
+		const { mm } = mockMatchMedia({ '(prefers-contrast: more)': true }, ['prefers-reduced-transparency']);
+		window.matchMedia = mm;
+		syncAccessibilityPreferences()();
+		expect(document.documentElement.getAttribute('data-contrast')).toBe('more');
+		expect(document.documentElement.hasAttribute('data-reduced-motion')).toBe(false);
+	});
+
+	it('counts contrast as reported when it is less or custom', () => {
+		document.documentElement.setAttribute('data-contrast', 'more');
+		const { mm } = mockMatchMedia({
+			'(prefers-contrast: more)': false,
+			'(prefers-contrast: no-preference)': false,
+			'(prefers-contrast)': true
+		});
+		window.matchMedia = mm;
+		syncAccessibilityPreferences()();
+		expect(document.documentElement.hasAttribute('data-contrast')).toBe(false);
 	});
 });

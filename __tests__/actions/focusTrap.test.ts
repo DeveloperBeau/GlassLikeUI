@@ -323,3 +323,290 @@ describe('the work one Tab press costs', () => {
 		expect(ancestors.map(([, count]) => count)).toEqual(ancestors.map(() => 1));
 	});
 });
+
+describe('trapTab, when the browser cannot be trusted with the step', () => {
+	afterEach(() => {
+		document.body.innerHTML = '';
+		vi.useRealTimers();
+	});
+
+	function sheet(): HTMLElement {
+		build('<button id="outside">o</button><div id="box" tabindex="-1"><button id="b0">0</button><button id="b1">1</button><button id="b2">2</button></div>');
+		return q('#box');
+	}
+
+	it('brings focus back to the next control when the browser step leaves, as Safari default Tab does', () => {
+		vi.useFakeTimers();
+		const box = sheet();
+		q('#b0').focus();
+		const event = tabEvent();
+		trapTab(event, box);
+		expect(event.defaultPrevented).toBe(false);
+		// Safari skipped b1 and b2 and left the sheet.
+		(document.activeElement as HTMLElement).blur();
+		vi.runAllTimers();
+		expect(document.activeElement).toBe(q('#b1'));
+	});
+
+	it('brings Shift+Tab back to the previous control, and wraps when nothing is ahead', () => {
+		vi.useFakeTimers();
+		const box = sheet();
+		q('#b1').focus();
+		trapTab(tabEvent(true), box);
+		q('#outside').focus();
+		vi.runAllTimers();
+		expect(document.activeElement).toBe(q('#b0'));
+	});
+
+	it('brings Shift+Tab back to the nearest control behind, not the first', () => {
+		vi.useFakeTimers();
+		build('<button id="outside">o</button><div id="box" tabindex="-1"><button id="b0">0</button><button id="b1">1</button><button id="b2">2</button><button id="b3">3</button></div>');
+		q('#b2').focus();
+		trapTab(tabEvent(true), q('#box'));
+		q('#outside').focus();
+		vi.runAllTimers();
+		expect(document.activeElement).toBe(q('#b1'));
+	});
+
+	it('leaves a step the browser kept inside alone', () => {
+		vi.useFakeTimers();
+		const box = sheet();
+		q('#b0').focus();
+		trapTab(tabEvent(), box);
+		q('#b2').focus();
+		vi.runAllTimers();
+		expect(document.activeElement).toBe(q('#b2'));
+	});
+
+	it('does nothing once the container has gone', () => {
+		vi.useFakeTimers();
+		const box = sheet();
+		q('#b0').focus();
+		trapTab(tabEvent(), box);
+		box.remove();
+		vi.runAllTimers();
+		expect(document.activeElement).toBe(document.body);
+	});
+
+	it('wraps to the next control that takes focus, and leaves the key alone when none does', () => {
+		const box = sheet();
+		const refuse = (el: HTMLElement) => (el.focus = () => {});
+		refuse(q('#b0'));
+		q('#b2').focus();
+		const event = tabEvent();
+		trapTab(event, box);
+		expect(event.defaultPrevented).toBe(true);
+		expect(document.activeElement).toBe(q('#b1'));
+		// From the container itself, with no control taking focus, the key is left alone.
+		refuse(q('#b1'));
+		refuse(q('#b2'));
+		box.focus();
+		const none = tabEvent();
+		trapTab(none, box);
+		expect(none.defaultPrevented).toBe(false);
+		expect(document.activeElement).toBe(box);
+	});
+
+	it('skips a control the browser does not draw, such as one in a closed details', () => {
+		build('<div id="box" tabindex="-1"><button id="b0">0</button><button id="hid">h</button></div>');
+		(q('#hid') as HTMLElement & { checkVisibility: () => boolean }).checkVisibility = () => false;
+		q('#b0').focus();
+		const event = tabEvent();
+		trapTab(event, q('#box'));
+		// b0 is now the only stop, so it is both ends: Tab wraps to it.
+		expect(event.defaultPrevented).toBe(true);
+		expect(document.activeElement).toBe(q('#b0'));
+	});
+
+	it('counts a named radio group as one stop, on its checked radio', () => {
+		build(`<div id="box">
+			<button id="first">f</button>
+			<input type="radio" name="g" id="r1"><input type="radio" name="g" id="r2" checked><input type="radio" name="g" id="r3">
+			<input type="radio" name="h" id="h1"><input type="radio" name="h" id="h2">
+			<form id="f1"><input type="radio" name="g" id="fg"></form>
+			<input type="radio" id="loose">
+		</div>`);
+		const all = [...q('#box').querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)];
+		// Shift+Tab from the first goes to the last stop, the unnamed radio.
+		expect(nextFocusTarget(all, q('#first'), 'backward')?.id).toBe('loose');
+		q('#loose').focus();
+		const event = tabEvent();
+		trapTab(event, q('#box'));
+		expect(document.activeElement).toBe(q('#first'));
+		// Tab from the container lands on the first stop; Shift+Tab, with the
+		// last stop a group, lands on its checked radio.
+		build(`<div id="box" tabindex="-1"><button id="first">f</button>
+			<input type="radio" name="g" id="r1"><input type="radio" name="g" id="r2" checked><input type="radio" name="g" id="r3"></div>`);
+		const radios = [...q('#box').querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)];
+		expect(nextFocusTarget(radios, q('#box'), 'backward')?.id).toBe('r2');
+		build(`<div id="box" tabindex="-1"><button id="first">f</button>
+			<input type="radio" name="g" id="n1"><input type="radio" name="g" id="n2"></div>`);
+		const unchecked = [...q('#box').querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)];
+		expect(nextFocusTarget(unchecked, q('#box'), 'backward')?.id).toBe('n1');
+		// Another form, or no name, is another stop.
+		build(`<div id="box" tabindex="-1"><input type="radio" name="g" id="a" checked>
+			<form><input type="radio" name="g" id="b"></form><input type="radio" id="c"><input type="radio" id="d"></div>`);
+		const mixed = [...q('#box').querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)];
+		expect(nextFocusTarget(mixed, q('#box'), 'forward')?.id).toBe('a');
+		expect(nextFocusTarget(mixed, q('#box'), 'backward')?.id).toBe('d');
+		expect(nextFocusTarget(mixed, q('#b'), 'forward')).toBeNull();
+		expect(nextFocusTarget(mixed, q('#c'), 'forward')).toBeNull();
+		// Only radios form a group: named text inputs and checkboxes are a stop each,
+		// and a text input of the same name does not stand in for the group.
+		build(`<div id="box" tabindex="-1"><input name="g" id="t1"><input type="checkbox" name="g" id="k1"><input type="checkbox" name="g" id="k2">
+			<input type="radio" name="g" id="q1"><input type="radio" name="g" id="q2"><input name="g" id="t2"></div>`);
+		const named = [...q('#box').querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)];
+		expect(nextFocusTarget(named, q('#t2'), 'forward')?.id).toBe('t1');
+		expect(nextFocusTarget(named, q('#t1'), 'backward')?.id).toBe('t2');
+		// The trap's ends are those stops: from the last it wraps to t1, and
+		// Shift+Tab from the container goes to t2.
+		q('#t2').focus();
+		trapTab(tabEvent(), q('#box'));
+		expect(document.activeElement).toBe(q('#t1'));
+		q('#box').focus();
+		trapTab(tabEvent(true), q('#box'));
+		expect(document.activeElement).toBe(q('#t2'));
+		// A group made only of unchecked radios after a same-name text input keeps its first radio.
+		build(`<div id="box" tabindex="-1"><input name="g" id="u0"><input type="radio" name="g" id="u1"><input type="radio" name="g" id="u2"></div>`);
+		const tail = [...q('#box').querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)];
+		expect(nextFocusTarget(tail, q('#box'), 'backward')?.id).toBe('u1');
+	});
+});
+
+describe('trapTab in Safari, which skips buttons on Tab', () => {
+	const SAFARI = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Safari/605.1.15';
+	const IOS_CHROME = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/131.0 Mobile/15E148 Safari/604.1';
+	const CHROME = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36';
+	const EDGE_ANDROID = 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36 EdgA/131.0';
+	const WKWEBVIEW = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148';
+	const ANDROID_WEBVIEW = 'Mozilla/5.0 (Linux; Android 14; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/131.0 Mobile Safari/537.36';
+	const JSDOM = 'Mozilla/5.0 (darwin) AppleWebKit/537.36 (KHTML, like Gecko) jsdom/29.1.1';
+
+	function as(userAgent: string) {
+		vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(userAgent);
+	}
+
+	afterEach(() => {
+		vi.restoreAllMocks();
+		document.body.innerHTML = '';
+	});
+
+	function sheet(): HTMLElement {
+		build('<button id="outside">o</button><div id="box" tabindex="-1"><div id="grab" tabindex="0">g</div><button id="b0">0</button><button id="b1">1</button><button id="b2">2</button></div>');
+		return q('#box');
+	}
+
+	for (const [name, ua] of [['Safari', SAFARI], ['Chrome on iOS', IOS_CHROME], ['an app on WKWebView', WKWEBVIEW]] as const) {
+		it(`${name}: takes each step between the ends itself, both ways`, () => {
+			as(ua);
+			const box = sheet();
+			q('#grab').focus();
+			for (const id of ['b0', 'b1', 'b2']) {
+				const event = tabEvent();
+				trapTab(event, box);
+				expect(event.defaultPrevented).toBe(true);
+				expect(document.activeElement).toBe(q(`#${id}`));
+			}
+			for (const id of ['b1', 'b0', 'grab']) {
+				const event = tabEvent(true);
+				trapTab(event, box);
+				expect(event.defaultPrevented).toBe(true);
+				expect(document.activeElement).toBe(q(`#${id}`));
+			}
+		});
+	}
+
+	for (const [name, ua] of [['Chrome', CHROME], ['Edge on Android', EDGE_ANDROID], ['an Android WebView', ANDROID_WEBVIEW], ['jsdom', JSDOM]] as const) {
+		it(`${name}: leaves the step to the browser`, () => {
+			as(ua);
+			const box = sheet();
+			q('#grab').focus();
+			const event = tabEvent();
+			trapTab(event, box);
+			expect(event.defaultPrevented).toBe(false);
+			expect(document.activeElement).toBe(q('#grab'));
+		});
+	}
+
+	it('steps into and out of an open shadow root, and from a control that is not a stop', () => {
+		as(SAFARI);
+		build('<div id="box" tabindex="-1"><button id="b0">0</button><span id="host"></span><span id="plain" tabindex="-1">p</span><button id="b1">1</button></div>');
+		const root = q('#host').attachShadow({ mode: 'open' });
+		root.innerHTML = '<button id="s1">s1</button><button id="s2">s2</button>';
+		const box = q('#box');
+		q('#b0').focus();
+		trapTab(tabEvent(), box);
+		expect(root.activeElement?.id).toBe('s1');
+		trapTab(tabEvent(), box);
+		expect(root.activeElement?.id).toBe('s2');
+		trapTab(tabEvent(), box);
+		expect(document.activeElement).toBe(q('#b1'));
+		trapTab(tabEvent(true), box);
+		expect(root.activeElement?.id).toBe('s2');
+		// From an element between stops, the nearest stop each way.
+		q('#plain').focus();
+		trapTab(tabEvent(), box);
+		expect(document.activeElement).toBe(q('#b1'));
+		q('#plain').focus();
+		trapTab(tabEvent(true), box);
+		expect(root.activeElement?.id).toBe('s2');
+	});
+
+	it('keeps one stop per radio group, and wraps back onto the control when nothing else takes focus', () => {
+		as(SAFARI);
+		build('<div id="box" tabindex="-1"><button id="b0">0</button><input type="radio" name="g" id="r1"><input type="radio" name="g" id="r2" checked><button id="b1">1</button><button id="b2">2</button></div>');
+		const box = q('#box');
+		q('#b0').focus();
+		trapTab(tabEvent(), box);
+		expect(document.activeElement).toBe(q('#r2'));
+		trapTab(tabEvent(), box);
+		expect(document.activeElement).toBe(q('#b1'));
+		for (const id of ['b0', 'r2', 'b1', 'b2']) q(`#${id}`).focus = () => {};
+		q('#b1').focus = HTMLElement.prototype.focus;
+		q('#b1').focus();
+		q('#b1').focus = () => {};
+		const event = tabEvent();
+		trapTab(event, box);
+		// b1 is focused and is tried last, for the wrap, so the step lands back on it.
+		expect(document.activeElement).toBe(q('#b1'));
+		expect(event.defaultPrevented).toBe(true);
+	});
+
+	it('leaves the key to the browser when no stop takes focus', () => {
+		as(SAFARI);
+		build('<div id="box" tabindex="-1"><button id="b0">0</button><span id="mid" tabindex="-1">m</span><button id="b1">1</button></div>');
+		q('#mid').focus();
+		q('#b0').focus = () => {};
+		q('#b1').focus = () => {};
+		const event = tabEvent();
+		trapTab(event, q('#box'));
+		expect(event.defaultPrevented).toBe(false);
+		expect(document.activeElement).toBe(q('#mid'));
+	});
+});
+
+describe('trapTab under another modal', () => {
+	afterEach(() => {
+		document.body.innerHTML = '';
+	});
+
+	it('leaves the key alone when its container is inert, so the modal on top gets it', () => {
+		build('<div id="under" inert tabindex="-1"><button id="u0">u</button></div><div id="top" tabindex="-1"><button id="t0">0</button><button id="t1">1</button></div>');
+		q('#t1').focus();
+		const event = tabEvent();
+		trapTab(event, q('#under'));
+		expect(event.defaultPrevented).toBe(false);
+		expect(document.activeElement).toBe(q('#t1'));
+		trapTab(event, q('#top'));
+		expect(event.defaultPrevented).toBe(true);
+		expect(document.activeElement).toBe(q('#t0'));
+	});
+
+	it('leaves it alone inside an inert ancestor too', () => {
+		build('<div inert><div id="under" tabindex="-1"></div></div><button id="b">b</button>');
+		q('#b').focus();
+		const event = tabEvent();
+		trapTab(event, q('#under'));
+		expect(event.defaultPrevented).toBe(false);
+	});
+});

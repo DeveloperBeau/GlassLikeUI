@@ -463,22 +463,22 @@ describe('Non-modal sheet', () => {
 			'backdrop-filter': 'none',
 			'pointer-events': 'none'
 		});
-		for (const selector of [
-			".sheet-backdrop[data-modal='false'] > .sheet-container:not([data-sheet-state='closing'])",
-			".sheet-inset-frame > .sheet-container:not([data-sheet-state='closing'])"
-		]) {
-			expect(declarationsOf(rules, selector)?.['pointer-events']).toBe('auto');
-		}
+		// The frame ignores the pointer, so the sheet in it takes it back. The
+		// sheet with no frame is not inside the backdrop, so it keeps the pointer.
+		expect(
+			declarationsOf(rules, ".sheet-inset-frame > .sheet-container:not([data-sheet-state='closing'])")?.['pointer-events']
+		).toBe('auto');
 	});
 });
 
 describe('Inset sheet', () => {
 	const frame = () => document.querySelector<HTMLElement>('.sheet-inset-frame');
 
-	it('sits the sheet in the backdrop, with no frame, under inset={false}', () => {
+	it('sits the sheet beside the backdrop, with no frame, under inset={false}', () => {
 		render(SheetWrapper, { props: { inset: false } });
 		expect(frame()).toBeNull();
-		expect(sheet().parentElement).toHaveClass('sheet-backdrop');
+		expect(sheet().parentElement).toHaveClass('sheet-root');
+		expect(sheet().closest('.sheet-backdrop')).toBeNull();
 	});
 
 	it('wraps the sheet in a frame below full height', async () => {

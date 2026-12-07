@@ -468,6 +468,8 @@
 	@media (prefers-reduced-transparency: reduce) {
 		.button.is-glass::before {
 			content: none;
+			backdrop-filter: none;
+			-webkit-backdrop-filter: none;
 		}
 		.button.is-glass {
 			background: color-mix(
@@ -503,6 +505,8 @@
 	}
 	:global(:where([data-reduced-transparency='true'])) .button.is-glass::before {
 		content: none;
+		backdrop-filter: none;
+		-webkit-backdrop-filter: none;
 	}
 	:global(:where([data-reduced-transparency='true'])) .button.is-glass {
 		background: color-mix(

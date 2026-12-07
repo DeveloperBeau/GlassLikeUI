@@ -144,6 +144,7 @@
 		clampIndex(levelIndexOf(levels, selectedDetent, viewportHeight), levels.length)
 	);
 	let sheetEl = $state<HTMLElement | undefined>();
+	let rootEl = $state<HTMLElement | undefined>();
 
 	// The grabber is a vertical slider over the detents when there is more than
 	// one to move between.
@@ -310,8 +311,10 @@
 	// The page behind a modal dialog is inert for as long as the sheet is on screen.
 	// Declared after the focus effect so the opener is recorded before it goes inert.
 	$effect(() => {
-		if (!sheetEl || !modal) return;
-		const release = inertSiblings(sheetEl);
+		if (!sheetEl || !rootEl || !modal) return;
+		// From the wrapper, so the backdrop beside the sheet still takes the
+		// press that closes it.
+		const release = inertSiblings(rootEl);
 		releaseInert = release;
 		return () => {
 			release();
@@ -422,15 +425,21 @@
 {/snippet}
 
 {#if present}
-	<div
-		class="sheet-backdrop"
-		class:open={isOpen}
-		data-sheet-state={sheetState}
-		data-modal={modal ? 'true' : 'false'}
-		onclick={handleBackdropClick}
-		onkeydown={(e) => e.key === 'Escape' && !e.defaultPrevented && close()}
-		role="presentation"
-	>
+	<!-- The backdrop and the sheet are siblings. An element with a
+	     backdrop-filter, or an opacity under 1, is the backdrop root of
+	     everything inside it, so a sheet inside the blurred backdrop blurred
+	     only the dimmed backdrop and the page showed sharp through it. The
+	     wrapper is a fixed layer over the viewport that takes no pointer, so
+	     each open sheet, with its backdrop, stacks over the one before. -->
+	<div class="sheet-root" bind:this={rootEl}>
+		<div
+			class="sheet-backdrop"
+			class:open={isOpen}
+			data-sheet-state={sheetState}
+			data-modal={modal ? 'true' : 'false'}
+			onclick={handleBackdropClick}
+			role="presentation"
+		></div>
 		{#if inset}
 			<!-- Clips the sheet above the bottom edge and rounds its lower corners.
 			     It ignores the pointer, so a press above the sheet still reaches the
@@ -445,13 +454,27 @@
 {/if}
 
 <style>
+	/* One layer per sheet, over the viewport, at --glass-sheet-z: a second
+	   sheet's backdrop covers the first sheet. Fixed, so it takes no place in
+	   the layout it is mounted in. Neither position nor z-index makes it a
+	   backdrop root, so the sheet inside still blurs the page. It ignores the
+	   pointer; the modal backdrop and the sheet take it back. */
+	.sheet-root {
+		position: fixed;
+		inset: 0;
+		z-index: var(--glass-sheet-z, 1000);
+		pointer-events: none;
+	}
+
 	.sheet-backdrop {
 		position: fixed;
 		inset: 0;
 		background: rgba(0, 0, 0, 0.4);
 		backdrop-filter: blur(var(--glass-backdrop-blur, 4px));
 		-webkit-backdrop-filter: blur(var(--glass-backdrop-blur, 4px));
-		z-index: 1000;
+		/* Under the sheet in the sheet's layer. Move the layer with --glass-sheet-z. */
+		z-index: 0;
+		pointer-events: auto;
 		opacity: 0;
 		visibility: hidden;
 		/* The fade runs in step with the sheet's slide, and stops with it under
@@ -474,6 +497,8 @@
 
 	.sheet-container {
 		--sheet-y: 100vh;
+		/* The layer around it ignores the pointer. */
+		pointer-events: auto;
 		position: fixed;
 		left: 0;
 		right: 0;
@@ -490,7 +515,7 @@
 		flex-direction: column;
 		transform: translateY(var(--sheet-y));
 		transition: transform var(--transition-spring, 0.4s cubic-bezier(0.32, 0.72, 0, 1));
-		z-index: 1001;
+		z-index: 1;
 		border-top: 1px solid var(--glass-border);
 		box-shadow:
 			0 -8px 32px -8px var(--glass-shadow),
@@ -668,6 +693,8 @@
 	@media (prefers-reduced-transparency: reduce) {
 		.sheet-close-btn::before {
 			content: none;
+			backdrop-filter: none;
+			-webkit-backdrop-filter: none;
 		}
 		.sheet-close-btn {
 			background: color-mix(
@@ -693,6 +720,8 @@
 	}
 	:global(:where([data-reduced-transparency='true'])) .sheet-close-btn::before {
 		content: none;
+		backdrop-filter: none;
+		-webkit-backdrop-filter: none;
 	}
 	:global(:where([data-reduced-transparency='true'])) .sheet-close-btn {
 		background: color-mix(
@@ -786,7 +815,6 @@
 		pointer-events: none;
 	}
 
-	.sheet-backdrop[data-modal='false'] > .sheet-container:not([data-sheet-state='closing']),
 	.sheet-inset-frame > .sheet-container:not([data-sheet-state='closing']) {
 		pointer-events: auto;
 	}
@@ -813,7 +841,7 @@
 		border-radius: 0 0 var(--glass-sheet-inset-radius, var(--glass-radius-xl))
 			var(--glass-sheet-inset-radius, var(--glass-radius-xl));
 		pointer-events: none;
-		z-index: 1001;
+		z-index: 1;
 		transition:
 			left var(--transition-spring, 0.4s cubic-bezier(0.32, 0.72, 0, 1)),
 			right var(--transition-spring, 0.4s cubic-bezier(0.32, 0.72, 0, 1)),

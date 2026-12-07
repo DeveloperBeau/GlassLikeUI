@@ -1189,3 +1189,123 @@ describe('swipeActions action', () => {
 		});
 	});
 });
+
+describe('swipeActions: reachable with Safari default Tab', () => {
+	afterEach(() => {
+		document.body.innerHTML = '';
+	});
+
+	function strip(html: string): HTMLElement {
+		const el = document.createElement('div');
+		el.innerHTML = html;
+		document.body.appendChild(el);
+		return el;
+	}
+
+	it('gives the row control and the actions on both edges an explicit tabindex, and takes it back', () => {
+		const node = makeNode();
+		node.innerHTML = '<button id="row">Row</button>';
+		const leading = strip('<a id="unread" href="#u">Unread</a>');
+		const trailing = strip('<button id="pin">Pin</button><button id="del">Delete</button>');
+		const handle = swipeActions(node, { leading: { actionsElement: leading }, trailing: { actionsElement: trailing } });
+		for (const id of ['row', 'unread', 'pin', 'del']) {
+			expect(document.getElementById(id)!.getAttribute('tabindex'), id).toBe('0');
+		}
+		handle.destroy();
+		for (const id of ['row', 'unread', 'pin', 'del']) {
+			expect(document.getElementById(id)!.hasAttribute('tabindex'), id).toBe(false);
+		}
+	});
+
+	it('leaves a tabindex of the page own alone, and does not take back one changed since', () => {
+		const node = makeNode();
+		const trailing = strip('<button id="own" tabindex="-1">Own</button><button id="later">Later</button><span id="text">t</span>');
+		const handle = swipeActions(node, { trailing: { actionsElement: trailing } });
+		expect(document.getElementById('own')!.getAttribute('tabindex')).toBe('-1');
+		expect(document.getElementById('text')!.hasAttribute('tabindex')).toBe(false);
+		document.getElementById('later')!.setAttribute('tabindex', '2');
+		handle.destroy();
+		expect(document.getElementById('own')!.getAttribute('tabindex')).toBe('-1');
+		expect(document.getElementById('later')!.getAttribute('tabindex')).toBe('2');
+	});
+
+	it('follows a new strip on update and releases the old one', () => {
+		const node = makeNode();
+		const first = strip('<button id="a">A</button>');
+		const second = strip('<button id="b">B</button>');
+		const handle = swipeActions(node, { trailing: { actionsElement: first } });
+		expect(document.getElementById('a')!.getAttribute('tabindex')).toBe('0');
+		handle.update({ trailing: { actionsElement: second } });
+		expect(document.getElementById('a')!.hasAttribute('tabindex')).toBe(false);
+		expect(document.getElementById('b')!.getAttribute('tabindex')).toBe('0');
+		handle.destroy();
+	});
+
+	it('marks the node itself when it is a control', () => {
+		const button = document.createElement('button');
+		document.body.appendChild(button);
+		const trailing = strip('<button id="pin">Pin</button>');
+		const handle = swipeActions(button, { trailing: { actionsElement: trailing } });
+		expect(button.getAttribute('tabindex')).toBe('0');
+		handle.destroy();
+		expect(button.hasAttribute('tabindex')).toBe(false);
+	});
+
+	it('marks a control added after mount, and stops watching on destroy', async () => {
+		const node = makeNode();
+		const trailing = strip('<button id="pin">Pin</button>');
+		const handle = swipeActions(node, { trailing: { actionsElement: trailing } });
+		const late = document.createElement('div');
+		late.innerHTML = '<button id="late">Late</button>';
+		trailing.appendChild(late);
+		const direct = document.createElement('a');
+		direct.href = '#d';
+		node.appendChild(direct);
+		trailing.appendChild(document.createTextNode('text'));
+		await Promise.resolve();
+		expect(document.getElementById('late')!.getAttribute('tabindex')).toBe('0');
+		expect(direct.getAttribute('tabindex')).toBe('0');
+		handle.destroy();
+		expect(document.getElementById('late')!.hasAttribute('tabindex')).toBe(false);
+		const after = document.createElement('button');
+		trailing.appendChild(after);
+		await Promise.resolve();
+		expect(after.hasAttribute('tabindex')).toBe(false);
+	});
+
+	it('marks a control added deep inside a strip', async () => {
+		const node = makeNode();
+		const trailing = strip('<div><span id="slot"></span></div>');
+		const handle = swipeActions(node, { trailing: { actionsElement: trailing } });
+		const deep = document.createElement('button');
+		document.getElementById('slot')!.appendChild(deep);
+		await Promise.resolve();
+		expect(deep.getAttribute('tabindex')).toBe('0');
+		handle.destroy();
+	});
+
+	it('still marks what is there where there is no MutationObserver', () => {
+		const real = globalThis.MutationObserver;
+		// @ts-expect-error simulating an engine without MutationObserver
+		delete globalThis.MutationObserver;
+		try {
+			const node = makeNode();
+			const trailing = strip('<button id="pin">Pin</button>');
+			const handle = swipeActions(node, { trailing: { actionsElement: trailing } });
+			expect(document.getElementById('pin')!.getAttribute('tabindex')).toBe('0');
+			handle.destroy();
+			expect(document.getElementById('pin')!.hasAttribute('tabindex')).toBe(false);
+		} finally {
+			globalThis.MutationObserver = real;
+		}
+	});
+
+	it('marks no hidden input', () => {
+		const node = makeNode();
+		const trailing = strip('<input id="h" type="hidden"><input id="t">');
+		const handle = swipeActions(node, { trailing: { actionsElement: trailing } });
+		expect(document.getElementById('h')!.hasAttribute('tabindex')).toBe(false);
+		expect(document.getElementById('t')!.getAttribute('tabindex')).toBe('0');
+		handle.destroy();
+	});
+});

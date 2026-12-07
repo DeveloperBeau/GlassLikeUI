@@ -9,12 +9,20 @@ The blur comes from a `backdrop-filter` layer inside each surface. These rules k
 - `transform`, `filter` or `contain` on an ancestor of `TabView` or other fixed chrome: it re-anchors `position: fixed`.
 - A static position on a glass surface. Keep it `relative`, `absolute`, `fixed` or `sticky`.
 - A rebuilt component made of `div`s with your own `backdrop-filter`. Wrap your element in `Glass` instead.
+- `backdrop-filter`, `filter`, `opacity` under 1, `mask`, `clip-path` or `mix-blend-mode` on any ancestor of a glass surface, such as a blurred page panel of your own or a fading route wrapper. Each makes that ancestor the backdrop root, so every surface inside it blurs only the ancestor's own paint and the page shows through sharp. Put the panel's blur on a pseudo element or a sibling layer, or make the panel a `Glass`.
+
+## Nested glass
+
+- A `Glass` inside a `Glass` blurs the page: `Glass` blurs on its `::before`, so the outer surface is not a backdrop root.
+- Glass inside a floating panel that blurs on its own element (`Sheet`, `Menu`, `Popover`, `Alert`, the centred `ActionSheet`) blurs the panel's fill, not the page. The panel is already blurred, so this reads as a stronger fill. Expected, not a bug.
+- `Sheet` draws its dimmed backdrop beside the sheet, in a `.sheet-root` wrapper that is a fixed layer per sheet. Do not style `.sheet-backdrop .sheet-container`: the sheet is not inside the backdrop. Move the layer with `--glass-sheet-z`, not `z-index` on `.sheet-backdrop`.
+- While an overlay fades in, its `opacity` is under 1, so its glass reaches full blur when the fade ends.
 
 ## Restyle through tokens
 
 - Do not target library pseudo-elements (`::before`, `::after`) or internal class chains.
 - Do not select library children by position (`:first-child`, `:nth-child`). Use a prop, a documented class such as `.sheet-close-btn`, or a `data-*` attribute such as `data-close-placement`.
-- Tokens: `--color-accent`, `--color-on-accent`, `--color-danger`, `--color-text`, `--glass-radius-lg` (and `-sm`, `-md`, `-xl`, `-full`), `--glass-surface-color`, `--glass-button-fill`, `--glass-track`, `--glass-slider-fill`, `--glass-segmented-thumb`, `--glass-list-background`, `--glass-sheet-max-width`, `--glass-focus-ring-color`. Set them on `:root` or an ancestor.
+- Tokens: `--color-accent`, `--color-on-accent`, `--color-danger`, `--color-text`, `--glass-radius-lg` (and `-sm`, `-md`, `-xl`, `-full`), `--glass-surface-color`, `--glass-button-fill`, `--glass-track`, `--glass-slider-fill`, `--glass-segmented-thumb`, `--glass-list-background`, `--glass-sheet-max-width`, `--glass-sheet-z`, `--glass-focus-ring-color`. Set them on `:root` or an ancestor.
 - A wrapper that sets `--color-accent` or `--color-danger` from a stylesheet needs `class="glass-accent-scope"`, so hover and press shades follow it.
 
 ## Clear glass
