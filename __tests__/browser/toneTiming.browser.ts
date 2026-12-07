@@ -37,11 +37,22 @@ async function until(check: () => boolean, timeout: number): Promise<void> {
 	while (!check() && performance.now() < end) await wait(10);
 }
 
-const BOUND = 1000;
+/**
+ * The bound, in frames: the tone is checked on the next frame after a change,
+ * so it is followed in one or two. Counting frames, not milliseconds, keeps
+ * the bound fair on a loaded machine, where every frame takes longer.
+ */
+const BOUND_FRAMES = 30;
 
-async function expectTone(selector: string, tone: 'light' | 'dark', timeout = BOUND) {
-	const toned = () => document.querySelector(selector)?.getAttribute('data-glass-tone') === tone;
-	await until(toned, timeout);
+async function untilFrames(check: () => boolean, count: number): Promise<void> {
+	for (let i = 0; i < count && !check(); i++) await new Promise((resolve) => requestAnimationFrame(resolve));
+}
+
+const toned = (selector: string, tone: 'light' | 'dark') => () =>
+	document.querySelector(selector)?.getAttribute('data-glass-tone') === tone;
+
+async function expectTone(selector: string, tone: 'light' | 'dark') {
+	await untilFrames(toned(selector, tone), BOUND_FRAMES);
 	expect(document.querySelector(selector)?.getAttribute('data-glass-tone'), selector).toBe(tone);
 }
 
@@ -62,8 +73,10 @@ describe('the adaptive tone follows changes behind the glass in time', () => {
 		const strip = document.createElement('div');
 		strip.style.cssText = 'position: fixed; inset: 0 0 auto 0; height: 80px; z-index: 99; background: #ffffff;';
 		document.querySelector('.timing-page')!.append(strip);
-		// The floating surface check runs every 500ms.
-		await expectTone('.header-glass', 'light');
+		// Nothing tells the tone this changed: the check of floating glass,
+		// every 500ms, finds it. That one is bounded in time.
+		await until(toned('.header-glass', 'light'), 2000);
+		expect(document.querySelector('.header-glass')?.getAttribute('data-glass-tone')).toBe('light');
 	});
 
 	it('glass scrolled into view, and then a theme change', async () => {
@@ -86,10 +99,22 @@ describe('the adaptive tone follows changes behind the glass in time', () => {
 	it('follows a theme change whose page colour cross-fades for longer than the settle delay', async () => {
 		await render(true);
 		await expectTone('.header-glass', 'dark');
+		const page = document.querySelector('.timing-page')!;
+		// The end of the fade, or 3s, whichever comes first.
+		const faded = () =>
+			Promise.race([
+				new Promise<void>((resolve) => page.addEventListener('transitionend', () => resolve(), { once: true })),
+				wait(3000)
+			]);
+		// Its transitionend checks again, so the tone follows within the bound
+		// of the end of the 700ms fade.
+		let ended = faded();
 		document.documentElement.setAttribute('data-theme', 'light');
-		// The 700ms fade, then the bound: its transitionend checks again.
-		await expectTone('.header-glass', 'light', 700 + BOUND);
+		await ended;
+		await expectTone('.header-glass', 'light');
+		ended = faded();
 		document.documentElement.setAttribute('data-theme', 'dark');
-		await expectTone('.header-glass', 'dark', 700 + BOUND);
+		await ended;
+		await expectTone('.header-glass', 'dark');
 	});
 });

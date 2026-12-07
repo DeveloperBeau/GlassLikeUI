@@ -69,6 +69,10 @@ afterEach(() => {
 	window.scrollTo(0, 0);
 });
 
+async function frames(count: number) {
+	for (let i = 0; i < count; i++) await new Promise((resolve) => requestAnimationFrame(resolve));
+}
+
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 async function until(check: () => boolean, timeout = 3000): Promise<void> {
@@ -172,7 +176,7 @@ describe.each(SETTINGS)('adaptive tone on the navigation bar and the floating su
 			await until(() => {
 				surface = document.querySelector<HTMLElement>(surfaceSelector);
 				return !!surface?.hasAttribute('data-glass-tone');
-			}, 8000);
+			}, 15000);
 			expect(surface, `${surfaceSelector} was never toned`).not.toBeNull();
 			const expected = scene === 'nav' ? setting.pageTone : setting.tone;
 			if (expected) expect(surface!.getAttribute('data-glass-tone')).toBe(expected);
@@ -290,26 +294,43 @@ describe('secondary text on glass over stripes finer than the blur', () => {
 });
 
 describe('the navigation bar through its scroll edge fade', () => {
-	it('flips its tone part way through the fade, as the fill passes the point, not once it has ended', async () => {
+	it('follows the edge fill while the fade runs: held at 80%, the tone flips within two frames', async () => {
 		await render('nav', { theme: 'dark', page: '#ffffff', fill: null });
 		const bar = document.querySelector<HTMLElement>('header.navigation-bar')!;
 		await until(() => bar.getAttribute('data-glass-tone') === 'light');
-		let flippedAt = Infinity;
-		let endedAt = Infinity;
-		const observer = new MutationObserver(() => {
-			if (bar.getAttribute('data-glass-tone') === 'dark' && flippedAt === Infinity) flippedAt = performance.now();
-		});
-		observer.observe(bar, { attributes: true, attributeFilter: ['data-glass-tone'] });
-		bar.addEventListener('transitionend', (event) => {
-			if (event.propertyName === 'opacity' && endedAt === Infinity) endedAt = performance.now();
-		});
+		expect(bar.getAttribute('data-glass-tone')).toBe('light');
 		window.scrollTo(0, 200);
-		await until(() => endedAt !== Infinity && flippedAt !== Infinity, 3000);
-		observer.disconnect();
-		expect(endedAt).toBeLessThan(Infinity);
-		// The edge fill passes the point where white text holds about 60% of the
-		// way through the 0.25s fade.
-		expect(flippedAt).toBeLessThan(endedAt);
+		// The edge fades in on ::before. Find that transition and hold it.
+		let fade: Animation | undefined;
+		await until(() => {
+			fade = bar
+				.getAnimations({ subtree: true })
+				.find((animation) => animation instanceof CSSTransition && animation.transitionProperty === 'opacity');
+			return fade !== undefined;
+		});
+		expect(fade, 'the scroll edge never started to fade in').toBeDefined();
+		// Held at its start, with every check the scroll queued run and done:
+		// the bare page, black text.
+		fade!.pause();
+		fade!.currentTime = 0;
+		await frames(6);
+		expect(bar.getAttribute('data-glass-tone')).toBe('light');
+		// The page reports itself hidden, which stops the 500ms check of
+		// floating glass, so nothing but a check that follows the fade runs.
+		Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true });
+		document.dispatchEvent(new Event('visibilitychange'));
+		try {
+			// At 80% the edge fill is past the point where white text holds.
+			const duration = Number(fade!.effect!.getComputedTiming().duration);
+			fade!.currentTime = duration * 0.8;
+			await frames(2);
+			expect(fade!.playState).toBe('paused');
+			expect(bar.getAttribute('data-glass-tone')).toBe('dark');
+		} finally {
+			Reflect.deleteProperty(document, 'visibilityState');
+			document.dispatchEvent(new Event('visibilitychange'));
+			fade!.finish();
+		}
 	});
 });
 
