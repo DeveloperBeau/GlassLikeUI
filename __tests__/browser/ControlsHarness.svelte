@@ -1,6 +1,6 @@
 <script lang="ts">
 	import '$lib/styles/glasslikeui.css';
-	import { List, ListRow, ScrollView } from '$lib';
+	import { List, ListRow, ScrollView, Slider } from '$lib';
 
 	interface Props {
 		/** Called when a pull refreshes. */
@@ -31,7 +31,16 @@
 	</ListRow>
 </List>
 
+<div class="slider-slot">
+	<Slider label="Balance" value={75} step={25} ticks neutralValue={50} />
+</div>
+
 <style>
+	.slider-slot {
+		width: 300px;
+		padding: 20px;
+	}
+
 	:global(.refresh-scroller) {
 		position: relative;
 		height: 400px;

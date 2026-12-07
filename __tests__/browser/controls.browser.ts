@@ -125,3 +125,23 @@ describe('ListRow swipe actions for assistive technology', () => {
 		expect(action.contains(document.elementFromPoint(centre.left + centre.width / 2, centre.top + centre.height / 2))).toBe(true);
 	});
 });
+
+describe('Slider ticks and neutral value in a real browser', () => {
+	const centre = (el: Element) => {
+		const box = el.getBoundingClientRect();
+		return box.left + box.width / 2;
+	};
+
+	it('puts each tick under the knob centre at its value, and runs the fill from the neutral tick to the knob', () => {
+		render();
+		const ticks = [...document.querySelectorAll('.slider-tick')];
+		expect(ticks).toHaveLength(5);
+		const knob = document.querySelector('.slider-knob')!;
+		// The value is 75, the fourth tick.
+		expect(Math.abs(centre(ticks[3]!) - centre(knob))).toBeLessThan(1);
+		const fill = document.querySelector('.slider-fill')!.getBoundingClientRect();
+		expect(Math.abs(fill.left - centre(ticks[2]!))).toBeLessThan(1);
+		expect(Math.abs(fill.right - centre(knob))).toBeLessThan(1);
+		expect(ticks.map((t) => t.classList.contains('is-filled'))).toEqual([false, false, true, true, false]);
+	});
+});
