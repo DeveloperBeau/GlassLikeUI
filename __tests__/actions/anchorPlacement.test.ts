@@ -9,6 +9,7 @@ import {
 	GROW_EASING,
 	followAnchor,
 	isCompactWidth,
+	isUsableAnchor,
 	morphStart,
 	morphTransform,
 	placeAnchored,
@@ -529,5 +530,36 @@ describe('placeScrollingPanel', () => {
 				{ seed: FUZZ_SEED, numRuns: 500 }
 			);
 		});
+	});
+});
+
+describe('isUsableAnchor', () => {
+	const box = (width: number, height: number) =>
+		({ top: 10, left: 10, width, height, right: 10 + width, bottom: 10 + height, x: 10, y: 10 }) as DOMRect;
+
+	it('takes an element in the document with a box', () => {
+		const el = document.createElement('button');
+		document.body.append(el);
+		vi.spyOn(el, 'getBoundingClientRect').mockReturnValue(box(40, 20));
+		expect(isUsableAnchor(el)).toBe(true);
+		el.remove();
+	});
+
+	it('refuses none, a detached element, and one with no box, such as a hidden one', () => {
+		expect(isUsableAnchor(null)).toBe(false);
+		expect(isUsableAnchor(undefined)).toBe(false);
+		const detached = document.createElement('button');
+		vi.spyOn(detached, 'getBoundingClientRect').mockReturnValue(box(40, 20));
+		expect(isUsableAnchor(detached)).toBe(false);
+		const hidden = document.createElement('button');
+		document.body.append(hidden);
+		const rect = vi.spyOn(hidden, 'getBoundingClientRect');
+		rect.mockReturnValue(box(0, 0));
+		expect(isUsableAnchor(hidden)).toBe(false);
+		rect.mockReturnValue(box(40, 0));
+		expect(isUsableAnchor(hidden)).toBe(false);
+		rect.mockReturnValue(box(0, 20));
+		expect(isUsableAnchor(hidden)).toBe(false);
+		hidden.remove();
 	});
 });

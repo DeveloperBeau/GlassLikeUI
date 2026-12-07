@@ -10,6 +10,7 @@
 	import { openModalDialog } from '../../actions/modalDialog';
 	import {
 		isCompactWidth,
+		isUsableAnchor,
 		placeAnchored,
 		playGrow,
 		revealOffset,
@@ -31,7 +32,7 @@
 		 * The control that opened the sheet. The sheet grows out of it, as iOS 26
 		 * does. On a regular width it then sits beside it. Without one, or on a
 		 * compact width, the sheet is centred on the page, with Cancel as its last
-		 * button.
+		 * button. An anchor that is detached or hidden counts as none.
 		 */
 		anchor?: HTMLElement | null | undefined;
 		/** The dialog's accessible name when there is no title. */
@@ -59,7 +60,10 @@
 	const groups = $derived(actionSheetGroups(actions));
 
 	let viewportWidth = $state(typeof window === 'undefined' ? 0 : window.innerWidth);
-	const anchored = $derived(anchor !== null && !isCompactWidth(viewportWidth));
+	// An anchor that is detached or hidden has no box to grow from or sit by,
+	// so the sheet treats it as none. Read when the sheet opens.
+	const hasAnchor = $derived(isOpen && isUsableAnchor(anchor));
+	const anchored = $derived(hasAnchor && !isCompactWidth(viewportWidth));
 
 	let dialogEl = $state<HTMLElement | undefined>();
 	const buttonEls: (HTMLButtonElement | undefined)[] = $state([]);
@@ -143,7 +147,7 @@
 			measure();
 			// Centred on a compact width, it still grows out of its anchor, as an
 			// iPhone draws it. Only a sheet with no anchor scales in from the CSS.
-			if (anchor) playGrow(dialog, anchor, prefersReducedMotion());
+			if (hasAnchor && anchor) playGrow(dialog, anchor, prefersReducedMotion());
 			return openModalDialog(dialog, {
 				layer: dialog.parentElement,
 				initialFocus: () => {
@@ -185,7 +189,7 @@
 			bind:this={dialogEl}
 			class="glass-action-sheet {className}"
 			class:anchored
-			class:grows={anchor !== null}
+			class:grows={hasAnchor}
 			data-placement={anchored ? 'anchored' : 'centered'}
 			role="alertdialog"
 			aria-modal="true"

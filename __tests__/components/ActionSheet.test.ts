@@ -12,7 +12,19 @@ function setViewport(width: number, height = 800) {
 	Object.defineProperty(window, 'innerHeight', { configurable: true, value: height });
 }
 
-beforeEach(() => setViewport(1280));
+/**
+ * jsdom lays out nothing, so every box is 0 by 0, and an anchor with no box is
+ * treated as none. The opener gets a box here. Tests that need other boxes
+ * mock getBoundingClientRect themselves, which replaces this.
+ */
+beforeEach(() => {
+	setViewport(1280);
+	vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+		return (this.id === 'opener'
+			? { top: 100, left: 500, width: 80, height: 40, right: 580, bottom: 140, x: 500, y: 100 }
+			: { top: 0, left: 0, width: 0, height: 0, right: 0, bottom: 0, x: 0, y: 0 }) as DOMRect;
+	});
+});
 
 afterEach(() => {
 	vi.restoreAllMocks();
@@ -132,6 +144,15 @@ describe('ActionSheet', () => {
 			}
 		});
 
+		it('scales in from the centre when the anchor has no box, such as a hidden one', async () => {
+			const animate = vi.fn(() => ({}) as Animation);
+			(HTMLElement.prototype as { animate?: unknown }).animate = animate;
+			vi.restoreAllMocks();
+			await openWith({ anchored: true });
+			expect(sheet()).not.toHaveClass('grows');
+			expect(animate).not.toHaveBeenCalled();
+		});
+
 		it('keeps the scale in from the CSS when there is no anchor', async () => {
 			const animate = vi.fn(() => ({}) as Animation);
 			(HTMLElement.prototype as { animate?: unknown }).animate = animate;
@@ -158,6 +179,19 @@ describe('ActionSheet', () => {
 			const cancel = screen.getByRole('button', { name: 'Cancel' });
 			expect(cancel.closest('.cancel-group')).toHaveClass('concealed');
 			expect(animate).toHaveBeenCalledTimes(1);
+		});
+
+		it('is centred and scales in when the anchor has no box, at a regular width too', async () => {
+			const animate = vi.fn(() => ({}) as Animation);
+			(HTMLElement.prototype as { animate?: unknown }).animate = animate;
+			vi.restoreAllMocks();
+			await openWith({ anchored: true });
+			expect(sheet()).toHaveAttribute('data-placement', 'centered');
+			expect(sheet()).not.toHaveClass('grows');
+			expect(sheet().style.top).toBe('');
+			expect(animate).not.toHaveBeenCalled();
+			// Cancel is drawn, so it takes focus.
+			expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Cancel' }));
 		});
 
 		it('keeps Cancel for assistive technology: announced, reachable by Tab, and it cancels', async () => {

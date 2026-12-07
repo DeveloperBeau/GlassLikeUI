@@ -38,6 +38,17 @@ export function isCompactWidth(viewportWidth: number): boolean {
 	return viewportWidth < COMPACT_WIDTH;
 }
 
+/**
+ * Whether a panel can grow out of `anchor` and sit beside it: the element is
+ * in the document and has a box. A detached or hidden anchor has none, and a
+ * grow from it would start at the viewport's top left corner.
+ */
+export function isUsableAnchor(anchor: Element | null | undefined): anchor is Element {
+	if (!anchor || !anchor.isConnected) return false;
+	const box = anchor.getBoundingClientRect();
+	return box.width > 0 && box.height > 0;
+}
+
 /** Where an anchored panel goes, and the point inside it that it grows from. */
 export interface AnchorPlacement {
 	top: number;
