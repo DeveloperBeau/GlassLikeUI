@@ -35,10 +35,13 @@ afterEach(() => {
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-/** Polls until `check` holds, or gives up after `timeout` ms. */
+/** Polls until `check` holds, and fails the test if it does not within `timeout` ms. */
 async function until(check: () => boolean, timeout = 5000): Promise<void> {
 	const end = performance.now() + timeout;
-	while (!check() && performance.now() < end) await wait(50);
+	while (!check()) {
+		if (performance.now() >= end) throw new Error(`until: still false after ${timeout} ms: ${check}`);
+		await wait(50);
+	}
 }
 
 const $ = <T extends Element = HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
@@ -509,8 +512,8 @@ function watchPlus() {
 		value: () => Number(field.getAttribute('aria-valuenow')),
 		/** What changed after the pointer left. */
 		afterLeave: () => events.slice(events.indexOf('leave') + 1),
-		/** Whether it stepped before the pointer left. */
-		steppedBeforeLeave: () => events.indexOf('leave') > 0,
+		/** The value changes logged before the pointer left. */
+		beforeLeave: () => events.slice(0, Math.max(events.indexOf('leave'), 0)),
 		stop: () => observer.disconnect()
 	};
 }
@@ -524,8 +527,9 @@ const outlastRepeats = () => wait(STEPPER_REPEAT_DELAY + 3 * STEPPER_REPEAT_INTE
 
 // The steps and the pointer are ordered by the page, not by the clock. A loaded
 // machine can take longer than the repeat delay between two mouse steps, so a
-// hold may step before the pointer leaves. What must never happen is a step
-// after it has left, or a click from a release outside.
+// hold may step before the pointer leaves. The value is then exactly 2 plus the
+// steps logged before the leave, and nothing may step after it, nor click on a
+// release outside.
 describe('Stepper with a real mouse', () => {
 	it('does not step for a press dragged off the button and let go outside, as a native button does not click', async () => {
 		await render('page');
@@ -540,8 +544,9 @@ describe('Stepper with a real mouse', () => {
 		watch.stop();
 		expect(watch.events).toContain('leave');
 		expect(watch.afterLeave()).toEqual([]);
+		expect(left).toBe(2 + watch.beforeLeave().length);
 		expect(watch.value()).toBe(left);
-		if (!watch.steppedBeforeLeave()) expect(bag.guests).toBe(2);
+		expect(bag.guests).toBe(left);
 	});
 
 	it('stops a hold once the pointer is dragged off the button', async () => {
@@ -559,9 +564,10 @@ describe('Stepper with a real mouse', () => {
 		watch.stop();
 		expect(watch.events).toContain('leave');
 		expect(watch.afterLeave()).toEqual([]);
+		expect(left).toBe(2 + watch.beforeLeave().length);
 		expect(held).toBe(left);
 		expect(watch.value()).toBe(left);
-		if (!watch.steppedBeforeLeave()) expect(held).toBe(2);
+		expect(bag.guests).toBe(left);
 	});
 
 	it('still repeats while held on the button, and stops at max', async () => {
