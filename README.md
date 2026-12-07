@@ -324,9 +324,11 @@ How it works:
   of glass they sit in. The navigation bar, sheet, popover panel and alert
   then measure a tone of their own. A glass button's smoked fill already holds
   its theme label at 4.5:1 over any backdrop. On a toned `Alert` the tone is
-  chosen so the labels hold on their button capsules too. Each capsule leans
-  away from its label: the light highlight under black labels, a faint dark
-  wash under white ones. The destructive label keeps the danger strength
+  chosen so the labels hold on their button capsules too. The capsules keep
+  the theme's highlight, a little lighter than the glass. Where no tone would
+  hold on both, the alert veils its glass, up to 40%: darker under white
+  labels, lighter under black ones (`data-glass-tone-veil`). The destructive
+  label keeps the danger strength
   where that holds 4.5:1 on the glass and on its capsule. Where it does not,
   the label steps toward the tone colour, 5% at a time, and is the tone colour
   where no red holds (`data-glass-tone-danger`, read through

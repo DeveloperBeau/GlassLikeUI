@@ -147,9 +147,12 @@
   button keeps the theme colour on its own glass. On a toned `Alert`:
   - The tone is chosen so the labels hold on their button capsules as well
     as on the glass.
-  - The light tone's capsule is the light theme's highlight. The dark tone's
-    is a faint dark wash that leans away from its white labels, where the
-    dark theme drew a white lift.
+  - The capsules keep the theme's highlight, a little lighter than the glass.
+    Where the labels would not hold 4.5:1 on both the glass and the capsule,
+    the alert veils its glass, 5% at a time up to 40%: black under white
+    labels, white under black ones. It takes the other tone where that needs
+    less veil. On a mid grey page in the dark theme, white labels measured
+    4.04:1 on their capsule. They now hold, under a light tone and a 5% veil.
   - The destructive label starts from the danger strength of the theme that
     suits the tone and steps toward the tone colour, 5% at a time, until it
     holds 4.5:1 on the glass and on its capsule (`data-glass-tone-danger`,
@@ -174,6 +177,13 @@
   estimate read the canvas and the scrim. A sheet over a mid grey page took
   the light tone, and its text measured 3.66:1 or less. The inert part under
   each sample point is now walked and read below the modal layers.
+  - The inert parts are found once a frame, and only those the surface lies
+    over are walked.
+  - A `display: contents` wrapper is looked through.
+  - Inert elements are ordered by the z-index of their positioned
+    ancestors. One painted above the surface is left out.
+  - What stays approximate: a child outside its parent's box is not looked
+    for, and within one stacking layer the order is the document's.
 - The adaptive tone reads a linear gradient under blurring glass as the blur
   paints it, not the colour under each sample point. It takes a Gaussian
   average along the gradient's line, with the blur radius as its standard

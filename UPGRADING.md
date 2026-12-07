@@ -60,10 +60,17 @@ No exports, props or classes were removed or renamed. Check these:
   - On a toned `Alert` the destructive label keeps the danger strength where
     it holds 4.5:1, and steps toward black or white where it does not.
   - `--color-danger-text` still sets the label outright.
-  - The dark tone's button capsule is a faint dark wash, not a white lift.
-    Screenshot tests of a dark alert need updating.
-  - A toned `.glass-alert` also gets `data-glass-tone-danger` and an inline
-    `--_glass-tone-danger-mix`.
+  - Where its labels would not hold on both the glass and their capsule, a
+    toned alert veils its glass a little: darker under white labels, lighter
+    under black ones. Screenshot tests of alerts over mid grey backdrops need
+    updating.
+  - A toned `.glass-alert` also gets `data-glass-tone-danger` and
+    `data-glass-tone-veil`, and inline `--_glass-tone-danger-mix` and
+    `--_glass-tone-veil`.
+  - To change the highlight for the light theme from `:root`, set
+    `--glass-theme-light-highlight`. A plain `:root { --glass-highlight }`
+    is outranked in the light theme by the library's
+    `:root[data-theme='light']` rule, as before.
 - Glass `Button`s and `IconButton`s, the `Sheet` and its close button, and the
   `Alert` draw the symmetric rim of `Glass` in place of a line along the top.
   Screenshot tests of them need updating.
