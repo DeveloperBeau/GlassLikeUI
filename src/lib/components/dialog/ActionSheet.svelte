@@ -3,13 +3,14 @@
 	import type { AlertAction } from '../../constants/alertAction';
 	import {
 		actionSheetDismissal,
+		actionSheetFocusIndex,
 		actionSheetGroups,
-		initialFocusIndex,
 		warnAlertActions
 	} from '../../actions/alertLogic';
 	import { openModalDialog } from '../../actions/modalDialog';
 	import {
 		isCompactWidth,
+		isUsableAnchor,
 		placeAnchored,
 		playGrow,
 		revealOffset,
@@ -28,9 +29,10 @@
 		/** The choices. A `cancel` action is drawn apart, and runs on Escape or a tap outside. */
 		actions: readonly AlertAction[];
 		/**
-		 * The control that opened the sheet. On a regular width the sheet grows out
-		 * of it, as iOS 26 does. Without one, or on a compact width, the sheet is
-		 * centred on the page, with Cancel as its last button.
+		 * The control that opened the sheet. The sheet grows out of it, as iOS 26
+		 * does. On a regular width it then sits beside it. Without one, or on a
+		 * compact width, the sheet is centred on the page, with Cancel as its last
+		 * button. An anchor that is detached or hidden counts as none.
 		 */
 		anchor?: HTMLElement | null | undefined;
 		/** The dialog's accessible name when there is no title. */
@@ -58,7 +60,10 @@
 	const groups = $derived(actionSheetGroups(actions));
 
 	let viewportWidth = $state(typeof window === 'undefined' ? 0 : window.innerWidth);
-	const anchored = $derived(anchor !== null && !isCompactWidth(viewportWidth));
+	// An anchor that is detached or hidden has no box to grow from or sit by,
+	// so the sheet treats it as none. Read when the sheet opens.
+	const hasAnchor = $derived(isOpen && isUsableAnchor(anchor));
+	const anchored = $derived(hasAnchor && !isCompactWidth(viewportWidth));
 
 	let dialogEl = $state<HTMLElement | undefined>();
 	const buttonEls: (HTMLButtonElement | undefined)[] = $state([]);
@@ -140,11 +145,13 @@
 		return untrack(() => {
 			lockedSide = undefined;
 			measure();
-			if (anchored && anchor) playGrow(dialog, anchor, prefersReducedMotion());
+			// Centred on a compact width, it still grows out of its anchor, as an
+			// iPhone draws it. Only a sheet with no anchor scales in from the CSS.
+			if (hasAnchor && anchor) playGrow(dialog, anchor, prefersReducedMotion());
 			return openModalDialog(dialog, {
 				layer: dialog.parentElement,
 				initialFocus: () => {
-					const index = initialFocusIndex(actions, anchored);
+					const index = actionSheetFocusIndex(actions, anchored);
 					return index === null ? null : (buttonEls[index] ?? null);
 				},
 				onEscape: cancel
@@ -182,6 +189,7 @@
 			bind:this={dialogEl}
 			class="glass-action-sheet {className}"
 			class:anchored
+			class:grows={hasAnchor}
 			data-placement={anchored ? 'anchored' : 'centered'}
 			role="alertdialog"
 			aria-modal="true"
@@ -297,6 +305,11 @@
 		animation: none;
 	}
 
+	/* With an anchor, centred or not, playGrow animates the grow from it. */
+	.glass-action-sheet.grows {
+		animation: none;
+	}
+
 	.glass-action-sheet-group {
 		display: flex;
 		flex-direction: column;
@@ -369,8 +382,9 @@
 	}
 
 	/* Each action is a full width capsule on the glass highlight, as in Alert.
-	   iOS 26 tints the capsule darker in light, but that drops the destructive
-	   label under 4.5:1, so the lighter highlight stays. */
+	   The destructive label is dark enough (light) or light enough (dark) to
+	   hold 4.5:1 on the grey fill iOS 26 tints the capsule with as well, so a
+	   page that sets that fill keeps it readable. */
 	.glass-action-sheet-button {
 		min-height: 48px;
 		padding: 12px 20px;
@@ -382,7 +396,7 @@
 		border-radius: var(--glass-radius-full);
 		cursor: pointer;
 		transition: background var(--transition-fast);
-		--_danger-text: var(--color-danger-text, color-mix(in srgb, var(--color-danger) var(--glass-danger-text-strength, 30%), var(--glass-text-toward, white)));
+		--_danger-text: var(--color-danger-text, color-mix(in srgb, var(--color-danger) var(--glass-danger-text-strength, 25%), var(--glass-text-toward, white)));
 	}
 
 	.glass-action-sheet-button:hover:not(:disabled) {

@@ -37,6 +37,7 @@ const CONTEXT: Readonly<Record<string, string>> = {
 	sort: "let sort = $state('name');",
 	source: 'let source = $state<HTMLElement>();',
 	volume: 'let volume = $state(40);',
+	balance: 'let balance = $state(0);',
 	wifi: 'let wifi = $state(true);'
 };
 

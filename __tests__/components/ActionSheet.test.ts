@@ -12,7 +12,19 @@ function setViewport(width: number, height = 800) {
 	Object.defineProperty(window, 'innerHeight', { configurable: true, value: height });
 }
 
-beforeEach(() => setViewport(1280));
+/**
+ * jsdom lays out nothing, so every box is 0 by 0, and an anchor with no box is
+ * treated as none. The opener gets a box here. Tests that need other boxes
+ * mock getBoundingClientRect themselves, which replaces this.
+ */
+beforeEach(() => {
+	setViewport(1280);
+	vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+		return (this.id === 'opener'
+			? { top: 100, left: 500, width: 80, height: 40, right: 580, bottom: 140, x: 500, y: 100 }
+			: { top: 0, left: 0, width: 0, height: 0, right: 0, bottom: 0, x: 0, y: 0 }) as DOMRect;
+	});
+});
 
 afterEach(() => {
 	vi.restoreAllMocks();
@@ -92,6 +104,64 @@ describe('ActionSheet', () => {
 		});
 	});
 
+	describe('compact width with an anchor', () => {
+		beforeEach(() => setViewport(390, 844));
+
+		it('stays centred but grows out of its anchor, as on an iPhone', async () => {
+			const animate = vi.fn(() => ({}) as Animation);
+			(HTMLElement.prototype as { animate?: unknown }).animate = animate;
+			vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+				return this.id === 'opener'
+					? ({ top: 780, left: 300, width: 60, height: 40, right: 360, bottom: 820, x: 300, y: 780 } as DOMRect)
+					: this.classList.contains('glass-action-sheet')
+						? ({ top: 300, left: 35, width: 320, height: 240, right: 355, bottom: 540, x: 35, y: 300 } as DOMRect)
+						: ({ top: 0, left: 0, width: 0, height: 0, right: 0, bottom: 0, x: 0, y: 0 } as DOMRect);
+			});
+			await openWith({ anchored: true });
+			expect(sheet()).toHaveAttribute('data-placement', 'centered');
+			expect(sheet()).toHaveClass('grows');
+			// Not placed by script: the backdrop centres it.
+			expect(sheet().style.top).toBe('');
+			expect(animate).toHaveBeenCalledTimes(1);
+			const [frames] = animate.mock.calls[0] as unknown as [Keyframe[]];
+			// The first frame lays the sheet over the 60 by 40 opener at (300, 780).
+			expect(frames[0]!.transform).toBe('translate(265px, 480px) scale(0.1875, 0.16666666666666666)');
+			expect(frames.at(-1)!.transform).toBe('none');
+			// Cancel is drawn, as in any centred sheet, and takes focus first.
+			expect(screen.getByRole('button', { name: 'Cancel' }).closest('.cancel-group')).not.toHaveClass('concealed');
+			expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Cancel' }));
+		});
+
+		it('only fades in under reduced motion', async () => {
+			const animate = vi.fn(() => ({}) as Animation);
+			(HTMLElement.prototype as { animate?: unknown }).animate = animate;
+			document.documentElement.setAttribute('data-reduced-motion', 'true');
+			try {
+				await openWith({ anchored: true });
+				expect(animate).toHaveBeenCalledWith([{ opacity: 0 }, { opacity: 1 }], { duration: 150, easing: 'linear' });
+			} finally {
+				document.documentElement.removeAttribute('data-reduced-motion');
+			}
+		});
+
+		it('scales in from the centre when the anchor has no box, such as a hidden one', async () => {
+			const animate = vi.fn(() => ({}) as Animation);
+			(HTMLElement.prototype as { animate?: unknown }).animate = animate;
+			vi.restoreAllMocks();
+			await openWith({ anchored: true });
+			expect(sheet()).not.toHaveClass('grows');
+			expect(animate).not.toHaveBeenCalled();
+		});
+
+		it('keeps the scale in from the CSS when there is no anchor', async () => {
+			const animate = vi.fn(() => ({}) as Animation);
+			(HTMLElement.prototype as { animate?: unknown }).animate = animate;
+			await openWith({});
+			expect(sheet()).not.toHaveClass('grows');
+			expect(animate).not.toHaveBeenCalled();
+		});
+	});
+
 	describe('anchored placement', () => {
 		it('sits next to its anchor and grows out of it, with its cancel button hidden from sight', async () => {
 			const animate = vi.fn(() => ({}) as Animation);
@@ -109,6 +179,19 @@ describe('ActionSheet', () => {
 			const cancel = screen.getByRole('button', { name: 'Cancel' });
 			expect(cancel.closest('.cancel-group')).toHaveClass('concealed');
 			expect(animate).toHaveBeenCalledTimes(1);
+		});
+
+		it('is centred and scales in when the anchor has no box, at a regular width too', async () => {
+			const animate = vi.fn(() => ({}) as Animation);
+			(HTMLElement.prototype as { animate?: unknown }).animate = animate;
+			vi.restoreAllMocks();
+			await openWith({ anchored: true });
+			expect(sheet()).toHaveAttribute('data-placement', 'centered');
+			expect(sheet()).not.toHaveClass('grows');
+			expect(sheet().style.top).toBe('');
+			expect(animate).not.toHaveBeenCalled();
+			// Cancel is drawn, so it takes focus.
+			expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Cancel' }));
 		});
 
 		it('keeps Cancel for assistive technology: announced, reachable by Tab, and it cancels', async () => {
@@ -266,6 +349,27 @@ describe('ActionSheet', () => {
 		it('focuses Cancel first in the centred form, where it is drawn', async () => {
 			await openWith({});
 			expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Cancel' }));
+		});
+
+		it('focuses the sheet, not the action, when an unanchored sheet has only a destructive action', async () => {
+			const onDelete = vi.fn();
+			await openWith({ actions: [{ label: 'Delete Photo', role: 'destructive', onclick: onDelete }] });
+			expect(document.activeElement).toBe(sheet());
+			await fireEvent.keyDown(sheet(), { key: 'Enter' });
+			expect(onDelete).not.toHaveBeenCalled();
+			// Tab still reaches it.
+			await fireEvent.keyDown(sheet(), { key: 'Tab' });
+			expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Delete Photo' }));
+		});
+
+		it('focuses the sheet when the centred Cancel is disabled and the rest are destructive', async () => {
+			await openWith({
+				actions: [
+					{ label: 'Delete Photo', role: 'destructive' },
+					{ label: 'Cancel', role: 'cancel', disabled: true }
+				]
+			});
+			expect(document.activeElement).toBe(sheet());
 		});
 
 		it('does not conceal Cancel in the centred form', async () => {

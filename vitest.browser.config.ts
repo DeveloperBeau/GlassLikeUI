@@ -3,6 +3,7 @@ import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { playwright } from '@vitest/browser-playwright';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
+import { ariaSnapshot, chromiumAxTree, touchDrag } from './__tests__/browser/commands';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -20,6 +21,7 @@ export default defineConfig({
 			enabled: true,
 			headless: true,
 			provider: playwright(),
+			commands: { touchDrag, chromiumAxTree, ariaSnapshot },
 			instances: [
 				{ browser: 'chromium', viewport: { width: 390, height: 844 } },
 				{ browser: 'firefox', viewport: { width: 390, height: 844 } },

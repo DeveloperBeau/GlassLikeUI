@@ -12,6 +12,8 @@ A pull-down menu, as SwiftUI's `Menu` with the iOS 26 layout. Fill it with [Menu
 
 `label` is the content of the trigger button. `class` goes on the trigger. `morph` grows the panel out of the trigger.
 
+The panel opens below the trigger, or above it when there is no room below. Taller than the room on that side, it is capped to the room and scrolls inside, so it never covers the trigger. It keeps at least about one row, and flips when its side gets smaller than that.
+
 ## Accessibility
 
 The trigger has `aria-haspopup="menu"`. The panel is a `menu` with arrow key movement. Escape closes it. Make the `label` content say what the menu is, or put text in it next to any icon.
