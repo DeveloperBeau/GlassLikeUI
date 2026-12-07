@@ -155,10 +155,12 @@
     4.04:1 on their capsule. They now hold, under a light tone and a 5% veil.
   - The destructive label starts from the danger strength of the theme that
     suits the tone and steps toward the tone colour, 5% at a time, until it
-    holds 4.5:1 on the glass and on its capsule (`data-glass-tone-danger`,
-    `--glass-fg-danger`). It measured 3.07:1 on a mid grey page in the dark
-    theme, and 3.24:1 under a dark fill in the light theme. Where no red
-    holds, it is the tone colour, as Cancel is.
+    holds 4.5:1 on its capsule, which is all that is behind it
+    (`data-glass-tone-danger`, `--glass-fg-danger`). Mixed toward black or
+    white it keeps its hue, so on a light capsule it stays a clear red. It
+    measured 3.07:1 on a mid grey page in the dark theme, and 3.24:1 under a
+    dark fill in the light theme. Where no red holds, as on a mid grey capsule
+    under white labels, it is the tone colour, as Cancel is.
   - A page's own `--color-danger-text` still wins. It is used as given and
     not checked for contrast.
   - The tone rules set only private variables. Where the tone is the

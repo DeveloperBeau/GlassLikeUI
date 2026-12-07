@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { adaptiveTone, refreshAdaptiveTone } from '../../src/lib/actions/adaptiveTone';
+import { contrast as referenceContrast } from '../helpers/contrast';
 
 /**
  * jsdom does not paint or hit test, so the page is described to the action
@@ -1894,6 +1895,31 @@ describe('adaptiveTone: danger text on a label capsule', () => {
 		it('takes the other tone where it needs less veil, and veils with white', () => {
 			// Grey 82: white would need 30% black, black needs 20% white.
 			expect(veilOver(82)).toMatchObject({ tone: 'light', veil: '20', colour: 'rgba(255, 255, 255, 0.2)' });
+		});
+
+		it('measures danger text on the capsule over the veiled glass, the only thing behind the label', () => {
+			// Grey 98 under the light tone: a 15% white veil, and the label on its
+			// 0.8 white capsule over that.
+			const node = surfaceOver('rgb(98, 98, 98)', {
+				danger: 'rgb(210, 60, 60)',
+				labelFillLight: 'rgba(255, 255, 255, 0.8)',
+				labelFillDark: 'rgba(255, 255, 255, 0.3)'
+			});
+			attach(node);
+			expect(tone(node)).toBe('light');
+			expect(node.getAttribute('data-glass-tone-veil')).toBe('15');
+			const glass = 98 + (255 - 98) * 0.15;
+			const capsule = 255 * 0.8 + glass * 0.2;
+			const p = Number(node.getAttribute('data-glass-tone-danger'));
+			// Red mixed toward black, as the light tone's danger text is.
+			const mixed = (share: number): [number, number, number] => [(share / 100) * 210, (share / 100) * 60, (share / 100) * 60];
+			// It holds on that capsule, and one step more red would not, with the
+			// glass glow and shade on it.
+			expect(referenceContrast(mixed(p), [capsule, capsule, capsule])).toBeGreaterThanOrEqual(4.5);
+			const shaded = capsule * 0.97;
+			expect(referenceContrast(mixed(p + 5), [shaded, shaded, shaded])).toBeLessThan(4.5);
+			// Still clearly red.
+			expect(p).toBeGreaterThanOrEqual(50);
 		});
 
 		it('measures secondary text on the veiled glass', () => {

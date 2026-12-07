@@ -42,7 +42,10 @@ const SETTINGS: Setting[] = [
 	{ theme: 'light', page: '#808080', fill: 'rgba(128, 128, 128, 0.5)' },
 	// Pages a modal makes inert, where the tone once read the canvas instead.
 	{ theme: 'dark', page: '#a0a0a0', fill: 'rgba(160, 160, 160, 0.3)' },
-	{ theme: 'light', page: '#606060', fill: 'rgba(100, 100, 100, 0.3)' }
+	{ theme: 'light', page: '#606060', fill: 'rgba(100, 100, 100, 0.3)' },
+	// Mid greys where the alert takes the light tone under a veil.
+	{ theme: 'light', page: '#a0a0a0', fill: 'rgba(160, 160, 160, 0.3)' },
+	{ theme: 'light', page: '#909090', fill: 'rgba(144, 144, 144, 0.3)' }
 ];
 
 async function render(scene: Scene, setting: Setting) {
@@ -185,6 +188,14 @@ describe.each(SETTINGS)('adaptive tone on the navigation bar and the floating su
 			// Wait, bounded, for the settled state, then hold every text to it.
 			await until(() => texts.every((selector) => textContrast(selector) >= 4.5), 3000);
 			for (const selector of texts) expect(textContrast(selector), selector).toBeGreaterThanOrEqual(4.5);
+			// The destructive label stays recognisably red under the light tone,
+			// where a dark red holds on its light capsule: red well above green
+			// and blue. (Under the dark tone only a near white can hold on a mid
+			// grey capsule.)
+			if (scene === 'alert' && document.querySelector('.glass-alert')?.getAttribute('data-glass-tone') === 'light') {
+				const [r, g, b] = channels(getComputedStyle(document.querySelector('.glass-alert-button.destructive')!).color);
+				expect(r! - Math.max(g!, b!), 'the destructive label is not red').toBeGreaterThanOrEqual(60);
+			}
 			// Chromium paints the sheet, blur and all, in a screenshot: hold the
 			// body text to the pixels too, not only to the computed fills.
 			if (scene === 'sheet' && /Chrome\//.test(navigator.userAgent)) {

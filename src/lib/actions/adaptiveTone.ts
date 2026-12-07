@@ -627,16 +627,18 @@ function tokenPercent(node: HTMLElement, name: string): number | null {
 
 /**
  * How much danger colour danger text keeps, in percent: the strength the
- * surface gives it for this tone where that holds 4.5:1 on the glass and on
- * the tone's label capsule, else the most below it that does. Null where the
- * surface names no capsule or the danger colour is not opaque.
+ * surface gives it for this tone where that holds 4.5:1 on the tone's label
+ * capsule, the only thing behind the label, else the most below it that
+ * does. Mixed toward black or white, the label keeps its hue, so it stays red
+ * wherever a red can hold. Null where the surface names no capsule or the
+ * danger colour is not opaque.
  */
-function dangerStepOf(node: HTMLElement, tone: BackdropTone, surfaces: readonly Rgb[], capsules: Partial<Record<BackdropTone, Rgb[]>>): number | null {
+function dangerStepOf(node: HTMLElement, tone: BackdropTone, capsules: Partial<Record<BackdropTone, Rgb[]>>): number | null {
 	const onCapsule = capsules[tone];
 	if (!onCapsule) return null;
 	const danger = tokenColour(node, '--color-danger');
 	if (!danger || danger.alpha < 1) return null;
-	return dangerMix(tone, danger.rgb, [...surfaces, ...onCapsule], tokenPercent(node, DANGER_STRENGTH[tone]) ?? 100);
+	return dangerMix(tone, danger.rgb, onCapsule, tokenPercent(node, DANGER_STRENGTH[tone]) ?? 100);
 }
 
 /** Works out one surface's tone without writing anything. Null keeps what it has. */
@@ -678,7 +680,7 @@ function measure(node: HTMLElement, entry: Entry): Decision | null {
 		tone,
 		secondary: secondaryStep(tone, glass),
 		accent: accent && accent.alpha >= 1 ? accentStep(tone, accent.rgb, accentSurfaces(node, glass)) : null,
-		danger: dangerStepOf(node, tone, glass, capsuleSurfaces(colours, glass)),
+		danger: dangerStepOf(node, tone, capsuleSurfaces(colours, glass)),
 		veil
 	};
 }
