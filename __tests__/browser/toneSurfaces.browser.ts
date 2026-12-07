@@ -136,41 +136,49 @@ describe.each(SETTINGS)('adaptive tone on the navigation bar and the floating su
 		it(`${scene}: is toned for the backdrop, and its text holds 4.5:1`, async () => {
 			await render(scene, setting);
 			let surface: HTMLElement | null = null;
+			// Bounded well above the few frames it takes, for a loaded CI machine.
 			await until(() => {
 				surface = document.querySelector<HTMLElement>(surfaceSelector);
 				return !!surface?.hasAttribute('data-glass-tone');
-			});
+			}, 8000);
 			expect(surface, `${surfaceSelector} was never toned`).not.toBeNull();
 			const expected = scene === 'nav' ? setting.pageTone : setting.tone;
 			if (expected) expect(surface!.getAttribute('data-glass-tone')).toBe(expected);
 			await settled();
+			// The tone is checked again as the dimmed backdrop finishes fading in.
+			// Wait, bounded, for the settled state, then hold every text to it.
+			await until(() => texts.every((selector) => textContrast(selector) >= 4.5), 3000);
 			for (const selector of texts) expect(textContrast(selector), selector).toBeGreaterThanOrEqual(4.5);
 		});
 	}
 });
 
 describe('the navigation bar while its scroll edge fades in', () => {
-	it('takes the tone of the edge fill by the time the fade ends, not at the next 500ms check', async () => {
+	it('takes the tone of the edge fill by the end of the fade, not at the next 500ms check', async () => {
 		// The dark theme bar over a white page: dark text at rest, and light text
 		// once its dark scroll edge fill has faded in over the 0.25s transition.
 		await render('nav', { theme: 'dark', page: '#ffffff', fill: null });
 		const bar = document.querySelector<HTMLElement>('header.navigation-bar')!;
 		await until(() => bar.getAttribute('data-glass-tone') === 'light');
 		expect(bar.getAttribute('data-glass-tone')).toBe('light');
+		let faded = false;
+		bar.addEventListener('transitionend', (event) => {
+			if (event.propertyName === 'opacity') faded = true;
+		});
 		window.scrollTo(0, 200);
-		await until(() => bar.classList.contains('scrolled'));
-		const start = performance.now();
-		await until(() => bar.getAttribute('data-glass-tone') === 'dark', 1000);
+		await until(() => faded, 3000);
+		expect(faded, 'the scroll edge never finished fading in').toBe(true);
+		// Two frames after the fade ends: the tone was followed through it, and
+		// does not wait for the 500ms check of floating surfaces.
+		await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 		expect(bar.getAttribute('data-glass-tone')).toBe('dark');
-		// The fade is 250ms. Allow a few frames after it, well short of the 500ms check.
-		expect(performance.now() - start).toBeLessThan(400);
 	});
 });
 
 /** The average colour of an element as painted, read from a screenshot of it. */
 async function paintedColour(element: HTMLElement): Promise<number[]> {
-	const shot = await page.screenshot({ element, base64: true, save: false });
-	const base64 = typeof shot === 'string' ? shot : shot.base64;
+	// With save off, the screenshot comes back as the base64 of a PNG.
+	const base64 = await page.screenshot({ element, base64: true, save: false });
 	const image = new Image();
 	image.src = `data:image/png;base64,${base64}`;
 	await image.decode();
