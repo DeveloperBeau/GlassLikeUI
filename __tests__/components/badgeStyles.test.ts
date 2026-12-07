@@ -64,4 +64,33 @@ describe('Badge iOS 26 styles', () => {
 			expect(worstContrast({ rgb: secondary, alpha: 1 }, fill, [...pages])).toBeGreaterThanOrEqual(4.5);
 		});
 	});
+
+	it('outlines every badge under more contrast, as the border did before', () => {
+		for (const [selector, at] of [
+			['.badge', '@media (prefers-contrast: more)'],
+			[":where([data-contrast='more']) .badge", null]
+		] as const) {
+			expect(decl(selector, at).border, selector).toBe('var(--glass-border-width) solid currentColor');
+		}
+	});
+
+	// A dot carries meaning with no text, so its fill must hold 3:1 (WCAG 1.4.11)
+	// against the page, in both themes.
+	describe.each([
+		['dark', false, [[28, 28, 30], [0, 0, 0], [44, 44, 46]] as Rgb[]],
+		['light', true, [[255, 255, 255], [242, 242, 247], [229, 229, 234]] as Rgb[]]
+	] as const)('%s theme dots', (_theme, light, pages) => {
+		const tokens: Record<string, string> = {
+			...Object.fromEntries(
+				['--color-accent', '--glass-accent-text-strength', '--glass-text-toward'].map((n) => [n, token(n, light)!])
+			),
+			...Object.fromEntries(Object.entries(decl('.badge')).filter(([n]) => n.startsWith('--'))),
+			...(light ? Object.fromEntries(Object.entries(decl(":where(:root[data-theme='light']) .badge")).filter(([n]) => n.startsWith('--'))) : {})
+		};
+
+		it.each(['.badge.form-dot.variant-default', '.badge.form-dot.variant-accent'])('%s holds 3:1 on the page', (selector) => {
+			const fill = colour(decl(selector).background!, tokens);
+			expect(worstContrast(fill, { rgb: [0, 0, 0], alpha: 0 }, [...pages])).toBeGreaterThanOrEqual(3);
+		});
+	});
 });

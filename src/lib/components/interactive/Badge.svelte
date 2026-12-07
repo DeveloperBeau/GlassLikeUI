@@ -67,6 +67,12 @@
 		font-weight: 600;
 		white-space: nowrap;
 		--_accent-text: var(--color-accent-text, color-mix(in srgb, var(--color-accent) var(--glass-accent-text-strength, 33%), var(--glass-text-toward, white)));
+		/* A grey that holds 3:1 on the theme's pages, for the default dot. */
+		--_dot: #8e8e93;
+	}
+
+	:global(:where(:root[data-theme='light'])) .badge {
+		--_dot: #7c7c80;
 	}
 
 	.badge.size-sm {
@@ -131,6 +137,27 @@
 	.badge.variant-notification {
 		background: var(--glass-badge-notification-bg, var(--color-danger));
 		color: var(--glass-badge-notification-text, #ffffff);
+	}
+
+	/* A dot has no text to carry it, so it is drawn solid, at 3:1 or more on
+	   the page: grey, or the accent as text. On toned glass the grey follows
+	   the tone. */
+	.badge.form-dot.variant-default {
+		background: var(--glass-fg-secondary, var(--_dot));
+	}
+
+	.badge.form-dot.variant-accent {
+		background: var(--_accent-text);
+	}
+
+	/* More contrast keeps an edge round every badge, as the old border did. */
+	@media (prefers-contrast: more) {
+		.badge {
+			border: var(--glass-border-width) solid currentColor;
+		}
+	}
+	:global(:where([data-contrast='more'])) .badge {
+		border: var(--glass-border-width) solid currentColor;
 	}
 
 	/* Forced colours drop the fill, so an outline keeps the capsule's edge.
