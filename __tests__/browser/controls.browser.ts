@@ -239,8 +239,14 @@ describe('ListRow swipe actions for assistive technology', () => {
 		const strip = action.parentElement!.getBoundingClientRect();
 		const box = row.getBoundingClientRect();
 		expect(Math.round(strip.right)).toBe(Math.round(box.right));
-		const centre = action.getBoundingClientRect();
-		expect(action.contains(document.elementFromPoint(centre.left + centre.width / 2, centre.top + centre.height / 2))).toBe(true);
+		// The clip opens over 0.15s, slower on a loaded machine: wait for it, bounded.
+		const hitsAction = () => {
+			const centre = action.getBoundingClientRect();
+			return action.contains(document.elementFromPoint(centre.left + centre.width / 2, centre.top + centre.height / 2));
+		};
+		const end = performance.now() + 3000;
+		while (!hitsAction() && performance.now() < end) await wait(50);
+		expect(hitsAction()).toBe(true);
 	});
 });
 
