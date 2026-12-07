@@ -22,7 +22,8 @@ A search capsule with a magnifier and a clear button, over a native `<input type
 - `label` names both the field and the `search` landmark. The placeholder defaults to it.
 - `onsubmit` fires on Return or the search key, empty text included.
 - Escape clears the text and stops there. On an empty field Escape passes on, so a sheet around it can close.
-- The clear button shows while there is text, as the next Tab stop after the input, with its own focus ring. It is removed while there is nothing to clear. Clearing puts focus back in the input.
+- The clear button shows while there is text, as the next Tab stop after the input, with its own focus ring. It is removed while there is nothing to clear. Clearing puts focus back in the input and sends a native `input` event, so listeners on the form see it. Escape on the focused clear button clears too.
+- A form reset puts the first value back, in the field and the binding.
 - `landmark={false}` drops the landmark, for a filter inside a list or a menu. Keep one landmark per search.
 
 ## Glass and tone

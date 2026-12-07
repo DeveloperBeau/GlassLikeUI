@@ -11,7 +11,8 @@
   optional clear button (`clearable`, `clearLabel`, `onclear`). The clear
   button is the Tab stop after the input and is removed while there is
   nothing to clear. Escape clears a clearable field too, and clearing puts
-  focus back in the input. `onsubmit` fires on Return.
+  focus back in the input. A clear sends a native `input` event. `onsubmit`
+  fires on Return.
 - `SearchField`: a search capsule with a magnifier and a clear button, in a
   named `search` landmark that `landmark={false}` drops. Escape clears it and
   only passes on when it is empty. `onsubmit` fires on Return or the search
@@ -20,7 +21,8 @@
 - `Stepper`: a minus and plus capsule over a WAI-ARIA spin button, with
   `min`, `max`, `step`, `wraps`, `autorepeat` on press and hold, `valueText`,
   and the buttons disabled at the bounds. Up, Down, Page Up, Page Down, Home
-  and End work on the spin button.
+  and End work on the spin button. `name` sends the value with its form from a
+  hidden input.
 - `Picker`: a menu picker over a native select, in the iOS Settings style:
   the bare value and chevrons in the accent text colour, `--glass-fg-accent`
   on glass, with no fill at rest. It has `options` of the new
@@ -28,6 +30,7 @@
   `required`. A value that matches no option chooses nothing.
 - Tokens `--glass-field-fill` (`TextField` and `SearchField`) and
   `--glass-stepper-fill` for the new fills.
+- All four put their first value back on a form reset.
 - All four follow the glass tone, keep 44px targets, draw the shared focus
   ring, inside a container that would clip it, and handle more contrast,
   forced colours and reduced motion.

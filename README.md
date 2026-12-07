@@ -926,11 +926,13 @@ accent fill when on, and a knob that slides across with the spring
 <script lang="ts">
   import { TextField } from 'glasslikeui';
   let email = $state('');
-  const error = $derived(email && !email.includes('@') ? 'Enter an email address.' : undefined);
+  let error = $state<string | undefined>();
+  // Checked when the user commits the text, not on every key press.
+  const check = (text: string) => (error = text && !text.includes('@') ? 'Enter an email address.' : undefined);
 </script>
 
 <TextField label="Email" type="email" autocomplete="email" bind:value={email}
-  help="For the receipt only." {error} clearable />
+  help="For the receipt only." {error} onchange={check} clearable />
 ```
 
 A filled rounded box with its label above and notes below, like a text field
@@ -957,8 +959,12 @@ in an iOS 26 form.
   It is removed, not hidden, while the field is empty, disabled or read only,
   so it is never an empty stop. Escape also empties the field, and that Escape
   is kept from a sheet or popover around it. Clearing puts focus back in the
-  input, and a mouse press of the button never takes it out. Both call
-  `oninput` with `''` and then `onclear`.
+  input, and a mouse press of the button never takes it out. Escape on the
+  focused button clears too. A clear goes through a native `input` event, so
+  form listeners see it, and calls `oninput` with `''` and then `onclear`.
+- A form reset puts the first value back, in the field and the binding, as
+  `bind:value` on a plain input does. The first value is also the input's
+  `defaultValue`.
 - The box is at least 44px tall and the clear button is 44 by 44. The shared
   focus ring is drawn around the box while the input has focus, and inside it
   when a container would clip it. The clear button has its own ring, drawn
@@ -994,8 +1000,10 @@ A capsule with a magnifier, the text and a clear button, over a native
   input (`tabindex="0"`, for Safari), with its own focus ring. It is removed
   while the field is empty or disabled. Escape clears too, and stops there. On
   an empty field Escape passes on, so a sheet around the field can close.
-  Clearing puts focus back in the input. Both call `oninput` with `''` and then
-  `onclear`. The browser's own cancel button is hidden.
+  Clearing puts focus back in the input, also from Escape on the focused
+  button. A clear goes through a native `input` event and calls `oninput` with
+  `''` and then `onclear`. A form reset puts the first value back. The
+  browser's own cancel button is hidden.
 - The capsule is at least 44px tall and the clear button 44 by 44.
 
 ## Stepper
@@ -1027,6 +1035,11 @@ UIStepper.
   step ten, Home and End go to the bounds. The minus and plus buttons are out
   of the Tab order, as the pattern describes, named by `decrementLabel` and
   `incrementLabel` and described by the label.
+- With `name`, a hidden input sends the shown value with its form, and a form
+  reset puts the first value back. A bound value outside the bounds is written
+  back clamped by the first key that lands on a bound. A hold also stops when
+  the pointer capture is lost, the pointer leaves the button, the window loses
+  focus or the page is hidden, so a wrapping stepper never cycles on its own.
 - Each button is a 47 by 44 target that reaches past the drawn capsule. The
   shared focus ring is drawn on the capsule while the spin button has focus.
 
@@ -1060,6 +1073,7 @@ screen reader and on touch.
 - `label` is a `<label for>`, so the name is the label alone. `hidesLabel`
   keeps it for assistive technology only. `name` and `required` go to the
   select.
+- A form reset puts the first value back, in the select and the binding.
 - In development it warns about an empty label, no options, a value used by
   two options and an option with no label.
 - The value and chevrons are `--glass-fg-accent` on toned glass, the accent
