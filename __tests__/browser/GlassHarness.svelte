@@ -85,7 +85,7 @@
 
 {#if scene === 'two-sheets'}
 	<Sheet bind:isOpen={open} title="A" detents={['large']} initialDetent="large" class="sheet-a"><p>A body</p></Sheet>
-	<Sheet bind:isOpen={second} title="B" detents={['medium']} class="sheet-b"><p>B body</p></Sheet>
+	<Sheet bind:isOpen={second} title="B" detents={['medium']} class="sheet-b"><p>B body</p><button type="button" class="b1">B one</button><button type="button" class="b2">B two</button></Sheet>
 {:else if scene.startsWith('trap-')}
 	<Sheet bind:isOpen={open} title="Trap" showHandle={false}>
 		{#if scene === 'trap-radios'}

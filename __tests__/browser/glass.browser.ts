@@ -341,13 +341,9 @@ describe('the modal trap keeps the browser order', () => {
 
 	it('reaches controls in an open shadow root where the browser does', async () => {
 		await openTrap('trap-shadow');
-		const forward = await tabSequence('.before', 6);
-		// Safari's default Tab skips buttons, shadow ones too: the guard brings it to the next one in the light tree.
-		expect(forward).toEqual(
-			isWebKit
-				? ['before', 'after', 'sheet-close-btn', 'before', 'after', 'sheet-close-btn', 'before']
-				: ['before', 's1', 's2', 'after', 'sheet-close-btn', 'before', 's1']
-		);
+		// In WebKit the trap takes the steps itself, shadow roots included, so all three agree.
+		expect(await tabSequence('.before', 6)).toEqual(['before', 's1', 's2', 'after', 'sheet-close-btn', 'before', 's1']);
+		expect(await tabSequence('.after', 3, true)).toEqual(['after', 's2', 's1', 'before']);
 	});
 
 	it('keeps the Tab stop of a scrollable region with no controls where the browser has one', async () => {
@@ -355,6 +351,32 @@ describe('the modal trap keeps the browser order', () => {
 		const forward = await tabSequence('.before', 3);
 		// WebKit gives a scroller no Tab stop of its own.
 		expect(forward).toEqual(isWebKit ? ['before', 'after', 'sheet-close-btn', 'before'] : ['before', 'scroller', 'after', 'sheet-close-btn']);
+	});
+
+	it('in WebKit takes every step itself, as real Safari hands an unhandled one to its toolbar', async () => {
+		// Real Safari 27.2, default settings, through safaridriver: Tab from the
+		// grabber left the page for the toolbar and came back to the grabber, with
+		// document.activeElement never leaving it, so no later check could see it.
+		await render('sheet');
+		await settled();
+		const prevented: boolean[] = [];
+		const record = (event: KeyboardEvent) => {
+			if (event.key === 'Tab') prevented.push(event.defaultPrevented);
+		};
+		window.addEventListener('keydown', record);
+		try {
+			document.querySelector<HTMLElement>('.sheet-handle-container')!.focus();
+			for (let i = 0; i < 4; i++) {
+				await userEvent.keyboard('{Tab}');
+				await wait(30);
+			}
+		} finally {
+			window.removeEventListener('keydown', record);
+		}
+		// Grabber, close, the button, then the wrap: the first two steps are between the ends.
+		expect(prevented.length).toBe(4);
+		if (isWebKit) expect(prevented).toEqual([true, true, true, true]);
+		else expect(prevented.slice(0, 2)).toEqual([false, false]);
 	});
 
 	for (const [scene, container] of [
@@ -405,6 +427,16 @@ describe('two open sheets', () => {
 		// Sheet B paints over everything below it.
 		const box = b.getBoundingClientRect();
 		expect(b.contains(document.elementFromPoint(box.left + box.width / 2, box.top + 60))).toBe(true);
+		// Tab cycles inside the top sheet. The sheet under it is inert and leaves the key alone.
+		b.querySelector<HTMLElement>('.sheet-close-btn')!.focus();
+		const reached = new Set<Element>();
+		for (let i = 0; i < 6; i++) {
+			await userEvent.keyboard('{Tab}');
+			await wait(30);
+			expect(b.contains(document.activeElement), focusedName()).toBe(true);
+			reached.add(document.activeElement!);
+		}
+		expect(reached.size).toBe(3);
 		// Neither sheet's blur sits inside another backdrop root.
 		expect(backdropRootAncestors(a)).toEqual([]);
 		expect(backdropRootAncestors(b)).toEqual([]);
