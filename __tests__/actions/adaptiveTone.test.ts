@@ -392,6 +392,83 @@ describe('adaptiveTone: detection', () => {
 		expect(spy).toHaveBeenCalledTimes(3);
 	});
 
+	describe('the inert walk', () => {
+		const PAGE = { left: 0, top: 0, width: 400, height: 400, right: 400, bottom: 400, x: 0, y: 0 } as DOMRect;
+		/**
+		 * The secondary step of a clear glass 200 by 44 at the origin over a
+		 * white inert page with one black row at `row`. The page goes again
+		 * after, so the next call reads its own row alone.
+		 */
+		function overRow(row: Partial<DOMRect>): string | null {
+			const page = el('section', { backgroundColor: 'rgb(255, 255, 255)' });
+			page.setAttribute('inert', '');
+			page.getBoundingClientRect = () => PAGE;
+			const strip = el('div', { backgroundColor: 'rgb(0, 0, 0)' }, page);
+			strip.getBoundingClientRect = () => ({ ...PAGE, ...row }) as DOMRect;
+			const node = glass('rgba(0, 0, 0, 0)');
+			stack = () => [node];
+			attach(node);
+			const step = secondary(node);
+			page.remove();
+			return step;
+		}
+
+		// The middle sample point is at (100, 22). Black under it makes secondary
+		// text step up from 60; white alone leaves it at 60.
+		it('counts a point on the left and top edges of a box as inside it', () => {
+			expect(overRow({ left: 100, right: 101 })).not.toBe('60');
+			expect(overRow({ left: 100, right: 101, top: 22, bottom: 23 })).not.toBe('60');
+		});
+
+		it('counts a point on the right and bottom edges as outside it', () => {
+			expect(overRow({ left: 99, right: 100 })).toBe('60');
+			expect(overRow({ left: 100, right: 101, top: 21, bottom: 22 })).toBe('60');
+			// And the control: the whole page white.
+			expect(overRow({ left: 0, right: 0 })).toBe('60');
+		});
+
+		it('puts the inert page under the modal layers and above the body', () => {
+			// The body is opaque white. The inert page, black, is read in front of it.
+			styles.set(document.body, { backgroundColor: 'rgb(255, 255, 255)' });
+			const page = el('section', { backgroundColor: 'rgb(0, 0, 0)' });
+			page.setAttribute('inert', '');
+			page.getBoundingClientRect = () => PAGE;
+			const node = glass('rgba(0, 0, 0, 0)');
+			stack = () => [node, document.body];
+			attach(node);
+			expect(tone(node)).toBe('dark');
+			// The body alone was hit, at the top of the stack: the page still goes before it.
+			const other = glass('rgba(0, 0, 0, 0)');
+			stack = () => [document.body];
+			attach(other);
+			expect(tone(other)).toBe('dark');
+		});
+
+		it('reads an inert element hit testing found as well only once', () => {
+			styles.set(document.body, { backgroundColor: 'rgb(255, 255, 255)' });
+			// Half black over white is a mid grey, where black text holds. Twice
+			// over, it would be dark enough to want white.
+			const page = el('section', { backgroundColor: 'rgba(0, 0, 0, 0.5)' });
+			page.setAttribute('inert', '');
+			page.getBoundingClientRect = () => PAGE;
+			const node = glass('rgba(0, 0, 0, 0)');
+			stack = () => [node, page, document.body];
+			attach(node);
+			expect(tone(node)).toBe('light');
+		});
+
+		it('copes with the root element itself being inert', () => {
+			document.documentElement.setAttribute('inert', '');
+			try {
+				const node = glass('rgba(0, 0, 0, 0)');
+				stack = () => [node];
+				expect(() => attach(node)).not.toThrow();
+			} finally {
+				document.documentElement.removeAttribute('inert');
+			}
+		});
+	});
+
 	it('shows the canvas where the page paints nothing: dark for a dark color-scheme', () => {
 		const node = glass('rgba(0, 0, 0, 0)');
 		styles.set(document.documentElement, { colorScheme: 'dark' });
@@ -1447,6 +1524,34 @@ describe('adaptiveTone: a fill fading on the surface itself', () => {
 		expect(frames).toHaveLength(1);
 	});
 
+	it('counts the same property on ::before and ::after apart', () => {
+		const { node } = bar();
+		for (const pseudo of ['::before', '::after']) {
+			const run = new Event('transitionrun');
+			Object.defineProperty(run, 'propertyName', { value: 'opacity' });
+			Object.defineProperty(run, 'pseudoElement', { value: pseudo });
+			node.dispatchEvent(run);
+		}
+		runFrames();
+		const end = new Event('transitionend');
+		Object.defineProperty(end, 'propertyName', { value: 'opacity' });
+		Object.defineProperty(end, 'pseudoElement', { value: '::before' });
+		node.dispatchEvent(end);
+		runFrames();
+		// The ::after fade still runs.
+		expect(frames).toHaveLength(1);
+	});
+
+	it('checks once at the end of a fade whose start it never heard', () => {
+		const { node, edge } = bar();
+		edge.opacity = '1';
+		expect(() => transition(node, 'transitionend', 'opacity')).not.toThrow();
+		expect(frames).toHaveLength(1);
+		runFrames();
+		expect(tone(node)).toBe('light');
+		expect(frames).toHaveLength(0);
+	});
+
 	it('stops on a cancelled fade too', () => {
 		const { node } = bar();
 		transition(node, 'transitionrun', 'background-color');
@@ -1536,6 +1641,21 @@ describe('adaptiveTone: danger text on a label capsule', () => {
 		expect(step % 5).toBe(0);
 		// Written inline too, for glasslikeui.css to mix with.
 		expect(node.style.getPropertyValue('--_glass-tone-danger-mix')).toBe(`${step}%`);
+	});
+
+	it.each([
+		['25% ', '25'],
+		[' 25%', '25']
+	])('reads a strength of %j as 25%%', (value, step) => {
+		const node = surfaceOver('rgb(0, 0, 0)', { danger: DANGER, labelFillDark: 'rgba(255, 255, 255, 0)', dangerStrengthDark: value });
+		attach(node);
+		expect(danger(node)).toBe(step);
+	});
+
+	it.each(['1 25%', '25%x', '25'])('takes a strength of %j as unset, the most red that holds', (value) => {
+		const node = surfaceOver('rgb(0, 0, 0)', { danger: DANGER, labelFillDark: 'rgba(255, 255, 255, 0)', dangerStrengthDark: value });
+		attach(node);
+		expect(Number(danger(node))).toBeGreaterThan(25);
 	});
 
 	it('keeps the strength the surface gives the tone where it holds, the theme look', () => {
