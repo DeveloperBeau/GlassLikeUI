@@ -1,6 +1,6 @@
 # ActionSheet
 
-A confirmation dialog, as SwiftUI's `.confirmationDialog` on iOS 26. With an `anchor` it grows out of that control, and on a regular width it then sits beside it. Without one, or on a compact width, it is centred with Cancel last.
+A confirmation dialog, as SwiftUI's `.confirmationDialog` on iOS 26. With an `anchor` it grows out of that control, and on a regular width it then sits beside it. Without one, or on a compact width, it is centred with Cancel last. A detached or hidden anchor counts as none.
 
 ## Props
 

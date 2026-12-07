@@ -518,12 +518,15 @@ first, then the row, then trailing), so a screen reader reads them and Tab
 reaches them. Focus on an action opens its edge, so it is on screen, and the
 edge closes when focus leaves.
 
-While the row is closed, each strip sits just past its edge of the row, still
-clipped out of sight. VoiceOver on iOS activates a web control by tapping the
-centre of its box, and with the strip left under the row that tap landed on
-the row instead of the action. The strip moves back as soon as the row opens
-or a drag starts. The row clips with `overflow: clip`, so focus on an action
-cannot scroll it sideways.
+While the row is closed, each strip is moved off screen to the left (a
+viewport's width and its own), still clipped out of sight, in either
+direction. VoiceOver on iOS activates a web control by tapping the centre of
+its box, and with the strip under the row, or just past it in a narrow list,
+that tap landed on the row or on a control beside it. Off screen it finds
+nothing, and WebKit clicks the action itself. The strip comes back at once,
+with no slide, when the row opens, a drag starts or an action takes focus. The
+row clips with `overflow: clip`, so focus on an action cannot scroll it
+sideways.
 
 Safari's default Tab stops only on text fields and on elements with an
 explicit `tabindex`, so it skipped the row's buttons and links and never
@@ -551,10 +554,15 @@ settles -- including when it rejects:
 </ScrollView>
 ```
 
-A pull works with a finger too. At the top of the scroller, a finger pulling
-down has its `touchmove` cancelled, so the browser does not take the touch
-over for a scroll and send `pointercancel`, which ended the pull. A finger
-moving up, or a scroller that is already scrolled down, still scrolls. The
+A pull works with a finger too. The default is prevented only in this case:
+one finger, the scroller at its top, the touch not inside an inner scroller
+that is scrolled down (a list or a text area) or anything that scrolls
+sideways (a carousel), and the first move mostly down. Then every move of that
+touch has its `touchmove` cancelled, so the browser does not take it over for
+a scroll and send `pointercancel`, which ended the pull. The active
+`touchmove` listener is added only for such a touch and taken off when it
+lifts, so every other touch keeps the browser's passive scrolling. A first
+move sideways, diagonal or up leaves the whole touch to the browser. The
 `refreshable` action does the same on its own node.
 
 Dragging past the width of the action strip is damped by a rubber band
@@ -788,8 +796,9 @@ iOS. `default` sits on the grey `--glass-badge-bg` fill
 (`rgba(118, 118, 128, 0.24)` dark, `0.12` alpha light, the iOS
 `tertiarySystemFill`) with the secondary text colour, and on toned glass on
 the tone's wash. `accent` sits on a 15% tint of the accent with the label in
-the accent text colour. Under forced colours each badge gets a `CanvasText`
-outline.
+the accent text colour. Under more contrast each badge gets a `currentColor`
+outline, and under forced colours a `CanvasText` one. A default or accent
+`dot` is solid, grey or the accent, so it holds 3:1 on the page.
 
 ## Segmented control
 
@@ -1097,7 +1106,9 @@ and pass the element as `anchor`, then open it with `bind:isOpen`.
 - A panel taller than the room on its side of the trigger, such as a long
   menu by a trigger near the bottom of the viewport, is capped to that room
   (its inline `max-height`) and scrolls inside, as an iOS menu does. It never
-  covers the trigger. Escape or a press outside closes it.
+  covers the trigger. The cap is at least 60px, about one row, and when the
+  side it opened on shrinks below that as the page scrolls, it flips to the
+  other side. Escape or a press outside closes it.
 
 ## Alert and ActionSheet
 
@@ -1183,6 +1194,7 @@ interface AlertAction {
   an action sheet with no source, with the cancel action as its last button.
   On a compact width with an `anchor` it still grows out of that control, as
   an iPhone draws it, and settles centred. Under reduced motion it only fades.
+  An anchor that is detached or hidden counts as none.
   A centred sheet with only destructive actions, such as one Delete, starts
   with focus on the sheet.
 - Both forms are one glass panel with the title and message leading and each

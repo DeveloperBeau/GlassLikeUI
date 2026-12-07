@@ -14,7 +14,10 @@
 - Browser tests for a long menu by a trigger near the bottom, the compact
   action sheet growing from its anchor, touch pull to refresh (real touch
   input in Chromium), swipe actions in Chromium's accessibility tree and the
-  ARIA snapshot of every engine, and slider ticks.
+  ARIA snapshot of every engine, and slider ticks. Touch tests for a carousel,
+  an inner list, a text area and a horizontal `ScrollView` inside a
+  refreshable scroller, and a swipe row in a narrow column beside another
+  control, in both directions.
 
 ### Fixed
 
@@ -23,28 +26,41 @@
   by up to the overflow (48px in the browser test). It is now capped to the
   room on that side, as an inline `max-height`, and scrolls inside, as an iOS
   menu does. A panel that fits is placed as before. A panel whose trigger
-  scrolls out of view keeps its height.
+  scrolls out of view keeps its height. The cap never goes below 60px, about
+  one row, so the panel never collapses with focus inside it. When the side it
+  opened on shrinks below that, as the trigger scrolls to an edge, it flips to
+  the other side.
 - `ActionSheet` never puts first focus on a destructive action. A centred sheet
   with only a destructive action (or with a disabled Cancel and only
   destructive actions) focused that action, so one Return ran it. Focus now
   starts on the sheet. Tab still reaches the action, and Escape or a click
   outside closes the sheet.
+- `ActionSheet` treats an anchor that is detached or hidden (no box) as none.
+  It grew from the viewport's top left corner, and on a regular width sat
+  there. It is now centred and scales in, at every width.
 - `ScrollView` pull to refresh, and the `refreshable` action, work with a
   finger. The browser took a downward touch at the top over as a scroll and
-  sent `pointercancel`, which ended the pull, so it never refreshed. A finger
-  pulling down at the top now has its `touchmove` cancelled. A finger moving
-  up, or a scroller already scrolled down, still scrolls.
+  sent `pointercancel`, which ended the pull, so it never refreshed. Now a
+  touch can start a pull only with one finger, with the scroller at its top,
+  and not inside an inner scroller that is scrolled down (a list or a text
+  area) or anything that scrolls sideways (a carousel). Only for such a touch
+  is an active `touchmove` listener added, and taken off when the finger
+  lifts. If its first move is mostly down, its moves are cancelled so the
+  browser does not take it over. A first move sideways, diagonal or up leaves
+  the whole touch to the browser. A mouse drag follows the same rules.
 - `ListRow` swipe actions are activated by VoiceOver on iOS, not the row.
   WebKit activates a web control by tapping the centre of its box, clip-path
   ignored, whenever the page has pointer or touch listeners (any Svelte app
   with a pointer handler does). A closed strip lay under the row, so that tap
-  landed on the row. A closed strip now sits just past its edge of the row,
-  still clipped out of sight, and moves back as soon as the row opens, a drag
-  starts or an action takes focus. The actions were already in the
-  accessibility tree, named and not ignored, in Chromium, and in the ARIA
-  snapshot of Chromium, Firefox and WebKit. The `swipeActions` action now
-  writes `data-swipe-direction` from the start, not only after the first
-  gesture.
+  landed on the row. A closed strip is now moved off screen to the left, a
+  viewport's width and its own, still clipped out of sight, in either
+  direction. There the tap finds nothing, not the row and not a control beside
+  a narrow list, and WebKit clicks the action itself. The strip comes back at
+  once, with no slide, when the row opens, a drag starts or an action takes
+  focus. The actions were already in the accessibility tree, named and not
+  ignored, in Chromium, and in the ARIA snapshot of Chromium, Firefox and
+  WebKit. The `swipeActions` action now writes `data-swipe-direction` from the
+  start, not only after the first gesture.
 
 ### Changed
 
@@ -59,11 +75,17 @@
   `Alert`, `ActionSheet` and `MenuItem` labels, and `Text` with
   `color="danger"`.
 - **Visible change:** the default and accent `Badge` are iOS filled capsules
-  with no outline and a semibold (600) label. They lose their 1px border, so
-  they are 2px smaller each way. `--glass-badge-bg` is the iOS
+  with no outline and a semibold (600) label. They lose their 1px border, so a
+  text badge (a `label` with no `count` or `dot`) is 2px smaller each way.
+  Count and dot badges keep their size. `--glass-badge-bg` is the iOS
   `tertiarySystemFill`: `rgba(118, 118, 128, 0.24)` dark and
-  `rgba(118, 118, 128, 0.12)` light (was a white or black wash). Under forced
-  colours every badge has a `CanvasText` outline.
+  `rgba(118, 118, 128, 0.12)` light (was a white or black wash). Under more
+  contrast every badge has a `currentColor` outline at `--glass-border-width`,
+  and under forced colours a `CanvasText` one.
+- **Visible change:** a `dot` `Badge` in the default or accent variant is drawn
+  solid, so it holds 3:1 on the page: grey (`#8e8e93` dark, `#7c7c80` light, or
+  the secondary tone on toned glass) or the accent as text. The default dot was
+  about 1.1:1 on white.
 
 ### Documentation
 
