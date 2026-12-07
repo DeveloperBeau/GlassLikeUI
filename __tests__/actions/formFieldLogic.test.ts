@@ -129,6 +129,12 @@ describe('pickerOptionProblems', () => {
 		expect(pickerOptionProblems([{ value: 'a', label: ' ' }])).toEqual(['an option has an empty label, so it has no accessible name']);
 	});
 
+	it('reports one empty label among good ones', () => {
+		expect(pickerOptionProblems([{ value: 'a', label: 'A' }, { value: 'b', label: '' }])).toEqual([
+			'an option has an empty label, so it has no accessible name'
+		]);
+	});
+
 	it('reports an empty list', () => {
 		expect(pickerOptionProblems([])).toEqual(['there are no options to choose from']);
 	});

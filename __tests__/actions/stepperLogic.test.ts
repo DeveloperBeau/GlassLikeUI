@@ -134,8 +134,15 @@ describe('stepperNext', () => {
 		expect(stepperNext(Number.NaN, 1, range, false)).toBe(1);
 	});
 
-	it('does nothing for zero steps', () => {
+	it('does nothing for zero steps, at the bounds too', () => {
 		expect(stepperNext(4, 0, range, true)).toBe(4);
+		expect(stepperNext(10, 0, range, true)).toBe(10);
+		expect(stepperNext(0, 0, range, true)).toBe(0);
+	});
+
+	it('does not wrap down from max or up from min', () => {
+		expect(stepperNext(10, -1, range, true)).toBe(9);
+		expect(stepperNext(0, 1, range, true)).toBe(1);
 	});
 });
 

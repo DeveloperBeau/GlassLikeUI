@@ -57,8 +57,7 @@ export function stepperValue(value: number, range: StepperRange): number {
 export function stepperNext(value: number, by: number, range: StepperRange, wraps: boolean): number {
 	const { min, max, step } = range;
 	const start = stepperValue(value, range);
-	if (by === 0) return start;
-	if (wraps && max > min) {
+	if (wraps) {
 		if (by > 0 && start === max) return min;
 		if (by < 0 && start === min) return max;
 	}
@@ -69,10 +68,11 @@ export function stepperNext(value: number, by: number, range: StepperRange, wrap
 
 /** Whether a step in `direction` (1 up, -1 down) would change the value. */
 export function canStep(value: number, direction: number, range: StepperRange, wraps: boolean): boolean {
-	if (direction === 0 || range.max <= range.min) return false;
-	if (wraps) return true;
+	if (range.max <= range.min) return false;
 	const start = stepperValue(value, range);
-	return direction > 0 ? start < range.max : start > range.min;
+	if (direction > 0) return wraps || start < range.max;
+	if (direction < 0) return wraps || start > range.min;
+	return false;
 }
 
 /** What a key does to a spin button. */
