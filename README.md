@@ -315,9 +315,13 @@ How it works:
   `role="listbox"`, `role="tooltip"`) start afresh, so they do not take the tone
   of glass they sit in. The navigation bar, sheet, popover panel and alert
   then measure a tone of their own. A glass button's smoked fill already holds
-  its theme label at 4.5:1 over any backdrop. The `Alert` button capsules and
-  its destructive label take the values of the theme that suits the tone, so
-  a label keeps its contrast on its capsule.
+  its theme label at 4.5:1 over any backdrop. On a toned `Alert` the button
+  capsules take the fill of the theme that suits the tone, which leans away
+  from the label. Its destructive label is measured on the glass and on that
+  capsule, and keeps as much of `--color-danger` as holds 4.5:1 there
+  (`data-glass-tone-danger`, read through `--glass-fg-danger`). Like every
+  tone, that holds over the backdrop the estimate can read, not over images
+  it cannot.
 - The library's text follows the tone: `Text` (`primary`, `secondary`,
   `tertiary` and `accent`; `white` and `danger` stay as set), `Label`,
   `SymbolImage`, a plain `IconButton`, `NavigationLink`, the default `Badge`
@@ -1465,6 +1469,7 @@ These are unset by default, so you can set them on `:root` or on any ancestor.
 | `--glass-fg`              | Text on a toned glass surface (see Adaptive text on glass). Set by `data-glass-tone`. | `#000000` on `light`, `#ffffff` on `dark`, unset elsewhere |
 | `--glass-fg-secondary`    | Secondary text on a toned glass surface.          | `--glass-fg` at 60%, or 80% or 100% near a mid backdrop |
 | `--glass-fg-accent`       | Accent text on a toned glass surface, such as the selected tab. | `--color-accent` mixed toward `--glass-fg` until it holds 4.5:1 |
+| `--glass-fg-danger`       | Danger text on a toned surface that names a label capsule, such as a destructive `Alert` action. | `--color-danger` mixed toward `--glass-fg` until it holds 4.5:1 there, unset elsewhere |
 | `--glass-fg-gradient`     | Gradient text on a toned glass surface. Read before `--glass-text-gradient`. | `--glass-fg` to `--glass-fg-secondary`, unset elsewhere |
 | `--glass-fg-wash`         | Faint fill for a small part with text on toned glass, such as the default `Badge`. Leans away from `--glass-fg`. | `rgba(255, 255, 255, 0.12)` on `light`, `rgba(0, 0, 0, 0.12)` on `dark`, unset elsewhere |
 | `--glass-text-gradient`   | The `GlassSection` title and `Text` with `gradient`. Set in `glasslikeui.css`. | `#ffffff` to `#c7c7cc` dark, `#1d1d1f` to `#48484a` light |
@@ -1542,7 +1547,13 @@ nothing to mark:
 
 They are unset by default. The strengths and direction are
 `--glass-accent-text-strength`, `--glass-accent-text-strength-hover`,
-`--glass-danger-text-strength` and `--glass-text-toward`. If you set an accent
+`--glass-danger-text-strength` and `--glass-text-toward`. The highlight and
+the danger strength take each theme's value from
+`--glass-theme-dark-highlight`, `--glass-theme-light-highlight`,
+`--glass-theme-dark-danger-text-strength` and
+`--glass-theme-light-danger-text-strength`, which a toned `Alert` also reads
+for the theme that suits its tone. Set those to change a theme's value in
+both places. If you set an accent
 that suits the other theme, such as a pale accent in the light theme, set
 `--color-accent-text` yourself.
 

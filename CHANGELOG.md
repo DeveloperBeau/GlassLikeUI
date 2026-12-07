@@ -38,17 +38,42 @@
   surface. With the default fills the tone matches the theme, and the text is
   black where it was `#1d1d1f` or white where it was `#f5f5f7`. The sheet
   colours its content with the tone, as `Glass` does. The sheet's close
-  button keeps the theme colour on its own glass. The `Alert` button capsules
-  and destructive label take the values of the theme that suits the tone.
-  `Menu` and `ActionSheet` are unchanged. Pass `data-glass-adaptive="off"` on
+  button keeps the theme colour on its own glass. On a toned `Alert` the
+  button capsules take the fill, and the danger strength, of the theme that
+  suits the tone, and the destructive label is measured on the glass and on
+  its capsule (`data-glass-tone-danger`, `--glass-fg-danger`), so it holds
+  4.5:1 over the backdrop the tone can read. It measured 3.07:1 on a mid grey
+  page in the dark theme, and 3.24:1 under a dark fill in the light theme.
+  The tone rules are inside `:where()`, so a page's own values on the alert
+  win. `Menu` and `ActionSheet` are unchanged. Pass `data-glass-adaptive="off"` on
   `<html>` or a wrapper to keep the theme colours.
 - The adaptive tone leaves out a `::before` or `::after` that draws nothing,
   with `content: none` or faded to `opacity: 0`, and paints a faded one at its
   opacity. It counted the navigation bar's scroll edge fill at rest, where it
-  is hidden.
+  is hidden. A layer with `display: none` or `visibility: hidden` is left out
+  too, and a faded layer's `saturate()` counts by its opacity.
+- The adaptive tone samples the part of a surface inside the viewport. It
+  sampled fixed fractions of the whole box and dropped the points outside, so
+  a `Sheet` at a detent of a quarter of the viewport or less, whose sampled
+  rows were below the screen, was never toned.
+- While a surface's own fill changes in a transition, as the navigation bar's
+  scroll edge fades in, the adaptive tone measures it every frame until the
+  transition ends. The title kept the tone of the bare page until the next
+  500ms check.
+- Before it is measured, as before hydration or with no script, a fixed
+  `TabView` dock with a bottom accessory pads the content by 8.9375rem (143px),
+  the height of the default bar and a one line accessory. It used the single
+  bar's 4.8125rem, so the content ended under the accessory and then jumped.
 
 ### Added
 
+- Tokens `--glass-theme-dark-highlight`, `--glass-theme-light-highlight`,
+  `--glass-theme-dark-danger-text-strength` and
+  `--glass-theme-light-danger-text-strength`: each theme's value, which
+  `--glass-highlight` and `--glass-danger-text-strength` now read, and which a
+  toned `Alert` reads for the theme that suits its tone.
+- `--glass-fg-danger` and `data-glass-tone-danger`: danger text on a toned
+  surface that names a label capsule, as the `Alert` does.
 - Browser tests, in Chromium, Firefox and WebKit, for the fixed `TabView` bar
   and dock, the height transition in a scaled container, the adaptive tone on
   the navigation bar and the floating surfaces, and how soon the tone follows

@@ -16,6 +16,12 @@ No exports, props or classes were removed or renamed. Check these:
   set the text colour on these surfaces from the theme can be dropped. Put
   `data-glass-adaptive="off"` on `<html>` or a wrapper to keep the theme
   colours.
+- `--glass-highlight` and `--glass-danger-text-strength` now read
+  `--glass-theme-dark-*` and `--glass-theme-light-*` tokens. A value you set
+  on `:root` still wins in the theme, but a toned `Alert` takes the
+  `--glass-theme-*` value of the theme that suits its tone. Set those tokens
+  to change a theme's value everywhere. A toned `.glass-alert` also gets
+  `data-glass-tone-danger`.
 - Glass `Button`s and `IconButton`s, the `Sheet` and its close button, and the
   `Alert` draw the symmetric rim of `Glass` in place of a line along the top.
   Screenshot tests of them need updating.

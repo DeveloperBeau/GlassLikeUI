@@ -9,7 +9,9 @@
  * text reads with the theme colour as the fallback.
  * `data-glass-tone-secondary` holds how dim secondary text may go, and
  * `data-glass-tone-accent` how much accent colour accent text may keep, and
- * still hold 4.5:1.
+ * still hold 4.5:1. A surface that names the capsule under its labels, as the
+ * Alert does, also gets `data-glass-tone-danger`, the same for danger text on
+ * the glass and on that capsule.
  *
  * A page cannot read the pixels behind an element, so the backdrop is
  * estimated: a few points on the surface are hit tested with
@@ -27,7 +29,9 @@
  * 500ms while on screen, for backdrops that change by themselves. Every surface
  * is checked on resize, on its own resize, on a theme or preference change,
  * when a transition or animation ends, on history navigation, and when
- * `refreshAdaptiveTone()` is called. Only surfaces on screen do work.
+ * `refreshAdaptiveTone()` is called. A surface whose own fill is in a
+ * transition is checked every frame until it ends. Only surfaces on screen do
+ * work.
  *
  * A page turns the automatic tone off for everything inside an element with
  * `data-glass-adaptive="off"`, such as `<html>`. Forced colours turn it off too.
