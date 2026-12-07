@@ -8,7 +8,7 @@
 	   Glass surface tokens (dark mode default)
 	   ======================================== */
 
-	/* Base surface color — variant-driven opacity applied at runtime */
+	/* Base surface color. The variant sets the opacity at runtime. */
 	--glass-surface-color: 28, 28, 30;
 	--glass-opacity: 0.30;
 	--glass-surface-bg: rgba(var(--glass-surface-color), var(--glass-opacity));
@@ -95,7 +95,7 @@
 	--color-accent-25: color-mix(in srgb, var(--color-accent) 25%, transparent);
 	--color-accent-50: color-mix(in srgb, var(--color-accent) 50%, transparent);
 
-	/* Semantic danger — adapts to light/dark via color-mix. The default is the
+	/* Semantic danger. It adapts to light and dark through color-mix. The default is the
 	   lightest red a white label holds 4.5:1 on. */
 	--color-danger: #d23c3c;
 	--color-danger-hover: color-mix(in srgb, var(--color-danger) 92%, black);
@@ -379,7 +379,7 @@
 }
 
 /* ========================================
-   Accessibility — dual path
+   Accessibility: dual path
    Native media queries (Safari) + data-attribute fallback (cross-browser)
    Consumers on Chrome/Firefox can wire matchMedia into data-attrs manually.
    ======================================== */
@@ -485,7 +485,7 @@
 }
 
 /* ========================================
-   Performance — reduce effect cost on small viewports
+   Performance: reduce effect cost on small viewports
    ======================================== */
 @media (max-width: 768px) {
 	:root {
