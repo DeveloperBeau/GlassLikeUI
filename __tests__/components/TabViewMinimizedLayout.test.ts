@@ -122,8 +122,18 @@ describe('TabView minimise height animation', () => {
 			if (el.classList.contains('collapsed-away')) return 1;
 			return el.closest('.tab-view')?.getAttribute('data-minimized') === 'true' ? 44 : 59;
 		};
-		vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
-			return { top: 0, left: 0, right: 0, bottom: heightOf(this), width: 0, height: heightOf(this), x: 0, y: 0 } as DOMRect;
+		// The layout height is read from the computed style.
+		const original = window.getComputedStyle.bind(window);
+		vi.spyOn(window, 'getComputedStyle').mockImplementation((el: Element, pseudo?: string | null) => {
+			const real = original(el, pseudo);
+			if (!(el instanceof HTMLElement) || !el.classList.contains('tab-item')) return real;
+			return new Proxy(real, {
+				get(target, key) {
+					if (key === 'height') return `${heightOf(el)}px`;
+					const value = Reflect.get(target, key, target);
+					return typeof value === 'function' ? value.bind(target) : value;
+				}
+			});
 		});
 	}
 

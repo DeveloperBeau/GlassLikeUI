@@ -1,3 +1,14 @@
+# Upgrading to the next release
+
+No exports, props or classes were removed or renamed. Check these:
+
+- A fixed `TabView` dock (a search tab, a bottom accessory or
+  `minimizeBehavior`, without `inline`) now pads the bottom of the tab content
+  by its height, and the root gets the `fixed-dock` class. If you added your
+  own room at the end of the content for the dock, remove it, or the content
+  ends with twice the gap. The dock now sits above the bottom safe area too,
+  so on a device with a home indicator it is higher by that inset.
+
 # Upgrading to v1.12
 
 No exports, props or classes were removed or renamed. Check these:

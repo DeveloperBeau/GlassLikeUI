@@ -179,8 +179,9 @@ describe('TabView', () => {
 					container.querySelector('.tab-bar-container')
 				]);
 
+				// One observer each: the indicator's, and the fixed bar's.
 				unmount();
-				expect(disconnect).toHaveBeenCalledTimes(1);
+				expect(disconnect).toHaveBeenCalledTimes(2);
 			} finally {
 				(globalThis as { ResizeObserver?: unknown }).ResizeObserver = original;
 			}

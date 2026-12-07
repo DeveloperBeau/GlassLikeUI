@@ -10,6 +10,19 @@
   `--glass-opacity: 0.92` and every glass surface was near opaque. The
   fallback now applies only where neither form is supported:
   `@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)))`.
+- **Visible change:** the fixed `TabView` dock (a search tab, a bottom
+  accessory or `minimizeBehavior`) pads the end of the tab content by its own
+  height, the accessory included, as the single fixed bar already did. The
+  dock and its accessory, about 140px, used to cover the last lines of the
+  content. A minimised dock keeps the padding of the expanded one, so the page
+  does not shorten under the scroll that minimised it. The root gets a
+  `fixed-dock` class. The dock also keeps clear of the bottom safe area, as
+  the single bar does. An inline dock is unchanged. See UPGRADING.md.
+- `TabView` tabs no longer snap when the bar minimises inside a scaled
+  container. The height played from was read with `getBoundingClientRect`,
+  which includes the transforms of every ancestor, so in a container drawn at
+  half size each tab jumped to half its height and grew back. It is now the
+  computed height, which also follows the element's `box-sizing`.
 
 ## 1.12.0
 

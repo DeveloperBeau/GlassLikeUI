@@ -752,11 +752,14 @@ Any of these options lays the bar out as a dock: one fixed (or, with `inline`,
 static) wrapper, `.tab-dock`, holding the glass groups. The main capsule keeps
 its `.tab-bar-container` class but is placed by the dock, so page CSS that
 moves `.tab-bar-container` no longer applies. Position `.tab-dock` instead.
+The fixed dock sits at the bottom of the viewport, clear of the safe area,
+whatever `position` is. The tab content is padded at the bottom by the dock's
+height, the accessory included, so its end scrolls clear of the dock. A
+minimised dock keeps the padding of the expanded one.
 
 Without them the bar is fixed to the bottom of the viewport (the top with
 `position="top"`), clear of the safe area. The tab content is padded by the
-bar's height, so its end scrolls clear of the bar. The dock does not pad the
-content yet, so give the end of your content room for it. A fixed element is
+bar's height, so its end scrolls clear of the bar. A fixed element is
 placed against its nearest ancestor with a `transform`, `filter` or `contain`,
 not against the viewport, so keep those off the elements around a `TabView`.
 

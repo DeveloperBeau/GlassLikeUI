@@ -67,15 +67,75 @@ describe('TabView fixed bar layout', () => {
 		}
 	});
 
-	it('leaves the dock unpadded: it is not a fixed bar and measures no height', () => {
-		stubBarHeight(77);
+	it('marks the root of a fixed dock and gives it the dock height, the accessory included', () => {
+		vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) {
+			if (this.classList.contains('tab-dock')) return 142;
+			return this.classList.contains('tab-bar-container') ? 77 : 0;
+		});
 		const { container } = render(TabViewNativeWrapper, {
-			props: { tabs: [...THREE, { id: 'search', label: 'Search', role: 'search' }] }
+			props: { tabs: [...THREE, { id: 'search', label: 'Search', role: 'search' }], withAccessory: true }
 		});
 		const root = container.querySelector<HTMLElement>('.tab-view')!;
 		expect(container.querySelector('.tab-dock')).not.toBeNull();
+		expect(root).toHaveClass('fixed-dock');
+		expect(root).not.toHaveClass('fixed-bar');
+		expect(root.style.getPropertyValue('--_tab-bar-height')).toBe('142px');
+	});
+
+	it('leaves an inline dock unpadded: it is not fixed and measures no height', () => {
+		vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) {
+			return this.classList.contains('tab-dock') ? 142 : 0;
+		});
+		const { container } = render(TabViewNativeWrapper, {
+			props: { tabs: [...THREE, { id: 'search', label: 'Search', role: 'search' }], inline: true }
+		});
+		const root = container.querySelector<HTMLElement>('.tab-view')!;
+		expect(container.querySelector('.tab-dock')).not.toBeNull();
+		expect(root).not.toHaveClass('fixed-dock');
 		expect(root).not.toHaveClass('fixed-bar');
 		expect(root.style.getPropertyValue('--_tab-bar-height')).toBe('');
+	});
+
+	it('keeps the expanded dock height while the dock is minimised', async () => {
+		let height = 142;
+		vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) {
+			return this.classList.contains('tab-dock') ? height : 0;
+		});
+		let notify = () => {};
+		vi.stubGlobal(
+			'ResizeObserver',
+			class {
+				constructor(callback: () => void) {
+					notify = callback;
+				}
+				observe() {}
+				disconnect() {}
+			}
+		);
+		const { container } = render(TabViewNativeWrapper, {
+			props: { tabs: THREE, withAccessory: true, minimizeBehavior: 'onScrollDown' }
+		});
+		const root = container.querySelector<HTMLElement>('.tab-view')!;
+		expect(root.style.getPropertyValue('--_tab-bar-height')).toBe('142px');
+		Object.defineProperty(window, 'scrollY', { value: 300, configurable: true });
+		window.dispatchEvent(new Event('scroll'));
+		await tick();
+		expect(root).toHaveAttribute('data-minimized', 'true');
+		// The minimised dock is a single row: shrinking the padding with it would
+		// shorten the page under the scroll that minimised it.
+		height = 44;
+		notify();
+		await tick();
+		expect(root.style.getPropertyValue('--_tab-bar-height')).toBe('142px');
+		Object.defineProperty(window, 'scrollY', { value: 0, configurable: true });
+		window.dispatchEvent(new Event('scroll'));
+		await tick();
+		expect(root).toHaveAttribute('data-minimized', 'false');
+		height = 150;
+		notify();
+		await tick();
+		expect(root.style.getPropertyValue('--_tab-bar-height')).toBe('150px');
+		vi.unstubAllGlobals();
 	});
 });
 
@@ -166,6 +226,19 @@ describe('TabView fixed bar CSS', () => {
 	it('pads the content of a top bar at the top instead', () => {
 		expect(declarationsOf(rules, '.tab-view.fixed-bar.position-top > .tab-content')).toEqual({
 			'padding-top': 'calc(var(--_tab-bar-height, 4.8125rem) + var(--spacing-md) + env(safe-area-inset-top, 0px))'
+		});
+	});
+
+	it('pads the content of a fixed dock at the bottom, whatever the position', () => {
+		expect(declarationsOf(rules, '.tab-view.fixed-dock > .tab-content')).toEqual({
+			'padding-bottom': 'calc(var(--_tab-bar-height, 4.8125rem) + var(--spacing-md) + env(safe-area-inset-bottom, 0px))'
+		});
+	});
+
+	it('keeps the dock above the bottom safe area, as the capsule is', () => {
+		expect(declarationsOf(rules, '.tab-dock')).toMatchObject({
+			position: 'fixed',
+			bottom: 'calc(var(--spacing-md) + env(safe-area-inset-bottom, 0px))'
 		});
 	});
 
