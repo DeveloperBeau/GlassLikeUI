@@ -258,3 +258,35 @@ describe('the Alert destructive label with a page colour of its own', () => {
 		}
 	});
 });
+
+describe('page theming on a toned Alert', () => {
+	it("keeps the page's own --glass-highlight on the capsules of an alert toned for the theme", async () => {
+		await render('alert', { theme: 'light', page: '#ffffff', fill: null });
+		const style = document.createElement('style');
+		style.textContent = ':root:root { --glass-highlight: rgb(200, 255, 200); }';
+		document.head.append(style);
+		try {
+			const alert = document.querySelector<HTMLElement>('.glass-alert')!;
+			await until(() => alert.getAttribute('data-glass-tone') === 'light', 8000);
+			expect(alert.getAttribute('data-glass-tone')).toBe('light');
+			const button = document.querySelector('.glass-alert-button:not(.destructive)')!;
+			expect(channels(getComputedStyle(button).backgroundColor).slice(0, 3)).toEqual([200, 255, 200]);
+		} finally {
+			style.remove();
+		}
+	});
+
+	it("keeps the page's own --glass-danger-text-strength where it holds 4.5:1", async () => {
+		await render('alert', { theme: 'light', page: '#ffffff', fill: null });
+		const style = document.createElement('style');
+		style.textContent = ':root:root { --glass-danger-text-strength: 50%; }';
+		document.head.append(style);
+		try {
+			const alert = document.querySelector<HTMLElement>('.glass-alert')!;
+			await until(() => alert.getAttribute('data-glass-tone-danger') === '50', 8000);
+			expect(alert.getAttribute('data-glass-tone-danger')).toBe('50');
+		} finally {
+			style.remove();
+		}
+	});
+});
