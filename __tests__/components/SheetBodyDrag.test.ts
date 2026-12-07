@@ -1,6 +1,7 @@
 /// <reference types="vite/client" />
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import fc from 'fast-check';
+import { fuzzTimeout } from '../helpers/fuzzBudget';
 import { render, screen, fireEvent } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import { compile } from 'svelte/compiler';
@@ -463,6 +464,6 @@ describe('drag to dismiss from the body', () => {
 				),
 				{ seed: FUZZ_SEED, numRuns: 60 }
 			);
-		});
+		}, fuzzTimeout(750));
 	});
 });

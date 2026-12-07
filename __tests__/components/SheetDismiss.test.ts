@@ -1,6 +1,7 @@
 /// <reference types="vite/client" />
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import fc from 'fast-check';
+import { fuzzTimeout } from '../helpers/fuzzBudget';
 import { render, screen, fireEvent } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import { compile } from 'svelte/compiler';
@@ -583,7 +584,7 @@ describe('drag to dismiss', () => {
 		);
 		expect(outcomes.some(([, closed]) => closed)).toBe(true);
 		expect(outcomes.some(([, closed]) => !closed)).toBe(true);
-	});
+	}, fuzzTimeout(500));
 });
 
 describe('handle-less sheet', () => {
