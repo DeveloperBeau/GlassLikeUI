@@ -41,6 +41,7 @@ import {
 	accentStep,
 	dangerMix,
 	toneVeil,
+	veilSurfaces,
 	backdropCandidates,
 	flattenFill,
 	gradientColours,
@@ -535,7 +536,7 @@ function inertAt(root: Element, x: number, y: number, found: Element[]) {
  */
 function withInert(stack: Element[], x: number, y: number, inert: readonly InertPart[], layer: number): Element[] {
 	const found: Element[] = [];
-	for (const part of inert) if (contains(part.box, x, y)) inertAt(part.root, x, y, found);
+	for (const part of inert) inertAt(part.root, x, y, found);
 	const behind = found
 		.map((element, order) => ({ element, order, layer: paintLayer(element) }))
 		.filter((entry) => entry.layer <= layer && !stack.includes(entry.element))
@@ -597,13 +598,6 @@ function capsuleSurfaces(colours: Partial<Record<BackdropTone, Rgba>>, surfaces:
 		if (capsule) found[tone] = surfaces.map((surface) => paintOver(capsule, surface));
 	}
 	return found;
-}
-
-/** The glass with a veil of the tone's background colour over it. */
-function veiled(tone: BackdropTone, surfaces: readonly Rgb[], percent: number): Rgb[] {
-	if (percent === 0) return [...surfaces];
-	const veil: Rgba = { rgb: tone === 'dark' ? [0, 0, 0] : [255, 255, 255], alpha: percent / 100 };
-	return surfaces.map((surface) => paintOver(veil, surface));
 }
 
 /**
@@ -678,7 +672,7 @@ function measure(node: HTMLElement, entry: Entry): Decision | null {
 	// hold on both. The rest is measured on the veiled glass.
 	let veil: number | null = null;
 	if (colours.light || colours.dark) ({ tone, veil } = veilFor(tone, surfaces, colours));
-	const glass = veiled(tone, surfaces, veil ?? 0);
+	const glass = veilSurfaces(tone, surfaces, veil ?? 0);
 	const accent = tokenColour(node, '--color-accent');
 	return {
 		tone,

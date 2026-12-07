@@ -14,6 +14,7 @@ import {
 	chooseTone,
 	dangerMix,
 	toneVeil,
+	veilSurfaces,
 	VEIL_STEP,
 	MAX_VEIL,
 	DANGER_STEP,
@@ -252,6 +253,15 @@ describe('chooseTone with label capsules', () => {
 	it('adds nothing for a tone with no capsule named', () => {
 		expect(chooseTone([grey(110)], null, {})).toBe('dark');
 		expect(chooseTone([grey(110)], null, { light: [] })).toBe('dark');
+	});
+});
+
+describe('veilSurfaces', () => {
+	it('lays black over the glass for the dark tone, white for the light, the share given', () => {
+		expect(veilSurfaces('dark', [[200, 100, 50]], 50)).toEqual([[100, 50, 25]]);
+		expect(veilSurfaces('light', [[0, 100, 200]], 50)).toEqual([[127.5, 177.5, 227.5]]);
+		expect(veilSurfaces('dark', [[200, 100, 50]], 0)).toEqual([[200, 100, 50]]);
+		expect(veilSurfaces('light', [[10, 20, 30], [40, 50, 60]], 10)).toHaveLength(2);
 	});
 });
 

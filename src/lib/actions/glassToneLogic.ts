@@ -604,6 +604,16 @@ export function blurredGradientAt(gradient: LinearGradient, box: Box, x: number,
 	return { rgb: sum.map((total) => total / alpha) as unknown as Rgb, alpha: alpha / weights };
 }
 
+/**
+ * The glass with a veil of the tone's background colour over it, `percent`
+ * of the way: black under the dark tone's white text, white under the light
+ * tone's black text.
+ */
+export function veilSurfaces(tone: BackdropTone, surfaces: readonly Rgb[], percent: number): Rgb[] {
+	const veil: Rgba = { rgb: tone === 'dark' ? [0, 0, 0] : [255, 255, 255], alpha: percent / 100 };
+	return surfaces.map((surface) => paintOver(veil, surface));
+}
+
 /** How far a veil over the glass deepens at a time, in percent. */
 export const VEIL_STEP = 5;
 
@@ -619,9 +629,8 @@ export const MAX_VEIL = 40;
  * glass, so a lighter capsule stays lighter.
  */
 export function toneVeil(tone: BackdropTone, surfaces: readonly Rgb[], capsule: Rgba | null): number | null {
-	const veil: Rgb = tone === 'dark' ? [0, 0, 0] : [255, 255, 255];
 	for (let percent = 0; percent <= MAX_VEIL; percent += VEIL_STEP) {
-		const veiled = surfaces.map((surface) => paintOver({ rgb: veil, alpha: percent / 100 }, surface));
+		const veiled = veilSurfaces(tone, surfaces, percent);
 		const all = capsule ? [...veiled, ...veiled.map((surface) => paintOver(capsule, surface))] : veiled;
 		if (toneContrast(tone, all) >= TEXT_CONTRAST) return percent;
 	}

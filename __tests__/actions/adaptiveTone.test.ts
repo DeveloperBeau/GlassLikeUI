@@ -532,6 +532,101 @@ describe('adaptiveTone: detection', () => {
 			expect(tone(node)).toBe('dark');
 		});
 
+		it.each([
+			['far to the right', { left: 500, right: 900 }],
+			['touching its left edge', { left: -400, right: 0 }],
+			['touching its right edge', { left: 200, right: 600 }],
+			['touching its top edge', { top: -400, bottom: 0 }],
+			['touching its bottom edge', { top: 44, bottom: 444 }]
+		])('does not walk an inert part %s, which the surface does not lie over', (_where, edges) => {
+			const page = el('section', { backgroundColor: 'rgb(0, 0, 0)' });
+			page.setAttribute('inert', '');
+			const reads = vi.fn(() => ({ ...PAGE, ...edges }) as DOMRect);
+			page.getBoundingClientRect = reads;
+			// The glass is 200 by 44 at the origin.
+			const node = glass('rgba(0, 0, 0, 0)');
+			stack = () => [node];
+			attach(node);
+			// Its box is read once, to find it, and the walk never starts.
+			expect(reads).toHaveBeenCalledTimes(1);
+		});
+
+		it('does not look inside an empty box that is not display: contents', () => {
+			const page = el('section', { backgroundColor: 'rgb(255, 255, 255)' });
+			page.setAttribute('inert', '');
+			page.getBoundingClientRect = () => PAGE;
+			const empty = el('div', {}, page);
+			empty.getBoundingClientRect = () => ({ left: 0, top: 0, width: 0, height: 0, right: 0, bottom: 0, x: 0, y: 0 }) as DOMRect;
+			// A child spilling out of its empty parent: not looked for, as documented.
+			const spill = el('div', { backgroundColor: 'rgb(0, 0, 0)' }, empty);
+			spill.getBoundingClientRect = () => PAGE;
+			const node = glass('rgba(0, 0, 0, 0)');
+			stack = () => [node];
+			attach(node);
+			expect(tone(node)).toBe('light');
+		});
+
+		it('ignores the z-index of an element that is not positioned, as CSS does', () => {
+			const host = el('div', { position: 'fixed', zIndex: '10' });
+			const page = el('section', { backgroundColor: 'rgb(0, 0, 0)', zIndex: '50' });
+			page.setAttribute('inert', '');
+			page.getBoundingClientRect = () => PAGE;
+			const node = glass('rgba(0, 0, 0, 0)');
+			host.appendChild(node);
+			stack = () => [node];
+			attach(node);
+			// Static, so on layer 0 under the surface's layer 10: read.
+			expect(tone(node)).toBe('dark');
+		});
+
+		it.each([':popover-open', ':modal'])('puts a surface in the top layer (%s) above every inert layer', (selector) => {
+			const host = el('div', { position: 'fixed', zIndex: '10' });
+			host.matches = ((query: string) => query === selector) as typeof host.matches;
+			const page = el('section', { backgroundColor: 'rgb(255, 255, 255)' });
+			page.setAttribute('inert', '');
+			page.getBoundingClientRect = () => PAGE;
+			const banner = el('div', { backgroundColor: 'rgb(0, 0, 0)', position: 'fixed', zIndex: '2000' }, page);
+			banner.getBoundingClientRect = () => PAGE;
+			const node = glass('rgba(0, 0, 0, 0)');
+			host.appendChild(node);
+			stack = () => [node];
+			attach(node);
+			// The banner, on layer 2000, is still under the top layer: read.
+			expect(tone(node)).toBe('dark');
+		});
+
+		it('reads a higher inert layer before a lower one, whatever the document order', () => {
+			const page = el('section', { backgroundColor: 'rgb(128, 128, 128)' });
+			page.setAttribute('inert', '');
+			page.getBoundingClientRect = () => PAGE;
+			// Earlier in the document but on a higher layer: it paints on top.
+			const high = el('div', { backgroundColor: 'rgb(0, 0, 0)', position: 'absolute', zIndex: '50' }, page);
+			high.getBoundingClientRect = () => PAGE;
+			const low = el('div', { backgroundColor: 'rgb(255, 255, 255)', position: 'absolute', zIndex: '5' }, page);
+			low.getBoundingClientRect = () => PAGE;
+			// The glass sits on layer 100, above both.
+			const host = el('div', { position: 'fixed', zIndex: '100' });
+			const node = glass('rgba(0, 0, 0, 0)');
+			host.appendChild(node);
+			stack = () => [node];
+			attach(node);
+			expect(tone(node)).toBe('dark');
+		});
+
+		it('reads the later of two siblings on one layer first, as it paints over the earlier', () => {
+			const page = el('section', { backgroundColor: 'rgb(128, 128, 128)' });
+			page.setAttribute('inert', '');
+			page.getBoundingClientRect = () => PAGE;
+			const earlier = el('div', { backgroundColor: 'rgb(0, 0, 0)' }, page);
+			earlier.getBoundingClientRect = () => PAGE;
+			const later = el('div', { backgroundColor: 'rgb(255, 255, 255)' }, page);
+			later.getBoundingClientRect = () => PAGE;
+			const node = glass('rgba(0, 0, 0, 0)');
+			stack = () => [node];
+			attach(node);
+			expect(tone(node)).toBe('light');
+		});
+
 		it('copes with the root element itself being inert', () => {
 			document.documentElement.setAttribute('inert', '');
 			try {
