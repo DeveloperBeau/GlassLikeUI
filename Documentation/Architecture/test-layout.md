@@ -21,6 +21,10 @@ Packaging note: `src/lib/test-setup.ts` is the one test file in `src/lib`, so it
 
 Coverage covers `src/lib`, minus the `index.ts` barrels. Its thresholds in `vitest.config.ts` are a ratchet set just under the current numbers.
 
+## Browser tests
+
+`npm run test:browser` runs `__tests__/browser/*.browser.ts` in real Chromium, Firefox and WebKit through Playwright, with `vitest.browser.config.ts`, at a 390 by 844 viewport. They cover what jsdom cannot see: the top layer, clipping, painted geometry, fixed placement, the adaptive tone against real hit testing and its timing. Each test file mounts a harness component from the same folder. Playwright's Firefox and WebKit do not paint `backdrop-filter`, so colour checks read the computed fills, not pixels. The jsdom and mutation runs skip these files. CI runs them.
+
 ## Fuzz tests
 
 `fast-check` properties live beside the example-based cases, in a `describe` block whose name carries the seed. Each states the invariant it protects, typically one guarding false positives and one guarding false negatives. Every property passes its seed to `fc.assert`.

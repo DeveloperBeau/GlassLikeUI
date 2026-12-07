@@ -47,6 +47,13 @@
   opacity. It counted the navigation bar's scroll edge fill at rest, where it
   is hidden.
 
+### Added
+
+- Browser tests, in Chromium, Firefox and WebKit, for the fixed `TabView` bar
+  and dock, the height transition in a scaled container, the adaptive tone on
+  the navigation bar and the floating surfaces, and how soon the tone follows
+  a theme change, a scroll and a change under a fixed surface.
+
 ## 1.12.0
 
 ### Fixed
