@@ -60,3 +60,55 @@ export function sliderFraction(value: number, range: SliderRange): number {
 	if (span <= 0) return 0;
 	return Math.min(1, Math.max(0, (value - range.min) / span));
 }
+
+/**
+ * The most ticks drawn for a tick at every step. More would run together into
+ * a line, so the slider draws none instead.
+ */
+export const MAX_SLIDER_TICKS = 51;
+
+/**
+ * Where the tick marks go, as fractions of the track from 0 to 1, sorted and
+ * distinct. `true` puts one at every step, both ends included, unless that
+ * would be more than MAX_SLIDER_TICKS. A list puts one at each value in the
+ * range, snapped to the value the slider settles on there. Anything else, or
+ * a range with no length, draws none.
+ */
+export function sliderTickFractions(
+	ticks: boolean | readonly number[] | undefined,
+	range: SliderRange
+): number[] {
+	const span = range.max - range.min;
+	if (!ticks || span <= 0) return [];
+	let values: number[];
+	if (ticks === true) {
+		// The small allowance keeps float noise in span / step from dropping the last step.
+		const count = Math.floor(span / range.step + 1e-9) + 1;
+		if (count > MAX_SLIDER_TICKS) return [];
+		values = Array.from({ length: count }, (_, i) => range.min + i * range.step);
+	} else {
+		values = ticks.filter((v) => Number.isFinite(v) && v >= range.min && v <= range.max);
+	}
+	const fractions = values.map((v) => sliderFraction(sliderValue(v, range), range));
+	return [...new Set(fractions)].sort((a, b) => a - b);
+}
+
+/** The part of the track the fill covers, as fractions from 0 to 1. */
+export interface SliderFillSpan {
+	start: number;
+	end: number;
+}
+
+/**
+ * The span of the fill. With no neutral value it runs from the start of the
+ * track to the knob, as before. With one it runs from the neutral value to the
+ * knob, on whichever side the knob is, as iOS 26 draws a slider with a
+ * `neutralValue`. A neutral value outside the range counts as the nearest
+ * end, and one that is not a number counts as none.
+ */
+export function sliderFillSpan(value: number, neutral: number | undefined, range: SliderRange): SliderFillSpan {
+	const knob = sliderFraction(value, range);
+	if (neutral === undefined || Number.isNaN(neutral)) return { start: 0, end: knob };
+	const origin = sliderFraction(Math.min(range.max, Math.max(range.min, neutral)), range);
+	return { start: Math.min(origin, knob), end: Math.max(origin, knob) };
+}

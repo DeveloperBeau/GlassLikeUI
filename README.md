@@ -530,6 +530,16 @@ first, then the row, then trailing), so a screen reader reads them and Tab
 reaches them. Focus on an action opens its edge, so it is on screen, and the
 edge closes when focus leaves.
 
+While the row is closed, each strip is moved 100000px to the left, past any
+row however wide, still clipped out of sight, in either direction. The row's
+`overflow: clip` keeps it out of the page's scrollable area. VoiceOver on iOS activates a web control by tapping the centre of
+its box, and with the strip under the row, or just past it in a narrow list,
+that tap landed on the row or on a control beside it. Off screen it finds
+nothing, and WebKit clicks the action itself. The strip comes back at once,
+with no slide, when the row opens, a drag starts or an action takes focus. The
+row clips with `overflow: clip`, so focus on an action cannot scroll it
+sideways.
+
 Safari's default Tab stops only on text fields and on elements with an
 explicit `tabindex`, so it skipped the row's buttons and links and never
 reached the actions. A swipe row now gives its own button or link and every
@@ -555,6 +565,19 @@ settles -- including when it rejects:
   ...
 </ScrollView>
 ```
+
+A pull works with a finger too. The default is prevented only in this case:
+one finger, the scroller at its top, the touch not inside an inner scroller
+that is scrolled down (a list or a text area), and the finger, once it has
+moved 10px from where it started, gone mostly down. Then every move of that
+touch has its `touchmove` cancelled, so the browser does not take it over for
+a scroll and send `pointercancel`, which ended the pull. The active
+`touchmove` listener is added only for such a touch and taken off when it
+lifts, so every other touch keeps the browser's passive scrolling. A touch
+that goes sideways, diagonally or up first is left to the browser. The 10px
+keeps a pixel of jitter at the start from deciding. A touch on a carousel
+follows the same rule: a straight pull refreshes, as on iOS, and a swipe
+scrolls the carousel. The `refreshable` action does the same on its own node.
 
 Dragging past the width of the action strip is damped by a rubber band
 and never travels further than the row is wide. The strip grows to fill
@@ -785,6 +808,15 @@ not against the viewport, so keep those off the elements around a `TabView`.
 
 With `count` or `dot`, `label` is the text read aloud rather than shown.
 
+Every badge is a filled capsule with no outline and a semibold label, as on
+iOS. `default` sits on the grey `--glass-badge-bg` fill
+(`rgba(118, 118, 128, 0.24)` dark, `0.12` alpha light, the iOS
+`tertiarySystemFill`) with the secondary text colour, and on toned glass on
+the tone's wash. `accent` sits on a 15% tint of the accent with the label in
+the accent text colour. Under more contrast each badge gets a `currentColor`
+outline, and under forced colours a `CanvasText` one. A default or accent
+`dot` is solid, grey or the accent, so it holds 3:1 on the page.
+
 ## Segmented control
 
 ```svelte
@@ -873,8 +905,23 @@ While it is pressed or dragged, the knob grows into a clear glass lens.
 - Under forced colours (Windows High Contrast) the track is outlined in
   `CanvasText`, the fill is `Highlight` and the knob is `ButtonText` with a
   border. A disabled slider turns `GrayText`.
+- `ticks` draws tick marks on the track, as iOS 26 does: `true` for one at
+  every step, both ends included (none when that would be more than 51), or a
+  list of values, each snapped to the value the slider settles on there.
+  Ticks under the fill are light, the rest grey. Off by default.
+- `neutralValue` is the value the fill grows from, as SwiftUI's
+  `neutralValue`: the fill runs from that point to the knob, on whichever
+  side the knob is, such as a balance control centred on 0. It changes only
+  the drawing, not the value. Unset, the fill runs from the start, as before.
+
+```svelte
+<Slider label="Balance" bind:value={balance} min={-50} max={50} step={10}
+  ticks neutralValue={0} />
+```
+
 - Restyle with `--glass-slider-track`, `--glass-slider-fill` (default
-  `--color-accent`) and `--glass-slider-knob` (default `#ffffff`).
+  `--color-accent`), `--glass-slider-knob` (default `#ffffff`),
+  `--glass-slider-tick` and `--glass-slider-tick-filled`.
 
 ## Toggle
 
@@ -1073,9 +1120,12 @@ and pass the element as `anchor`, then open it with `bind:isOpen`.
   trigger clips it, and it follows the trigger as the page scrolls, off
   screen too when the trigger leaves the viewport. Elsewhere
   it sits under its trigger at `z-index` 200, inside the trigger's container.
-- On a viewport too short for the panel on either side of its trigger, the
-  panel is kept inside the viewport and may cover the trigger. It scrolls,
-  and Escape or a press outside closes it.
+- A panel taller than the room on its side of the trigger, such as a long
+  menu by a trigger near the bottom of the viewport, is capped to that room
+  (its inline `max-height`) and scrolls inside, as an iOS menu does. It never
+  covers the trigger. The cap is at least 60px, about one row, and when the
+  side it opened on shrinks below that as the page scrolls, it flips to the
+  other side. Escape or a press outside closes it.
 
 ## Alert and ActionSheet
 
@@ -1149,7 +1199,8 @@ interface AlertAction {
   outside or Escape cancels instead. The button is still there for screen
   readers (touch VoiceOver has no Escape key) and the keyboard, hidden from
   sight until it has focus. Focus starts on the least destructive visible
-  action. When every visible action is destructive (a "Delete Photo, Cancel"
+  action, and never on a destructive one in either form. When every visible
+  action is destructive (a "Delete Photo, Cancel"
   sheet), focus starts on the sheet itself, so one Return never deletes and
   the sheet opens without Cancel, as on iOS. Tab still reaches Cancel.
   Cancel shows beside the sheet, on the side away from the anchor, without
@@ -1158,6 +1209,11 @@ interface AlertAction {
   until it closes, so nothing moves under the pointer. Without an
   anchor, or on a compact width, it is centred on the page, as iOS 26 centres
   an action sheet with no source, with the cancel action as its last button.
+  On a compact width with an `anchor` it still grows out of that control, as
+  an iPhone draws it, and settles centred. Under reduced motion it only fades.
+  An anchor that is detached or hidden counts as none.
+  A centred sheet with only destructive actions, such as one Delete, starts
+  with focus on the sheet.
 - Both forms are one glass panel with the title and message leading and each
   action a full width capsule, as on iOS 26. The keyboard focus ring follows
   the capsule.
@@ -1460,6 +1516,9 @@ These are unset by default, so you can set them on `:root` or on any ancestor.
 | `--glass-slider-track`    | The unfilled `Slider` track.                      | `rgba(120, 120, 128, 0.24)` |
 | `--glass-slider-fill`     | The filled part of the `Slider` track.            | `--color-accent`      |
 | `--glass-slider-knob`     | The resting `Slider` knob.                        | `#ffffff`             |
+| `--glass-slider-tick`     | A `Slider` tick mark off the fill.                | `rgba(120, 120, 128, 0.7)` |
+| `--glass-slider-tick-filled` | A `Slider` tick mark under the fill.           | `rgba(255, 255, 255, 0.75)` |
+| `--glass-badge-bg`        | The default `Badge` fill.                         | `rgba(118, 118, 128, 0.24)` dark, `0.12` alpha light |
 | `--color-on-accent`       | Labels on accent fills: filled `Button`, filled `IconButton` and `glassProminent`. | `white` |
 | `--color-on-danger`       | The `destructive` `Button` label.                 | `white`               |
 | `--glass-sheet-max-width` | `Sheet` width cap on viewports from 769px.        | `900px`               |
@@ -1545,7 +1604,7 @@ nothing to mark:
 | ------------------------------------ | ---------------------------------------- |
 | `--color-accent-text`                | the accent, 33% (dark) or 72% (light) toward white or black |
 | `--color-accent-text-hover`          | the same at 26% (dark) or 62% (light)    |
-| `--color-danger-text`                | the danger colour, 30% (dark) or 78% (light) |
+| `--color-danger-text`                | the danger colour, 25% (dark) or 70% (light) |
 
 They are unset by default. The strengths and direction are
 `--glass-accent-text-strength`, `--glass-accent-text-strength-hover`,

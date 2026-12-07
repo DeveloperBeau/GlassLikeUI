@@ -304,7 +304,7 @@
 		border-radius: var(--glass-radius-full);
 		cursor: pointer;
 		transition: background var(--transition-fast), transform var(--transition-fast);
-		--_danger-text: var(--color-danger-text, color-mix(in srgb, var(--color-danger) var(--glass-danger-text-strength, 30%), var(--glass-text-toward, white)));
+		--_danger-text: var(--color-danger-text, color-mix(in srgb, var(--color-danger) var(--glass-danger-text-strength, 25%), var(--glass-text-toward, white)));
 	}
 
 	.glass-alert-button:hover:not(:disabled) {

@@ -9,9 +9,12 @@ import {
 	GROW_EASING,
 	followAnchor,
 	isCompactWidth,
+	isUsableAnchor,
 	morphStart,
 	morphTransform,
 	placeAnchored,
+	placeScrollingPanel,
+	MIN_SCROLLING_PANEL_HEIGHT,
 	playGrow,
 	revealOffset,
 	revealSide
@@ -399,5 +402,169 @@ describe('followAnchor', () => {
 		const above = { ...placed, side: 'top' as const };
 		expect(followAnchor(above, anchorAt(-500), 172, 844)).toEqual({ ...above, top: -500 - ANCHOR_GAP - 172 });
 		expect(followAnchor(above, anchorAt(900), 172, 844).top).toBe(900 - ANCHOR_GAP - 172);
+	});
+});
+
+describe('placeScrollingPanel', () => {
+	// An 844px tall phone viewport, as in the browser tests.
+	const PHONE = { width: 390, height: 844 };
+	const tallMenu = { width: 250, height: 900 };
+
+	it('places a panel that fits exactly as placeAnchored does, with its room as the cap', () => {
+		const anchor = { top: 100, left: 20, width: 80, height: 30 };
+		const p = placeScrollingPanel(anchor, PANEL, VIEWPORT);
+		expect(p).toEqual({ ...placeAnchored(anchor, PANEL, VIEWPORT), maxHeight: 800 - 130 - ANCHOR_GAP - VIEWPORT_MARGIN });
+	});
+
+	it('flips a tall panel above an anchor near the bottom and caps it to the room there', () => {
+		const anchor = { top: 760, left: 20, width: 80, height: 30 };
+		const p = placeScrollingPanel(anchor, tallMenu, PHONE);
+		expect(p.side).toBe('top');
+		expect(p.maxHeight).toBe(760 - ANCHOR_GAP - VIEWPORT_MARGIN);
+		// Its bottom sits the gap above the anchor, not over it.
+		expect(p.top).toBe(VIEWPORT_MARGIN);
+		expect(p.top + p.maxHeight).toBe(anchor.top - ANCHOR_GAP);
+	});
+
+	it('caps a tall panel below an anchor near the top to the room below', () => {
+		const anchor = { top: 40, left: 20, width: 80, height: 30 };
+		const p = placeScrollingPanel(anchor, tallMenu, PHONE);
+		expect(p.side).toBe('bottom');
+		expect(p.top).toBe(40 + 30 + ANCHOR_GAP);
+		expect(p.maxHeight).toBe(844 - 70 - ANCHOR_GAP - VIEWPORT_MARGIN);
+	});
+
+	it('keeps a locked side, capping the panel to the room left on it', () => {
+		const anchor = { top: 600, left: 20, width: 80, height: 30 };
+		const p = placeScrollingPanel(anchor, tallMenu, PHONE, 'start', false, 'bottom');
+		expect(p.side).toBe('bottom');
+		expect(p.top).toBe(638);
+		expect(p.maxHeight).toBe(844 - 630 - ANCHOR_GAP - VIEWPORT_MARGIN);
+	});
+
+	it('keeps room for about one row, so the panel never collapses with focus inside it', () => {
+		expect(MIN_SCROLLING_PANEL_HEIGHT).toBe(60);
+		const anchor = { top: 0, left: 0, width: 80, height: 844 };
+		expect(placeScrollingPanel(anchor, tallMenu, PHONE).maxHeight).toBe(60);
+		// A panel shorter than that keeps its own height as the floor.
+		expect(placeScrollingPanel(anchor, { width: 250, height: 40 }, PHONE).maxHeight).toBe(40);
+	});
+
+	it('gives up a locked side that has shrunk below one row, and flips to the roomier side', () => {
+		// The trigger has scrolled to 30px from the bottom: 0px below, 798px above.
+		const anchor = { top: 806, left: 20, width: 80, height: 30 };
+		const p = placeScrollingPanel(anchor, tallMenu, PHONE, 'start', false, 'bottom');
+		expect(p.side).toBe('top');
+		expect(p.maxHeight).toBe(806 - ANCHOR_GAP - VIEWPORT_MARGIN);
+	});
+
+	it('keeps a locked side while it still has a row of room', () => {
+		const anchor = { top: 844 - 30 - 8 - 8 - 60, left: 20, width: 80, height: 30 };
+		const p = placeScrollingPanel(anchor, tallMenu, PHONE, 'start', false, 'bottom');
+		expect(p.side).toBe('bottom');
+		expect(p.maxHeight).toBe(60);
+		const smaller = placeScrollingPanel({ ...anchor, top: anchor.top + 1 }, tallMenu, PHONE, 'start', false, 'bottom');
+		expect(smaller.side).toBe('top');
+	});
+
+	it('keeps a locked side once the trigger has left the viewport, so the panel goes with it', () => {
+		const below = { top: 2000, left: 20, width: 80, height: 30 };
+		expect(placeScrollingPanel(below, tallMenu, PHONE, 'start', false, 'bottom').side).toBe('bottom');
+		const above = { top: -500, left: 20, width: 80, height: 30 };
+		expect(placeScrollingPanel(above, tallMenu, PHONE, 'start', false, 'top').side).toBe('top');
+		// Its last pixel row still in view counts as in view.
+		const edge = { top: 843, left: 20, width: 80, height: 30 };
+		expect(placeScrollingPanel(edge, tallMenu, PHONE, 'start', false, 'bottom').side).toBe('top');
+		const topEdge = { top: -29, left: 20, width: 80, height: 30 };
+		expect(placeScrollingPanel(topEdge, tallMenu, PHONE, 'start', false, 'top').side).toBe('bottom');
+		// Just gone: its bottom on the viewport's top edge, or its top on the bottom edge.
+		const goneUp = { top: -30, left: 20, width: 80, height: 30 };
+		expect(placeScrollingPanel(goneUp, tallMenu, PHONE, 'start', false, 'top').side).toBe('top');
+		const goneDown = { top: 844, left: 20, width: 80, height: 30 };
+		expect(placeScrollingPanel(goneDown, tallMenu, PHONE, 'start', false, 'bottom').side).toBe('bottom');
+	});
+
+	it('keeps a locked side when the panel itself is shorter than the room left', () => {
+		const anchor = { top: 844 - 30 - 16 - 40, left: 20, width: 80, height: 30 };
+		const p = placeScrollingPanel(anchor, { width: 250, height: 40 }, PHONE, 'start', false, 'bottom');
+		expect(p.side).toBe('bottom');
+	});
+
+	it('passes the alignment and direction through', () => {
+		const anchor = { top: 100, left: 300, width: 80, height: 30 };
+		expect(placeScrollingPanel(anchor, PANEL, VIEWPORT, 'end').left).toBe(180);
+		expect(placeScrollingPanel(anchor, PANEL, VIEWPORT, 'start', true).left).toBe(180);
+	});
+
+	describe(`fuzz (fast-check seed ${FUZZ_SEED})`, () => {
+		const rect = fc.record({
+			top: fc.integer({ min: 0, max: 800 }),
+			left: fc.integer({ min: 0, max: 900 }),
+			width: fc.integer({ min: 1, max: 100 }),
+			height: fc.integer({ min: 1, max: 100 })
+		});
+		const size = fc.record({ width: fc.integer({ min: 50, max: 300 }), height: fc.integer({ min: 10, max: 2000 }) });
+
+		it('never draws the capped panel over its anchor or past the viewport while there is room', () => {
+			fc.assert(
+				fc.property(rect, size, (anchor, panel) => {
+					const p = placeScrollingPanel(anchor, panel, VIEWPORT);
+					const height = Math.min(panel.height, p.maxHeight);
+					const below = VIEWPORT.height - anchor.top - anchor.height - ANCHOR_GAP - VIEWPORT_MARGIN;
+					const above = anchor.top - ANCHOR_GAP - VIEWPORT_MARGIN;
+					// Only while the chosen side has the floor of room.
+					fc.pre((p.side === 'bottom' ? below : above) >= Math.min(panel.height, MIN_SCROLLING_PANEL_HEIGHT));
+					if (p.side === 'bottom') expect(p.top).toBeGreaterThanOrEqual(anchor.top + anchor.height);
+					else expect(p.top + height).toBeLessThanOrEqual(anchor.top);
+					expect(p.top).toBeGreaterThanOrEqual(VIEWPORT_MARGIN);
+					expect(p.top + height).toBeLessThanOrEqual(VIEWPORT.height - VIEWPORT_MARGIN);
+				}),
+				{ seed: FUZZ_SEED, numRuns: 500 }
+			);
+		});
+
+		it('never caps a panel that fits on its side', () => {
+			fc.assert(
+				fc.property(rect, size, (anchor, panel) => {
+					const p = placeScrollingPanel(anchor, panel, VIEWPORT);
+					const below = VIEWPORT.height - anchor.top - anchor.height - ANCHOR_GAP - VIEWPORT_MARGIN;
+					const above = anchor.top - ANCHOR_GAP - VIEWPORT_MARGIN;
+					const room = p.side === 'bottom' ? below : above;
+					if (panel.height <= room) expect(p.maxHeight).toBeGreaterThanOrEqual(panel.height);
+				}),
+				{ seed: FUZZ_SEED, numRuns: 500 }
+			);
+		});
+	});
+});
+
+describe('isUsableAnchor', () => {
+	const box = (width: number, height: number) =>
+		({ top: 10, left: 10, width, height, right: 10 + width, bottom: 10 + height, x: 10, y: 10 }) as DOMRect;
+
+	it('takes an element in the document with a box', () => {
+		const el = document.createElement('button');
+		document.body.append(el);
+		vi.spyOn(el, 'getBoundingClientRect').mockReturnValue(box(40, 20));
+		expect(isUsableAnchor(el)).toBe(true);
+		el.remove();
+	});
+
+	it('refuses none, a detached element, and one with no box, such as a hidden one', () => {
+		expect(isUsableAnchor(null)).toBe(false);
+		expect(isUsableAnchor(undefined)).toBe(false);
+		const detached = document.createElement('button');
+		vi.spyOn(detached, 'getBoundingClientRect').mockReturnValue(box(40, 20));
+		expect(isUsableAnchor(detached)).toBe(false);
+		const hidden = document.createElement('button');
+		document.body.append(hidden);
+		const rect = vi.spyOn(hidden, 'getBoundingClientRect');
+		rect.mockReturnValue(box(0, 0));
+		expect(isUsableAnchor(hidden)).toBe(false);
+		rect.mockReturnValue(box(40, 0));
+		expect(isUsableAnchor(hidden)).toBe(false);
+		rect.mockReturnValue(box(0, 20));
+		expect(isUsableAnchor(hidden)).toBe(false);
+		hidden.remove();
 	});
 });

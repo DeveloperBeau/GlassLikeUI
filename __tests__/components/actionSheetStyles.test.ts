@@ -78,6 +78,8 @@ describe('ActionSheet iOS 26 styles', () => {
 			expect(decl('.glass-action-sheet').animation).toContain('glass-action-sheet-pop');
 			// Anchored, playGrow runs the grow, so the keyframes must not fight it.
 			expect(decl('.glass-action-sheet.anchored').animation).toBe('none');
+			// Centred on a compact width with an anchor, playGrow runs it too.
+			expect(decl('.glass-action-sheet.grows').animation).toBe('none');
 			expect(actionSheetSource).not.toContain('glass-action-sheet-rise');
 			expect(actionSheetSource).toMatch(/@keyframes glass-action-sheet-pop \{\s*from \{\s*opacity: 0;\s*transform: scale\(1\.12\);/);
 			expect(actionSheetSource).toMatch(/@media \(prefers-reduced-motion: reduce\) \{\s*\.glass-action-sheet:not\(\.anchored\) \{\s*animation-name: glass-action-sheet-fade;/);
@@ -106,8 +108,8 @@ describe('ActionSheet iOS 26 styles', () => {
 			const button = decl('.glass-action-sheet-button');
 			expect(button['min-height']).toBe('48px');
 			expect(button['border-radius']).toBe('var(--glass-radius-full)');
-			// The glass highlight, as in Alert. A darker tint, as iOS 26 draws in
-			// light, drops the destructive label under 4.5:1.
+			// The glass highlight, as in Alert. The destructive label also holds
+			// 4.5:1 on the grey tint iOS 26 draws (see dialogStyles.test.ts).
 			expect(button['background-color']).toBe('var(--glass-highlight)');
 			expect(button.border).toBe('none');
 			expect(button['border-top']).toBeUndefined();

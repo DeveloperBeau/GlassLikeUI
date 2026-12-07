@@ -84,20 +84,19 @@ describe('swipe strip compiled CSS', () => {
 	});
 
 	it('animates the content and the strip together, but not while dragging', () => {
-		const settled = rules.filter((r) => declaration(r.body, 'transition')?.includes('min-width'));
-		expect(settled).toHaveLength(1);
-		const targets = split(settled[0]!.selector).map(unscope);
-		expect(targets).toHaveLength(2);
-		expect(targets.some((s) => s.endsWith('.swipe-content'))).toBe(true);
-		expect(targets.some((s) => s.endsWith('.swipe-actions'))).toBe(true);
-		for (const s of targets) {
-			expect(s).toContain('[data-swipe-state]');
-			expect(s).toContain(':not([data-swipe-dragging])');
+		const settled = rules.filter((r) => r.selector.includes('[data-swipe-state]') && declaration(r.body, 'transition'));
+		const content = settled.find((r) => split(r.selector).some((p) => unscope(p).endsWith('.swipe-content')))!;
+		const strip = settled.find((r) => split(r.selector).some((p) => unscope(p).endsWith('.swipe-actions')))!;
+		for (const r of [content, strip]) {
+			expect(r.selector).toContain(':not([data-swipe-dragging])');
 		}
-		const transition = declaration(settled[0]!.body, 'transition')!;
 		// Both use the reduced-motion aware token, so they stop together.
-		expect(transition).toContain('transform var(--transition-fast)');
-		expect(transition).toContain('min-width var(--transition-fast)');
+		expect(declaration(content.body, 'transition')).toBe('transform var(--transition-fast)');
+		const stripTransition = declaration(strip.body, 'transition')!;
+		expect(stripTransition).toContain('min-width var(--transition-fast)');
+		expect(stripTransition).toContain('clip-path var(--transition-fast)');
+		// The strip comes back on screen at once when it opens, with no slide.
+		expect(stripTransition).not.toContain('transform');
 	});
 
 	it('never animates the content while the pointer is down', () => {
@@ -222,4 +221,27 @@ describe('swipe strip DOM wiring', () => {
 		// works out from every stylesheet: slow here, cheap in a browser. The
 		// action level property in swipeOverdrag covers the geometry at 300 runs.
 	}, 10_000);
+});
+
+describe('closed swipe strips and assistive taps', () => {
+	const closed = ":not([data-swipe-dragging]):not([data-swipe-state='open']):not([data-swipe-state='fullSwipe'])";
+
+	it('moves a closed strip far off to the left, past any row however wide, whatever the direction or its edge', () => {
+		const rule = find(`.swipe-row${closed} .swipe-actions`);
+		expect(rule).toBeDefined();
+		expect(declaration(rule!.body, 'transform')).toBe('translateX(-100000px)');
+		// No rule keyed on the direction or the edge moves it, so a later change of dir cannot strand it.
+		expect(rules.filter((r) => declaration(r.body, 'transform') && /swipe-actions/.test(r.selector))).toHaveLength(1);
+	});
+
+	it('moves it out only once the closing clip has run', () => {
+		const rule = find(`.swipe-row${closed} .swipe-actions`)!;
+		expect(declaration(rule.body, 'transition')).toContain('transform 0s linear 0.15s');
+		expect(rules.filter((r) => /transform 0s linear 0\.15s/.test(r.body))).toHaveLength(1);
+	});
+
+	it('clips the row without making it a scroll container, so focus cannot scroll it sideways', () => {
+		const row = find('.swipe-row')!;
+		expect(row.body).toMatch(/overflow:\s*hidden;\s*overflow:\s*clip/);
+	});
 });

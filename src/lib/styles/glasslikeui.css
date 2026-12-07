@@ -27,8 +27,8 @@
 	   that theme's values. Set these to change a theme's value everywhere. */
 	--glass-theme-dark-highlight: rgba(255, 255, 255, 0.08);
 	--glass-theme-light-highlight: rgba(255, 255, 255, 0.8);
-	--glass-theme-dark-danger-text-strength: 30%;
-	--glass-theme-light-danger-text-strength: 78%;
+	--glass-theme-dark-danger-text-strength: 25%;
+	--glass-theme-light-danger-text-strength: 70%;
 	--glass-highlight: var(--glass-theme-dark-highlight);
 	--glass-shadow: rgba(0, 0, 0, 0.5);
 	/* Deprecated: the library no longer uses it. */
@@ -47,7 +47,8 @@
 	/* Component helpers */
 	--glass-button-bg: rgba(255, 255, 255, 0.1);
 	--glass-button-hover: rgba(255, 255, 255, 0.15);
-	--glass-badge-bg: rgba(255, 255, 255, 0.08);
+	/* The iOS grey fill (tertiarySystemFill) behind a default Badge. */
+	--glass-badge-bg: rgba(118, 118, 128, 0.24);
 
 	/* Navigation chrome */
 	--glass-nav-bg: rgba(0, 0, 0, 0.7);
@@ -382,7 +383,7 @@
 
 	--glass-button-bg: rgba(0, 0, 0, 0.05);
 	--glass-button-hover: rgba(0, 0, 0, 0.08);
-	--glass-badge-bg: rgba(0, 0, 0, 0.04);
+	--glass-badge-bg: rgba(118, 118, 128, 0.12);
 
 	--glass-nav-bg: rgba(255, 255, 255, 0.85);
 	--glass-sheet-bg: rgba(255, 255, 255, 0.88);

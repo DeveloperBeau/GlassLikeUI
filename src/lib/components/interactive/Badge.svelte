@@ -61,9 +61,18 @@
 		align-items: center;
 		justify-content: center;
 		border-radius: var(--glass-radius-full);
-		font-weight: 500;
+		/* iOS draws a filled capsule with no outline, and sets the label
+		   semibold. */
+		border: none;
+		font-weight: 600;
 		white-space: nowrap;
 		--_accent-text: var(--color-accent-text, color-mix(in srgb, var(--color-accent) var(--glass-accent-text-strength, 33%), var(--glass-text-toward, white)));
+		/* A grey that holds 3:1 on the theme's pages, for the default dot. */
+		--_dot: #8e8e93;
+	}
+
+	:global(:where(:root[data-theme='light'])) .badge {
+		--_dot: #7c7c80;
 	}
 
 	.badge.size-sm {
@@ -114,13 +123,13 @@
 		   theme's. */
 		background: var(--glass-fg-wash, var(--glass-badge-bg));
 		color: var(--glass-fg-secondary, var(--color-text-secondary));
-		border: 1px solid var(--glass-border);
 	}
 
+	/* A tint of the accent with the label in the accent, as iOS tints a
+	   capsule. */
 	.badge.variant-accent {
 		background: var(--color-accent-15);
 		color: var(--_accent-text);
-		border: 1px solid var(--color-accent-25);
 	}
 
 	/* White on the danger red (#d23c3c by default) is 4.7:1, above the 4.5:1
@@ -128,7 +137,35 @@
 	.badge.variant-notification {
 		background: var(--glass-badge-notification-bg, var(--color-danger));
 		color: var(--glass-badge-notification-text, #ffffff);
-		border: none;
+	}
+
+	/* A dot has no text to carry it, so it is drawn solid, at 3:1 or more on
+	   the page: grey, or the accent as text. On toned glass the grey follows
+	   the tone. */
+	.badge.form-dot.variant-default {
+		background: var(--glass-fg-secondary, var(--_dot));
+	}
+
+	.badge.form-dot.variant-accent {
+		background: var(--_accent-text);
+	}
+
+	/* More contrast keeps an edge round every badge, as the old border did. */
+	@media (prefers-contrast: more) {
+		.badge {
+			border: var(--glass-border-width) solid currentColor;
+		}
+	}
+	:global(:where([data-contrast='more'])) .badge {
+		border: var(--glass-border-width) solid currentColor;
+	}
+
+	/* Forced colours drop the fill, so an outline keeps the capsule's edge.
+	   No variant sets a border of its own, so this one applies to them all. */
+	@media (forced-colors: active) {
+		.badge {
+			border: 1px solid CanvasText;
+		}
 	}
 
 	/* Read by assistive technology, not drawn. */

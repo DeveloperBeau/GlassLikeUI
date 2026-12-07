@@ -1,6 +1,14 @@
 import { describe, it, expect } from 'vitest';
 import fc from 'fast-check';
-import { sliderFraction, sliderRange, sliderValue, stepDecimals } from '../../src/lib/actions/sliderLogic';
+import {
+	MAX_SLIDER_TICKS,
+	sliderFillSpan,
+	sliderFraction,
+	sliderRange,
+	sliderTickFractions,
+	sliderValue,
+	stepDecimals
+} from '../../src/lib/actions/sliderLogic';
 
 const FUZZ_SEED = 20261203;
 
@@ -175,6 +183,127 @@ describe(`fuzz (fast-check seed ${FUZZ_SEED})`, () => {
 				return sliderValue(value, range) === value;
 			}),
 			{ seed: FUZZ_SEED, numRuns: 1000 }
+		);
+	});
+});
+
+describe('sliderTickFractions', () => {
+	const range = sliderRange(0, 10, 2);
+
+	it('draws no ticks unless asked, so the default slider looks as it did', () => {
+		expect(sliderTickFractions(undefined, range)).toEqual([]);
+		expect(sliderTickFractions(false, range)).toEqual([]);
+	});
+
+	it('puts a tick at every step, both ends included, for true', () => {
+		expect(sliderTickFractions(true, range)).toEqual([0, 0.2, 0.4, 0.6, 0.8, 1]);
+	});
+
+	it('counts the steps of a fractional step', () => {
+		const out = sliderTickFractions(true, sliderRange(0, 10, 0.5));
+		expect(out).toHaveLength(21);
+		expect(out[1]).toBe(0.05);
+	});
+
+	it('ends on max when the steps do not divide the range, as the last value the slider takes', () => {
+		// 0, 3, 6, 9: the input never reaches 10, so there is no tick there.
+		expect(sliderTickFractions(true, sliderRange(0, 10, 3))).toEqual([0, 0.3, 0.6, 0.9]);
+	});
+
+	it('draws no step ticks when there would be more than MAX_SLIDER_TICKS, which would only blur together', () => {
+		expect(MAX_SLIDER_TICKS).toBe(51);
+		expect(sliderTickFractions(true, sliderRange(0, 50, 1))).toHaveLength(51);
+		expect(sliderTickFractions(true, sliderRange(0, 51, 1))).toEqual([]);
+		expect(sliderTickFractions(true, sliderRange(0, 100, 1))).toEqual([]);
+	});
+
+	it('puts ticks at the given values, snapped to a step, sorted and once each', () => {
+		// 5 snaps to 6 and 4.9 to 4, the values the slider settles on there.
+		expect(sliderTickFractions([10, 0, 5, 5, 4.9, 6], range)).toEqual([0, 0.4, 0.6, 1]);
+		expect(sliderTickFractions([3], sliderRange(0, 10, 1))).toEqual([0.3]);
+	});
+
+	it('drops given values that are out of range or not numbers', () => {
+		expect(sliderTickFractions([-1, 11, Number.NaN, Number.POSITIVE_INFINITY, 4], range)).toEqual([0.4]);
+	});
+
+	it('draws nothing for a range with no length', () => {
+		expect(sliderTickFractions(true, sliderRange(5, 5, 1))).toEqual([]);
+		expect(sliderTickFractions([5], sliderRange(5, 5, 1))).toEqual([]);
+	});
+});
+
+describe('sliderFillSpan', () => {
+	const range = sliderRange(-50, 50, 1);
+
+	it('fills from the start with no neutral value, as before', () => {
+		expect(sliderFillSpan(30, undefined, range)).toEqual({ start: 0, end: 0.8 });
+	});
+
+	it('fills from the neutral value to the knob on either side of it', () => {
+		expect(sliderFillSpan(30, 0, range)).toEqual({ start: 0.5, end: 0.8 });
+		expect(sliderFillSpan(-20, 0, range)).toEqual({ start: 0.3, end: 0.5 });
+	});
+
+	it('draws no fill when the value sits on the neutral value', () => {
+		expect(sliderFillSpan(0, 0, range)).toEqual({ start: 0.5, end: 0.5 });
+	});
+
+	it('clamps a neutral value outside the range to its nearest end', () => {
+		expect(sliderFillSpan(0, 200, range)).toEqual({ start: 0.5, end: 1 });
+		expect(sliderFillSpan(0, -200, range)).toEqual({ start: 0, end: 0.5 });
+	});
+
+	it('treats a neutral value that is not a number as none', () => {
+		expect(sliderFillSpan(30, Number.NaN, range)).toEqual({ start: 0, end: 0.8 });
+	});
+});
+
+describe(`slider ticks and fill: fuzz (fast-check seed ${FUZZ_SEED})`, () => {
+	const ranges = fc
+		.record({ min: fc.integer({ min: -100, max: 100 }), span: fc.integer({ min: 1, max: 200 }), step: fc.integer({ min: 1, max: 50 }) })
+		.map(({ min, span, step }) => sliderRange(min, min + span, step));
+
+	it('only ever gives sorted, distinct fractions inside 0 to 1, each at a value the slider can take', () => {
+		fc.assert(
+			fc.property(ranges, fc.oneof(fc.boolean(), fc.array(fc.double({ noNaN: false }), { maxLength: 20 })), (range, ticks) => {
+				const out = sliderTickFractions(ticks, range);
+				out.forEach((f, i) => {
+					expect(f).toBeGreaterThanOrEqual(0);
+					expect(f).toBeLessThanOrEqual(1);
+					if (i > 0) expect(f).toBeGreaterThan(out[i - 1]!);
+					const value = range.min + f * (range.max - range.min);
+					expect(sliderValue(value, range)).toBeCloseTo(value, 6);
+				});
+			}),
+			{ seed: FUZZ_SEED, numRuns: 500 }
+		);
+	});
+
+	it('gives a tick for every in-range value asked for (no false reject)', () => {
+		fc.assert(
+			fc.property(ranges, fc.array(fc.integer({ min: -100, max: 300 }), { maxLength: 10 }), (range, values) => {
+				const out = sliderTickFractions(values, range);
+				for (const v of values.filter((v) => v >= range.min && v <= range.max)) {
+					expect(out).toContainEqual(sliderFraction(sliderValue(v, range), range));
+				}
+			}),
+			{ seed: FUZZ_SEED, numRuns: 500 }
+		);
+	});
+
+	it('always spans from the neutral point, or 0, to the knob', () => {
+		fc.assert(
+			fc.property(ranges, fc.integer({ min: -300, max: 300 }), fc.option(fc.integer({ min: -300, max: 300 }), { nil: undefined }), (range, value, neutral) => {
+				const shown = sliderValue(value, range);
+				const { start, end } = sliderFillSpan(shown, neutral, range);
+				expect(start).toBeLessThanOrEqual(end);
+				const knob = sliderFraction(shown, range);
+				expect([start, end]).toContain(knob);
+				if (neutral === undefined) expect(start).toBe(0);
+				else expect([start, end]).toContain(sliderFraction(Math.min(range.max, Math.max(range.min, neutral)), range));
+			}),
+			{ seed: FUZZ_SEED, numRuns: 500 }
 		);
 	});
 });

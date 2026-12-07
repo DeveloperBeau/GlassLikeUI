@@ -415,4 +415,77 @@ describe('Slider', () => {
 			expect(ring['outline']).toContain('--glass-focus-ring-color');
 		});
 	});
+
+	describe('tick marks', () => {
+		const ticks = (container: HTMLElement) => [...container.querySelectorAll<HTMLElement>('.slider-tick')];
+
+		it('draws none by default, so an existing slider looks as it did', () => {
+			const { container } = render(SliderWrapper, { props: { step: 25 } });
+			expect(ticks(container)).toHaveLength(0);
+			expect(container.querySelector('.slider-ticks')).toBeNull();
+		});
+
+		it('draws one at every step for ticks, hidden from assistive technology', () => {
+			const { container } = render(SliderWrapper, { props: { step: 25, ticks: true, initial: 50 } });
+			expect(ticks(container).map((t) => t.style.getPropertyValue('--_tick'))).toEqual(['0', '0.25', '0.5', '0.75', '1']);
+			expect(container.querySelector('.slider-ticks')).toHaveAttribute('aria-hidden', 'true');
+			// The ticks under the fill are drawn in the fill's contrast colour.
+			expect(ticks(container).map((t) => t.classList.contains('is-filled'))).toEqual([true, true, true, false, false]);
+		});
+
+		it('draws them at the values given', () => {
+			const { container } = render(SliderWrapper, { props: { ticks: [0, 50, 100] } });
+			expect(ticks(container).map((t) => t.style.getPropertyValue('--_tick'))).toEqual(['0', '0.5', '1']);
+		});
+
+		it('follows the value as it moves', async () => {
+			const { container } = render(SliderWrapper, { props: { step: 50, ticks: true, initial: 0 } });
+			expect(ticks(container).map((t) => t.classList.contains('is-filled'))).toEqual([true, false, false]);
+			await move(100);
+			expect(ticks(container).map((t) => t.classList.contains('is-filled'))).toEqual([true, true, true]);
+		});
+
+		it('places each tick under the knob centre at its value', () => {
+			const tick = declarationsOf(componentRules(source), '.slider-tick');
+			expect(tick?.['inset-inline-start']).toBe('calc(var(--_knob-width) / 2 + var(--_tick) * (100% - var(--_knob-width)))');
+		});
+	});
+
+	describe('neutral value', () => {
+		it('fills from the start by default, as before', () => {
+			const { container } = render(SliderWrapper, { props: { initial: 30 } });
+			expect(root(container)).not.toHaveClass('has-neutral');
+			expect(root(container).style.getPropertyValue('--_fill-start')).toBe('');
+		});
+
+		it('fills from the neutral value to the knob, on either side', async () => {
+			const { container } = render(SliderWrapper, { props: { min: -50, max: 50, initial: 30, neutralValue: 0 } });
+			expect(root(container)).toHaveClass('has-neutral');
+			expect(root(container).style.getPropertyValue('--_fill-start')).toBe('0.5');
+			expect(root(container).style.getPropertyValue('--_fill-end')).toBe('0.8');
+			await move(-20);
+			expect(root(container).style.getPropertyValue('--_fill-start')).toBe('0.3');
+			expect(root(container).style.getPropertyValue('--_fill-end')).toBe('0.5');
+		});
+
+		it('marks the ticks between the neutral value and the knob as filled', () => {
+			const { container } = render(SliderWrapper, { props: { min: -50, max: 50, step: 25, initial: -25, ticks: true, neutralValue: 0 } });
+			const filled = [...container.querySelectorAll('.slider-tick')].map((t) => t.classList.contains('is-filled'));
+			expect(filled).toEqual([false, true, true, false, false]);
+		});
+
+		it('draws the fill between the two points, under the knob centres', () => {
+			const fill = declarationsOf(componentRules(source), '.slider.has-neutral .slider-fill');
+			expect(fill?.['inset-inline-start']).toBe('calc(var(--_knob-width) / 2 + var(--_fill-start) * (100% - var(--_knob-width)))');
+			expect(fill?.width).toBe('calc((var(--_fill-end) - var(--_fill-start)) * (100% - var(--_knob-width)))');
+		});
+
+		it('keeps the value it reports: the neutral value only changes the drawing', async () => {
+			const onchange = vi.fn();
+			render(SliderWrapper, { props: { min: -50, max: 50, initial: 30, neutralValue: 0, onchange } });
+			await commit(-10);
+			expect(onchange).toHaveBeenCalledWith(-10);
+			expect(bound()).toBe('-10');
+		});
+	});
 });

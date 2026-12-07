@@ -23,7 +23,7 @@ Coverage covers `src/lib`, minus the `index.ts` barrels. Its thresholds in `vite
 
 ## Browser tests
 
-`npm run test:browser` runs `__tests__/browser/*.browser.ts` in real Chromium, Firefox and WebKit through Playwright, with `vitest.browser.config.ts`, at a 390 by 844 viewport. They cover what jsdom cannot see: the top layer, clipping, painted geometry, fixed placement, the adaptive tone against real hit testing and its timing. Each test file mounts a harness component from the same folder. Playwright's Firefox and WebKit do not paint `backdrop-filter`, so colour checks read the computed fills, not pixels. The jsdom and mutation runs skip these files. CI runs them.
+`npm run test:browser` runs `__tests__/browser/*.browser.ts` with `vitest.browser.config.ts` in Chromium, Firefox and WebKit through Playwright, at a 390 by 844 viewport, for what jsdom cannot see: the top layer, clipping, painted geometry, fixed placement, real input, and the adaptive tone against real hit testing and its timing. Each file mounts a harness component from the same folder. `__tests__/browser/commands.ts` holds server side commands the tests call through `commands` from `vitest/browser`: `touchDrag` drives one finger with real touch input through the Chromium DevTools protocol, `chromiumAxTree` reads Chromium's accessibility tree, and `ariaSnapshot` takes Playwright's ARIA snapshot in any engine. The first two are Chromium only, so their tests run only there. Playwright's Firefox and WebKit do not paint `backdrop-filter` in screenshots, so colour checks read the computed fills. Chromium paints it, so a check there may read pixels too. The jsdom and mutation runs skip these files. CI runs them.
 
 ## Fuzz tests
 

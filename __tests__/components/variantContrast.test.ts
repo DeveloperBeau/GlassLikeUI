@@ -226,7 +226,7 @@ describe('the colours and the tokens behind them', () => {
 	});
 
 	it.each([
-		['--glass-danger-text-strength', 'danger-text-strength', '30%', '78%'],
+		['--glass-danger-text-strength', 'danger-text-strength', '25%', '70%'],
 		['--glass-highlight', 'highlight', 'rgba(255, 255, 255, 0.08)', 'rgba(255, 255, 255, 0.8)']
 	])('sets %s from the theme token, %s per theme, so one value serves the theme and a toned surface', (name, part, dark, lightValue) => {
 		for (const theme of ['dark', 'light'] as const) {
