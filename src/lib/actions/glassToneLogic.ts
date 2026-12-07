@@ -604,6 +604,30 @@ export function blurredGradientAt(gradient: LinearGradient, box: Box, x: number,
 	return { rgb: sum.map((total) => total / alpha) as unknown as Rgb, alpha: alpha / weights };
 }
 
+/** How far a veil over the glass deepens at a time, in percent. */
+export const VEIL_STEP = 5;
+
+/** The most a veil may cover the glass, in percent, so it stays glass. */
+export const MAX_VEIL = 40;
+
+/**
+ * How much a veil of the tone's background colour (black under white text,
+ * white under black) must cover the glass, in percent, for the tone's labels
+ * to hold TEXT_CONTRAST on the glass and on the `capsule` the surface draws
+ * under its labels over the glass. 0 where they already hold. Null where no
+ * veil up to MAX_VEIL is enough. The capsule stays as it is over the veiled
+ * glass, so a lighter capsule stays lighter.
+ */
+export function toneVeil(tone: BackdropTone, surfaces: readonly Rgb[], capsule: Rgba | null): number | null {
+	const veil: Rgb = tone === 'dark' ? [0, 0, 0] : [255, 255, 255];
+	for (let percent = 0; percent <= MAX_VEIL; percent += VEIL_STEP) {
+		const veiled = surfaces.map((surface) => paintOver({ rgb: veil, alpha: percent / 100 }, surface));
+		const all = capsule ? [...veiled, ...veiled.map((surface) => paintOver(capsule, surface))] : veiled;
+		if (toneContrast(tone, all) >= TEXT_CONTRAST) return percent;
+	}
+	return null;
+}
+
 /** How far danger text steps down from its theme strength at a time, in percent. */
 export const DANGER_STEP = 5;
 

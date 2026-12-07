@@ -48,10 +48,10 @@ describe('Alert tone wiring', () => {
 describe('Alert tone styling', () => {
 	const rule = (selector: string) => rules.find((r) => unscoped(r.selector) === selector)?.declarations;
 
-	it('takes the light tone capsule and each strength from the live public token, and leans the dark capsule away from its white labels', () => {
+	it('takes each tone value from the live public token, so a page theming on :root or an ancestor keeps it', () => {
 		expect(declarationsOf(rules, '.glass-alert')).toMatchObject({
 			'--_glass-tone-label-fill-light': 'var(--glass-highlight)',
-			'--_glass-tone-label-fill-dark': 'rgba(0, 0, 0, 0.12)',
+			'--_glass-tone-label-fill-dark': 'var(--glass-highlight)',
 			'--_glass-tone-danger-strength-light': 'var(--glass-danger-text-strength, 25%)',
 			'--_glass-tone-danger-strength-dark': 'var(--glass-danger-text-strength, 25%)'
 		});
@@ -63,6 +63,7 @@ describe('Alert tone styling', () => {
 			'--_glass-tone-danger-strength-light': 'var(--glass-theme-light-danger-text-strength)'
 		});
 		expect(rule(":root[data-theme='light'] .glass-alert")).toEqual({
+			'--_glass-tone-label-fill-dark': 'var(--glass-theme-dark-highlight)',
 			'--_glass-tone-danger-strength-dark': 'var(--glass-theme-dark-danger-text-strength)'
 		});
 	});
@@ -83,6 +84,12 @@ describe('Alert tone styling', () => {
 				if (name.startsWith('--')) expect(name.startsWith('--_'), `${r.selector} sets ${name}`).toBe(true);
 			}
 		}
+	});
+
+	it('paints the veil the adaptive tone writes over its glass fill', () => {
+		expect(declarationsOf(rules, '.glass-alert')?.background).toBe(
+			'linear-gradient(var(--_glass-tone-veil, transparent), var(--_glass-tone-veil, transparent)), var(--glass-sheet-bg)'
+		);
 	});
 
 	it('draws the capsule and mixes the danger text from those variables', () => {

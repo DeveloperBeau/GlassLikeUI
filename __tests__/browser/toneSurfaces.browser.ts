@@ -122,12 +122,23 @@ function stackAt(x: number, y: number): Element[] {
 	return stack;
 }
 
+/** The colour of a gradient of one colour, such as the veil the Alert lays over its glass, or null. */
+function solidGradient(image: string): Rgba | null {
+	// The colour layer of a background shorthand reads back as a trailing none.
+	const match = /^linear-gradient\((rgba?\([^)]*\)|color\([^)]*\)), \1\)(, none)*$/.exec(image.trim());
+	return match ? channels(match[1]!) : null;
+}
+
 function paintedAt(x: number, y: number): number[] {
 	const layers: Rgba[] = [];
 	for (const element of stackAt(x, y)) {
 		const style = getComputedStyle(element);
+		const opacity = Number.parseFloat(style.opacity);
+		// The background image paints over the background colour.
+		const veil = solidGradient(style.backgroundImage);
+		if (veil && veil[3] * opacity > 0) layers.push([veil[0], veil[1], veil[2], veil[3] * opacity]);
 		const [r, g, b, a] = channels(style.backgroundColor);
-		const alpha = a * Number.parseFloat(style.opacity);
+		const alpha = a * opacity;
 		if (alpha > 0) layers.push([r, g, b, alpha]);
 		if (alpha >= 1) break;
 	}
@@ -177,6 +188,21 @@ describe.each(SETTINGS)('adaptive tone on the navigation bar and the floating su
 				const colour = channels(getComputedStyle(document.querySelector('.sheet-text')!).color);
 				expect(contrast(colour, painted), 'painted sheet').toBeGreaterThanOrEqual(4.5);
 			}
+			// The same for the alert: its glass, read where no text is, under its
+			// title, and a plain button's capsule under its label. The capsule is
+			// visibly lighter than the glass.
+			if (scene === 'alert' && /Chrome\//.test(navigator.userAgent)) {
+				const glass = await commonColour(document.querySelector<HTMLElement>('.glass-alert-text')!);
+				const button = document.querySelector<HTMLElement>('.glass-alert-button:not(.destructive)')!;
+				const capsule = await commonColour(button);
+				const title = channels(getComputedStyle(document.querySelector('.glass-alert-title')!).color);
+				const label = channels(getComputedStyle(button).color);
+				expect(contrast(title, glass), 'painted alert glass').toBeGreaterThanOrEqual(4.5);
+				expect(contrast(label, capsule), 'painted capsule').toBeGreaterThanOrEqual(4.5);
+				if (document.querySelector('.glass-alert')?.getAttribute('data-glass-tone') === 'dark') {
+					expect(luminance(capsule)).toBeGreaterThan(luminance(glass));
+				}
+			}
 		});
 	}
 });
@@ -202,6 +228,27 @@ describe('the navigation bar while its scroll edge fades in', () => {
 		expect(bar.getAttribute('data-glass-tone')).toBe('dark');
 	});
 });
+
+/** The colour that covers most of an element as painted: its fill, not its text. */
+async function commonColour(element: HTMLElement): Promise<number[]> {
+	const base64 = await page.screenshot({ element, base64: true, save: false });
+	const image = new Image();
+	image.src = `data:image/png;base64,${base64}`;
+	await image.decode();
+	const canvas = document.createElement('canvas');
+	canvas.width = image.width;
+	canvas.height = image.height;
+	const context = canvas.getContext('2d')!;
+	context.drawImage(image, 0, 0);
+	const { data } = context.getImageData(0, 0, image.width, image.height);
+	const counts = new Map<string, number>();
+	for (let i = 0; i < data.length; i += 4) {
+		const key = `${data[i]},${data[i + 1]},${data[i + 2]}`;
+		counts.set(key, (counts.get(key) ?? 0) + 1);
+	}
+	const [top] = [...counts.entries()].sort((a, b) => b[1] - a[1]);
+	return top![0].split(',').map(Number);
+}
 
 /** The average colour of an element as painted, read from a screenshot of it. */
 async function paintedColour(element: HTMLElement): Promise<number[]> {

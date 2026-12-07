@@ -181,7 +181,10 @@
 		flex-direction: column;
 		gap: 16px;
 		padding: 22px 18px 18px;
-		background: var(--glass-sheet-bg);
+		/* The veil the adaptive tone lays over the glass where its labels would
+		   not hold 4.5:1 on the glass and on their lighter capsules: black
+		   under white labels, white under black ones (see adaptiveTone). */
+		background: linear-gradient(var(--_glass-tone-veil, transparent), var(--_glass-tone-veil, transparent)), var(--glass-sheet-bg);
 		backdrop-filter: blur(var(--glass-blur-nav)) saturate(var(--glass-saturation));
 		-webkit-backdrop-filter: blur(var(--glass-blur-nav)) saturate(var(--glass-saturation));
 		border: var(--glass-border-width) solid var(--glass-border);
@@ -220,14 +223,12 @@
 	   is the other theme's, it is that theme's --glass-theme-* token.
 	   adaptiveTone reads the capsule and the strength for each tone from here:
 	   it measures the danger text on that capsule, starting from that
-	   strength. */
+	   strength. Each capsule is the theme's highlight, lighter than the glass.
+	   Where the labels would not hold on both, adaptiveTone veils the glass
+	   instead (--_glass-tone-veil). */
 	.glass-alert {
 		--_glass-tone-label-fill-light: var(--glass-highlight);
-		/* Under the dark tone's white labels the capsule leans away from them,
-		   a faint dark wash as --glass-fg-wash is, so a label holds on its
-		   capsule wherever it holds on the glass. A white lift there cost a
-		   label on a mid grey backdrop its 4.5:1. */
-		--_glass-tone-label-fill-dark: rgba(0, 0, 0, 0.12);
+		--_glass-tone-label-fill-dark: var(--glass-highlight);
 		--_glass-tone-danger-strength-light: var(--glass-danger-text-strength, 25%);
 		--_glass-tone-danger-strength-dark: var(--glass-danger-text-strength, 25%);
 	}
@@ -238,8 +239,9 @@
 		--_glass-tone-danger-strength-light: var(--glass-theme-light-danger-text-strength);
 	}
 
-	/* The light theme: a dark tone takes the dark theme's danger strength. */
+	/* The light theme: a dark tone takes the dark theme's values. */
 	:global(:root[data-theme='light']) .glass-alert {
+		--_glass-tone-label-fill-dark: var(--glass-theme-dark-highlight);
 		--_glass-tone-danger-strength-dark: var(--glass-theme-dark-danger-text-strength);
 	}
 

@@ -13,6 +13,9 @@ import {
 	parseLinearGradient,
 	chooseTone,
 	dangerMix,
+	toneVeil,
+	VEIL_STEP,
+	MAX_VEIL,
 	DANGER_STEP,
 	contrastRatio,
 	flattenFill,
@@ -249,6 +252,46 @@ describe('chooseTone with label capsules', () => {
 	it('adds nothing for a tone with no capsule named', () => {
 		expect(chooseTone([grey(110)], null, {})).toBe('dark');
 		expect(chooseTone([grey(110)], null, { light: [] })).toBe('dark');
+	});
+});
+
+describe('toneVeil', () => {
+	const grey = (v: number): Rgb => [v, v, v];
+	const LIFT = { rgb: [255, 255, 255] as Rgb, alpha: 0.08 };
+	const lum = (v: number) => referenceLuminance([v, v, v]);
+
+	it('needs no veil where the tone holds on the glass and on its capsule', () => {
+		expect(toneVeil('dark', [grey(40)], LIFT)).toBe(0);
+		expect(toneVeil('light', [grey(230)], null)).toBe(0);
+	});
+
+	it('darkens the glass under white labels until they hold on it and on the lighter capsule', () => {
+		// A mid grey glass: white holds on it, not on the white lift over it.
+		const glass = [grey(115)];
+		const p = toneVeil('dark', glass, LIFT)!;
+		expect(p).toBeGreaterThan(0);
+		expect(p % VEIL_STEP).toBe(0);
+		const veiled = 115 * (1 - p / 100);
+		const capsule = 255 * 0.08 + veiled * 0.92;
+		// The capsule stays lighter than the glass, and white holds on both.
+		expect(capsule).toBeGreaterThan(veiled);
+		expect(1.05 / (lum(capsule) + 0.05)).toBeGreaterThanOrEqual(4.5);
+		// One step less would not do.
+		const less = 115 * (1 - (p - VEIL_STEP) / 100);
+		expect(1.05 / (lum(255 * 0.08 + less * 0.92) + 0.05)).toBeLessThan(4.5);
+	});
+
+	it('lightens the glass under black labels the same way', () => {
+		const p = toneVeil('light', [grey(110)], null)!;
+		expect(p).toBeGreaterThan(0);
+		const veiled = 110 + (255 - 110) * (p / 100);
+		expect((lum(veiled) + 0.05) / 0.05).toBeGreaterThanOrEqual(4.5);
+	});
+
+	it('gives null where no veil up to the most holds', () => {
+		// Black text on black glass: lightening by MAX_VEIL is not enough.
+		expect(toneVeil('light', [grey(0)], null)).toBeNull();
+		expect(MAX_VEIL).toBeLessThanOrEqual(50);
 	});
 });
 

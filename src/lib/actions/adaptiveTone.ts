@@ -40,6 +40,7 @@ import {
 	chooseTone,
 	accentStep,
 	dangerMix,
+	toneVeil,
 	backdropCandidates,
 	flattenFill,
 	gradientColours,
@@ -86,6 +87,9 @@ const DANGER_STRENGTH = {
 } as const;
 /** The danger mix measured, written inline for glasslikeui.css to read. */
 const DANGER_MIX_PROPERTY = '--_glass-tone-danger-mix';
+const VEIL_ATTRIBUTE = 'data-glass-tone-veil';
+/** The veil chosen, written inline as a colour for the surface's CSS to paint. */
+const VEIL_PROPERTY = '--_glass-tone-veil';
 /** Set a frame after the first tone, so the text fades on later flips only. */
 const READY_ATTRIBUTE = 'data-glass-tone-ready';
 
@@ -145,6 +149,8 @@ interface Decision {
 	secondary: number | null;
 	accent: number | null;
 	danger: number | null;
+	/** How much the glass is veiled toward the tone's background, in percent. */
+	veil: number | null;
 }
 
 const entries = new Map<HTMLElement, Entry>();
@@ -498,13 +504,50 @@ function accentSurfaces(node: HTMLElement, surfaces: readonly Rgb[]): Rgb[] {
 }
 
 /** Each tone's capsule under the surface's labels, painted over every surface, or none. */
-function capsuleSurfaces(node: HTMLElement, surfaces: readonly Rgb[]): Partial<Record<BackdropTone, Rgb[]>> {
-	const found: Partial<Record<BackdropTone, Rgb[]>> = {};
+/** Each tone's capsule under the surface's labels, or none where it names none. */
+function capsuleColours(node: HTMLElement): Partial<Record<BackdropTone, Rgba>> {
+	const found: Partial<Record<BackdropTone, Rgba>> = {};
 	for (const tone of ['light', 'dark'] as const) {
 		const capsule = tokenColour(node, LABEL_FILL[tone]);
+		if (capsule) found[tone] = capsule;
+	}
+	return found;
+}
+
+/** Each tone's capsule painted over every surface. */
+function capsuleSurfaces(colours: Partial<Record<BackdropTone, Rgba>>, surfaces: readonly Rgb[]): Partial<Record<BackdropTone, Rgb[]>> {
+	const found: Partial<Record<BackdropTone, Rgb[]>> = {};
+	for (const tone of ['light', 'dark'] as const) {
+		const capsule = colours[tone];
 		if (capsule) found[tone] = surfaces.map((surface) => paintOver(capsule, surface));
 	}
 	return found;
+}
+
+/** The glass with a veil of the tone's background colour over it. */
+function veiled(tone: BackdropTone, surfaces: readonly Rgb[], percent: number): Rgb[] {
+	if (percent === 0) return [...surfaces];
+	const veil: Rgba = { rgb: tone === 'dark' ? [0, 0, 0] : [255, 255, 255], alpha: percent / 100 };
+	return surfaces.map((surface) => paintOver(veil, surface));
+}
+
+/**
+ * For a surface that draws capsules under its labels: the tone, and how much
+ * to veil the glass toward that tone's background, so the labels hold 4.5:1
+ * on the glass and on their capsule. The chosen tone keeps a veil it can hold
+ * with; the other tone is taken only where it holds with less veil.
+ */
+function veilFor(
+	tone: BackdropTone,
+	surfaces: readonly Rgb[],
+	colours: Partial<Record<BackdropTone, Rgba>>
+): { tone: BackdropTone; veil: number } {
+	const own = toneVeil(tone, surfaces, colours[tone] ?? null);
+	if (own === 0) return { tone, veil: 0 };
+	const other: BackdropTone = tone === 'light' ? 'dark' : 'light';
+	const theirs = toneVeil(other, surfaces, colours[other] ?? null);
+	if (theirs !== null && (own === null || theirs < own)) return { tone: other, veil: theirs };
+	return { tone, veil: own ?? 0 };
 }
 
 /** A percentage custom property on the surface, or null when it is not one. */
@@ -531,7 +574,7 @@ function dangerStepOf(node: HTMLElement, tone: BackdropTone, surfaces: readonly 
 function measure(node: HTMLElement, entry: Entry): Decision | null {
 	if (!node.isConnected) return null;
 	if (prefers('(forced-colors: active)') || node.closest('[data-glass-adaptive="off"]')) {
-		return { tone: null, secondary: null, accent: null, danger: null };
+		return { tone: null, secondary: null, accent: null, danger: null, veil: null };
 	}
 	const box = node.getBoundingClientRect();
 	const points = samplePoints(box, window.innerWidth, window.innerHeight);
@@ -551,15 +594,21 @@ function measure(node: HTMLElement, entry: Entry): Decision | null {
 			surfaces.push(filtered ? saturate(painted, saturation) : painted);
 		}
 	}
-	const capsules = capsuleSurfaces(node, surfaces);
-	const tone = chooseTone(surfaces, entry.tone, capsules);
-	if (tone === null) return { tone: null, secondary: null, accent: null, danger: null };
+	const colours = capsuleColours(node);
+	let tone = chooseTone(surfaces, entry.tone, capsuleSurfaces(colours, surfaces));
+	if (tone === null) return { tone: null, secondary: null, accent: null, danger: null, veil: null };
+	// A surface that names its label capsules may veil its glass so its labels
+	// hold on both. The rest is measured on the veiled glass.
+	let veil: number | null = null;
+	if (colours.light || colours.dark) ({ tone, veil } = veilFor(tone, surfaces, colours));
+	const glass = veiled(tone, surfaces, veil ?? 0);
 	const accent = tokenColour(node, '--color-accent');
 	return {
 		tone,
-		secondary: secondaryStep(tone, surfaces),
-		accent: accent && accent.alpha >= 1 ? accentStep(tone, accent.rgb, accentSurfaces(node, surfaces)) : null,
-		danger: dangerStepOf(node, tone, surfaces, capsules)
+		secondary: secondaryStep(tone, glass),
+		accent: accent && accent.alpha >= 1 ? accentStep(tone, accent.rgb, accentSurfaces(node, glass)) : null,
+		danger: dangerStepOf(node, tone, glass, capsuleSurfaces(colours, glass)),
+		veil
 	};
 }
 
@@ -575,6 +624,9 @@ function write(node: HTMLElement, decision: Decision) {
 	setAttribute(node, DANGER_ATTRIBUTE, decision.danger === null ? null : String(decision.danger));
 	if (decision.danger === null) node.style.removeProperty(DANGER_MIX_PROPERTY);
 	else node.style.setProperty(DANGER_MIX_PROPERTY, `${decision.danger}%`);
+	setAttribute(node, VEIL_ATTRIBUTE, decision.veil === null ? null : String(decision.veil));
+	if (!decision.veil || !decision.tone) node.style.removeProperty(VEIL_PROPERTY);
+	else node.style.setProperty(VEIL_PROPERTY, `rgba(${decision.tone === 'dark' ? '0, 0, 0' : '255, 255, 255'}, ${decision.veil / 100})`);
 }
 
 function commit(node: HTMLElement, entry: Entry, decision: Decision) {
@@ -718,7 +770,7 @@ function supported(): boolean {
 	return typeof document.elementsFromPoint === 'function' && typeof requestAnimationFrame === 'function';
 }
 
-const NONE: Decision = { tone: null, secondary: null, accent: null, danger: null };
+const NONE: Decision = { tone: null, secondary: null, accent: null, danger: null, veil: null };
 
 function apply(node: HTMLElement, tone: GlassTone) {
 	if (tone === 'auto' && supported()) {

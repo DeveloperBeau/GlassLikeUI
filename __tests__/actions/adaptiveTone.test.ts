@@ -1695,6 +1695,47 @@ describe('adaptiveTone: danger text on a label capsule', () => {
 		expect(Number(danger(node))).toBeLessThan(Number(danger(clear)));
 	});
 
+	it('veils a glass where no tone holds on it and on its lighter capsule, and keeps the capsule', () => {
+		// A mid grey glass under a faint white lift: white holds on the glass,
+		// not on the lift, and black holds on neither.
+		const lift = 'rgba(255, 255, 255, 0.08)';
+		const node = surfaceOver('rgb(115, 115, 115)', { labelFillLight: 'rgba(255, 255, 255, 0.8)', labelFillDark: lift });
+		attach(node);
+		const veil = Number(node.getAttribute('data-glass-tone-veil'));
+		expect(veil).toBeGreaterThan(0);
+		expect(veil % 5).toBe(0);
+		const colour = node.getAttribute('data-glass-tone') === 'dark' ? '0, 0, 0' : '255, 255, 255';
+		expect(node.style.getPropertyValue('--_glass-tone-veil')).toBe(`rgba(${colour}, ${veil / 100})`);
+	});
+
+	it('writes a zero veil and no colour where the labels already hold', () => {
+		const node = surfaceOver('rgb(0, 0, 0)', { labelFillDark: 'rgba(255, 255, 255, 0.08)' });
+		attach(node);
+		expect(node.getAttribute('data-glass-tone-veil')).toBe('0');
+		expect(node.style.getPropertyValue('--_glass-tone-veil')).toBe('');
+	});
+
+	it('writes no veil on a surface that names no capsule, and clears it on destroy', () => {
+		const plain = surfaceOver('rgb(115, 115, 115)', {});
+		attach(plain);
+		expect(plain.hasAttribute('data-glass-tone-veil')).toBe(false);
+		const node = surfaceOver('rgb(115, 115, 115)', { labelFillLight: 'rgba(255, 255, 255, 0.8)', labelFillDark: 'rgba(255, 255, 255, 0.08)' });
+		const action = attach(node);
+		expect(node.hasAttribute('data-glass-tone-veil')).toBe(true);
+		action.destroy();
+		expect(node.hasAttribute('data-glass-tone-veil')).toBe(false);
+		expect(node.style.getPropertyValue('--_glass-tone-veil')).toBe('');
+	});
+
+	it('takes the other tone where it holds with less veil', () => {
+		// Light grey: black holds as it is. A dark-tone first guess must not keep
+		// a heavy veil when the light tone needs none.
+		const node = surfaceOver('rgb(200, 200, 200)', { labelFillLight: 'rgba(255, 255, 255, 0.8)', labelFillDark: 'rgba(255, 255, 255, 0.08)' });
+		attach(node);
+		expect(node.getAttribute('data-glass-tone')).toBe('light');
+		expect(node.getAttribute('data-glass-tone-veil')).toBe('0');
+	});
+
 	it('chooses the tone whose labels hold on their capsule too', () => {
 		// White text holds on this dark grey glass, but the dark tone's capsule
 		// is near white, where it fails: the light tone, black text, wins.
