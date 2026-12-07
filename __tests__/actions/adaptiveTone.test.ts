@@ -1864,6 +1864,45 @@ describe('adaptiveTone: danger text on a label capsule', () => {
 		expect(node.style.getPropertyValue('--_glass-tone-veil')).toBe(`rgba(${colour}, ${veil / 100})`);
 	});
 
+	describe('which tone, and how much veil', () => {
+		// A clear glass over a plain grey, with the Alert's capsules: the light
+		// highlight under black labels, a white lift of 0.3 under white ones.
+		const veilOver = (grey: number, lift = 0.3) => {
+			const node = surfaceOver(`rgb(${grey}, ${grey}, ${grey})`, {
+				labelFillLight: 'rgba(255, 255, 255, 0.8)',
+				labelFillDark: `rgba(255, 255, 255, ${lift})`
+			});
+			attach(node);
+			return {
+				tone: tone(node),
+				veil: node.getAttribute('data-glass-tone-veil'),
+				colour: node.style.getPropertyValue('--_glass-tone-veil'),
+				secondary: secondary(node)
+			};
+		};
+
+		it('keeps the dark tone where it needs the least veil, and veils with black', () => {
+			// Grey 72: white needs a 20% black veil, black a 25% white one.
+			expect(veilOver(72)).toMatchObject({ tone: 'dark', veil: '20', colour: 'rgba(0, 0, 0, 0.2)' });
+		});
+
+		it('keeps its tone on a tie', () => {
+			// Grey 76: 25% either way.
+			expect(veilOver(76)).toMatchObject({ tone: 'dark', veil: '25', colour: 'rgba(0, 0, 0, 0.25)' });
+		});
+
+		it('takes the other tone where it needs less veil, and veils with white', () => {
+			// Grey 82: white would need 30% black, black needs 20% white.
+			expect(veilOver(82)).toMatchObject({ tone: 'light', veil: '20', colour: 'rgba(255, 255, 255, 0.2)' });
+		});
+
+		it('measures secondary text on the veiled glass', () => {
+			// Grey 92 under a 0.2 lift: a 10% black veil. Over the darker glass,
+			// white at 80% holds where it needed 100% on the bare glass.
+			expect(veilOver(92, 0.2)).toMatchObject({ tone: 'dark', veil: '10', secondary: '80' });
+		});
+	});
+
 	it('writes a zero veil and no colour where the labels already hold', () => {
 		const node = surfaceOver('rgb(0, 0, 0)', { labelFillDark: 'rgba(255, 255, 255, 0.08)' });
 		attach(node);
