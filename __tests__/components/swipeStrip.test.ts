@@ -226,10 +226,10 @@ describe('swipe strip DOM wiring', () => {
 describe('closed swipe strips and assistive taps', () => {
 	const closed = ":not([data-swipe-dragging]):not([data-swipe-state='open']):not([data-swipe-state='fullSwipe'])";
 
-	it('moves a closed strip off screen to the left, whatever the direction or its edge', () => {
+	it('moves a closed strip far off to the left, past any row however wide, whatever the direction or its edge', () => {
 		const rule = find(`.swipe-row${closed} .swipe-actions`);
 		expect(rule).toBeDefined();
-		expect(declaration(rule!.body, 'transform')).toBe('translateX(calc(-100vw - 100%))');
+		expect(declaration(rule!.body, 'transform')).toBe('translateX(-100000px)');
 		// No rule keyed on the direction or the edge moves it, so a later change of dir cannot strand it.
 		expect(rules.filter((r) => declaration(r.body, 'transform') && /swipe-actions/.test(r.selector))).toHaveLength(1);
 	});

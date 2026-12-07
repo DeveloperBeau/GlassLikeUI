@@ -57,40 +57,37 @@ export function refreshPhase(
 	return 'idle';
 }
 
+/** How far, in px, a drag moves from where it started before its direction is read. */
+export const PULL_DEAD_ZONE = 10;
+
 /**
- * What a drag means once it has moved: 'pull' when its first move is mostly
- * down, 'pass' (leave it to the browser) when it is sideways, diagonal or up,
- * and null while it has not moved. Decided once per drag, so a pull that
- * drifts sideways stays a pull, and a carousel swipe that drifts down stays a
- * swipe.
+ * What a drag means, from how far it has moved since it started: 'pull' when
+ * it went mostly down, 'pass' (leave it to the browser) when it went
+ * sideways, diagonally or up, and null until it has moved PULL_DEAD_ZONE in
+ * all, so a pixel of jitter at the start decides nothing. Decided once per
+ * drag, so a pull that drifts sideways stays a pull, and a carousel swipe
+ * that drifts down stays a swipe.
  */
 export function pullAxis(dx: number, dy: number): 'pull' | 'pass' | null {
 	// A synthetic event may carry only one coordinate. The missing one did not move.
 	const x = Number.isFinite(dx) ? dx : 0;
 	const y = Number.isFinite(dy) ? dy : 0;
-	if (x === 0 && y === 0) return null;
+	if (Math.hypot(x, y) < PULL_DEAD_ZONE) return null;
 	// More down than sideways, which also means down at all.
 	return y > Math.abs(x) ? 'pull' : 'pass';
-}
-
-/** Whether an element scrolls sideways: wider content and an overflow that scrolls. */
-function scrollsSideways(el: Element): boolean {
-	if (el.scrollWidth <= el.clientWidth) return false;
-	const overflow = getComputedStyle(el).overflowX;
-	return overflow === 'auto' || overflow === 'scroll';
 }
 
 /**
  * Whether a pull may start from `target` inside `node`. Not when the node, or
  * any scroller between the target and the node (an inner list, a text area),
- * is scrolled down: a finger there scrolls it back up. And not from inside
- * anything between them that scrolls sideways, such as a carousel, which
- * keeps every touch it may need.
+ * is scrolled down: a finger there scrolls it back up. A touch on a sideways
+ * scroller, such as a carousel, may pull: its first move decides (pullAxis),
+ * so a straight pull refreshes, as on iOS, and a swipe scrolls the carousel.
  */
 export function canPullFrom(target: Element | null, node: HTMLElement): boolean {
 	if (node.scrollTop > 0) return false;
 	for (let el = target; el && el !== node; el = el.parentElement) {
-		if (el.scrollTop > 0 || scrollsSideways(el)) return false;
+		if (el.scrollTop > 0) return false;
 	}
 	return true;
 }

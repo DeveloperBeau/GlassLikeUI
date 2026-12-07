@@ -84,14 +84,39 @@ describe.runIf(server.browser === 'chromium')('pull to refresh around other scro
 		expect(refreshes).toBe(0);
 	});
 
-	it('leaves even a downward pull that starts on a carousel to the page, since it can scroll sideways', async () => {
+	it('refreshes on a straight pull that starts on a carousel, as iOS does', async () => {
 		let refreshes = 0;
 		render({ onRefresh: () => void refreshes++ }, NestedHarness);
 		const carousel = document.querySelector<HTMLElement>('.carousel')!;
 		const box = carousel.getBoundingClientRect();
 		await commands.touchDrag(downward({ x: box.left + 100, y: box.top + 20 }, 240));
 		await wait(100);
-		expect(refreshes).toBe(0);
+		expect(refreshes).toBe(1);
+		expect(carousel.scrollLeft).toBe(0);
+	});
+
+	it('still refreshes when the first move jitters a pixel sideways', async () => {
+		let refreshes = 0;
+		render({ onRefresh: () => void refreshes++ });
+		const scroller = document.querySelector<HTMLElement>('.refresh-scroller')!;
+		const box = scroller.getBoundingClientRect();
+		const x = box.left + 100;
+		const y = box.top + 40;
+		await commands.touchDrag([{ x, y }, { x: x + 1, y: y + 1 }, ...downward({ x: x + 1, y: y + 1 }, 240).slice(1)]);
+		await wait(100);
+		expect(refreshes).toBe(1);
+	});
+
+	it('still refreshes when the first move is a small diagonal', async () => {
+		let refreshes = 0;
+		render({ onRefresh: () => void refreshes++ });
+		const scroller = document.querySelector<HTMLElement>('.refresh-scroller')!;
+		const box = scroller.getBoundingClientRect();
+		const x = box.left + 100;
+		const y = box.top + 40;
+		await commands.touchDrag([{ x, y }, { x: x + 2, y: y + 1 }, { x: x + 3, y: y + 3 }, ...downward({ x: x + 3, y: y + 3 }, 240).slice(1)]);
+		await wait(100);
+		expect(refreshes).toBe(1);
 	});
 
 	it('scrolls an inner list that is scrolled down back up, rather than refreshing', async () => {
@@ -183,6 +208,31 @@ describe('ListRow swipe actions for assistive technology', () => {
 			const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
 			// Only the action itself, or nothing at all, may take an assistive tap there.
 			expect(hit === null || action.contains(hit), selector).toBe(true);
+		}
+	});
+
+	it('keeps the centre of each closed action off a row wider than the viewport, and the page from growing', async () => {
+		render({}, NestedHarness);
+		const row = document.querySelector('.wide .swipe-content')!;
+		for (const selector of ['.wide-archive', '.wide-delete']) {
+			const action = document.querySelector<HTMLElement>(selector)!;
+			const box = action.getBoundingClientRect();
+			const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+			expect(hit === null || action.contains(hit), selector).toBe(true);
+			expect(hit !== null && row.contains(hit), selector).toBe(false);
+		}
+		expect(document.scrollingElement!.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
+		expect(document.querySelector('.wide-scroller')!.scrollWidth).toBe(1000);
+	});
+
+	it('does not grow a right to left page sideways either', async () => {
+		document.documentElement.dir = 'rtl';
+		try {
+			render({}, NestedHarness);
+			expect(document.scrollingElement!.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
+			expect(document.querySelector('.wide-scroller')!.scrollWidth).toBe(1000);
+		} finally {
+			document.documentElement.removeAttribute('dir');
 		}
 	});
 

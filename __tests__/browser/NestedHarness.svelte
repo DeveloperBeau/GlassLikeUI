@@ -29,6 +29,21 @@
 	{#each { length: 10 }, i (i)}<div class="card">Page {i + 1}</div>{/each}
 </ScrollView>
 
+<!-- A list wider than the viewport, in a sideways scroller. -->
+<div class="wide-scroller">
+	<div class="wide">
+		<List>
+			<ListRow onclick={() => onAction('wide-row')}>
+				Wide row
+				{#snippet trailingSwipeActions()}
+					<button type="button" class="wide-archive" onclick={() => onAction('archive')}>Archive</button>
+					<button type="button" class="wide-delete" onclick={() => onAction('delete')}>Delete</button>
+				{/snippet}
+			</ListRow>
+		</List>
+	</div>
+</div>
+
 <!-- A list in a narrow column beside another control, as in a split view. -->
 <div class="split">
 	<div class="column">
@@ -87,6 +102,15 @@
 	.line {
 		margin: 0;
 		padding: 12px;
+	}
+
+	.wide-scroller {
+		width: 390px;
+		overflow-x: auto;
+	}
+
+	.wide {
+		width: 1000px;
 	}
 
 	.split {

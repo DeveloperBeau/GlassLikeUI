@@ -10,6 +10,7 @@ import {
 	MAX_PULL_DISTANCE,
 	canPullFrom,
 	pullAxis,
+	PULL_DEAD_ZONE,
 	type RefreshPhase
 } from '../../src/lib/actions/refreshable';
 
@@ -124,6 +125,17 @@ describe('resistPull', () => {
 			expect(pullAxis(0, 0)).toBeNull();
 		});
 
+		it('waits until the pointer has moved PULL_DEAD_ZONE in all, so a jitter decides nothing', () => {
+			expect(PULL_DEAD_ZONE).toBe(10);
+			expect(pullAxis(1, 1)).toBeNull();
+			expect(pullAxis(2, 1)).toBeNull();
+			expect(pullAxis(-6, 7)).toBeNull();
+			expect(pullAxis(0, 9.9)).toBeNull();
+			expect(pullAxis(0, -9)).toBeNull();
+			expect(pullAxis(6, 8)).toBe('pull');
+			expect(pullAxis(8, 6)).toBe('pass');
+		});
+
 		it('pulls when the first move is mostly down', () => {
 			expect(pullAxis(0, 10)).toBe('pull');
 			expect(pullAxis(3, 10)).toBe('pull');
@@ -140,7 +152,7 @@ describe('resistPull', () => {
 			expect(pullAxis(10, 10)).toBe('pass');
 			expect(pullAxis(-20, 10)).toBe('pass');
 			expect(pullAxis(20, 0)).toBe('pass');
-			expect(pullAxis(0, -5)).toBe('pass');
+			expect(pullAxis(0, -10)).toBe('pass');
 		});
 	});
 
@@ -175,22 +187,11 @@ describe('resistPull', () => {
 			expect(canPullFrom(leaf, node)).toBe(false);
 		});
 
-		it('refuses from inside anything that scrolls sideways, such as a carousel', () => {
+		it('allows a pull from inside a sideways scroller, such as a carousel: the first move decides', () => {
 			const node = makeNode();
-			for (const overflow of ['auto', 'scroll']) {
-				const carousel = scroller({ scrollWidth: 800, clientWidth: 300 }, overflow);
-				node.append(carousel);
-				expect(canPullFrom(carousel, node), overflow).toBe(false);
-			}
-		});
-
-		it('allows content that is wide but clipped, or that fits', () => {
-			const node = makeNode();
-			const clipped = scroller({ scrollWidth: 800, clientWidth: 300 }, 'hidden');
-			const fits = scroller({ scrollWidth: 300, clientWidth: 300 }, 'auto');
-			node.append(clipped, fits);
-			expect(canPullFrom(clipped, node)).toBe(true);
-			expect(canPullFrom(fits, node)).toBe(true);
+			const carousel = scroller({ scrollWidth: 800, clientWidth: 300, scrollLeft: 200 }, 'auto');
+			node.append(carousel);
+			expect(canPullFrom(carousel, node)).toBe(true);
 		});
 
 		it('does not look past the node', () => {
@@ -240,6 +241,16 @@ describe('resistPull', () => {
 			Object.assign(back, { pointerId: 1, clientX: 0, clientY: 100 });
 			node.dispatchEvent(back);
 			expect(back.defaultPrevented).toBe(false);
+			handle.destroy();
+		});
+
+		it('does not let a pixel of jitter decide a mouse drag', () => {
+			const node = makeNode();
+			const handle = refreshable(node, { onRefresh: vi.fn() });
+			firePointerEvent(node, 'pointerdown', { clientX: 200, clientY: 100 });
+			firePointerEvent(node, 'pointermove', { clientX: 202, clientY: 101 });
+			firePointerEvent(node, 'pointermove', { clientX: 202, clientY: 300 });
+			expect(pullOf(node)).toBeGreaterThan(0);
 			handle.destroy();
 		});
 
@@ -965,6 +976,15 @@ describe('refreshable action', () => {
 				touch(node, 'touchstart', 100, true, 200);
 				expect(touch(node, 'touchmove', 110, true, 202).defaultPrevented).toBe(true);
 				expect(touch(node, 'touchmove', 115, true, 260).defaultPrevented).toBe(true);
+				handle.destroy();
+			});
+
+			it('does not let a pixel of jitter decide the touch', () => {
+				const handle = refreshable(node, { onRefresh: vi.fn() });
+				touch(node, 'touchstart', 100, true, 200);
+				expect(touch(node, 'touchmove', 101, true, 201).defaultPrevented).toBe(false);
+				expect(touch(node, 'touchmove', 103, true, 202).defaultPrevented).toBe(false);
+				expect(touch(node, 'touchmove', 140, true, 201).defaultPrevented).toBe(true);
 				handle.destroy();
 			});
 

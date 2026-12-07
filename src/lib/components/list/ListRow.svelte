@@ -375,8 +375,9 @@
 		clip-path: inset(0 calc(100% - var(--swipe-reveal-trailing, 0px)) 0 0);
 	}
 
-	/* A closed strip is moved a viewport's width and its own width to the
-	   left, off screen, still clipped by the row. Clip-path alone hides it
+	/* A closed strip is moved far off to the left, past any row however wide,
+	   still clipped by the row, whose overflow: clip keeps it out of the page's
+	   scrollable area. Clip-path alone hides it
 	   from sight but not from an assistive tap: VoiceOver activates a web
 	   control by tapping the centre of its box, and with the strip in place,
 	   or just past the row, that tap landed on the row or on a control beside
@@ -385,7 +386,7 @@
 	   the row opens or a drag starts, and leaves only after the closing clip
 	   has run. */
 	.swipe-row:not(:global([data-swipe-dragging])):not(:global([data-swipe-state='open'])):not(:global([data-swipe-state='fullSwipe'])) .swipe-actions {
-		transform: translateX(calc(-100vw - 100%));
+		transform: translateX(-100000px);
 		transition:
 			min-width var(--transition-fast),
 			clip-path var(--transition-fast),
