@@ -1,6 +1,7 @@
 import { configDefaults, defineConfig } from 'vitest/config';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
+import { scaledTimeout } from './__tests__/helpers/fuzzBudget';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -19,6 +20,12 @@ export default defineConfig({
 		globals: true,
 		environment: 'jsdom',
 		setupFiles: ['./src/lib/test-setup.ts'],
+		// Stryker runs four workers, often on a busy machine. A test that runs out
+		// of Vitest's 5 seconds there fails, and Stryker counts that as a killed
+		// mutant, which raised the score with no assertion behind it. The limit
+		// matches vitest.config.ts. Stryker's own timeoutMS still ends a mutant
+		// that loops for ever.
+		testTimeout: scaledTimeout(250),
 		// Every test runs under mutation except those that need the Svelte compiler, so a new
 		// test folder is picked up with no edit. __tests__/architecture/gateGlobs.test.ts checks
 		// that no test left in imports a component.
