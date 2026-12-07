@@ -1810,6 +1810,34 @@ describe('adaptiveTone: round 3', () => {
 		expect(secondary(empty)).toBe('60');
 	});
 
+	it('leaves out a layer hidden with display none or visibility hidden', () => {
+		const section = el('section', { backgroundColor: 'rgb(0, 0, 0)' });
+		for (const hidden of [{ display: 'none' }, { visibility: 'hidden' }]) {
+			const node = surface();
+			pseudoStyles.set(`${node.id}::before`, { backgroundColor: 'rgb(255, 255, 255)', ...hidden });
+			stack = () => [node, section];
+			attach(node);
+			expect(tone(node), JSON.stringify(hidden)).toBe('dark');
+		}
+	});
+
+	it('scales the saturation of a partly faded layer by its opacity', () => {
+		paints('backdrop-filter');
+		const navy = el('section', { backgroundColor: 'rgb(0, 0, 120)' });
+		// saturate(1.8) at full strength pushes the navy to where 60% white fails.
+		const full = surface();
+		pseudoStyles.set(`${full.id}::before`, { backdropFilter: 'saturate(1.8)', opacity: '1' });
+		stack = () => [full, navy];
+		attach(full);
+		expect(secondary(full)).toBe('80');
+		// Barely shown, it barely saturates: as with no filter.
+		const faint = surface();
+		pseudoStyles.set(`${faint.id}::before`, { backdropFilter: 'saturate(1.8)', opacity: '0.05' });
+		stack = () => [faint, navy];
+		attach(faint);
+		expect(secondary(faint)).toBe('60');
+	});
+
 	it('reads the -webkit- filter, and an engine that paints only that form', () => {
 		paints('-webkit-backdrop-filter');
 		const navy = el('section', { backgroundColor: 'rgb(0, 0, 120)' });
