@@ -795,6 +795,25 @@ describe('refreshable action', () => {
 				handle.destroy();
 			});
 
+			it('keeps the start while a finger is still down, and forgets it once the last one lifts', () => {
+				const handle = refreshable(node, { onRefresh: vi.fn() });
+				touch(node, 'touchstart', 100);
+				// A touchend that leaves a finger on the screen keeps the gesture.
+				touch(node, 'touchend', 120);
+				expect(touch(node, 'touchmove', 200).defaultPrevented).toBe(true);
+				touch(node, 'touchend', null);
+				expect(touch(node, 'touchmove', 300).defaultPrevented).toBe(false);
+				handle.destroy();
+			});
+
+			it('listens for touchstart passively, since it never cancels it', () => {
+				const el = makeNode();
+				const spy = vi.spyOn(el, 'addEventListener');
+				const handle = refreshable(el, { onRefresh: vi.fn() });
+				expect(spy.mock.calls.find(([type]) => type === 'touchstart')?.[2]).toEqual({ passive: true });
+				handle.destroy();
+			});
+
 			it('does not cancel a move the browser has already made uncancelable', () => {
 				const handle = refreshable(node, { onRefresh: vi.fn() });
 				touch(node, 'touchstart', 100);

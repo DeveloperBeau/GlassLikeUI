@@ -199,6 +199,12 @@ describe('sliderTickFractions', () => {
 		expect(sliderTickFractions(true, range)).toEqual([0, 0.2, 0.4, 0.6, 0.8, 1]);
 	});
 
+	it('counts the steps of a fractional step', () => {
+		const out = sliderTickFractions(true, sliderRange(0, 10, 0.5));
+		expect(out).toHaveLength(21);
+		expect(out[1]).toBe(0.05);
+	});
+
 	it('ends on max when the steps do not divide the range, as the last value the slider takes', () => {
 		// 0, 3, 6, 9: the input never reaches 10, so there is no tick there.
 		expect(sliderTickFractions(true, sliderRange(0, 10, 3))).toEqual([0, 0.3, 0.6, 0.9]);
