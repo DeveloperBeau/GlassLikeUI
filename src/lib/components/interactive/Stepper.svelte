@@ -341,9 +341,17 @@
 		scale: calc(1 - 0.03 * var(--glass-motion-enabled));
 	}
 
-	.stepper-button:active:not(:disabled)::after {
+	/* An empty layer over the control, the same size at rest. While held it
+	   reaches 2% past each edge, more than the 1.5% the shrink takes in, so
+	   the hit area stays where it was. It is always there, so a press does
+	   not add or move a layer under the pointer. */
+	.stepper-button::after {
 		content: '';
 		position: absolute;
+		inset: 0;
+	}
+
+	.stepper-button:active:not(:disabled)::after {
 		inset: -2%;
 	}
 

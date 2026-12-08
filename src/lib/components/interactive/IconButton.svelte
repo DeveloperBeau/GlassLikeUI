@@ -155,13 +155,24 @@
 	   ::after keeps the hit area where it was, so a press near the edge
 	   still lands on the control when it lets go. */
 	.icon-button.variant-plain:active {
-		position: relative;
 		scale: calc(1 - 0.03 * var(--glass-motion-enabled));
 	}
 
-	.icon-button.variant-plain:active::after {
+	/* An empty layer over the control, the same size at rest. While held it
+	   reaches 2% past each edge, more than the 1.5% the shrink takes in, so
+	   the hit area stays where it was. It is always there, so a press does
+	   not add or move a layer under the pointer. */
+	.icon-button.variant-plain {
+		position: relative;
+	}
+
+	.icon-button.variant-plain::after {
 		content: '';
 		position: absolute;
+		inset: 0;
+	}
+
+	.icon-button.variant-plain:active::after {
 		inset: -2%;
 	}
 

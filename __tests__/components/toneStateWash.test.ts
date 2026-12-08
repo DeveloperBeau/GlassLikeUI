@@ -215,11 +215,13 @@ describe('the press shrink', () => {
 		// --glass-motion-enabled is 0 under reduced motion, which makes this scale 1.
 		expect(declarationsOf(rules, selector)?.['scale']).toBe('calc(1 - 0.03 * var(--glass-motion-enabled))');
 		if (slop) {
-			const after = declarationsOf(rules, slop)!;
-			expect(after['content']).toBe("''");
-			expect(after['position']).toBe('absolute');
+			// An empty layer, there at rest too, so a press adds nothing under the pointer.
+			const base = declarationsOf(rules, `${slop.split(':')[0]}::after`)!;
+			expect(base['content']).toBe("''");
+			expect(base['position']).toBe('absolute');
+			expect(base['inset']).toBe('0');
 			// 2% out on each side more than makes up the 3% the control shrinks by.
-			expect(after['inset']).toBe('-2%');
+			expect(declarationsOf(rules, slop)!['inset']).toBe('-2%');
 		}
 	});
 

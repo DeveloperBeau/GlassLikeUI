@@ -348,9 +348,17 @@
 
 	/* Its hit area stays where it was while it shrinks, so a press near the
 	   edge still lands on the segment when it lets go. */
-	.segmented-item:not(.is-selected):not(:disabled):active::after {
+	/* An empty layer over the control, the same size at rest. While held it
+	   reaches 2% past each edge, more than the 1.5% the shrink takes in, so
+	   the hit area stays where it was. It is always there, so a press does
+	   not add or move a layer under the pointer. */
+	.segmented-item::after {
 		content: '';
 		position: absolute;
+		inset: 0;
+	}
+
+	.segmented-item:not(.is-selected):not(:disabled):active::after {
 		inset: -2%;
 	}
 
