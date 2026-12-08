@@ -76,7 +76,7 @@ CI runs the same steps on every pull request. See [Test layout](Documentation/Ar
 
 ## Release flow
 
-1. Open a release pull request. It sets the version in `package.json` and `package-lock.json`, renames `## Unreleased` in CHANGELOG.md to the version, and adds an UPGRADING.md section when anything visible changed. It records whether the website's `glasslikeui` pin moves with this release.
+1. Open a release pull request. It sets the version in `package.json` and `package-lock.json`, and in the agent skill plugin manifests (`.claude-plugin/plugin.json`, the plugin entry in `.claude-plugin/marketplace.json`, `.cursor-plugin/plugin.json`, `.codex-plugin/plugin.json` and `gemini-extension.json`), which `__tests__/pluginManifests.test.ts` checks against `package.json`. It renames `## Unreleased` in CHANGELOG.md to the version, and adds an UPGRADING.md section when anything visible changed. It records whether the website's `glasslikeui` pin moves with this release.
 2. The owner reviews and merges it.
 3. The owner tags the merge commit on `release` as `vX.Y.Z` and pushes the tag. The `Publish` workflow runs the tests and publishes the package to npm.
 4. The owner creates the GitHub release for that tag, with the version's CHANGELOG section as its notes.

@@ -55,7 +55,9 @@ CLAUDE.local.md
 .claude/
 .claire/
 skills-lock.json
-.agents/
+.agents/*
+# The Codex marketplace for the agent skill plugin is tracked.
+!.agents/plugins/
 
 # Agent tooling
 .evolver/
