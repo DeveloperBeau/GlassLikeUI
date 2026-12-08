@@ -433,9 +433,7 @@ How it works:
   the fallback off toned glass. Each of them also shrinks by 3% while held,
   as on iOS, and not under reduced motion. The shrink keeps the hit area, so
   a press near the edge still lands. A held `SegmentedControl` segment is
-  shaded and shrinks, not faded. In Firefox a held `Stepper` button shows
-  neither, because the `Stepper` prevents the default of `mousedown` to keep
-  focus on its value, and Firefox then never matches `:active`.
+  shaded and shrinks, not faded.
 
 What it cannot see, and what to do:
 

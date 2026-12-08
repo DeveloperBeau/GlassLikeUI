@@ -310,11 +310,7 @@ function scaleOf(element: Element): number {
 
 describe('the press shrink', () => {
 	for (const [scene, selector] of PRESSES) {
-		// The Stepper prevents the default of mousedown, to keep focus on its
-		// spin button, and Firefox then never matches :active, so a held
-		// Stepper button shows neither its press fill nor the shrink there.
-		const noActive = ENGINE === 'firefox' && selector.includes('stepper');
-		it.skipIf(noActive)(`${selector}: shrinks while held, and a press just inside its edge still clicks it`, async () => {
+it(`${selector}: shrinks while held, and a press just inside its edge still clicks it`, async () => {
 			await render(scene, PRESS_SETTING);
 			await settled();
 			const control = document.querySelector<HTMLElement>(selector)!;
@@ -327,9 +323,11 @@ describe('the press shrink', () => {
 			// Capture, so a control that closes its surface on click is still seen.
 			document.addEventListener('click', onClick, { capture: true });
 			try {
-				// 0.3px in: outside the shrunk box of even a 44px control, which
-				// pulls each edge in by 1.5% of its size.
-				await commands.mouse([['move', box.left + 0.3, box.top + box.height / 2], ['down']]);
+				// The first whole pixel inside the left edge, as Firefox moves the
+				// pointer by whole pixels: less than 1px in, which for a control
+				// wider than about 67px is outside the box the shrink pulls in by
+				// 1.5% of its size on each side.
+				await commands.mouse([['move', Math.ceil(box.left + 0.01), Math.round(box.top + box.height / 2)], ['down']]);
 				await settled();
 				expect(scaleOf(control)).toBeCloseTo(0.97, 3);
 				await commands.mouse([['up']]);

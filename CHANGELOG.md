@@ -43,9 +43,6 @@
   `IconButton` shrink by 3% while held, as the `Alert` button already did,
   and not under reduced motion (the `Alert` button used to shrink there
   too). The shrink keeps the hit area, so a press near the edge still lands.
-  Firefox never matches `:active` on a `Stepper` button, which prevents the
-  default of `mousedown`, so a held `Stepper` button shows neither its fill
-  nor the shrink there, as before.
 - A held `SegmentedControl` segment is shaded, not faded.
 
 ## 1.14.0
