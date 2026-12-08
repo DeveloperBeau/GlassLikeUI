@@ -6,10 +6,12 @@ import SearchField from '../../src/lib/components/interactive/SearchField.svelte
 import SearchFieldWrapper from '../wrappers/SearchFieldWrapper.svelte';
 import source from '../../src/lib/components/interactive/SearchField.svelte?raw';
 import { componentRules, declarationsOf, specificity } from '../helpers/componentCss';
+import { spokenPlaces } from '../helpers/spokenText';
 
 const field = () => screen.getByRole('searchbox') as HTMLInputElement;
 const bound = () => screen.getByTestId('bound-value').textContent;
 const clearButton = () => screen.queryByRole('button', { name: 'Clear' });
+const hint = () => document.querySelector('.search-field-hint');
 
 async function type(text: string, input = field()) {
 	input.value = text;
@@ -28,29 +30,185 @@ afterEach(() => {
 
 describe('SearchField', () => {
 	describe('semantics', () => {
-		it('is a search input in a search landmark, both named Search by default', () => {
+		it('is a search input named Search, in an unnamed search landmark, by default', () => {
 			render(SearchFieldWrapper, {});
 
 			expect(field().type).toBe('search');
-			expect(screen.getByRole('searchbox', { name: 'Search' })).toBe(field());
-			expect(screen.getByRole('search', { name: 'Search' })).toContainElement(field());
+			expect(screen.getByRole('searchbox', { name: 'Search', description: '' })).toBe(field());
+			expect(screen.getByRole('search', { name: '' })).toContainElement(field());
+			expect(screen.getByRole('search')).not.toHaveAttribute('aria-label');
 		});
 
-		it('takes both names from label', () => {
+		it('names the field from label, and the landmark not at all', () => {
 			render(SearchFieldWrapper, { props: { label: 'Search mail' } });
 
-			expect(screen.getByRole('searchbox', { name: 'Search mail' })).toBeInTheDocument();
-			expect(screen.getByRole('search', { name: 'Search mail' })).toBeInTheDocument();
+			expect(screen.getByRole('searchbox', { name: 'Search mail', description: '' })).toBe(field());
+			expect(screen.getByRole('search', { name: '' })).toContainElement(field());
 		});
 
-		it('uses the label as the placeholder unless given one', () => {
-			render(SearchFieldWrapper, { props: { label: 'Search mail' } });
-			expect(field()).toHaveAttribute('placeholder', 'Search mail');
+		it('names the landmark from landmarkLabel, for a page with more than one', () => {
+			render(SearchFieldWrapper, { props: { label: 'Search mail', landmarkLabel: 'Mail' } });
+
+			expect(screen.getByRole('search', { name: 'Mail' })).toContainElement(field());
+			expect(screen.getByRole('searchbox', { name: 'Search mail' })).toBe(field());
 		});
 
-		it('takes its own placeholder', () => {
-			render(SearchFieldWrapper, { props: { placeholder: 'Names, places' } });
+		it('leaves the landmark unnamed when landmarkLabel repeats the label or is blank', () => {
+			const { unmount } = render(SearchFieldWrapper, { props: { label: 'Search mail', landmarkLabel: ' search  MAIL ' } });
+			expect(screen.getByRole('search')).not.toHaveAttribute('aria-label');
+			unmount();
+
+			render(SearchFieldWrapper, { props: { landmarkLabel: '  ' } });
+			expect(screen.getByRole('search')).not.toHaveAttribute('aria-label');
+		});
+
+		it('ignores landmarkLabel without a landmark', () => {
+			render(SearchFieldWrapper, { props: { landmark: false, landmarkLabel: 'Mail' } });
+
+			expect(screen.queryByRole('search')).toBeNull();
+			expect(screen.queryByLabelText('Mail')).toBeNull();
+		});
+	});
+
+	describe('the label is exposed once', () => {
+		for (const [what, props, text] of [
+			['the default label', {}, 'Search'],
+			['a given label', { label: 'Search the controls' }, 'Search the controls'],
+			['a placeholder that repeats the label', { label: 'Search mail', placeholder: 'Search mail' }, 'Search mail'],
+			['a placeholder that repeats it in other case and spacing', { label: 'Search mail', placeholder: ' search  Mail' }, 'Search mail'],
+			['glass', { label: 'Search mail', variant: 'glass' }, 'Search mail'],
+			['a landmarkLabel that repeats it', { label: 'Search mail', landmarkLabel: 'Search mail' }, 'Search mail']
+		] as const) {
+			it(`with ${what}`, () => {
+				const { container } = render(SearchFieldWrapper, { props });
+
+				expect(spokenPlaces(container, text)).toEqual(['input[aria-label]']);
+				expect(field()).not.toHaveAttribute('placeholder');
+				expect(field()).not.toHaveAttribute('aria-placeholder');
+			});
+		}
+
+		it('keeps a distinct placeholder as a real one, read after the name', () => {
+			const { container } = render(SearchFieldWrapper, { props: { label: 'Search mail', placeholder: 'Names, places' } });
+
 			expect(field()).toHaveAttribute('placeholder', 'Names, places');
+			expect(hint()).toBeNull();
+			expect(spokenPlaces(container, 'Search mail')).toEqual(['input[aria-label]']);
+			expect(spokenPlaces(container, 'Names, places')).toEqual(['input[placeholder]']);
+		});
+
+		it('shows no hint for an empty placeholder', () => {
+			render(SearchFieldWrapper, { props: { placeholder: '' } });
+
+			expect(field()).not.toHaveAttribute('placeholder');
+			expect(hint()).toBeNull();
+		});
+
+		it('exposes the clear button by its own name only, with its glyph hidden', async () => {
+			const { container } = render(SearchFieldWrapper, { props: { initial: 'tea', label: 'Search mail' } });
+
+			expect(spokenPlaces(container, 'Clear')).toEqual(['button[aria-label]']);
+			expect(clearButton()!.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
+			expect(spokenPlaces(container, 'Search mail')).toEqual(['input[aria-label]']);
+		});
+	});
+
+	describe('the drawn hint', () => {
+		it('draws the label over the empty field, hidden from assistive technology', () => {
+			render(SearchFieldWrapper, { props: { label: 'Search mail' } });
+
+			expect(hint()).toHaveTextContent('Search mail');
+			expect(hint()).toHaveAttribute('aria-hidden', 'true');
+			expect(field().parentElement).toContainElement(hint() as HTMLElement);
+			expect(field().compareDocumentPosition(hint()!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+		});
+
+		it('draws a placeholder that repeats the label as written', () => {
+			render(SearchFieldWrapper, { props: { label: 'Search mail', placeholder: 'search MAIL' } });
+			expect(hint()).toHaveTextContent('search MAIL');
+		});
+
+		it('goes while the field has text and comes back when it is cleared', async () => {
+			render(SearchFieldWrapper, {});
+
+			await type('t');
+			expect(hint()).toBeNull();
+			await fireEvent.click(clearButton()!);
+			expect(hint()).not.toBeNull();
+		});
+
+		it('is not drawn over a value set from outside', async () => {
+			render(SearchFieldWrapper, {});
+			await fireEvent.click(screen.getByTestId('set-outside'));
+			expect(hint()).toBeNull();
+		});
+
+		it('is not drawn over a first value, and comes back on a form reset to empty', async () => {
+			const { unmount } = render(SearchFieldWrapper, { props: { initial: 'tea' } });
+			expect(hint()).toBeNull();
+			unmount();
+
+			vi.useFakeTimers();
+			render(SearchFieldWrapper, {});
+			await type('tea');
+			(screen.getByTestId('form') as HTMLFormElement).reset();
+			await vi.advanceTimersByTimeAsync(0);
+			expect(hint()).not.toBeNull();
+			vi.useRealTimers();
+		});
+
+		it('goes in the same task as a form reset to a first value, before the binding is restored', async () => {
+			vi.useFakeTimers();
+			render(SearchFieldWrapper, { props: { initial: 'tea' } });
+			await type('');
+			expect(hint()).not.toBeNull();
+
+			(screen.getByTestId('form') as HTMLFormElement).reset();
+			await tick();
+			// The restore waits a task, and the browser may paint before it.
+			expect(bound()).toBe('');
+			expect(field().value).toBe('tea');
+			expect(hint()).toBeNull();
+
+			await vi.advanceTimersByTimeAsync(0);
+			expect(bound()).toBe('tea');
+			expect(hint()).toBeNull();
+			vi.useRealTimers();
+		});
+
+		it('stays away over typed text while a reset to an empty first value is pending, and after it is cancelled', async () => {
+			vi.useFakeTimers();
+			render(SearchFieldWrapper, {});
+			await type('tea');
+			const form = screen.getByTestId('form') as HTMLFormElement;
+			form.addEventListener('reset', (event) => event.preventDefault());
+
+			form.reset();
+			await tick();
+			expect(field().value).toBe('tea');
+			expect(hint()).toBeNull();
+			await vi.advanceTimersByTimeAsync(0);
+			expect(hint()).toBeNull();
+			vi.useRealTimers();
+		});
+
+		it('comes back after a cancelled reset', async () => {
+			vi.useFakeTimers();
+			render(SearchFieldWrapper, { props: { initial: 'tea' } });
+			await type('');
+			const form = screen.getByTestId('form') as HTMLFormElement;
+			form.addEventListener('reset', (event) => event.preventDefault());
+
+			form.reset();
+			await vi.advanceTimersByTimeAsync(0);
+			expect(field().value).toBe('');
+			expect(hint()).not.toBeNull();
+			vi.useRealTimers();
+		});
+
+		it('is drawn in a disabled empty field, as a placeholder is', () => {
+			render(SearchFieldWrapper, { props: { disabled: true } });
+			expect(hint()).not.toBeNull();
 		});
 
 		it('drops the landmark when asked, keeping the named field', () => {
@@ -393,10 +551,46 @@ describe('SearchField', () => {
 			expect(glass['border-color']).toBe('transparent');
 		});
 
-		it('draws the glyph and placeholder in the secondary colour', () => {
+		it('draws the glyph, placeholder and hint in the secondary colour', () => {
 			const secondary = 'var(--glass-fg-secondary, var(--color-text-secondary, var(--color-text)))';
 			expect(declarationsOf(rules, '.search-field-glyph')!['color']).toBe(secondary);
 			expect(declarationsOf(rules, '.search-field-input::placeholder')!['color']).toBe(secondary);
+			expect(declarationsOf(rules, '.search-field-hint')!['color']).toBe(secondary);
+		});
+
+		it('sets the hint where the input sets its text: same box, padding and size', () => {
+			const entry = declarationsOf(rules, '.search-field-entry')!;
+			expect(entry['position']).toBe('relative');
+			expect(entry['flex']).toBe('1 1 auto');
+			expect(entry['min-width']).toBe('0');
+			const input = declarationsOf(rules, '.search-field-input')!;
+			const drawn = declarationsOf(rules, '.search-field-hint')!;
+			expect(drawn['position']).toBe('absolute');
+			expect(drawn['inset']).toBe('0');
+			expect(drawn['padding-block']).toBe(input['padding-block']);
+			expect(drawn['padding-inline']).toBe(input['padding-inline']);
+			expect(drawn['font-size']).toBe(input['font-size']);
+			expect(drawn['font']).toBe('inherit');
+		});
+
+		it('lets presses through the hint to the input, and cuts a long hint at the edge as a placeholder is', () => {
+			expect(declarationsOf(rules, '.search-field-hint')!['pointer-events']).toBe('none');
+			const text = declarationsOf(rules, '.search-field-hint-text')!;
+			expect(text['white-space']).toBe('nowrap');
+			expect(text['text-overflow']).toBe('clip');
+			expect(text['overflow']).toBe('hidden');
+		});
+
+		it('hides the hint under autofilled text and greys it as a placeholder in forced colours', () => {
+			expect(declarationsOf(rules, '.search-field-input:autofill + .search-field-hint')!['display']).toBe('none');
+			expect(declarationsOf(rules, '.search-field-input:-webkit-autofill + .search-field-hint')!['display']).toBe('none');
+			expect(declarationsOf(rules, '.search-field-hint', '@media (forced-colors: active)')!['color']).toBe('GrayText');
+		});
+
+		it('never animates the hint, so reduced motion has nothing to stop', () => {
+			const drawn = declarationsOf(rules, '.search-field-hint')!;
+			expect(drawn['transition']).toBeUndefined();
+			expect(drawn['animation']).toBeUndefined();
 		});
 
 		it("hides the browser's own clear button and decoration", () => {

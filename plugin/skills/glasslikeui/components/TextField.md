@@ -35,7 +35,7 @@ A labelled text field over a native `<input>`, as SwiftUI's `TextField` in a for
 
 ## Accessibility
 
-The label is a real `<label for>`. Use `hidesLabel` to keep it for assistive technology only; a `placeholder` is never a label. The box is at least 44px tall and draws the shared focus ring, inside it when a container would clip it.
+The label is a real `<label for>`. Use `hidesLabel` to keep it for assistive technology only; a `placeholder` is never a label. A `placeholder` that repeats the label is drawn but not set on the input, so it is not read twice. The box is at least 44px tall and draws the shared focus ring, inside it when a container would clip it.
 
 ## Glass and tone
 

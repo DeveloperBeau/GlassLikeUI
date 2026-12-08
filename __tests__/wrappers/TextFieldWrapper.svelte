@@ -20,3 +20,4 @@
 </form>
 <span data-testid="bound-value">{value}</span>
 <button type="button" data-testid="set-outside" onclick={() => (value = 'From outside')}>set</button>
+<button type="button" data-testid="clear-outside" onclick={() => (value = '')}>clear</button>

@@ -2,8 +2,23 @@
 
 ## Unreleased
 
+### Fixed
+
+- `SearchField` and `TextField` no longer expose the same text twice to a
+  screen reader. A hint that reads as the label, which is the default hint of
+  a `SearchField`, is drawn over the empty input with `aria-hidden` instead of
+  being set as its `placeholder`, which VoiceOver, NVDA and JAWS read after
+  the name. It looks the same, follows `dir="rtl"`, takes `GrayText` under
+  forced colours and hides under autofilled text, under text a `number`
+  field cannot read yet, and at once when a form reset puts text back. A
+  `placeholder` that says something else is still a real placeholder. The
+  hint elements, `.search-field-hint` and `.text-field-hint`, are public
+  styling hooks.
+
 ### Added
 
+- `SearchField` takes `landmarkLabel`, a name for its `search` landmark on a
+  page with more than one search.
 - The agent skill installs with one command. The repository is a Claude Code
   plugin marketplace (`/plugin marketplace add DeveloperBeau/GlassLikeUI`,
   then `/plugin install glasslikeui@glasslikeui`), a GitHub Copilot CLI
@@ -11,6 +26,18 @@
   `npx skills add DeveloperBeau/GlassLikeUI` installs it for Cursor, OpenCode
   and others. The manifests stay out of the npm package. The README covers
   pinning a tag and matching the installed package.
+
+### Visible change
+
+- The `SearchField` `search` landmark has no `aria-label` by default. It used
+  to repeat `label`, so a screen reader read the label as the landmark name
+  and again as the field name. A `landmarkLabel` that repeats `label` is left
+  out too.
+- A `SearchField` with no distinct `placeholder`, and a `TextField` whose
+  `placeholder` repeats its label, have no `placeholder` attribute. The hint
+  is a `.search-field-hint` or `.text-field-hint` element over the input, and
+  the input sits in a new `.search-field-entry` or `.text-field-entry`
+  wrapper inside the box.
 
 ## 1.13.0
 

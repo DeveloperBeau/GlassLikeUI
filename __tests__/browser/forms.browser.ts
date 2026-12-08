@@ -7,7 +7,7 @@ import GlassStageHarness from './GlassStageHarness.svelte';
 import type { MouseStep } from './commands';
 import { STEPPER_REPEAT_DELAY, STEPPER_REPEAT_INTERVAL } from '../../src/lib/actions/stepperLogic';
 
-type Scene = 'page' | 'glass-search' | 'glass-search-light' | 'glass-search-disabled' | 'glass-picker-light' | 'glass-picker-dark' | 'form' | 'sheet';
+type Scene = 'page' | 'glass-search' | 'glass-search-light' | 'glass-search-disabled' | 'glass-picker-light' | 'glass-picker-dark' | 'form' | 'sheet' | 'announce';
 
 let app: ReturnType<typeof mount> | null = null;
 let log: string[] = [];
@@ -148,7 +148,8 @@ describe('form controls on the page', () => {
 			expect(textContrast($('.probe-email .text-field-error'), page), 'error').toBeGreaterThanOrEqual(4.5);
 
 			const search = onFill('.probe-search .search-field-box');
-			expect(textContrast($('.probe-search input'), search, '::placeholder'), 'search placeholder').toBeGreaterThanOrEqual(4.5);
+			// The label is the hint, drawn over the input rather than set as its placeholder.
+			expect(textContrast($('.probe-search .search-field-hint'), search), 'search hint').toBeGreaterThanOrEqual(4.5);
 			expect(textContrast($('.probe-search .search-field-glyph'), search), 'magnifier').toBeGreaterThanOrEqual(3);
 
 			const capsule = onFill('.probe-stepper .stepper-buttons');
@@ -343,7 +344,7 @@ describe('the glass SearchField', () => {
 		const stage = channels(getComputedStyle($('.stage')).backgroundColor);
 		const painted = over(channels(getComputedStyle(surface).backgroundColor), stage);
 		expect(channels(getComputedStyle($('.probe-glass-search input')).color).slice(0, 3)).toEqual([0, 0, 0]);
-		expect(textContrast($('.probe-glass-search input'), painted, '::placeholder')).toBeGreaterThanOrEqual(4.5);
+		expect(textContrast($('.probe-glass-search .search-field-hint'), painted)).toBeGreaterThanOrEqual(4.5);
 	});
 
 	it('holds 4.5:1 for the placeholder on dark-toned glass over the striped backdrop', async () => {
@@ -355,7 +356,7 @@ describe('the glass SearchField', () => {
 		await wait(1200);
 		// The blur averages the black and white stripes to mid grey.
 		const painted = over(channels(getComputedStyle(surface).backgroundColor), [127.5, 127.5, 127.5]);
-		const ratio = textContrast($('.probe-glass-search input'), painted, '::placeholder');
+		const ratio = textContrast($('.probe-glass-search .search-field-hint'), painted);
 		console.info(`glass search placeholder, tone ${surface.getAttribute('data-glass-tone')}, secondary ${surface.getAttribute('data-glass-tone-secondary')}: ${ratio.toFixed(2)}`);
 		expect(ratio).toBeGreaterThanOrEqual(4.5);
 	});
@@ -483,7 +484,7 @@ describe('the glass SearchField placeholder over the review stage', () => {
 		await until(() => surface.hasAttribute('data-glass-tone-ready'));
 		await wait(1200);
 		const painted = over(channels(getComputedStyle(surface).backgroundColor), [127.5, 127.5, 127.5]);
-		const ratio = textContrast($('.probe-stage-search input'), painted, '::placeholder');
+		const ratio = textContrast($('.probe-stage-search .search-field-hint'), painted);
 		console.info(`stage placeholder, tone ${surface.getAttribute('data-glass-tone')}, secondary ${surface.getAttribute('data-glass-tone-secondary')}: ${ratio.toFixed(2)}`);
 		expect(ratio).toBeGreaterThanOrEqual(4.5);
 	});
@@ -583,5 +584,215 @@ describe('Stepper with a real mouse', () => {
 		watch.stop();
 		expect(watch.events).toEqual(['value 3', 'value 4']);
 		expect(bag.guests).toBe(4);
+	});
+});
+
+describe('a field reads its label once', () => {
+	const snapshot = (selector: string) => commands.ariaSnapshot(selector);
+
+	it('exposes one name per SearchField and an unnamed landmark, in every engine', async () => {
+		await render('announce');
+
+		expect(await snapshot('.probe-say-default')).toBe('- search:\n  - searchbox "Search the controls"');
+		expect(await snapshot('.probe-say-glass')).toBe('- search:\n  - searchbox "Search the controls"');
+		expect(await snapshot('.probe-say-rtl')).toBe('- search:\n  - searchbox "חיפוש"');
+		expect(await snapshot('.probe-say-distinct')).toBe('- search "Mail":\n  - searchbox "Search mail"');
+		for (const selector of ['.probe-say-default', '.probe-say-glass', '.probe-say-rtl']) {
+			expect($(`${selector} input`).hasAttribute('placeholder'), selector).toBe(false);
+		}
+		expect($('.probe-say-distinct input').getAttribute('placeholder')).toBe('Names, places');
+	});
+
+	it('exposes the TextField label once when its placeholder repeats it, in every engine', async () => {
+		await render('announce');
+
+		expect(await snapshot('.probe-say-text')).toBe('- text: Email\n- textbox "Email"');
+		expect($('.probe-say-text input').hasAttribute('placeholder')).toBe(false);
+	});
+
+	it('adds only the typed text and a named clear button once there is text, in every engine', async () => {
+		await render('announce');
+		await userEvent.click($('.probe-say-default input'));
+		await userEvent.keyboard('tog');
+
+		expect(await snapshot('.probe-say-default')).toBe('- search:\n  - searchbox "Search the controls": tog\n  - button "Clear"');
+	});
+
+	it("has one node named by the label in Chromium's own tree, with no placeholder or description", async (context) => {
+		if (!navigator.userAgent.includes('Chrome')) context.skip();
+		await render('announce');
+
+		const tree = (await commands.chromiumAxTree()).filter((node) => !node.ignored);
+		const saying = (text: string) => tree.filter((node) => [node.name, node.description, node.placeholder].includes(text));
+		expect(saying('Search the controls').map((node) => node.role)).toEqual(['searchbox', 'searchbox']);
+		for (const node of saying('Search the controls')) {
+			expect(node.placeholder).toBe('');
+			expect(node.description).toBe('');
+		}
+		const distinct = tree.find((node) => node.role === 'searchbox' && node.name === 'Search mail')!;
+		expect(distinct.placeholder).toBe('Names, places');
+		expect(tree.filter((node) => node.role === 'search').map((node) => node.name)).toEqual(['', 'Mail', '', '', '', '']);
+		// The plain one and the one in the reset form.
+		expect(saying('Email').filter((node) => node.role === 'textbox')).toHaveLength(2);
+		expect(saying('Email').every((node) => node.placeholder === '')).toBe(true);
+	});
+
+	it('draws the hint where a placeholder would be, in the font and colour of one', async () => {
+		await render('announce');
+		const placeholder = getComputedStyle($('.probe-say-distinct input'), '::placeholder');
+		for (const [selector, edge] of [
+			['.probe-say-default', 'left'],
+			['.probe-say-glass', 'left'],
+			['.probe-say-rtl', 'right'],
+			['.probe-say-text', 'left']
+		] as const) {
+			const input = $(`${selector} input`);
+			const field = input.getBoundingClientRect();
+			const style = getComputedStyle(input);
+			const text = $(`${selector} [class*='-hint-text']`);
+			const drawn = text.getBoundingClientRect();
+			const start = edge === 'left' ? field.left + Number.parseFloat(style.paddingLeft) : field.right - Number.parseFloat(style.paddingRight);
+			expect(Math.abs(drawn[edge] - start), `${selector} ${edge} edge`).toBeLessThanOrEqual(0.5);
+			expect(Math.abs(drawn.top + drawn.height / 2 - (field.top + field.height / 2)), `${selector} middle`).toBeLessThanOrEqual(1);
+			const hint = getComputedStyle(text);
+			expect(hint.fontFamily, selector).toBe(style.fontFamily);
+			expect(hint.fontSize, selector).toBe(style.fontSize);
+			expect(hint.fontWeight, selector).toBe(style.fontWeight);
+			if (selector !== '.probe-say-glass') expect(hint.color, selector).toBe(placeholder.color);
+		}
+	});
+
+	it('lets a press on the hint reach the input, and hides the hint while there is text', async () => {
+		await render('announce');
+		const hint = $('.probe-say-default .search-field-hint-text').getBoundingClientRect();
+		expect(document.elementFromPoint(hint.left + hint.width / 2, hint.top + hint.height / 2)).toBe($('.probe-say-default input'));
+
+		await userEvent.click($('.probe-say-default input'));
+		await userEvent.keyboard('t');
+		expect(document.querySelector('.probe-say-default .search-field-hint')).toBeNull();
+		await userEvent.keyboard('{Escape}');
+		await until(() => document.querySelector('.probe-say-default .search-field-hint') !== null);
+	});
+
+	it('hides the hint over a value bound from outside and brings it back when it is emptied', async () => {
+		await render('announce');
+		const hintOf = (selector: string) => document.querySelector(`${selector} [class*='-hint ']`);
+		expect(hintOf('.probe-say-default')).not.toBeNull();
+		expect(hintOf('.probe-say-text')).not.toBeNull();
+
+		$('.probe-say-set').click();
+		await tick();
+		expect($<HTMLInputElement>('.probe-say-default input').value).toBe('tog');
+		expect($<HTMLInputElement>('.probe-say-text input').value).toBe('x@y.z');
+		expect(hintOf('.probe-say-default')).toBeNull();
+		expect(hintOf('.probe-say-text')).toBeNull();
+
+		$('.probe-say-unset').click();
+		await tick();
+		expect(hintOf('.probe-say-default')).not.toBeNull();
+		expect(hintOf('.probe-say-text')).not.toBeNull();
+	});
+
+	it('never leaves the hint over text a form reset puts back, not even for a frame', async () => {
+		await render('announce');
+		const fields = ['.probe-say-reset-search', '.probe-say-reset-text'];
+		const hintOf = (selector: string) => document.querySelector(`${selector} [class*='-hint ']`);
+		for (const selector of fields) {
+			await userEvent.clear($(`${selector} input`));
+			expect(hintOf(selector), selector).not.toBeNull();
+		}
+
+		const form = $<HTMLFormElement>('.probe-say-form');
+		const shown = () => fields.map((selector) => `${$<HTMLInputElement>(`${selector} input`).value}|${hintOf(selector) ? 'hint' : ''}`);
+		form.reset();
+		// The browser may paint once this task and its microtasks end, before the
+		// restore that waits a task. What it would paint then must have no hint.
+		await tick();
+		expect(shown()).toEqual(['tea|', 'ada@example.com|']);
+		await wait(50);
+		for (const selector of fields) expect(hintOf(selector), selector).toBeNull();
+	});
+
+	it('hides the hint while a number field holds text it cannot read', async () => {
+		await render('announce');
+		const input = $<HTMLInputElement>('.probe-say-number input');
+		const hint = () => document.querySelector('.probe-say-number .text-field-hint');
+		expect(hint()).not.toBeNull();
+
+		await userEvent.click(input);
+		await userEvent.keyboard('-');
+		await until(() => input.validity.badInput || input.value !== '');
+		expect(hint()).toBeNull();
+
+		await userEvent.keyboard('{Backspace}');
+		await until(() => hint() !== null);
+		expect(input.value).toBe('');
+	});
+
+	it('cuts a long hint at the edge, as a native placeholder is, with no ellipsis', async () => {
+		await render('announce');
+		const text = $('.probe-say-long .search-field-hint-text');
+		expect(text.scrollWidth).toBeGreaterThan(text.clientWidth);
+		const style = getComputedStyle(text);
+		expect(style.textOverflow).toBe('clip');
+		expect(style.whiteSpace).toBe('nowrap');
+		expect(style.overflowX).toBe('hidden');
+		const input = $('.probe-say-long input').getBoundingClientRect();
+		expect(text.getBoundingClientRect().right).toBeLessThanOrEqual(input.right + 0.5);
+	});
+
+	it('never draws the hint over typed text while a reset to an empty first value is pending or cancelled', async () => {
+		await render('announce');
+		const input = $<HTMLInputElement>('.probe-say-reset-empty input');
+		const hint = () => document.querySelector('.probe-say-reset-empty .search-field-hint');
+		await userEvent.click(input);
+		await userEvent.keyboard('abc');
+		expect(hint()).toBeNull();
+
+		const form = $<HTMLFormElement>('.probe-say-form');
+		form.addEventListener('reset', (event) => event.preventDefault());
+		const frames: string[] = [];
+		let watching = true;
+		const sample = () => {
+			frames.push(`${input.value}|${hint() ? 'hint' : ''}`);
+			if (watching) requestAnimationFrame(sample);
+		};
+		form.reset();
+		await tick();
+		sample();
+		await wait(200);
+		watching = false;
+		expect(frames.length).toBeGreaterThan(2);
+		expect(new Set(frames)).toEqual(new Set(['abc|']));
+	});
+
+	it('draws the number field hint again after a value set from outside replaces unreadable text and is emptied', async () => {
+		await render('announce');
+		const input = $<HTMLInputElement>('.probe-say-number input');
+		const hint = () => document.querySelector('.probe-say-number .text-field-hint');
+		await userEvent.click(input);
+		await userEvent.keyboard('-');
+		await until(() => hint() === null);
+
+		$('.probe-say-set').click();
+		await tick();
+		expect(input.value).toBe('5');
+		$('.probe-say-unset').click();
+		await until(() => hint() !== null, 2000);
+		expect(input.value).toBe('');
+	});
+
+	it('draws the number field hint again after a form reset clears unreadable text', async () => {
+		await render('announce');
+		const input = $<HTMLInputElement>('.probe-say-reset-number input');
+		const hint = () => document.querySelector('.probe-say-reset-number .text-field-hint');
+		await userEvent.click(input);
+		await userEvent.keyboard('-');
+		await until(() => hint() === null);
+
+		$<HTMLFormElement>('.probe-say-form').reset();
+		await until(() => hint() !== null, 2000);
+		expect(input.value).toBe('');
+		expect(input.validity.badInput).toBe(false);
 	});
 });

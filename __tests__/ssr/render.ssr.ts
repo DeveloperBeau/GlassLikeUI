@@ -140,13 +140,23 @@ describe('server rendering of the form controls', () => {
 		expect(attr(markup, /<input[^>]*>/, 'aria-describedby')).toBeUndefined();
 	});
 
-	it('SearchField: a named search landmark around a named search input, on glass when asked', () => {
+	it('SearchField: an unnamed search landmark around a named search input, on glass when asked', () => {
 		const markup = html(SearchField, { label: 'Search mail', value: 'q', variant: 'glass' });
-		expect(attr(markup, /<div[^>]*role="search"[^>]*>/, 'aria-label')).toBe('Search mail');
+		expect(markup).toMatch(/<div[^>]*role="search"[^>]*>/);
+		expect(attr(markup, /<div[^>]*role="search"[^>]*>/, 'aria-label')).toBeUndefined();
 		expect(attr(markup, /<input[^>]*>/, 'type')).toBe('search');
 		expect(attr(markup, /<input[^>]*>/, 'aria-label')).toBe('Search mail');
 		expect(markup).toContain('glass-surface');
 		expect(markup).toMatch(/<button[^>]*aria-label="Clear"/);
+		expect(markup).not.toContain('search-field-hint');
+	});
+
+	it('SearchField: the label drawn as a hidden hint in the first HTML, never as the placeholder', () => {
+		const markup = html(SearchField, { label: 'Search mail', landmarkLabel: 'Mail' });
+		expect(attr(markup, /<div[^>]*role="search"[^>]*>/, 'aria-label')).toBe('Mail');
+		expect(attr(markup, /<input[^>]*>/, 'placeholder')).toBeUndefined();
+		expect(markup).toMatch(/<span[^>]*class="search-field-hint[^"]*"[^>]*aria-hidden="true"[^>]*>/);
+		expect(markup.match(/Search mail/g)).toHaveLength(2);
 	});
 
 	it('Stepper: a spin button labelled by its label, its values, the hidden input and a disabled minus at min', () => {

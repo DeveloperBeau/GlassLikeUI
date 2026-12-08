@@ -4,7 +4,7 @@
 
 	interface Props {
 		/** Which arrangement to show. */
-		scene: 'page' | 'glass-search' | 'glass-search-light' | 'glass-search-disabled' | 'glass-picker-light' | 'glass-picker-dark' | 'form' | 'sheet';
+		scene: 'page' | 'glass-search' | 'glass-search-light' | 'glass-search-disabled' | 'glass-picker-light' | 'glass-picker-dark' | 'form' | 'sheet' | 'announce';
 		/** Collects what the controls report, for the test to read. */
 		log: string[];
 		/** The bound values, for the test to read after a reset or a hold. */
@@ -21,6 +21,9 @@
 	let wrapping = $state(0);
 	let sheetOpen = $state(true);
 	let error = $state<string | undefined>();
+	let resetSearch = $state('tea');
+	let resetEmail = $state('ada@example.com');
+	let amount = $state('');
 	$effect(() => {
 		Object.assign(bag, { name, guests, flavour, wrapping, sheetOpen, query });
 	});
@@ -54,6 +57,29 @@
 		<SearchField bind:value={query} class="probe-sheet-search" />
 		<TextField label="Note" bind:value={name} clearable class="probe-sheet-text" />
 	</Sheet>
+{:else if scene === 'announce'}
+	<div class="page">
+		<SearchField label="Search the controls" bind:value={query} class="probe-say-default" />
+		<SearchField label="Search mail" placeholder="Names, places" landmarkLabel="Mail" class="probe-say-distinct" />
+		<SearchField label="Search the controls" variant="glass" class="probe-say-glass" />
+		<TextField label="Email" placeholder="Email" bind:value={name} clearable class="probe-say-text" />
+		<div dir="rtl">
+			<SearchField label="חיפוש" class="probe-say-rtl" />
+		</div>
+		<TextField label="Amount" placeholder="Amount" type="number" bind:value={amount} class="probe-say-number" />
+		<SearchField
+			label="Search the controls and their many props, slots and styling hooks"
+			class="probe-say-long"
+		/>
+		<button type="button" class="probe-say-set" onclick={() => ((query = 'tog'), (name = 'x@y.z'), (amount = '5'))}>Set</button>
+		<button type="button" class="probe-say-unset" onclick={() => ((query = ''), (name = ''), (amount = ''))}>Unset</button>
+		<form class="probe-say-form">
+			<SearchField label="Search mail" bind:value={resetSearch} class="probe-say-reset-search" />
+			<TextField label="Email" placeholder="Email" bind:value={resetEmail} class="probe-say-reset-text" />
+			<SearchField label="Find" landmark={false} class="probe-say-reset-empty" />
+			<TextField label="Count" placeholder="Count" type="number" class="probe-say-reset-number" />
+		</form>
+	</div>
 {:else if scene === 'glass-picker-light' || scene === 'glass-picker-dark'}
 	<div class="stage" class:light={scene === 'glass-picker-light'} class:dark={scene === 'glass-picker-dark'}>
 		<Glass class="probe-glass-picker" padding="sm">

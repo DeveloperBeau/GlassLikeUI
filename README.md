@@ -1087,6 +1087,11 @@ in an iOS 26 form.
   `readonly` go to the input.
 - `label` is a real `<label for>` and the accessible name. `hidesLabel` keeps
   it for assistive technology only. `placeholder` is a hint and never a label.
+  A `placeholder` that repeats the label is drawn over the empty input but not
+  set as its placeholder, so a screen reader does not read the label twice.
+  That hint is `.text-field-hint`, a public styling hook, as
+  `.search-field-hint` is. It is not drawn while the field shows text,
+  including text a `number` field cannot read yet, such as a lone "-".
 - `help` and `error` show under the field and describe it through
   `aria-describedby`, the error first. A non-blank `error` sets
   `aria-invalid="true"`, outlines the box in `--color-danger` and is announced
@@ -1128,8 +1133,19 @@ in an iOS 26 form.
 A capsule with a magnifier, the text and a clear button, over a native
 `<input type="search">`, like the iOS 26 search field.
 
-- `label` (default "Search") names the field and the `search` landmark around
-  it, and is the placeholder unless you pass `placeholder`. Pass
+- `label` (default "Search") is the accessible name of the field, and a
+  screen reader reads it once. It is also the hint shown while the field is
+  empty, drawn over the input and hidden from assistive technology, so it is
+  not read a second time as a placeholder. A `placeholder` that says
+  something else, such as "Names, places", is a real placeholder, read after
+  the name. One that repeats the label is drawn the same hidden way. The
+  drawn hint is `.search-field-hint`, a public styling hook: style it where
+  you would style `::placeholder`. It is cut at the edge as a placeholder
+  is, and is not drawn while the field shows text, a form reset included.
+- The field sits in a `search` landmark with no name of its own, as the field
+  inside names it. On a page with more than one search, give each landmark a
+  name with `landmarkLabel`, such as "Mail", that does not repeat the field
+  name. A `landmarkLabel` that repeats `label` is left out. Pass
   `landmark={false}` for a filter inside a list or menu, so the page keeps one
   search landmark per search.
 - `variant="glass"` sets it on a `Glass` capsule, as in an iOS 26 toolbar,

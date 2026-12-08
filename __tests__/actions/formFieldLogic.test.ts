@@ -2,11 +2,15 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import fc from 'fast-check';
 import {
 	describedBy,
+	fieldHint,
 	fieldKeyAction,
 	fieldLabelProblems,
 	hasOption,
 	pickerOptionProblems,
+	readsAs,
+	searchLandmarkName,
 	showsClearButton,
+	showsHintOverlay,
 	warnFormField
 } from '../../src/lib/actions/formFieldLogic';
 
@@ -161,7 +165,138 @@ describe('warnFormField', () => {
 	});
 });
 
+describe('readsAs', () => {
+	it('matches text a screen reader speaks the same', () => {
+		expect(readsAs('Search mail', 'Search mail')).toBe(true);
+		expect(readsAs('  search   MAIL ', 'Search mail')).toBe(true);
+		expect(readsAs('Search\tmail', 'Search\nmail')).toBe(true);
+	});
+
+	it('tells different words apart', () => {
+		expect(readsAs('Search mail', 'Search mails')).toBe(false);
+		expect(readsAs('Search mail', 'Searchmail')).toBe(false);
+		expect(readsAs('Search', '')).toBe(false);
+	});
+
+	it('reads missing text from untyped code as silence', () => {
+		expect(readsAs(undefined, '')).toBe(true);
+		expect(readsAs(null, '  ')).toBe(true);
+		expect(readsAs(undefined, 'Search')).toBe(false);
+	});
+});
+
+describe('fieldHint', () => {
+	it('draws a hint that repeats the label, so it is not read twice', () => {
+		expect(fieldHint('Search mail', 'Search mail')).toEqual({ placeholder: undefined, overlay: 'Search mail' });
+		expect(fieldHint('Search mail', ' search MAIL')).toEqual({ placeholder: undefined, overlay: ' search MAIL' });
+	});
+
+	it('keeps a distinct hint as a real placeholder', () => {
+		expect(fieldHint('Search mail', 'Names, places')).toEqual({ placeholder: 'Names, places', overlay: undefined });
+	});
+
+	it('shows nothing for a missing or blank hint', () => {
+		const none = { placeholder: undefined, overlay: undefined };
+		expect(fieldHint('Search', undefined)).toStrictEqual(none);
+		expect(fieldHint('Search', null)).toStrictEqual(none);
+		expect(fieldHint('Search', '')).toStrictEqual(none);
+		expect(fieldHint('Search', '   ')).toStrictEqual(none);
+	});
+
+	it('copes with a missing label from untyped code, keeping the hint', () => {
+		expect(fieldHint(undefined as unknown as string, 'Find')).toEqual({ placeholder: 'Find', overlay: undefined });
+	});
+});
+
+describe('showsHintOverlay', () => {
+	const hint = { placeholder: undefined, overlay: 'Search' };
+
+	it('draws the overlay only while the field is empty', () => {
+		expect(showsHintOverlay(hint, { value: '' })).toBe(true);
+		expect(showsHintOverlay(hint, { value: 'a' })).toBe(false);
+		expect(showsHintOverlay(hint, { value: ' ' })).toBe(false);
+	});
+
+	it('draws nothing without an overlay', () => {
+		expect(showsHintOverlay({ placeholder: 'Find', overlay: undefined }, { value: '' })).toBe(false);
+	});
+
+	it('hides over text a number field cannot read, which leaves the value empty', () => {
+		expect(showsHintOverlay(hint, { value: '', badInput: true })).toBe(false);
+		expect(showsHintOverlay(hint, { value: '', badInput: false })).toBe(true);
+	});
+
+	it('hides the hint for text a form reset puts back, before the binding has it', () => {
+		expect(showsHintOverlay(hint, { value: '', resetTo: 'tea' })).toBe(false);
+		expect(showsHintOverlay(hint, { value: 'typed', resetTo: undefined })).toBe(false);
+	});
+
+	it('never draws the hint for a pending reset to empty, which may yet be cancelled', () => {
+		expect(showsHintOverlay(hint, { value: 'typed', resetTo: '' })).toBe(false);
+		expect(showsHintOverlay(hint, { value: '', resetTo: '' })).toBe(true);
+	});
+});
+
+describe('searchLandmarkName', () => {
+	it('is unnamed by default, as the field inside names it', () => {
+		expect(searchLandmarkName('Search mail', undefined)).toBeUndefined();
+		expect(searchLandmarkName('Search mail', null)).toBeUndefined();
+		expect(searchLandmarkName('Search mail', '')).toBeUndefined();
+		expect(searchLandmarkName('Search mail', '  ')).toBeUndefined();
+	});
+
+	it('takes a distinct landmark label', () => {
+		expect(searchLandmarkName('Search mail', 'Mail')).toBe('Mail');
+		expect(searchLandmarkName(undefined as unknown as string, 'Mail')).toBe('Mail');
+	});
+
+	it('drops a landmark label that repeats the field name', () => {
+		expect(searchLandmarkName('Search mail', 'Search mail')).toBeUndefined();
+		expect(searchLandmarkName('Search mail', 'search  MAIL ')).toBeUndefined();
+	});
+});
+
 describe(`form field fuzz (seed ${FUZZ_SEED})`, () => {
+	const words = fc.array(fc.constantFrom('search', 'Mail', 'the', 'CONTROLS', 'a'), { minLength: 1, maxLength: 4 });
+	const spacing = fc.constantFrom(' ', '  ', '\t', '\n');
+	const respaced = (parts: string[], gap: string, pad: string) => pad + parts.join(gap) + pad;
+
+	it('never lets a hint that reads as the label become a placeholder', () => {
+		fc.assert(
+			fc.property(words, spacing, spacing, fc.boolean(), (parts, gap, pad, upper) => {
+				const label = parts.join(' ');
+				const placeholder = respaced(parts, gap, pad);
+				const hint = fieldHint(label, upper ? placeholder.toUpperCase() : placeholder);
+				return hint.placeholder === undefined && hint.overlay !== undefined;
+			}),
+			{ seed: FUZZ_SEED, numRuns: 300 }
+		);
+	});
+
+	it('never drops a hint with different words: it stays a real placeholder', () => {
+		fc.assert(
+			fc.property(words, words, (a, b) => {
+				fc.pre(a.join(' ').toLowerCase() !== b.join(' ').toLowerCase());
+				const hint = fieldHint(a.join(' '), b.join(' '));
+				return hint.placeholder === b.join(' ') && hint.overlay === undefined;
+			}),
+			{ seed: FUZZ_SEED, numRuns: 300 }
+		);
+	});
+
+	it('never names the landmark with the field name, and keeps any other name', () => {
+		fc.assert(
+			fc.property(words, words, spacing, (a, b, gap) => {
+				const label = a.join(' ');
+				const same = searchLandmarkName(label, respaced(a, gap, gap).toUpperCase());
+				const other = b.join(' ');
+				const distinct = searchLandmarkName(label, other);
+				return same === undefined && (readsAs(label, other) ? distinct === undefined : distinct === other);
+			}),
+			{ seed: FUZZ_SEED, numRuns: 300 }
+		);
+	});
+
 	it('never shows the clear button on an empty, disabled or read only field', () => {
 		fc.assert(
 			fc.property(fc.string(), fc.boolean(), fc.boolean(), fc.boolean(), (value, clearable, disabled, readonly) => {

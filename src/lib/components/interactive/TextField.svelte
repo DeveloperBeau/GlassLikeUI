@@ -5,9 +5,11 @@
 	import { fitFocusRing } from '../../actions/focusRingFit';
 	import {
 		describedBy,
+		fieldHint,
 		fieldKeyAction,
 		fieldLabelProblems,
 		showsClearButton,
+		showsHintOverlay,
 		warnFormField
 	} from '../../actions/formFieldLogic';
 
@@ -18,7 +20,7 @@
 		label: string;
 		/** Whether the label is read by assistive technology only. */
 		hidesLabel?: boolean;
-		/** Hint text shown while the field is empty. It does not replace the label. */
+		/** Hint text shown while the field is empty. It does not replace the label, and one that repeats it is drawn but not read. */
 		placeholder?: string | undefined;
 		/** The kind of text, which picks the keyboard on touch devices. */
 		type?: 'text' | 'email' | 'password' | 'url' | 'tel' | 'number';
@@ -80,8 +82,27 @@
 	const errorText = $derived(error?.trim() ? error : undefined);
 	const description = $derived(describedBy([errorText && errorId, help && helpId]));
 	const showsClear = $derived(showsClearButton(value, { clearable, disabled, readonly }));
+	// A placeholder that repeats the label is drawn, not read a second time.
+	const hint = $derived(fieldHint(label, placeholder));
+	// The first value, which a form reset goes back to, as with bind:value.
+	const initialValue = untrack(() => value);
+
+	// True from a form reset until the binding has the value it puts back.
+	let resetting = $state(false);
+	// Text a number field holds but cannot read, such as a lone "-".
+	let badInput = $state(false);
+	const showsOverlay = $derived(
+		showsHintOverlay(hint, { value, badInput, resetTo: resetting ? initialValue : undefined })
+	);
 
 	let inputEl = $state<HTMLInputElement | undefined>();
+
+	// A value set from outside replaces whatever the input held, so read again
+	// whether it holds text it cannot turn into a value.
+	$effect(() => {
+		void value;
+		if (inputEl) badInput = inputEl.validity?.badInput ?? false;
+	});
 
 	$effect(() => {
 		warnFormField('TextField', fieldLabelProblems(label));
@@ -95,6 +116,8 @@
 			input.value = value;
 			return null;
 		}
+		// A number field reports '' for text it cannot read, which still shows.
+		badInput = input.validity?.badInput ?? false;
 		return input.value;
 	}
 
@@ -112,16 +135,18 @@
 		onchange?.(next);
 	}
 
-	// The first value, which a form reset goes back to, as with bind:value.
-	const initialValue = untrack(() => value);
-
 	/** Keeps the field in step with a reset of its form. */
 	function resettable(input: HTMLInputElement) {
 		input.defaultValue = initialValue;
-		return onFormReset(input, () => {
-			input.value = initialValue;
-			value = initialValue;
-		});
+		return onFormReset(
+			input,
+			() => {
+				input.value = initialValue;
+				value = initialValue;
+				badInput = false;
+			},
+			(isPending) => (resetting = isPending)
+		);
 	}
 
 	function clear() {
@@ -174,26 +199,33 @@
 <div class="text-field {className}" class:is-disabled={disabled} class:is-invalid={!!errorText}>
 	<label class="text-field-label" class:is-hidden={hidesLabel} for={inputId}>{label}</label>
 	<div class="text-field-box">
-		<input
-			bind:this={inputEl}
-			id={inputId}
-			class="text-field-input"
-			{type}
-			{value}
-			{placeholder}
-			{disabled}
-			{readonly}
-			{required}
-			{name}
-			{autocomplete}
-			aria-invalid={errorText ? 'true' : undefined}
-			aria-describedby={description}
-			oninput={handleInput}
-			onchange={handleChange}
-			{@attach listen('keydown', handleKeydown)}
-			{@attach (input: HTMLInputElement) => fitFocusRing(input, (node) => node.parentElement)}
-			{@attach resettable}
-		/>
+		<span class="text-field-entry">
+			<input
+				bind:this={inputEl}
+				id={inputId}
+				class="text-field-input"
+				{type}
+				{value}
+				placeholder={hint.placeholder}
+				{disabled}
+				{readonly}
+				{required}
+				{name}
+				{autocomplete}
+				aria-invalid={errorText ? 'true' : undefined}
+				aria-describedby={description}
+				oninput={handleInput}
+				onchange={handleChange}
+				{@attach listen('keydown', handleKeydown)}
+				{@attach (input: HTMLInputElement) => fitFocusRing(input, (node) => node.closest('.text-field-box'))}
+				{@attach resettable}
+			/>
+			{#if showsOverlay}
+				<!-- Drawn as a placeholder would be, and hidden, because it
+				     repeats the label that names the field. -->
+				<span class="text-field-hint" aria-hidden="true"><span class="text-field-hint-text">{hint.overlay}</span></span>
+			{/if}
+		</span>
 		{#if showsClear}
 			<!-- tabindex="0" because Safari's default Tab passes over buttons. The
 			     button is removed while it has nothing to clear, so it is never an
@@ -290,6 +322,15 @@
 		border-color: var(--color-danger);
 	}
 
+	/* The input and the hint drawn over it. */
+	.text-field-entry {
+		position: relative;
+		display: flex;
+		flex: 1 1 auto;
+		min-width: 0;
+		align-self: stretch;
+	}
+
 	.text-field-input {
 		flex: 1 1 auto;
 		min-width: 0;
@@ -309,6 +350,38 @@
 	.text-field-input::placeholder {
 		color: var(--glass-fg-secondary, var(--color-text-secondary, var(--color-text)));
 		opacity: 1;
+	}
+
+	/* Drawn as the placeholder is: the input's padding, size and colour, on
+	   one line. Clicks go through to the input. */
+	.text-field-hint {
+		position: absolute;
+		inset: 0;
+		box-sizing: border-box;
+		display: flex;
+		align-items: center;
+		padding: 10px 14px;
+		font: inherit;
+		font-size: 17px;
+		color: var(--glass-fg-secondary, var(--color-text-secondary, var(--color-text)));
+		pointer-events: none;
+		user-select: none;
+	}
+
+	/* Cut at the edge, as a native placeholder is, with no ellipsis. */
+	.text-field-hint-text {
+		min-width: 0;
+		overflow: hidden;
+		white-space: nowrap;
+		text-overflow: clip;
+	}
+
+	/* Text the browser fills in without an input event hides the hint too. */
+	.text-field-input:autofill + .text-field-hint {
+		display: none;
+	}
+	.text-field-input:-webkit-autofill + .text-field-hint {
+		display: none;
 	}
 
 	.text-field-input:disabled {
@@ -411,6 +484,10 @@
 		}
 		.text-field.is-disabled .text-field-box {
 			border-color: GrayText;
+		}
+		/* As the browser draws a placeholder in forced colours. */
+		.text-field-hint {
+			color: GrayText;
 		}
 	}
 </style>

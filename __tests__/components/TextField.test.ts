@@ -7,12 +7,14 @@ import TextField from '../../src/lib/components/interactive/TextField.svelte';
 import TextFieldWrapper from '../wrappers/TextFieldWrapper.svelte';
 import source from '../../src/lib/components/interactive/TextField.svelte?raw';
 import { componentRules, declarationsOf, specificity } from '../helpers/componentCss';
+import { spokenPlaces } from '../helpers/spokenText';
 
 const FUZZ_SEED = 20261207;
 
 const field = () => screen.getByRole('textbox') as HTMLInputElement;
 const bound = () => screen.getByTestId('bound-value').textContent;
 const clearButton = () => screen.queryByRole('button', { name: 'Clear' });
+const hint = () => document.querySelector('.text-field-hint');
 
 async function type(text: string, input = field()) {
 	input.value = text;
@@ -66,6 +68,120 @@ describe('TextField', () => {
 			render(TextFieldWrapper, { props: { placeholder: 'Jane Appleseed' } });
 
 			expect(field()).toHaveAttribute('placeholder', 'Jane Appleseed');
+			expect(hint()).toBeNull();
+		});
+	});
+
+	describe('the label is exposed once', () => {
+		it('as the visible label, with no placeholder by default', () => {
+			const { container } = render(TextFieldWrapper, { props: { label: 'Email' } });
+
+			expect(screen.getByRole('textbox', { name: 'Email', description: '' })).toBe(field());
+			expect(spokenPlaces(container, 'Email')).toEqual(['label#text']);
+			expect(field()).not.toHaveAttribute('placeholder');
+			expect(hint()).toBeNull();
+		});
+
+		for (const placeholder of ['Email', ' email ', 'EMAIL']) {
+			it(`draws a placeholder that repeats the label ("${placeholder}") without exposing it`, () => {
+				const { container } = render(TextFieldWrapper, { props: { label: 'Email', placeholder } });
+
+				expect(spokenPlaces(container, 'Email')).toEqual(['label#text']);
+				expect(field()).not.toHaveAttribute('placeholder');
+				expect(hint()).toHaveTextContent(placeholder.trim());
+				expect(hint()).toHaveAttribute('aria-hidden', 'true');
+			});
+		}
+
+		it('with the label hidden too', () => {
+			const { container } = render(TextFieldWrapper, { props: { label: 'Code', hidesLabel: true, placeholder: 'Code' } });
+
+			expect(spokenPlaces(container, 'Code')).toEqual(['label#text']);
+			expect(screen.getByRole('textbox', { name: 'Code', description: '' })).toBe(field());
+		});
+
+		it('drops the drawn hint while there is text and brings it back when cleared', async () => {
+			render(TextFieldWrapper, { props: { label: 'Email', placeholder: 'Email', clearable: true } });
+
+			await type('a');
+			expect(hint()).toBeNull();
+			await fireEvent.click(clearButton()!);
+			expect(hint()).not.toBeNull();
+		});
+
+		it('is not drawn over a value set from outside, and the field shows it', async () => {
+			render(TextFieldWrapper, { props: { label: 'Email', placeholder: 'Email' } });
+			expect(hint()).not.toBeNull();
+
+			await fireEvent.click(screen.getByTestId('set-outside'));
+
+			expect(field().value).toBe('From outside');
+			expect(hint()).toBeNull();
+		});
+
+		it('is not drawn over text a number field cannot read, such as a lone minus', async () => {
+			render(TextFieldWrapper, { props: { label: 'Amount', placeholder: 'Amount', type: 'number' } });
+			const input = screen.getByRole('spinbutton') as HTMLInputElement;
+			// jsdom cannot hold bad input, so the browser's report of it is stood in.
+			Object.defineProperty(input, 'validity', { configurable: true, get: () => ({ badInput: true }) });
+			input.value = '';
+			await fireEvent.input(input);
+			expect(hint()).toBeNull();
+
+			Object.defineProperty(input, 'validity', { configurable: true, get: () => ({ badInput: false }) });
+			await fireEvent.input(input);
+			expect(hint()).not.toBeNull();
+		});
+
+		it('reads the input again when a value is set from outside, so unreadable text does not keep the hint away', async () => {
+			render(TextFieldWrapper, { props: { label: 'Amount', placeholder: 'Amount', type: 'number' } });
+			const input = screen.getByRole('spinbutton') as HTMLInputElement;
+			let bad = true;
+			Object.defineProperty(input, 'validity', { configurable: true, get: () => ({ badInput: bad }) });
+			await fireEvent.input(input);
+			expect(hint()).toBeNull();
+
+			// The value set from outside replaces the unreadable text.
+			bad = false;
+			await fireEvent.click(screen.getByTestId('set-outside'));
+			expect(hint()).toBeNull();
+			await fireEvent.click(screen.getByTestId('clear-outside'));
+			expect(input.value).toBe('');
+			expect(hint()).not.toBeNull();
+		});
+
+		it('draws the hint again after a form reset clears unreadable text', async () => {
+			vi.useFakeTimers();
+			render(TextFieldWrapper, { props: { label: 'Amount', placeholder: 'Amount', type: 'number' } });
+			const input = screen.getByRole('spinbutton') as HTMLInputElement;
+			Object.defineProperty(input, 'validity', { configurable: true, get: () => ({ badInput: true }) });
+			await fireEvent.input(input);
+			expect(hint()).toBeNull();
+
+			(screen.getByTestId('form') as HTMLFormElement).reset();
+			await vi.advanceTimersByTimeAsync(0);
+			expect(hint()).not.toBeNull();
+			vi.useRealTimers();
+		});
+
+		it('goes in the same task as a form reset to a first value, and stays gone', async () => {
+			vi.useFakeTimers();
+			render(TextFieldWrapper, { props: { label: 'Email', placeholder: 'Email', initial: 'a@b.c' } });
+			await type('');
+			expect(hint()).not.toBeNull();
+
+			(screen.getByTestId('form') as HTMLFormElement).reset();
+			await tick();
+			expect(hint()).toBeNull();
+			await vi.advanceTimersByTimeAsync(0);
+			expect(bound()).toBe('a@b.c');
+			expect(hint()).toBeNull();
+			vi.useRealTimers();
+		});
+
+		it('is not drawn over a first value', () => {
+			render(TextFieldWrapper, { props: { label: 'Email', placeholder: 'Email', initial: 'a@b.c' } });
+			expect(hint()).toBeNull();
 		});
 
 		it('is a text input by default', () => {
@@ -559,6 +675,21 @@ describe('TextField', () => {
 
 	describe('styles', () => {
 		const rules = componentRules(source);
+
+		it('sets the drawn hint where the input sets its text, in the placeholder colour', () => {
+			const input = declarationsOf(rules, '.text-field-input')!;
+			const drawn = declarationsOf(rules, '.text-field-hint')!;
+			expect(declarationsOf(rules, '.text-field-entry')!['position']).toBe('relative');
+			expect(drawn['position']).toBe('absolute');
+			expect(drawn['inset']).toBe('0');
+			expect(drawn['padding']).toBe(input['padding']);
+			expect(drawn['font-size']).toBe(input['font-size']);
+			expect(drawn['color']).toBe(declarationsOf(rules, '.text-field-input::placeholder')!['color']);
+			expect(drawn['pointer-events']).toBe('none');
+			expect(declarationsOf(rules, '.text-field-hint-text')!['text-overflow']).toBe('clip');
+			expect(declarationsOf(rules, '.text-field-input:autofill + .text-field-hint')!['display']).toBe('none');
+			expect(declarationsOf(rules, '.text-field-hint', '@media (forced-colors: active)')!['color']).toBe('GrayText');
+		});
 
 		it('rings the clear button itself, inside its 44px target, with no specificity', () => {
 			const selector = ':where(.text-field-clear:focus-visible)';
