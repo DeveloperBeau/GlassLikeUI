@@ -635,7 +635,9 @@ describe('parts a page places on glass under forced colours', () => {
 				return getComputedStyle(probe).color;
 			};
 			const allowed = ['CanvasText', 'ButtonText', 'LinkText', 'GrayText'].map(system);
-			for (const target of targets) {
+			// Text only: Chromium leaves an SVG glyph's authored color in place, and
+			// SymbolImage, not these parts, sets the chevron's.
+			for (const target of targets.filter((t) => !t.glyph)) {
 				expect(allowed, target.label).toContain(getComputedStyle(document.querySelector(target.label)!).color);
 			}
 		});

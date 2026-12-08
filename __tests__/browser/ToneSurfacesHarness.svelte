@@ -47,10 +47,12 @@
 	{:else if scene === 'glass-list'}
 		<!-- A plain List has no card, so its rows sit on the glass. -->
 		<Glass class="list-glass" padding="none">
-			<List style="plain">
-				<ListRow onclick={() => {}} subtitle="Subtitle">Row title</ListRow>
-				<ListRow>Second row{#snippet trailing()}Detail{/snippet}</ListRow>
-			</List>
+			<div class="page-text">
+				<List style="plain">
+					<ListRow onclick={() => {}} subtitle="Subtitle">Row title</ListRow>
+					<ListRow>Second row{#snippet trailing()}Detail{/snippet}</ListRow>
+				</List>
+			</div>
 		</Glass>
 	{:else if scene === 'popover' && anchor}
 		<Popover bind:isOpen={open} {anchor} title="Popover"><p class="popover-text">Popover body</p></Popover>
@@ -108,10 +110,12 @@
 	<Sheet bind:isOpen={open} title="Sheet"><p class="sheet-text">Body</p><div class="sheet-patch" aria-hidden="true"></div></Sheet>
 {:else if scene === 'sheet-list'}
 	<Sheet bind:isOpen={open} title="Sheet">
-		<List style="plain">
-			<ListRow onclick={() => {}} subtitle="Subtitle">Row title</ListRow>
-			<ListRow>Second row{#snippet trailing()}Detail{/snippet}</ListRow>
-		</List>
+		<div class="page-text">
+			<List style="plain">
+				<ListRow onclick={() => {}} subtitle="Subtitle">Row title</ListRow>
+				<ListRow>Second row{#snippet trailing()}Detail{/snippet}</ListRow>
+			</List>
+		</div>
 	</Sheet>
 {:else if scene === 'sheet-small'}
 	<!-- At the small detent only the top quarter of the sheet is in view. -->
@@ -136,6 +140,20 @@
 		display: block;
 		color: var(--glass-fg-secondary, var(--color-text-secondary));
 		font-size: 17px;
+	}
+
+	/* The text colours a page in each theme sets, which the library leaves to
+	   the page: what a row falls back to off toned glass. */
+	:global(.page-text) {
+		--color-text: #f5f5f7;
+		--color-text-secondary: #aeaeb2;
+		--color-text-tertiary: #8e8e93;
+	}
+
+	:global(:root[data-theme='light'] .page-text) {
+		--color-text: #1d1d1f;
+		--color-text-secondary: #545458;
+		--color-text-tertiary: #8e8e93;
 	}
 
 	/* Empty strips of glass, to read the painted colour from. */
