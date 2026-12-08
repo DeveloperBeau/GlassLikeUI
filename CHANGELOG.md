@@ -34,9 +34,11 @@
   used to lighten, and lighten under dark labels, where they used to darken.
   The washes are stronger than the theme's, so the change shows: a capsule
   under a light label darkens by 12% black on hover and 22% pressed, and one
-  under a dark label lightens by 35% and 55% white. On a capsule that is
-  already near white, as on light glass over a white page, the lightening
-  shows little. The `Alert` button still scales down when pressed.
+  under a dark label lightens by 35% and 55% white. Where the capsule or row
+  is already near white, as on light glass over a white page, there is
+  nothing left to lighten, so hover and press show almost nothing there.
+  They used to darken it slightly. The `Alert` button still scales down when
+  pressed.
 - A held `SegmentedControl` segment is shaded, not faded.
 
 ## 1.14.0
