@@ -553,7 +553,9 @@ the controls and navigation that float above the content.
   corners.
 - `inset`: the same inset card with smaller corners (`--glass-radius-sm`).
 - `grouped`: a card that runs edge to edge, with square corners.
-- `plain`: no card. The rows sit on the page.
+- `plain`: no card. The rows sit on the page, or on the glass around them. On
+  toned glass the title, subtitle and trailing text follow the tone, and hover
+  and press shade away from the label.
 
 A `ListRow` is 44px tall, or 52px with a `subtitle`, with the title at 17px and
 the subtitle at 13px. Its separator starts where the text starts, after any

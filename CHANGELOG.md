@@ -1,5 +1,31 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- The rows of a `plain` `List` on toned glass follow the tone. Their title,
+  subtitle and trailing text kept the theme colour, so on glass toned the
+  other way from the theme they fell to 1.19:1 to 1.76:1. They now read
+  `--glass-fg` and `--glass-fg-secondary` with the theme colour as the
+  fallback, and hold 4.5:1 at rest, hovered and pressed over every backdrop
+  the adaptive tone tests use. On toned glass, hover and press shade the row
+  away from its label (from `--glass-fg-wash`), in place of the theme fills,
+  whose opaque pressed highlight hid the toned chevron (1.30:1).
+- A `plain` `Button` on toned glass, such as one in a `NavigationBar`
+  `trailing` slot, takes the accent the glass measured for its backdrop
+  (`--glass-fg-accent`), as the `Picker` value and the `TabView` tab do. It
+  kept the theme accent text, which fell to 1.23:1 to 2.95:1 over a page
+  that does not suit the theme. A destructive plain button keeps its theme
+  danger text.
+
+### Visible change
+
+- On toned glass that matches the theme, the rows of a `plain` `List` are
+  pure black or white rather than the theme text colour, and a `plain`
+  `Button` shows more of the accent. Off toned glass, on a `List` card and
+  with `data-glass-adaptive="off"`, nothing changes.
+
 ## 1.14.0
 
 ### Fixed
