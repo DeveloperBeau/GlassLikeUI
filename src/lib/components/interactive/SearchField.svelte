@@ -60,6 +60,9 @@
 	const showsClear = $derived(showsClearButton(value, { clearable: true, disabled, readonly: false }));
 	// The label is the default hint. Said once as the name, it is drawn, not read again.
 	const hint = $derived(fieldHint(label, placeholder ?? label));
+	// The first value, which a form reset goes back to, as with bind:value.
+	const initialValue = untrack(() => value);
+
 	// True from a form reset until the binding has the value it puts back.
 	let resetting = $state(false);
 	const showsOverlay = $derived(
@@ -83,9 +86,6 @@
 		value = input.value;
 		oninput?.(value);
 	}
-
-	// The first value, which a form reset goes back to, as with bind:value.
-	const initialValue = untrack(() => value);
 
 	/** Keeps the field in step with a reset of its form. */
 	function resettable(input: HTMLInputElement) {

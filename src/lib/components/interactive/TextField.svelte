@@ -84,6 +84,9 @@
 	const showsClear = $derived(showsClearButton(value, { clearable, disabled, readonly }));
 	// A placeholder that repeats the label is drawn, not read a second time.
 	const hint = $derived(fieldHint(label, placeholder));
+	// The first value, which a form reset goes back to, as with bind:value.
+	const initialValue = untrack(() => value);
+
 	// True from a form reset until the binding has the value it puts back.
 	let resetting = $state(false);
 	// Text a number field holds but cannot read, such as a lone "-".
@@ -124,9 +127,6 @@
 		value = next;
 		onchange?.(next);
 	}
-
-	// The first value, which a form reset goes back to, as with bind:value.
-	const initialValue = untrack(() => value);
 
 	/** Keeps the field in step with a reset of its form. */
 	function resettable(input: HTMLInputElement) {
