@@ -1,0 +1,20 @@
+{
+	"name": "glasslikeui",
+	"description": "The glasslikeui agent skill for the glasslikeui Svelte 5 component library.",
+	"owner": {
+		"name": "DeveloperBeau",
+		"url": "https://github.com/DeveloperBeau"
+	},
+	"plugins": [
+		{
+			"name": "glasslikeui",
+			"description": "Agent skill for the glasslikeui Svelte 5 component library: setup, which component to use and its props, the rules that keep the glass blur and adaptive text working, accessibility, and deprecated APIs.",
+			"version": "1.13.0",
+			"source": "./plugin",
+			"author": {
+				"name": "DeveloperBeau",
+				"url": "https://github.com/DeveloperBeau"
+			}
+		}
+	]
+}
