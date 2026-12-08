@@ -73,19 +73,76 @@ coding assistants how to use the library. It is in `skills/glasslikeui/`:
 - `components/`: one file per component (the stacks share `Stacks.md`), with
   every prop, its type and default, examples and common mistakes.
 
-To install it, copy the folder into your assistant's skills folder. For
-example, for Claude Code:
+Install it with one command for your assistant. The repository is its own
+plugin marketplace, so there is nothing else to add.
+
+Claude Code:
+
+```sh
+/plugin marketplace add DeveloperBeau/GlassLikeUI
+/plugin install glasslikeui@glasslikeui
+```
+
+GitHub Copilot CLI:
+
+```sh
+copilot plugin install DeveloperBeau/GlassLikeUI
+```
+
+Codex, then install `glasslikeui` from the plugins directory:
+
+```sh
+codex plugin marketplace add DeveloperBeau/GlassLikeUI
+```
+
+Gemini CLI:
+
+```sh
+gemini extensions install https://github.com/DeveloperBeau/GlassLikeUI
+```
+
+Cursor, OpenCode and other assistants that read Agent Skills, through the
+`skills` CLI (`-a` names the assistant, such as `cursor`, `opencode` or
+`claude-code`):
+
+```sh
+npx skills add DeveloperBeau/GlassLikeUI --skill glasslikeui -a cursor
+```
+
+Or copy the folder from the package into your assistant's skills folder. For
+Claude Code:
 
 ```sh
 mkdir -p .claude/skills
 cp -R node_modules/glasslikeui/skills/glasslikeui .claude/skills/
 ```
 
-Other assistants that read Agent Skills (Codex, Cursor and others) take the
-same folder in their own skills location. For an assistant without skill
-support, point it at `node_modules/glasslikeui/skills/glasslikeui/SKILL.md`
-from its rules or instructions file. Copy the folder again after upgrading
-the package, so the skill matches the version you run.
+`npx skills sync` does the same for every assistant, as a link into
+`node_modules`, so it follows each upgrade. Copy the folder again after an
+upgrade if you copied it by hand. For an assistant without skill support,
+point it at `node_modules/glasslikeui/skills/glasslikeui/SKILL.md` from its
+rules or instructions file.
+
+Installed from GitHub, the skill follows the `release` branch when it
+updates. That is the latest version, which can be newer than the package your
+app runs.
+
+- Install from GitHub for the latest skill in every project.
+- Use `npx skills sync` or the copy when the skill must match your installed package.
+
+To pin a GitHub install instead, name the tag of your package version,
+`vX.Y.Z`:
+
+```sh
+/plugin marketplace add DeveloperBeau/GlassLikeUI#vX.Y.Z          # Claude Code
+copilot plugin marketplace add DeveloperBeau/GlassLikeUI#vX.Y.Z    # then: copilot plugin install glasslikeui@glasslikeui
+codex plugin marketplace add DeveloperBeau/GlassLikeUI@vX.Y.Z
+gemini extensions install https://github.com/DeveloperBeau/GlassLikeUI --ref vX.Y.Z
+npx skills add DeveloperBeau/GlassLikeUI@vX.Y.Z --skill glasslikeui -a cursor
+```
+
+The plugin and extension installs need a tag from the first release with the
+plugin manifests or later. `npx skills` works with any tag from 1.11.0.
 
 `llms.txt` at the package root follows the llmstxt.org format and links the
 README, the skill files and UPGRADING.md.
