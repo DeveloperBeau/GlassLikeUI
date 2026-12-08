@@ -1,10 +1,23 @@
 <script lang="ts">
 	import '$lib/styles/glasslikeui.css';
-	import { ActionSheet, Alert, Glass, Menu, MenuItem, MenuSection, MenuSubmenu, NavigationBar, Popover, Sheet } from '$lib';
+	import { ActionSheet, Alert, Button, Glass, List, ListRow, Menu, MenuItem, MenuSection, MenuSubmenu, NavigationBar, Popover, Sheet } from '$lib';
 
 	interface Props {
 		/** Which surface to show over the light page. */
-		scene: 'sheet' | 'sheet-small' | 'alert' | 'popover' | 'nav' | 'stripes' | 'action-sheet' | 'action-sheet-anchored' | 'menu' | 'menu-glass';
+		scene:
+			| 'sheet'
+			| 'sheet-small'
+			| 'alert'
+			| 'popover'
+			| 'nav'
+			| 'nav-button'
+			| 'stripes'
+			| 'action-sheet'
+			| 'action-sheet-anchored'
+			| 'menu'
+			| 'menu-glass'
+			| 'glass-list'
+			| 'sheet-list';
 	}
 
 	let { scene }: Props = $props();
@@ -25,6 +38,20 @@
 		</div>
 	{:else if scene === 'nav'}
 		<NavigationBar title="Library" />
+	{:else if scene === 'nav-button'}
+		<!-- A plain button in the bar, as an Edit or Done action. -->
+		<NavigationBar title="Library">
+			{#snippet leading()}<Button variant="plain" buttonRole="destructive" class="nav-destructive-button">Delete</Button>{/snippet}
+			{#snippet trailing()}<Button variant="plain" class="nav-plain-button">Edit</Button>{/snippet}
+		</NavigationBar>
+	{:else if scene === 'glass-list'}
+		<!-- A plain List has no card, so its rows sit on the glass. -->
+		<Glass class="list-glass" padding="none">
+			<List style="plain">
+				<ListRow onclick={() => {}} subtitle="Subtitle">Row title</ListRow>
+				<ListRow>Second row{#snippet trailing()}Detail{/snippet}</ListRow>
+			</List>
+		</Glass>
 	{:else if scene === 'popover' && anchor}
 		<Popover bind:isOpen={open} {anchor} title="Popover"><p class="popover-text">Popover body</p></Popover>
 	{:else if scene === 'action-sheet'}
@@ -79,6 +106,13 @@
 
 {#if scene === 'sheet'}
 	<Sheet bind:isOpen={open} title="Sheet"><p class="sheet-text">Body</p><div class="sheet-patch" aria-hidden="true"></div></Sheet>
+{:else if scene === 'sheet-list'}
+	<Sheet bind:isOpen={open} title="Sheet">
+		<List style="plain">
+			<ListRow onclick={() => {}} subtitle="Subtitle">Row title</ListRow>
+			<ListRow>Second row{#snippet trailing()}Detail{/snippet}</ListRow>
+		</List>
+	</Sheet>
 {:else if scene === 'sheet-small'}
 	<!-- At the small detent only the top quarter of the sheet is in view. -->
 	<Sheet bind:isOpen={open} title="Sheet" detents={['small']}><p class="sheet-text">Body</p></Sheet>

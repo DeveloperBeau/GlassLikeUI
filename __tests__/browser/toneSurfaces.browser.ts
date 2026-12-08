@@ -1,7 +1,7 @@
 /// <reference types="@vitest/browser-playwright" />
 import { describe, it, expect, afterEach } from 'vitest';
 import { mount, unmount, flushSync, tick } from 'svelte';
-import { page } from 'vitest/browser';
+import { commands, page } from 'vitest/browser';
 import ToneSurfacesHarness from './ToneSurfacesHarness.svelte';
 
 /**
@@ -12,7 +12,20 @@ import ToneSurfacesHarness from './ToneSurfacesHarness.svelte';
  * not paint backdrop-filter.
  */
 
-type Scene = 'sheet' | 'sheet-small' | 'alert' | 'popover' | 'nav' | 'stripes' | 'action-sheet' | 'action-sheet-anchored' | 'menu' | 'menu-glass';
+type Scene =
+	| 'sheet'
+	| 'sheet-small'
+	| 'alert'
+	| 'popover'
+	| 'nav'
+	| 'nav-button'
+	| 'stripes'
+	| 'action-sheet'
+	| 'action-sheet-anchored'
+	| 'menu'
+	| 'menu-glass'
+	| 'glass-list'
+	| 'sheet-list';
 
 let app: ReturnType<typeof mount> | null = null;
 let override: HTMLStyleElement | null = null;
@@ -74,6 +87,8 @@ async function render(scene: Scene, setting: Setting) {
 }
 
 afterEach(async () => {
+	// A test that held the pointer down or left it over a part lets it go.
+	await commands.mouse([['up'], ['move', -1, -1]]);
 	await page.viewport(390, 844);
 	if (app) unmount(app);
 	app = null;
@@ -476,5 +491,165 @@ describe('Glass inside a toned menu', () => {
 		// So it is measured as plain glass: no danger step and no veil.
 		expect(glass.hasAttribute('data-glass-tone-danger')).toBe(false);
 		expect(glass.hasAttribute('data-glass-tone-veil')).toBe(false);
+	});
+});
+
+/**
+ * Parts placed on toned glass by the page, rather than drawn by the surface:
+ * a plain List's rows on a Glass or a Sheet, and a plain Button in the
+ * navigation bar. They must follow the tone, not the theme, at rest, under
+ * the pointer and while held, over every backdrop above. Text needs 4.5:1,
+ * a glyph 3:1.
+ */
+interface PlacedTarget {
+	/** The control the pointer hovers and presses. */
+	control: string;
+	/** The element whose colour is measured. */
+	label: string;
+	glyph?: boolean;
+}
+
+const ROW = '.list-row.interactive';
+const ROW_TARGETS: PlacedTarget[] = [
+	{ control: ROW, label: `${ROW} .row-title` },
+	{ control: ROW, label: `${ROW} .row-subtitle` },
+	{ control: ROW, label: `${ROW} svg`, glyph: true },
+	{ control: '.list-row:not(.interactive)', label: '.list-row:not(.interactive) .row-title' },
+	{ control: '.list-row:not(.interactive)', label: '.list-row:not(.interactive) .row-trailing' }
+];
+
+/** The scene, the surface that takes the tone, whether it follows the bare page, and its targets. */
+const PLACED: [Scene, string, 'page' | 'fill', PlacedTarget[]][] = [
+	['nav-button', 'header.navigation-bar', 'page', [{ control: '.nav-plain-button', label: '.nav-plain-button' }]],
+	['glass-list', '.list-glass', 'page', ROW_TARGETS],
+	['sheet-list', '.sheet-container', 'fill', ROW_TARGETS]
+];
+
+const ENGINE = /Firefox\//.test(navigator.userAgent) ? 'firefox' : /Chrome\//.test(navigator.userAgent) ? 'chromium' : 'webkit';
+
+/** The label's colour as painted over a colour: its own alpha and the opacity of it and every ancestor. */
+function paintedLabel(label: Element, under: number[]): number[] {
+	const [r, g, b, a] = channels(getComputedStyle(label).color);
+	let alpha = a;
+	for (let element: Element | null = label; element; element = element.parentElement) alpha *= Number.parseFloat(getComputedStyle(element).opacity);
+	return [r * alpha + under[0]! * (1 - alpha), g * alpha + under[1]! * (1 - alpha), b * alpha + under[2]! * (1 - alpha)];
+}
+
+function labelContrast(selector: string): number {
+	const label = document.querySelector<HTMLElement>(selector)!;
+	const box = label.getBoundingClientRect();
+	const under = paintedAt(box.left + box.width / 2, box.top + box.height / 2);
+	return contrast(paintedLabel(label, under), under);
+}
+
+describe.each(SETTINGS)('parts a page places on toned glass, $theme theme over $page, fill $fill', (setting) => {
+	for (const [scene, surfaceSelector, follows, targets] of PLACED) {
+		it(`${scene}: every label follows the tone, at rest, under the pointer and while held`, async () => {
+			await render(scene, setting);
+			await until(() => !!document.querySelector(surfaceSelector)?.hasAttribute('data-glass-tone'), 15000);
+			const surface = document.querySelector<HTMLElement>(surfaceSelector)!;
+			expect(surface.hasAttribute('data-glass-tone'), `${surfaceSelector} was never toned`).toBe(true);
+			const expected = follows === 'page' ? setting.pageTone : setting.tone;
+			if (expected) expect(surface.getAttribute('data-glass-tone')).toBe(expected);
+			await settled();
+			const tone = surface.getAttribute('data-glass-tone');
+			for (const target of targets) {
+				const label = document.querySelector(target.label);
+				expect(label, target.label).not.toBeNull();
+				const box = document.querySelector<HTMLElement>(target.control)!.getBoundingClientRect();
+				await commands.mouse([['move', -1, -1]]);
+				await settled();
+				const rest = labelContrast(target.label);
+				await commands.mouse([['move', box.left + box.width / 2, box.top + box.height / 2]]);
+				await settled();
+				const hover = labelContrast(target.label);
+				await commands.mouse([['down']]);
+				await settled();
+				const pressed = labelContrast(target.label);
+				// Released over the control: Firefox keeps :active on a press let go off the page.
+				await commands.mouse([['up'], ['move', -1, -1]]);
+				console.log(
+					`PLACED ${ENGINE} | ${setting.theme} ${setting.page} ${setting.fill ?? 'theme fill'} | ${scene} ${target.label} | tone ${tone} | rest ${rest.toFixed(2)} hover ${hover.toFixed(2)} pressed ${pressed.toFixed(2)}`
+				);
+				const floor = target.glyph ? 3 : 4.5;
+				expect.soft(rest, `${target.label} at rest`).toBeGreaterThanOrEqual(floor);
+				expect.soft(hover, `${target.label} hovered`).toBeGreaterThanOrEqual(floor);
+				expect.soft(pressed, `${target.label} pressed`).toBeGreaterThanOrEqual(floor);
+			}
+		});
+	}
+});
+
+/**
+ * More contrast and reduced transparency keep the parts above on the tone
+ * their glass takes, over a page that does not suit the theme. Forced colours
+ * turn the tone off, so the system colours apply.
+ */
+describe.each([
+	['data-contrast', 'more'],
+	['data-reduced-transparency', 'true']
+])('parts a page places on toned glass with %s="%s"', (attribute, value) => {
+	const settings = [SETTINGS[1]!, SETTINGS[4]!];
+	for (const setting of settings) {
+		for (const [scene, surfaceSelector, , targets] of PLACED) {
+			it(`${scene}, ${setting.theme} theme over ${setting.page}: every label holds at rest`, async () => {
+				document.documentElement.setAttribute(attribute, value);
+				try {
+					await render(scene, setting);
+					await until(() => !!document.querySelector(surfaceSelector)?.hasAttribute('data-glass-tone'), 15000);
+					expect(document.querySelector(surfaceSelector)!.hasAttribute('data-glass-tone'), `${surfaceSelector} was never toned`).toBe(true);
+					await settled();
+					for (const target of targets) {
+						expect(labelContrast(target.label), target.label).toBeGreaterThanOrEqual(target.glyph ? 3 : 4.5);
+					}
+				} finally {
+					document.documentElement.removeAttribute(attribute);
+				}
+			});
+		}
+	}
+});
+
+describe('parts a page places on glass under forced colours', () => {
+	afterEach(async () => {
+		await commands.forcedColors('none');
+	});
+
+	for (const [scene, surfaceSelector, , targets] of PLACED) {
+		it(`${scene}: the glass is not toned and the labels take the system colours`, async () => {
+			await commands.forcedColors('active');
+			// WebKit matches the query but paints authored colours, as Safari has no forced colours.
+			const red = document.createElement('span');
+			red.style.color = 'rgb(255, 0, 0)';
+			document.body.append(red);
+			const forced = matchMedia('(forced-colors: active)').matches && getComputedStyle(red).color !== 'rgb(255, 0, 0)';
+			red.remove();
+			if (!forced) return;
+			await render(scene, SETTINGS[1]!);
+			await settled();
+			expect(document.querySelector(surfaceSelector)!.hasAttribute('data-glass-tone')).toBe(false);
+			const probe = document.createElement('span');
+			document.body.append(probe);
+			const system = (name: string) => {
+				probe.style.color = name;
+				return getComputedStyle(probe).color;
+			};
+			const allowed = ['CanvasText', 'ButtonText', 'LinkText', 'GrayText'].map(system);
+			for (const target of targets) {
+				expect(allowed, target.label).toContain(getComputedStyle(document.querySelector(target.label)!).color);
+			}
+		});
+	}
+});
+
+describe('a destructive plain Button in a toned navigation bar', () => {
+	it.each(['dark', 'light'] as const)('%s theme: keeps its own danger text, not the accent the bar measured', async (theme) => {
+		await render('nav-button', { theme, page: theme === 'dark' ? '#000000' : '#ffffff', fill: null });
+		const bar = document.querySelector<HTMLElement>('header.navigation-bar')!;
+		await until(() => bar.hasAttribute('data-glass-tone-accent'), 15000);
+		expect(bar.hasAttribute('data-glass-tone-accent')).toBe(true);
+		await settled();
+		const [r, g, b] = channels(getComputedStyle(document.querySelector('.nav-destructive-button')!).color);
+		expect(r, 'the destructive label is not red').toBeGreaterThan(Math.max(g!, b!) + 30);
 	});
 });

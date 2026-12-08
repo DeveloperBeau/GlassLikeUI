@@ -316,15 +316,28 @@
 		background: var(--color-accent-15);
 	}
 
-	/* Plain variant */
+	/* Plain variant. It has no fill, so on toned glass, such as a
+	   NavigationBar, its label is the accent the glass measured for its
+	   backdrop (--glass-fg-accent), as the Picker value and the TabView tab
+	   are. Elsewhere that is unset and the theme accent text stays. */
 	.button.variant-plain {
 		background: transparent;
-		color: var(--_accent-text);
+		color: var(--glass-fg-accent, var(--_accent-text));
 	}
 
 	.button.variant-plain:hover {
-		color: var(--_accent-text-hover);
+		color: var(--glass-fg-accent, var(--_accent-text-hover));
 		text-decoration: underline;
+	}
+
+	/* The measured accent is the glass's blue, not this button's red, so a
+	   destructive plain button keeps its own danger text. */
+	.button.variant-plain.role-destructive {
+		color: var(--_accent-text);
+	}
+
+	.button.variant-plain.role-destructive:hover {
+		color: var(--_accent-text-hover);
 	}
 
 	/* Tinted variant */

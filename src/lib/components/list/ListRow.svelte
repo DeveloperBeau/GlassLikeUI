@@ -199,6 +199,15 @@
 		--_separator: var(--glass-list-separator, rgba(84, 84, 88, 0.65));
 		--_highlight: var(--glass-list-row-highlight, #3a3a3c);
 		--_secondary: #aeaeb2;
+		/* On toned glass (a plain List has no card, so its rows sit on the
+		   glass) hover and press lean away from the label, as --glass-fg-wash
+		   does: lighter under the dark label of the light tone, darker under
+		   the light label of the dark tone. The theme fills lean toward the
+		   theme label, which on glass toned the other way hides the toned
+		   label. Elsewhere --glass-fg-wash is unset, so both are unset too
+		   and the theme fills below apply. */
+		--_tone-hover: color-mix(in srgb, var(--glass-fg-wash) 50%, transparent);
+		--_tone-press: var(--glass-fg-wash);
 		display: block;
 		width: 100%;
 		padding: 0;
@@ -246,12 +255,12 @@
 	}
 
 	.list-row.interactive:hover {
-		background: var(--glass-hover-subtle);
+		background: var(--_tone-hover, var(--glass-hover-subtle));
 	}
 
 	/* The iOS cell highlight while the row is held. */
 	.list-row.interactive:active {
-		background: var(--_highlight);
+		background: var(--_tone-press, var(--_highlight));
 	}
 
 	@media (forced-colors: active) {
@@ -306,22 +315,26 @@
 		content: none;
 	}
 
+	/* On toned glass the text follows the tone, as a plain List's rows sit
+	   on the glass. Elsewhere, and on a List card, which resets the tone,
+	   --glass-fg is unset and the theme colour stays. */
 	.row-title {
 		font-size: 17px;
 		line-height: 22px;
-		color: var(--color-text, var(--glass-text-color-default));
+		color: var(--glass-fg, var(--color-text, var(--glass-text-color-default)));
 	}
 
 	.row-subtitle {
 		font-size: 13px;
 		line-height: 18px;
-		color: var(--color-text-secondary, var(--_secondary));
+		color: var(--glass-fg-secondary, var(--color-text-secondary, var(--_secondary)));
 	}
 
+	/* Tertiary follows the secondary tone, as the SymbolImage colours do. */
 	.row-trailing {
 		display: flex;
 		align-items: center;
-		color: var(--color-text-tertiary);
+		color: var(--glass-fg-secondary, var(--color-text-tertiary));
 	}
 
 	/* Swipe actions. The action writes --swipe-x, the revealed distance of
