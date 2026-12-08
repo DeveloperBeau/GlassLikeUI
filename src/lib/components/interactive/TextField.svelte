@@ -97,6 +97,13 @@
 
 	let inputEl = $state<HTMLInputElement | undefined>();
 
+	// A value set from outside replaces whatever the input held, so read again
+	// whether it holds text it cannot turn into a value.
+	$effect(() => {
+		void value;
+		if (inputEl) badInput = inputEl.validity?.badInput ?? false;
+	});
+
 	$effect(() => {
 		warnFormField('TextField', fieldLabelProblems(label));
 	});

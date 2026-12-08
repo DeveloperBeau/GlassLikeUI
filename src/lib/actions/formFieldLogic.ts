@@ -95,11 +95,14 @@ export interface ShownText {
 
 /**
  * Whether a field draws its overlay hint: it has one and shows no text. A
- * reset under way shows the value it puts back, before the binding has it.
+ * reset under way that puts text back hides it before the binding has that
+ * text. A pending reset can only hide the hint, never draw it: it may yet be
+ * cancelled, and the typed text would stay under a drawn hint.
  */
 export function showsHintOverlay(hint: FieldHint, { value, badInput = false, resetTo }: ShownText): boolean {
 	if (hint.overlay === undefined || badInput) return false;
-	return (resetTo ?? value).length === 0;
+	if (resetTo) return false;
+	return value.length === 0;
 }
 
 /**

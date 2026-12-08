@@ -176,6 +176,22 @@ describe('SearchField', () => {
 			vi.useRealTimers();
 		});
 
+		it('stays away over typed text while a reset to an empty first value is pending, and after it is cancelled', async () => {
+			vi.useFakeTimers();
+			render(SearchFieldWrapper, {});
+			await type('tea');
+			const form = screen.getByTestId('form') as HTMLFormElement;
+			form.addEventListener('reset', (event) => event.preventDefault());
+
+			form.reset();
+			await tick();
+			expect(field().value).toBe('tea');
+			expect(hint()).toBeNull();
+			await vi.advanceTimersByTimeAsync(0);
+			expect(hint()).toBeNull();
+			vi.useRealTimers();
+		});
+
 		it('comes back after a cancelled reset', async () => {
 			vi.useFakeTimers();
 			render(SearchFieldWrapper, { props: { initial: 'tea' } });

@@ -740,4 +740,59 @@ describe('a field reads its label once', () => {
 		const input = $('.probe-say-long input').getBoundingClientRect();
 		expect(text.getBoundingClientRect().right).toBeLessThanOrEqual(input.right + 0.5);
 	});
+
+	it('never draws the hint over typed text while a reset to an empty first value is pending or cancelled', async () => {
+		await render('announce');
+		const input = $<HTMLInputElement>('.probe-say-reset-empty input');
+		const hint = () => document.querySelector('.probe-say-reset-empty .search-field-hint');
+		await userEvent.click(input);
+		await userEvent.keyboard('abc');
+		expect(hint()).toBeNull();
+
+		const form = $<HTMLFormElement>('.probe-say-form');
+		form.addEventListener('reset', (event) => event.preventDefault());
+		const frames: string[] = [];
+		let watching = true;
+		const sample = () => {
+			frames.push(`${input.value}|${hint() ? 'hint' : ''}`);
+			if (watching) requestAnimationFrame(sample);
+		};
+		form.reset();
+		await tick();
+		sample();
+		await wait(200);
+		watching = false;
+		expect(frames.length).toBeGreaterThan(2);
+		expect(new Set(frames)).toEqual(new Set(['abc|']));
+	});
+
+	it('draws the number field hint again after a value set from outside replaces unreadable text and is emptied', async () => {
+		await render('announce');
+		const input = $<HTMLInputElement>('.probe-say-number input');
+		const hint = () => document.querySelector('.probe-say-number .text-field-hint');
+		await userEvent.click(input);
+		await userEvent.keyboard('-');
+		await until(() => hint() === null);
+
+		$('.probe-say-set').click();
+		await tick();
+		expect(input.value).toBe('5');
+		$('.probe-say-unset').click();
+		await until(() => hint() !== null, 2000);
+		expect(input.value).toBe('');
+	});
+
+	it('draws the number field hint again after a form reset clears unreadable text', async () => {
+		await render('announce');
+		const input = $<HTMLInputElement>('.probe-say-reset-number input');
+		const hint = () => document.querySelector('.probe-say-reset-number .text-field-hint');
+		await userEvent.click(input);
+		await userEvent.keyboard('-');
+		await until(() => hint() === null);
+
+		$<HTMLFormElement>('.probe-say-form').reset();
+		await until(() => hint() !== null, 2000);
+		expect(input.value).toBe('');
+		expect(input.validity.badInput).toBe(false);
+	});
 });

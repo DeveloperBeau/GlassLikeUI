@@ -133,6 +133,37 @@ describe('TextField', () => {
 			expect(hint()).not.toBeNull();
 		});
 
+		it('reads the input again when a value is set from outside, so unreadable text does not keep the hint away', async () => {
+			render(TextFieldWrapper, { props: { label: 'Amount', placeholder: 'Amount', type: 'number' } });
+			const input = screen.getByRole('spinbutton') as HTMLInputElement;
+			let bad = true;
+			Object.defineProperty(input, 'validity', { configurable: true, get: () => ({ badInput: bad }) });
+			await fireEvent.input(input);
+			expect(hint()).toBeNull();
+
+			// The value set from outside replaces the unreadable text.
+			bad = false;
+			await fireEvent.click(screen.getByTestId('set-outside'));
+			expect(hint()).toBeNull();
+			await fireEvent.click(screen.getByTestId('clear-outside'));
+			expect(input.value).toBe('');
+			expect(hint()).not.toBeNull();
+		});
+
+		it('draws the hint again after a form reset clears unreadable text', async () => {
+			vi.useFakeTimers();
+			render(TextFieldWrapper, { props: { label: 'Amount', placeholder: 'Amount', type: 'number' } });
+			const input = screen.getByRole('spinbutton') as HTMLInputElement;
+			Object.defineProperty(input, 'validity', { configurable: true, get: () => ({ badInput: true }) });
+			await fireEvent.input(input);
+			expect(hint()).toBeNull();
+
+			(screen.getByTestId('form') as HTMLFormElement).reset();
+			await vi.advanceTimersByTimeAsync(0);
+			expect(hint()).not.toBeNull();
+			vi.useRealTimers();
+		});
+
 		it('goes in the same task as a form reset to a first value, and stays gone', async () => {
 			vi.useFakeTimers();
 			render(TextFieldWrapper, { props: { label: 'Email', placeholder: 'Email', initial: 'a@b.c' } });

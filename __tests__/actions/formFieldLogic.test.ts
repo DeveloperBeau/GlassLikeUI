@@ -226,10 +226,14 @@ describe('showsHintOverlay', () => {
 		expect(showsHintOverlay(hint, { value: '', badInput: false })).toBe(true);
 	});
 
-	it('follows the value a form reset puts back, before the binding has it', () => {
+	it('hides the hint for text a form reset puts back, before the binding has it', () => {
 		expect(showsHintOverlay(hint, { value: '', resetTo: 'tea' })).toBe(false);
-		expect(showsHintOverlay(hint, { value: 'typed', resetTo: '' })).toBe(true);
 		expect(showsHintOverlay(hint, { value: 'typed', resetTo: undefined })).toBe(false);
+	});
+
+	it('never draws the hint for a pending reset to empty, which may yet be cancelled', () => {
+		expect(showsHintOverlay(hint, { value: 'typed', resetTo: '' })).toBe(false);
+		expect(showsHintOverlay(hint, { value: '', resetTo: '' })).toBe(true);
 	});
 });
 

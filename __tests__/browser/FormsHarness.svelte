@@ -71,11 +71,13 @@
 			label="Search the controls and their many props, slots and styling hooks"
 			class="probe-say-long"
 		/>
-		<button type="button" class="probe-say-set" onclick={() => ((query = 'tog'), (name = 'x@y.z'))}>Set</button>
-		<button type="button" class="probe-say-unset" onclick={() => ((query = ''), (name = ''))}>Unset</button>
+		<button type="button" class="probe-say-set" onclick={() => ((query = 'tog'), (name = 'x@y.z'), (amount = '5'))}>Set</button>
+		<button type="button" class="probe-say-unset" onclick={() => ((query = ''), (name = ''), (amount = ''))}>Unset</button>
 		<form class="probe-say-form">
 			<SearchField label="Search mail" bind:value={resetSearch} class="probe-say-reset-search" />
 			<TextField label="Email" placeholder="Email" bind:value={resetEmail} class="probe-say-reset-text" />
+			<SearchField label="Find" landmark={false} class="probe-say-reset-empty" />
+			<TextField label="Count" placeholder="Count" type="number" class="probe-say-reset-number" />
 		</form>
 	</div>
 {:else if scene === 'glass-picker-light' || scene === 'glass-picker-dark'}
