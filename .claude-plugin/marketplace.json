@@ -10,7 +10,7 @@
 			"name": "glasslikeui",
 			"description": "Agent skill for the glasslikeui Svelte 5 component library: setup, components and props, glass rules, adaptive text, accessibility and deprecated APIs.",
 			"version": "1.13.0",
-			"source": "./",
+			"source": "./plugin",
 			"author": {
 				"name": "DeveloperBeau",
 				"url": "https://github.com/DeveloperBeau"

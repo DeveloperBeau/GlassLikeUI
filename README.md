@@ -74,7 +74,8 @@ coding assistants how to use the library. It is in `skills/glasslikeui/`:
   every prop, its type and default, examples and common mistakes.
 
 Install it with one command for your assistant. The repository is its own
-plugin marketplace, so there is nothing else to add.
+plugin marketplace, so there is nothing else to add. The plugin lives in
+`plugin/`, a copy of `skills/glasslikeui` with no packages to install.
 
 Claude Code:
 
@@ -86,7 +87,7 @@ Claude Code:
 GitHub Copilot CLI:
 
 ```sh
-copilot plugin install DeveloperBeau/GlassLikeUI
+copilot plugin install DeveloperBeau/GlassLikeUI:plugin
 ```
 
 Codex, then install `glasslikeui` from the plugins directory:
