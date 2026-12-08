@@ -63,6 +63,7 @@ CI runs the same steps on every pull request. See [Test layout](Documentation/Ar
 ## Documentation
 
 - `Documentation/Architecture/` has one page per subsystem, describing the code as it is today, with a README index. A change that moves a folder, a test or a config updates its page in the same pull request.
+- `skills/glasslikeui` is the agent skill to edit. `plugin/skills/glasslikeui` is a copy for the plugin installs: run `npm run skill:plugin` after editing the skill, and a test fails while the copy is stale.
 - Plans and drafts never go in the repo. Repo files hold no absolute paths, user names or machine names.
 - Write short plain sentences. Do not use semicolons or em dashes. Comments say why, not what changed.
 
@@ -76,7 +77,7 @@ CI runs the same steps on every pull request. See [Test layout](Documentation/Ar
 
 ## Release flow
 
-1. Open a release pull request. It sets the version in `package.json` and `package-lock.json`, renames `## Unreleased` in CHANGELOG.md to the version, and adds an UPGRADING.md section when anything visible changed. It records whether the website's `glasslikeui` pin moves with this release.
+1. Open a release pull request. It sets the version in `package.json` and `package-lock.json`, and in the agent skill plugin manifests (`plugin/.claude-plugin/plugin.json`, the plugin entries in `.claude-plugin/marketplace.json` and `.cursor-plugin/marketplace.json`, `plugin/.cursor-plugin/plugin.json`, `plugin/.codex-plugin/plugin.json` and `gemini-extension.json`), which `__tests__/pluginManifests.test.ts` checks against `package.json`. It renames `## Unreleased` in CHANGELOG.md to the version, and adds an UPGRADING.md section when anything visible changed. It records whether the website's `glasslikeui` pin moves with this release.
 2. The owner reviews and merges it.
 3. The owner tags the merge commit on `release` as `vX.Y.Z` and pushes the tag. The `Publish` workflow runs the tests and publishes the package to npm.
 4. The owner creates the GitHub release for that tag, with the version's CHANGELOG section as its notes.

@@ -31,6 +31,7 @@
 		"test:coverage": "vitest run --coverage",
 		"test:mutation": "stryker run",
 		"skill:examples": "node __tests__/helpers/writeSkillExamples.mjs",
+		"skill:plugin": "node scripts/syncPluginSkill.mjs",
 		"test:browser": "vitest run --config vitest.browser.config.ts",
 		"test:ssr": "vitest run --config vitest.ssr.config.ts"
 	},

@@ -19,6 +19,13 @@
 
 - `SearchField` takes `landmarkLabel`, a name for its `search` landmark on a
   page with more than one search.
+- The agent skill installs with one command. The repository is a Claude Code
+  plugin marketplace (`/plugin marketplace add DeveloperBeau/GlassLikeUI`,
+  then `/plugin install glasslikeui@glasslikeui`), a GitHub Copilot CLI
+  plugin, a Codex plugin marketplace and a Gemini CLI extension, and
+  `npx skills add DeveloperBeau/GlassLikeUI` installs it for Cursor, OpenCode
+  and others. The manifests stay out of the npm package. The README covers
+  pinning a tag and matching the installed package.
 
 ### Visible change
 

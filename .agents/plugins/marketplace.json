@@ -1,0 +1,20 @@
+{
+	"name": "glasslikeui",
+	"interface": {
+		"displayName": "GlassLikeUI"
+	},
+	"plugins": [
+		{
+			"name": "glasslikeui",
+			"source": {
+				"source": "local",
+				"path": "./plugin"
+			},
+			"policy": {
+				"installation": "AVAILABLE",
+				"authentication": "ON_INSTALL"
+			},
+			"category": "Developer Tools"
+		}
+	]
+}
