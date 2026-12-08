@@ -1,7 +1,5 @@
+/// <reference types="vite/client" />
 import { describe, it, expect } from 'vitest';
-import { existsSync, readFileSync, statSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
-import path from 'node:path';
 import packageJson from '../package.json';
 
 // The repository doubles as a plugin, extension and marketplace for coding assistants, so the agent
@@ -9,13 +7,30 @@ import packageJson from '../package.json';
 // checks keep every manifest on the package's name and version, so a release that bumps
 // package.json and forgets a manifest fails here, and keep every path a manifest names real.
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const SKILL = 'skills/glasslikeui';
+const SOURCES: Record<string, string> = import.meta.glob(
+	['/.claude-plugin/*.json', '/.cursor-plugin/*.json', '/.codex-plugin/*.json', '/.agents/plugins/*.json', '/gemini-extension.json'],
+	{ query: '?raw', import: 'default', eager: true, exhaustive: true }
+);
+
+// Keys only: the files a manifest path may point at.
+const FILES = Object.keys(import.meta.glob(['/skills/**/*', '/package.json'], { exhaustive: true }));
+
+const SKILL = '/skills/glasslikeui/SKILL.md';
+const skillSource: string = Object.values(import.meta.glob('/skills/glasslikeui/SKILL.md', { query: '?raw', import: 'default', eager: true }))[0] as string;
+
+/** True when a path relative to the repository root names a file or a folder holding files. */
+function exists(relative: string): boolean {
+	const clean = relative.replace(/^\.\//, '').replace(/\/$/, '');
+	if (clean === '') return FILES.length > 0;
+	return FILES.some((file) => file === `/${clean}` || file.startsWith(`/${clean}/`));
+}
 
 type Json = Record<string, unknown>;
 
 function read(file: string): Json {
-	return JSON.parse(readFileSync(path.join(ROOT, file), 'utf8')) as Json;
+	const source = SOURCES[`/${file}`];
+	if (source === undefined) throw new Error(`${file} is missing`);
+	return JSON.parse(source) as Json;
 }
 
 /** Reads a dotted path such as `plugins.0.version` out of parsed JSON. */
@@ -93,7 +108,7 @@ describe('plugin manifests', () => {
 			const value = at(json, key);
 			expect(typeof value, `${manifest.file} ${key}`).toBe('string');
 			expect(value as string, `${manifest.file} ${key} must be relative`).toMatch(/^\.\//);
-			expect(existsSync(path.join(ROOT, value as string)), `${manifest.file} ${key}: ${String(value)}`).toBe(true);
+			expect(exists(value as string), `${manifest.file} ${key}: ${String(value)}`).toBe(true);
 		}
 	});
 
@@ -101,7 +116,7 @@ describe('plugin manifests', () => {
 		const json = read(manifest.file);
 		for (const key of manifest.skills) {
 			const value = at(json, key) as string;
-			expect(path.posix.normalize(value).replace(/\/$/, ''), `${manifest.file} ${key}`).toBe('skills');
+			expect(value.replace(/^\.\//, '').replace(/\/$/, ''), `${manifest.file} ${key}`).toBe('skills');
 		}
 	});
 
@@ -122,10 +137,13 @@ describe('plugin manifests', () => {
 		}
 	});
 
+	it('checks every manifest in the repository', () => {
+		expect(Object.keys(SOURCES).sort()).toEqual(MANIFESTS.map((manifest) => `/${manifest.file}`).sort());
+	});
+
 	it('finds the skill where every manifest looks for it', () => {
-		expect(statSync(path.join(ROOT, SKILL)).isDirectory()).toBe(true);
-		const skill = readFileSync(path.join(ROOT, SKILL, 'SKILL.md'), 'utf8');
-		expect(skill).toMatch(new RegExp(`^---\\nname: ${packageJson.name}\\n`));
+		expect(FILES).toContain(SKILL);
+		expect(skillSource).toMatch(new RegExp(`^---\\nname: ${packageJson.name}\\n`));
 	});
 
 	it('keeps the manifests out of the npm package', () => {
@@ -141,5 +159,13 @@ describe('plugin manifest checks on planted data', () => {
 		expect(at({ plugins: [{ version: '1.0.0' }] }, 'plugins.0.version')).toBe('1.0.0');
 		expect(at({ a: { b: 'c' } }, 'a.b')).toBe('c');
 		expect(at({ a: {} }, 'a.b.c')).toBeUndefined();
+	});
+
+	it('finds files and folders, and not paths that are missing', () => {
+		expect(exists('./')).toBe(true);
+		expect(exists('./skills/')).toBe(true);
+		expect(exists('./skills/glasslikeui/SKILL.md')).toBe(true);
+		expect(exists('./skill/')).toBe(false);
+		expect(exists('./skills/glass')).toBe(false);
 	});
 });
