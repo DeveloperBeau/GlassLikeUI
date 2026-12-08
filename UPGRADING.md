@@ -13,7 +13,10 @@ No exports, props or classes were removed or renamed. Check these:
   `.text-field-hint` element over the input, hidden from assistive
   technology. CSS that styled `::placeholder` to change that hint should
   style the hint element too. A test that read the `placeholder` attribute
-  should read the hint's text.
+  should read the hint's text. axe reports an empty field with no
+  placeholder as undecided for colour contrast (`emptyValue`). The hint is
+  checked as its own text instead, so a scan that must decide everything
+  can leave that one result out.
 - The input now sits in a `.search-field-entry` or `.text-field-entry`
   wrapper inside `.search-field-box` or `.text-field-box`. CSS that used a
   child combinator from the box to the input, such as
