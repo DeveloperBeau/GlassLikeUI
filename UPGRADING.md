@@ -1,3 +1,24 @@
+# Upgrading to v1.13.1
+
+No exports, props or classes were removed or renamed. Check these:
+
+- `SearchField`: the `search` landmark has no `aria-label` by default, so a
+  screen reader reads the label once, as the field name. A test that found
+  it with `getByRole('search', { name: 'Search' })` should drop the name or
+  query the `searchbox`. A page with more than one search gives each one a
+  distinct `landmarkLabel`.
+- `SearchField` with no distinct `placeholder`, and `TextField` with a
+  `placeholder` that repeats its label: the input has no `placeholder`
+  attribute. The hint is drawn by a `.search-field-hint` or
+  `.text-field-hint` element over the input, hidden from assistive
+  technology. CSS that styled `::placeholder` to change that hint should
+  style the hint element too. A test that read the `placeholder` attribute
+  should read the hint's text.
+- The input now sits in a `.search-field-entry` or `.text-field-entry`
+  wrapper inside `.search-field-box` or `.text-field-box`. CSS that used a
+  child combinator from the box to the input, such as
+  `.search-field-box > input`, needs a descendant combinator.
+
 # Upgrading to v1.13
 
 No exports, props or classes were removed or renamed. Check these:

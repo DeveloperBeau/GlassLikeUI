@@ -4,7 +4,7 @@
 
 	interface Props {
 		/** Which arrangement to show. */
-		scene: 'page' | 'glass-search' | 'glass-search-light' | 'glass-search-disabled' | 'glass-picker-light' | 'glass-picker-dark' | 'form' | 'sheet';
+		scene: 'page' | 'glass-search' | 'glass-search-light' | 'glass-search-disabled' | 'glass-picker-light' | 'glass-picker-dark' | 'form' | 'sheet' | 'announce';
 		/** Collects what the controls report, for the test to read. */
 		log: string[];
 		/** The bound values, for the test to read after a reset or a hold. */
@@ -54,6 +54,16 @@
 		<SearchField bind:value={query} class="probe-sheet-search" />
 		<TextField label="Note" bind:value={name} clearable class="probe-sheet-text" />
 	</Sheet>
+{:else if scene === 'announce'}
+	<div class="page">
+		<SearchField label="Search the controls" bind:value={query} class="probe-say-default" />
+		<SearchField label="Search mail" placeholder="Names, places" landmarkLabel="Mail" class="probe-say-distinct" />
+		<SearchField label="Search the controls" variant="glass" class="probe-say-glass" />
+		<TextField label="Email" placeholder="Email" bind:value={name} clearable class="probe-say-text" />
+		<div dir="rtl">
+			<SearchField label="חיפוש" class="probe-say-rtl" />
+		</div>
+	</div>
 {:else if scene === 'glass-picker-light' || scene === 'glass-picker-dark'}
 	<div class="stage" class:light={scene === 'glass-picker-light'} class:dark={scene === 'glass-picker-dark'}>
 		<Glass class="probe-glass-picker" padding="sm">

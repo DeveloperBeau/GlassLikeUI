@@ -7,12 +7,14 @@ import TextField from '../../src/lib/components/interactive/TextField.svelte';
 import TextFieldWrapper from '../wrappers/TextFieldWrapper.svelte';
 import source from '../../src/lib/components/interactive/TextField.svelte?raw';
 import { componentRules, declarationsOf, specificity } from '../helpers/componentCss';
+import { spokenPlaces } from '../helpers/spokenText';
 
 const FUZZ_SEED = 20261207;
 
 const field = () => screen.getByRole('textbox') as HTMLInputElement;
 const bound = () => screen.getByTestId('bound-value').textContent;
 const clearButton = () => screen.queryByRole('button', { name: 'Clear' });
+const hint = () => document.querySelector('.text-field-hint');
 
 async function type(text: string, input = field()) {
 	input.value = text;
@@ -66,6 +68,50 @@ describe('TextField', () => {
 			render(TextFieldWrapper, { props: { placeholder: 'Jane Appleseed' } });
 
 			expect(field()).toHaveAttribute('placeholder', 'Jane Appleseed');
+			expect(hint()).toBeNull();
+		});
+	});
+
+	describe('the label is exposed once', () => {
+		it('as the visible label, with no placeholder by default', () => {
+			const { container } = render(TextFieldWrapper, { props: { label: 'Email' } });
+
+			expect(screen.getByRole('textbox', { name: 'Email', description: '' })).toBe(field());
+			expect(spokenPlaces(container, 'Email')).toEqual(['label#text']);
+			expect(field()).not.toHaveAttribute('placeholder');
+			expect(hint()).toBeNull();
+		});
+
+		for (const placeholder of ['Email', ' email ', 'EMAIL']) {
+			it(`draws a placeholder that repeats the label ("${placeholder}") without exposing it`, () => {
+				const { container } = render(TextFieldWrapper, { props: { label: 'Email', placeholder } });
+
+				expect(spokenPlaces(container, 'Email')).toEqual(['label#text']);
+				expect(field()).not.toHaveAttribute('placeholder');
+				expect(hint()).toHaveTextContent(placeholder.trim());
+				expect(hint()).toHaveAttribute('aria-hidden', 'true');
+			});
+		}
+
+		it('with the label hidden too', () => {
+			const { container } = render(TextFieldWrapper, { props: { label: 'Code', hidesLabel: true, placeholder: 'Code' } });
+
+			expect(spokenPlaces(container, 'Code')).toEqual(['label#text']);
+			expect(screen.getByRole('textbox', { name: 'Code', description: '' })).toBe(field());
+		});
+
+		it('drops the drawn hint while there is text and brings it back when cleared', async () => {
+			render(TextFieldWrapper, { props: { label: 'Email', placeholder: 'Email', clearable: true } });
+
+			await type('a');
+			expect(hint()).toBeNull();
+			await fireEvent.click(clearButton()!);
+			expect(hint()).not.toBeNull();
+		});
+
+		it('is not drawn over a first value', () => {
+			render(TextFieldWrapper, { props: { label: 'Email', placeholder: 'Email', initial: 'a@b.c' } });
+			expect(hint()).toBeNull();
 		});
 
 		it('is a text input by default', () => {
@@ -559,6 +605,21 @@ describe('TextField', () => {
 
 	describe('styles', () => {
 		const rules = componentRules(source);
+
+		it('sets the drawn hint where the input sets its text, in the placeholder colour', () => {
+			const input = declarationsOf(rules, '.text-field-input')!;
+			const drawn = declarationsOf(rules, '.text-field-hint')!;
+			expect(declarationsOf(rules, '.text-field-entry')!['position']).toBe('relative');
+			expect(drawn['position']).toBe('absolute');
+			expect(drawn['inset']).toBe('0');
+			expect(drawn['padding']).toBe(input['padding']);
+			expect(drawn['font-size']).toBe(input['font-size']);
+			expect(drawn['color']).toBe(declarationsOf(rules, '.text-field-input::placeholder')!['color']);
+			expect(drawn['pointer-events']).toBe('none');
+			expect(declarationsOf(rules, '.text-field-hint-text')!['text-overflow']).toBe('ellipsis');
+			expect(declarationsOf(rules, '.text-field-input:autofill + .text-field-hint')!['display']).toBe('none');
+			expect(declarationsOf(rules, '.text-field-hint', '@media (forced-colors: active)')!['color']).toBe('GrayText');
+		});
 
 		it('rings the clear button itself, inside its 44px target, with no specificity', () => {
 			const selector = ':where(.text-field-clear:focus-visible)';

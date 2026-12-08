@@ -1,5 +1,34 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- `SearchField` and `TextField` no longer expose the same text twice to a
+  screen reader. A hint that reads as the label, which is the default hint of
+  a `SearchField`, is drawn over the empty input with `aria-hidden` instead of
+  being set as its `placeholder`, which VoiceOver, NVDA and JAWS read after
+  the name. It looks the same, follows `dir="rtl"`, takes `GrayText` under
+  forced colours and hides under autofilled text. A `placeholder` that says
+  something else is still a real placeholder.
+
+### Added
+
+- `SearchField` takes `landmarkLabel`, a name for its `search` landmark on a
+  page with more than one search.
+
+### Visible change
+
+- The `SearchField` `search` landmark has no `aria-label` by default. It used
+  to repeat `label`, so a screen reader read the label as the landmark name
+  and again as the field name. A `landmarkLabel` that repeats `label` is left
+  out too.
+- A `SearchField` with no distinct `placeholder`, and a `TextField` whose
+  `placeholder` repeats its label, have no `placeholder` attribute. The hint
+  is a `.search-field-hint` or `.text-field-hint` element over the input, and
+  the input sits in a new `.search-field-entry` or `.text-field-entry`
+  wrapper inside the box.
+
 ## 1.13.0
 
 ### Added

@@ -45,6 +45,56 @@ export function hasOption(options: readonly PickerOption[], value: string): bool
 	return options.some((option) => option.value === value);
 }
 
+/**
+ * Text as a screen reader speaks it: case, and spacing around and between
+ * words, make no difference. Missing text, from untyped code, is silence.
+ */
+function spoken(text: string | null | undefined): string {
+	return (text ?? '').trim().replace(/\s+/g, ' ').toLocaleLowerCase();
+}
+
+/** Whether two texts would be spoken the same, so exposing both says one thing twice. */
+export function readsAs(a: string | null | undefined, b: string | null | undefined): boolean {
+	return spoken(a) === spoken(b);
+}
+
+/**
+ * How a field shows its hint text while it is empty. `placeholder` goes on the
+ * input, where assistive technology reads it after the name. `overlay` is
+ * drawn over the input and hidden from assistive technology, because it says
+ * the same as the name: a screen reader would otherwise read it twice.
+ */
+export interface FieldHint {
+	placeholder: string | undefined;
+	overlay: string | undefined;
+}
+
+/**
+ * The hint for a field named `label`. A blank hint shows nothing. A hint that
+ * reads as the label is drawn as an overlay, never as the placeholder.
+ */
+export function fieldHint(label: string, placeholder: string | null | undefined): FieldHint {
+	const text = placeholder ?? '';
+	if (!text.trim()) return { placeholder: undefined, overlay: undefined };
+	if (readsAs(text, label)) return { placeholder: undefined, overlay: text };
+	return { placeholder: text, overlay: undefined };
+}
+
+/** Whether a field draws its overlay hint: it has one and no text. */
+export function showsHintOverlay(hint: FieldHint, value: string): boolean {
+	return hint.overlay !== undefined && value.length === 0;
+}
+
+/**
+ * The name of a search landmark around a field named `label`, or undefined
+ * for none. A landmark that holds one named field needs no name of its own,
+ * and one that repeats the field's name is read twice on the way in.
+ */
+export function searchLandmarkName(label: string, landmarkLabel: string | null | undefined): string | undefined {
+	if (!landmarkLabel?.trim()) return undefined;
+	return readsAs(landmarkLabel, label) ? undefined : landmarkLabel;
+}
+
 /** What is wrong with a control's label, as messages for a console warning. */
 export function fieldLabelProblems(label: string): string[] {
 	return label?.trim() ? [] : ['the label is empty, so the control has no accessible name'];

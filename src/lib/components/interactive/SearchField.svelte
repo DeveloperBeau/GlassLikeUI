@@ -3,19 +3,29 @@
 	import { onFormReset } from '../../actions/formReset';
 	import { Glass } from '../glass';
 	import { fitFocusRing } from '../../actions/focusRingFit';
-	import { fieldKeyAction, fieldLabelProblems, showsClearButton, warnFormField } from '../../actions/formFieldLogic';
+	import {
+		fieldHint,
+		fieldKeyAction,
+		fieldLabelProblems,
+		searchLandmarkName,
+		showsClearButton,
+		showsHintOverlay,
+		warnFormField
+	} from '../../actions/formFieldLogic';
 
 	interface Props {
 		/** Two-way bound search text. */
 		value?: string;
-		/** The accessible name of the field and of its search landmark. */
+		/** The accessible name of the field. */
 		label?: string;
-		/** Hint text shown while the field is empty. Defaults to the label. */
+		/** Hint text shown while the field is empty. Defaults to the label, drawn but not read a second time. */
 		placeholder?: string | undefined;
 		/** `fill` is the grey capsule of a search bar on a page. `glass` floats it on Liquid Glass, as in an iOS 26 toolbar. */
 		variant?: 'fill' | 'glass';
 		/** Whether the field is wrapped in a search landmark. Turn it off for a filter inside a list. */
 		landmark?: boolean;
+		/** The name of the search landmark, for a page with more than one. Unnamed by default, as the field inside names it. */
+		landmarkLabel?: string | undefined;
 		disabled?: boolean;
 		/** The accessible name of the clear button. */
 		clearLabel?: string;
@@ -36,6 +46,7 @@
 		placeholder,
 		variant = 'fill',
 		landmark = true,
+		landmarkLabel,
 		disabled = false,
 		clearLabel = 'Clear',
 		name,
@@ -47,6 +58,9 @@
 
 	const look = $derived(variant === 'glass' ? 'glass' : 'fill');
 	const showsClear = $derived(showsClearButton(value, { clearable: true, disabled, readonly: false }));
+	// The label is the default hint. Said once as the name, it is drawn, not read again.
+	const hint = $derived(fieldHint(label, placeholder ?? label));
+	const showsOverlay = $derived(showsHintOverlay(hint, value));
 
 	let inputEl = $state<HTMLInputElement | undefined>();
 
@@ -132,23 +146,31 @@
 			<circle cx="8.5" cy="8.5" r="5.75" fill="none" stroke="currentColor" stroke-width="2" />
 			<path d="M12.75 12.75l4.25 4.25" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" />
 		</svg>
-		<input
-			bind:this={inputEl}
-			class="search-field-input"
-			type="search"
-			{value}
-			{name}
-			placeholder={placeholder ?? label}
-			aria-label={label}
-			enterkeyhint="search"
-			autocomplete="off"
-			spellcheck="false"
-			{disabled}
-			oninput={handleInput}
-			{@attach listen('keydown', handleKeydown)}
-			{@attach (input: HTMLInputElement) => fitFocusRing(input, (node) => node.parentElement)}
-			{@attach resettable}
-		/>
+		<span class="search-field-entry">
+			<input
+				bind:this={inputEl}
+				class="search-field-input"
+				type="search"
+				{value}
+				{name}
+				placeholder={hint.placeholder}
+				aria-label={label}
+				enterkeyhint="search"
+				autocomplete="off"
+				spellcheck="false"
+				{disabled}
+				oninput={handleInput}
+				{@attach listen('keydown', handleKeydown)}
+				{@attach (input: HTMLInputElement) => fitFocusRing(input, (node) => node.closest('.search-field-box'))}
+				{@attach resettable}
+			/>
+			{#if showsOverlay}
+				<!-- Drawn as a placeholder would be, and hidden, because the label
+				     names the field and a screen reader reads a placeholder after
+				     the name. -->
+				<span class="search-field-hint" aria-hidden="true"><span class="search-field-hint-text">{hint.overlay}</span></span>
+			{/if}
+		</span>
 		{#if showsClear}
 			<!-- tabindex="0" because Safari's default Tab passes over buttons. The
 			     button is removed while it has nothing to clear, so it is never an
@@ -179,7 +201,7 @@
 	class:is-disabled={disabled}
 	data-variant={look}
 	role={landmark ? 'search' : undefined}
-	aria-label={landmark ? label : undefined}
+	aria-label={landmark ? searchLandmarkName(label, landmarkLabel) : undefined}
 >
 	{#if look === 'glass'}
 		<Glass shape="capsule" padding="none" shadow>
@@ -235,6 +257,15 @@
 		color: var(--glass-fg-secondary, var(--color-text-secondary, var(--color-text)));
 	}
 
+	/* The input and the hint drawn over it. */
+	.search-field-entry {
+		position: relative;
+		display: flex;
+		flex: 1 1 auto;
+		min-width: 0;
+		align-self: stretch;
+	}
+
 	.search-field-input {
 		flex: 1 1 auto;
 		min-width: 0;
@@ -263,6 +294,38 @@
 	.search-field-input::placeholder {
 		color: var(--glass-fg-secondary, var(--color-text-secondary, var(--color-text)));
 		opacity: 1;
+	}
+
+	/* Drawn as the placeholder is: the input's padding, size and colour, on
+	   one line cut with an ellipsis. Clicks go through to the input. */
+	.search-field-hint {
+		position: absolute;
+		inset: 0;
+		box-sizing: border-box;
+		display: flex;
+		align-items: center;
+		padding-block: 10px;
+		padding-inline: 0 12px;
+		font: inherit;
+		font-size: 17px;
+		color: var(--glass-fg-secondary, var(--color-text-secondary, var(--color-text)));
+		pointer-events: none;
+		user-select: none;
+	}
+
+	.search-field-hint-text {
+		min-width: 0;
+		overflow: hidden;
+		white-space: nowrap;
+		text-overflow: ellipsis;
+	}
+
+	/* Text the browser fills in without an input event hides the hint too. */
+	.search-field-input:autofill + .search-field-hint {
+		display: none;
+	}
+	.search-field-input:-webkit-autofill + .search-field-hint {
+		display: none;
 	}
 
 	/* The library draws its own clear button, which can be named and styled. */
@@ -338,6 +401,10 @@
 		.search-field.is-disabled .search-field-box {
 			opacity: 1;
 			border-color: GrayText;
+		}
+		/* As the browser draws a placeholder in forced colours. */
+		.search-field-hint {
+			color: GrayText;
 		}
 	}
 </style>

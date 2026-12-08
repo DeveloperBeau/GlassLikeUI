@@ -43,12 +43,17 @@ export interface AxNode {
 	name: string;
 	ignored: boolean;
 	ignoredReasons: string[];
+	/** The accessible description, or '' for none. */
+	description: string;
+	/** The placeholder Chromium exposes after the name, or '' for none. */
+	placeholder: string;
 }
 
 /**
  * The full accessibility tree of the test frame, from Chromium's own
  * accessibility code through the DevTools protocol, with each node's role,
- * name and whether Chromium ignores it. Chromium only.
+ * name, description, placeholder and whether Chromium ignores it. Chromium
+ * only.
  */
 export const chromiumAxTree: BrowserCommand<[]> = async (context) => {
 	const page = (context as unknown as { page: import('playwright').Page }).page;
@@ -68,7 +73,12 @@ export const chromiumAxTree: BrowserCommand<[]> = async (context) => {
 				role: String(n.role?.value ?? ''),
 				name: String(n.name?.value ?? ''),
 				ignored: n.ignored,
-				ignoredReasons: (n.ignoredReasons ?? []).map((r) => r.name)
+				ignoredReasons: (n.ignoredReasons ?? []).map((r) => r.name),
+				description: String(n.description?.value ?? ''),
+				placeholder: String(
+					n.name?.sources?.find((source) => source.attribute === 'placeholder' || source.attribute === 'aria-placeholder')
+						?.attributeValue?.value ?? ''
+				)
 			})
 		);
 	} finally {
