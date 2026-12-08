@@ -291,7 +291,8 @@ describe('form controls on the page', () => {
 		document.documentElement.setAttribute('data-reduced-motion', 'true');
 		await render('page');
 		expect(getComputedStyle($('.probe-stepper .stepper-button'), '::before').transitionDuration).toBe('0s');
-		expect(getComputedStyle($('.probe-picker select')).transitionDuration).toBe('0s');
+		// Its fill and its press shrink, each at 0s.
+		expect(getComputedStyle($('.probe-picker select')).transitionDuration.split(',').map((d) => d.trim())).toEqual(['0s', '0s']);
 		expect(getComputedStyle($('.probe-name .text-field-box')).transitionDuration).toBe('0s');
 	});
 });
