@@ -1,7 +1,7 @@
 /// <reference types="@vitest/browser-playwright" />
 import { describe, it, expect, afterEach } from 'vitest';
 import { mount, unmount, flushSync, tick } from 'svelte';
-import { commands, page } from 'vitest/browser';
+import { commands } from 'vitest/browser';
 import ToneStatesHarness from './ToneStatesHarness.svelte';
 
 /**
