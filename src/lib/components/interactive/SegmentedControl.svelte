@@ -335,8 +335,11 @@
 		opacity: 0.4;
 	}
 
+	/* A held segment is shaded, away from its label on toned glass (see
+	   glasslikeui.css). It is not faded: at 60% opacity the label fell under
+	   4.5:1 on light glass and over mid greys. */
 	.segmented-item:not(.is-selected):not(:disabled):active {
-		opacity: 0.6;
+		background: var(--glass-tone-press-subtle, var(--glass-active-subtle));
 	}
 
 	.segmented-icon {

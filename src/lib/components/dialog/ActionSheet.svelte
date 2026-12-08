@@ -488,11 +488,11 @@
 	}
 
 	.glass-action-sheet-button:hover:not(:disabled) {
-		background-image: linear-gradient(var(--glass-hover-bg), var(--glass-hover-bg));
+		background-image: linear-gradient(var(--glass-tone-hover-bg, var(--glass-hover-bg)), var(--glass-tone-hover-bg, var(--glass-hover-bg)));
 	}
 
 	.glass-action-sheet-button:active:not(:disabled) {
-		background-image: linear-gradient(var(--glass-active-bg), var(--glass-active-bg));
+		background-image: linear-gradient(var(--glass-tone-press-bg, var(--glass-active-bg)), var(--glass-tone-press-bg, var(--glass-active-bg)));
 	}
 
 	/* A page's own --color-danger-text first. Then, on a measured tone, the

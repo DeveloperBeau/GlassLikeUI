@@ -329,12 +329,12 @@
 
 	@media (hover: hover) {
 		.stepper-button:hover:not(:disabled)::before {
-			background-color: var(--glass-hover-bg);
+			background-color: var(--glass-tone-hover-bg, var(--glass-hover-bg));
 		}
 	}
 
 	.stepper-button:active:not(:disabled)::before {
-		background-color: color-mix(in srgb, currentColor 16%, transparent);
+		background-color: var(--glass-tone-press-bg, color-mix(in srgb, currentColor 16%, transparent));
 	}
 
 	.stepper-button:disabled {

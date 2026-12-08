@@ -1,0 +1,277 @@
+/// <reference types="@vitest/browser-playwright" />
+import { describe, it, expect, afterEach } from 'vitest';
+import { mount, unmount, flushSync, tick } from 'svelte';
+import { commands, page } from 'vitest/browser';
+import ToneStatesHarness from './ToneStatesHarness.svelte';
+
+/**
+ * Hover and press on toned glass shade the control away from its label:
+ * darker behind light labels, lighter behind dark ones. So a label that holds
+ * 4.5:1 at rest (3:1 for a glyph) still holds under the pointer and while
+ * held, with a real pointer in every engine. The painted colour is worked out
+ * from the computed fills under the label, its pseudo-elements included, as in
+ * toneSurfaces.browser.ts, since Firefox and WebKit in Playwright do not paint
+ * backdrop-filter.
+ */
+
+type Scene = 'action-sheet' | 'alert' | 'menu' | 'glass' | 'list' | 'tabs';
+
+interface Setting {
+	theme: 'dark' | 'light';
+	page: string;
+	fill: string | null;
+}
+
+/** Pages that suit the theme, pages that do not, and mid greys. */
+const SETTINGS: Setting[] = [
+	{ theme: 'dark', page: '#000000', fill: null },
+	{ theme: 'dark', page: '#ffffff', fill: 'rgba(255, 255, 255, 0.6)' },
+	{ theme: 'dark', page: '#808080', fill: 'rgba(128, 128, 128, 0.5)' },
+	{ theme: 'dark', page: '#a0a0a0', fill: 'rgba(160, 160, 160, 0.3)' },
+	{ theme: 'light', page: '#ffffff', fill: null },
+	{ theme: 'light', page: '#ffffff', fill: 'rgba(28, 28, 30, 0.88)' },
+	{ theme: 'light', page: '#808080', fill: 'rgba(128, 128, 128, 0.5)' },
+	{ theme: 'light', page: '#606060', fill: 'rgba(100, 100, 100, 0.3)' }
+];
+
+interface Target {
+	/** The control the pointer hovers and presses. */
+	control: string;
+	/** The element whose colour is the label, when not the control itself. */
+	label?: string;
+	/** A glyph needs 3:1, text 4.5:1. */
+	glyph?: boolean;
+}
+
+/** The surface that takes the tone, and the controls on it. */
+const CASES: [Scene, string, Target[]][] = [
+	[
+		'action-sheet',
+		'.glass-action-sheet',
+		[
+			{ control: '.glass-action-sheet-button.destructive' },
+			{ control: '.glass-action-sheet-button:not(.destructive):not(.cancel)' },
+			{ control: '.glass-action-sheet-button.cancel' }
+		]
+	],
+	['alert', '.glass-alert', [{ control: '.glass-alert-button.destructive' }, { control: '.glass-alert-button:not(.destructive)' }]],
+	['menu', '.glass-menu-panel', [{ control: '.menu-item:not(.destructive)' }, { control: '.menu-submenu-trigger' }, { control: '.menu-item.destructive' }]],
+	[
+		'glass',
+		'.state-glass',
+		[
+			{ control: '.state-picker .picker-select' },
+			{ control: '.state-stepper .stepper-button:last-of-type', glyph: true },
+			{ control: '.state-segmented .segmented-item:not(.is-selected)' },
+			{ control: '.state-icon', glyph: true },
+			{ control: '.state-link' }
+		]
+	],
+	['tabs', '.tab-bar-container', [{ control: '.tab-item:not(.active)' }]]
+];
+
+let app: ReturnType<typeof mount> | null = null;
+let override: HTMLStyleElement | null = null;
+
+async function render(scene: Scene, setting: Setting) {
+	document.documentElement.setAttribute('data-theme', setting.theme);
+	override = document.createElement('style');
+	const fill = setting.fill ? `:root:root { --glass-sheet-bg: ${setting.fill}; }` : '';
+	override.textContent = `${fill} .tone-page.tone-page { background: ${setting.page}; }`;
+	document.head.append(override);
+	const target = document.createElement('div');
+	document.body.append(target);
+	app = mount(ToneStatesHarness, { target, props: { scene } });
+	flushSync();
+	await tick();
+	if (scene === 'menu') {
+		document.querySelector<HTMLButtonElement>('.glass-menu-trigger')!.click();
+		await tick();
+	}
+}
+
+afterEach(async () => {
+	await commands.mouse([['move', -1, -1], ['up']]);
+	if (app) unmount(app);
+	app = null;
+	override?.remove();
+	override = null;
+	document.body.innerHTML = '';
+	document.documentElement.removeAttribute('data-theme');
+	window.scrollTo(0, 0);
+});
+
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+async function until(check: () => boolean, timeout = 3000): Promise<void> {
+	const end = performance.now() + timeout;
+	while (!check() && performance.now() < end) await wait(30);
+}
+
+/** Every animation and transition run out, and the tone checked again after. */
+async function settled(): Promise<void> {
+	await wait(50);
+	await Promise.all(document.getAnimations().map((animation) => animation.finished.catch(() => undefined)));
+	await wait(300);
+}
+
+type Rgba = [number, number, number, number];
+
+function channels(colour: string): Rgba {
+	const parts = colour.match(/[\d.]+/g)!.map(Number);
+	if (colour.startsWith('color(')) return [parts[0]! * 255, parts[1]! * 255, parts[2]! * 255, parts[3] ?? 1];
+	return [parts[0]!, parts[1]!, parts[2]!, parts[3] ?? 1];
+}
+
+function luminance([r, g, b]: number[]): number {
+	const lin = (v: number) => {
+		const c = v / 255;
+		return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+	};
+	return 0.2126 * lin(r!) + 0.7152 * lin(g!) + 0.0722 * lin(b!);
+}
+
+function contrast(a: number[], b: number[]): number {
+	const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+	return (hi! + 0.05) / (lo! + 0.05);
+}
+
+/** The elements under a point, front first, with an inert page put back under the modal layers. */
+function stackAt(x: number, y: number): Element[] {
+	const stack = document.elementsFromPoint(x, y);
+	const tonePage = document.querySelector('.tone-page');
+	if (tonePage && !stack.includes(tonePage)) {
+		const box = tonePage.getBoundingClientRect();
+		if (x >= box.left && x < box.right && y >= box.top && y < box.bottom) {
+			const body = stack.indexOf(document.body);
+			stack.splice(body < 0 ? stack.length : body, 0, tonePage);
+		}
+	}
+	return stack;
+}
+
+function solidGradient(image: string): Rgba | null {
+	const match = /^linear-gradient\((rgba?\([^)]*\)|color\([^)]*\)), \1\)(, none)*$/.exec(image.trim());
+	return match ? channels(match[1]!) : null;
+}
+
+/** The fills one element paints at a point, front first: ::after, ::before, background image, background colour. */
+function fillsOf(element: Element, x: number, y: number): Rgba[] {
+	const own = getComputedStyle(element);
+	const opacity = Number.parseFloat(own.opacity);
+	const fills: Rgba[] = [];
+	for (const pseudo of ['::after', '::before']) {
+		const style = getComputedStyle(element, pseudo);
+		if (style.content === 'none' || style.display === 'none' || style.visibility === 'hidden') continue;
+		// Only where the pseudo-element covers the point, as the Stepper's inset ::before does not everywhere.
+		const box = element.getBoundingClientRect();
+		const inset = ['top', 'right', 'bottom', 'left'].map((side) => Number.parseFloat(style.getPropertyValue(side)) || 0);
+		if (style.position === 'absolute' && (y < box.top + inset[0]! || x > box.right - inset[1]! || y > box.bottom - inset[2]! || x < box.left + inset[3]!)) continue;
+		const alpha = Number.parseFloat(style.opacity) * opacity;
+		const image = solidGradient(style.backgroundImage);
+		if (image) fills.push([image[0], image[1], image[2], image[3] * alpha]);
+		const [r, g, b, a] = channels(style.backgroundColor);
+		if (a > 0) fills.push([r, g, b, a * alpha]);
+	}
+	const image = solidGradient(own.backgroundImage);
+	if (image && image[3] > 0) fills.push([image[0], image[1], image[2], image[3] * opacity]);
+	const [r, g, b, a] = channels(own.backgroundColor);
+	if (a > 0) fills.push([r, g, b, a * opacity]);
+	return fills;
+}
+
+function paintedAt(x: number, y: number): number[] {
+	const layers: Rgba[] = [];
+	outer: for (const element of stackAt(x, y)) {
+		for (const fill of fillsOf(element, x, y)) {
+			if (fill[3] <= 0) continue;
+			layers.push(fill);
+			if (fill[3] >= 1) break outer;
+		}
+	}
+	let base = [255, 255, 255];
+	for (const [r, g, b, a] of layers.reverse()) base = [r * a + base[0]! * (1 - a), g * a + base[1]! * (1 - a), b * a + base[2]! * (1 - a)];
+	return base;
+}
+
+/** The label's colour as painted: its own alpha, and the opacity of it and every ancestor. */
+function labelColour(label: Element, under: number[]): number[] {
+	const [r, g, b, a] = channels(getComputedStyle(label).color);
+	let alpha = a;
+	for (let el: Element | null = label; el; el = el.parentElement) alpha *= Number.parseFloat(getComputedStyle(el).opacity);
+	return [r * alpha + under[0]! * (1 - alpha), g * alpha + under[1]! * (1 - alpha), b * alpha + under[2]! * (1 - alpha)];
+}
+
+function measure(target: Target): number {
+	const control = document.querySelector<HTMLElement>(target.control)!;
+	const label = target.label ? control.querySelector(target.label) ?? document.querySelector(target.label)! : control;
+	const box = control.getBoundingClientRect();
+	const under = paintedAt(box.left + box.width / 2, box.top + box.height / 2);
+	return contrast(labelColour(label, under), under);
+}
+
+const ENGINE = /Firefox\//.test(navigator.userAgent) ? 'firefox' : /Chrome\//.test(navigator.userAgent) ? 'chromium' : 'webkit';
+
+/** Rest, hover and press for each control, logged, and each held to its floor. */
+async function checkStates(scene: Scene, setting: Setting, targets: Target[], tone: string) {
+	for (const target of targets) {
+		const control = document.querySelector<HTMLElement>(target.control);
+		expect(control, target.control).not.toBeNull();
+		const box = control!.getBoundingClientRect();
+		const [x, y] = [box.left + box.width / 2, box.top + box.height / 2];
+		await commands.mouse([['move', -1, -1]]);
+		await settled();
+		const rest = measure(target);
+		await commands.mouse([['move', x, y]]);
+		await settled();
+		const hover = measure(target);
+		await commands.mouse([['down']]);
+		await settled();
+		const pressed = measure(target);
+		await commands.mouse([['move', -1, -1], ['up']]);
+		console.log(`STATES ${ENGINE} | ${setting.theme} ${setting.page} ${setting.fill ?? 'theme fill'} | ${scene} ${target.control} | tone ${tone} | rest ${rest.toFixed(2)} hover ${hover.toFixed(2)} pressed ${pressed.toFixed(2)}`);
+		const floor = target.glyph ? 3 : 4.5;
+		for (const [state, value] of [['rest', rest], ['hover', hover], ['pressed', pressed]] as const) {
+			expect.soft(value, `${target.control} ${state}`).toBeGreaterThanOrEqual(floor);
+		}
+	}
+}
+
+describe.each(SETTINGS)('hover and press on toned glass, $theme theme over $page, fill $fill', (setting) => {
+	for (const [scene, surfaceSelector, targets] of CASES) {
+		it(`${scene}: every label holds at rest, under the pointer and while held`, async () => {
+			await render(scene, setting);
+			await until(() => !!document.querySelector(surfaceSelector)?.hasAttribute('data-glass-tone'), 10000);
+			const surface = document.querySelector<HTMLElement>(surfaceSelector)!;
+			expect(surface.hasAttribute('data-glass-tone'), `${surfaceSelector} was never toned`).toBe(true);
+			await settled();
+			await checkStates(scene, setting, targets, surface.getAttribute('data-glass-tone')!);
+		});
+	}
+});
+
+/**
+ * With the adaptive tone off, each surface keeps the theme's colours and the
+ * theme's own hover and press fills, over a page that suits the theme. The
+ * inset List is an opaque card, never toned, so it is checked here.
+ */
+const THEMED: [Scene, Target[]][] = [
+	...CASES.map(([scene, , targets]) => [scene, targets] as [Scene, Target[]]),
+	['list', [{ control: '.list-row', label: '.row-title' }]]
+];
+
+describe.each([SETTINGS[0]!, SETTINGS[4]!])('hover and press with the adaptive tone off, $theme theme over $page', (setting) => {
+	for (const [scene, targets] of THEMED) {
+		it(`${scene}: every label holds at rest, under the pointer and while held`, async () => {
+			document.documentElement.setAttribute('data-glass-adaptive', 'off');
+			try {
+				await render(scene, setting);
+				await settled();
+				expect(document.querySelector('[data-glass-tone]'), 'nothing is toned').toBeNull();
+				await checkStates(scene, setting, targets, 'theme');
+			} finally {
+				document.documentElement.removeAttribute('data-glass-adaptive');
+			}
+		});
+	}
+});

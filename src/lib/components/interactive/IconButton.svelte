@@ -147,7 +147,7 @@
 	}
 
 	.icon-button.variant-plain:hover {
-		background: var(--glass-hover-subtle);
+		background: var(--glass-tone-hover-subtle, var(--glass-hover-subtle));
 	}
 
 	.icon-button.variant-filled {

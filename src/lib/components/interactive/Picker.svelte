@@ -174,12 +174,12 @@
 
 	@media (hover: hover) {
 		.picker-select:hover:not(:disabled) {
-			background: var(--glass-hover-bg);
+			background: var(--glass-tone-hover-bg, var(--glass-hover-bg));
 		}
 	}
 
 	.picker-select:active:not(:disabled) {
-		background: var(--glass-active-bg);
+		background: var(--glass-tone-press-bg, var(--glass-active-bg));
 	}
 
 	:global(:where(:root[data-theme='light'])) .picker-select {

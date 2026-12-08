@@ -150,7 +150,7 @@
 
 	.menu-submenu-trigger:hover,
 	.menu-submenu-trigger:focus-visible {
-		background: var(--glass-hover-subtle);
+		background: var(--glass-tone-hover-subtle, var(--glass-hover-subtle));
 	}
 
 	:where(.menu-submenu-trigger:focus-visible) {

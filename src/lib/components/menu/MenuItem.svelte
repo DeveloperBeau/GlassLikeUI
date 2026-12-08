@@ -122,15 +122,15 @@
 	}
 
 	.menu-item:hover {
-		background: var(--glass-hover-subtle);
+		background: var(--glass-tone-hover-subtle, var(--glass-hover-subtle));
 	}
 
 	.menu-item:active {
-		background: var(--glass-active-subtle);
+		background: var(--glass-tone-press-subtle, var(--glass-active-subtle));
 	}
 
 	.menu-item:focus-visible {
-		background: var(--glass-hover-subtle);
+		background: var(--glass-tone-hover-subtle, var(--glass-hover-subtle));
 	}
 
 	/* Shared focus ring, drawn inside because the container clips. :where keeps

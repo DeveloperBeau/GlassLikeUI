@@ -328,7 +328,7 @@
 	}
 
 	.glass-alert-button:hover:not(:disabled) {
-		background-image: linear-gradient(var(--glass-hover-bg), var(--glass-hover-bg));
+		background-image: linear-gradient(var(--glass-tone-hover-bg, var(--glass-hover-bg)), var(--glass-tone-hover-bg, var(--glass-hover-bg)));
 	}
 
 	.glass-alert-button:active:not(:disabled) {
