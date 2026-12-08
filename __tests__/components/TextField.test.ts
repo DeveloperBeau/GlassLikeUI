@@ -109,6 +109,45 @@ describe('TextField', () => {
 			expect(hint()).not.toBeNull();
 		});
 
+		it('is not drawn over a value set from outside, and the field shows it', async () => {
+			render(TextFieldWrapper, { props: { label: 'Email', placeholder: 'Email' } });
+			expect(hint()).not.toBeNull();
+
+			await fireEvent.click(screen.getByTestId('set-outside'));
+
+			expect(field().value).toBe('From outside');
+			expect(hint()).toBeNull();
+		});
+
+		it('is not drawn over text a number field cannot read, such as a lone minus', async () => {
+			render(TextFieldWrapper, { props: { label: 'Amount', placeholder: 'Amount', type: 'number' } });
+			const input = screen.getByRole('spinbutton') as HTMLInputElement;
+			// jsdom cannot hold bad input, so the browser's report of it is stood in.
+			Object.defineProperty(input, 'validity', { configurable: true, get: () => ({ badInput: true }) });
+			input.value = '';
+			await fireEvent.input(input);
+			expect(hint()).toBeNull();
+
+			Object.defineProperty(input, 'validity', { configurable: true, get: () => ({ badInput: false }) });
+			await fireEvent.input(input);
+			expect(hint()).not.toBeNull();
+		});
+
+		it('goes in the same task as a form reset to a first value, and stays gone', async () => {
+			vi.useFakeTimers();
+			render(TextFieldWrapper, { props: { label: 'Email', placeholder: 'Email', initial: 'a@b.c' } });
+			await type('');
+			expect(hint()).not.toBeNull();
+
+			(screen.getByTestId('form') as HTMLFormElement).reset();
+			await tick();
+			expect(hint()).toBeNull();
+			await vi.advanceTimersByTimeAsync(0);
+			expect(bound()).toBe('a@b.c');
+			expect(hint()).toBeNull();
+			vi.useRealTimers();
+		});
+
 		it('is not drawn over a first value', () => {
 			render(TextFieldWrapper, { props: { label: 'Email', placeholder: 'Email', initial: 'a@b.c' } });
 			expect(hint()).toBeNull();
@@ -616,7 +655,7 @@ describe('TextField', () => {
 			expect(drawn['font-size']).toBe(input['font-size']);
 			expect(drawn['color']).toBe(declarationsOf(rules, '.text-field-input::placeholder')!['color']);
 			expect(drawn['pointer-events']).toBe('none');
-			expect(declarationsOf(rules, '.text-field-hint-text')!['text-overflow']).toBe('ellipsis');
+			expect(declarationsOf(rules, '.text-field-hint-text')!['text-overflow']).toBe('clip');
 			expect(declarationsOf(rules, '.text-field-input:autofill + .text-field-hint')!['display']).toBe('none');
 			expect(declarationsOf(rules, '.text-field-hint', '@media (forced-colors: active)')!['color']).toBe('GrayText');
 		});

@@ -104,4 +104,68 @@ describe('onFormReset', () => {
 
 		expect(restore).not.toHaveBeenCalled();
 	});
+
+	describe('pending', () => {
+		it('is set in the reset event, before the form resets its controls, and cleared before restore', () => {
+			vi.useFakeTimers();
+			const form = formWith('<input value="a" />');
+			const input = form.querySelector('input')!;
+			const seen: string[] = [];
+			onFormReset(
+				input,
+				() => seen.push(`restore ${input.value}`),
+				(isPending) => seen.push(`pending ${isPending} ${input.value}`)
+			);
+			input.value = 'typed';
+
+			form.reset();
+			expect(seen).toEqual(['pending true typed']);
+			vi.advanceTimersByTime(0);
+
+			expect(seen).toEqual(['pending true typed', 'pending false a', 'restore a']);
+		});
+
+		it('is cleared after a cancelled reset, with no restore', () => {
+			vi.useFakeTimers();
+			const form = formWith('<input value="a" />');
+			const restore = vi.fn();
+			const pending = vi.fn();
+			onFormReset(form.querySelector('input')!, restore, pending);
+			form.addEventListener('reset', (event) => event.preventDefault());
+
+			form.reset();
+			vi.advanceTimersByTime(0);
+
+			expect(pending.mock.calls).toEqual([[true], [false]]);
+			expect(restore).not.toHaveBeenCalled();
+		});
+
+		it('is cleared by a cleanup that drops a waiting restore, and not otherwise', () => {
+			vi.useFakeTimers();
+			const form = formWith('<input value="a" />');
+			const pending = vi.fn();
+			const cleanup = onFormReset(form.querySelector('input')!, vi.fn(), pending);
+
+			form.reset();
+			cleanup();
+			expect(pending.mock.calls).toEqual([[true], [false]]);
+
+			const idle = vi.fn();
+			onFormReset(form.querySelector('input')!, vi.fn(), idle)();
+			expect(idle).not.toHaveBeenCalled();
+		});
+
+		it('is optional, and a cleanup without it drops the waiting restore', () => {
+			vi.useFakeTimers();
+			const form = formWith('<input value="a" />');
+			const restore = vi.fn();
+			const cleanup = onFormReset(form.querySelector('input')!, restore);
+
+			form.reset();
+			cleanup();
+			form.reset();
+			vi.advanceTimersByTime(0);
+			expect(restore).not.toHaveBeenCalled();
+		});
+	});
 });

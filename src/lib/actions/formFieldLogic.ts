@@ -80,9 +80,26 @@ export function fieldHint(label: string, placeholder: string | null | undefined)
 	return { placeholder: text, overlay: undefined };
 }
 
-/** Whether a field draws its overlay hint: it has one and no text. */
-export function showsHintOverlay(hint: FieldHint, value: string): boolean {
-	return hint.overlay !== undefined && value.length === 0;
+/** What a field shows, for deciding whether its overlay hint is drawn. */
+export interface ShownText {
+	/** The bound value. */
+	value: string;
+	/**
+	 * Whether the input holds text it cannot turn into a value, such as a lone
+	 * "-" in a number field, which leaves `value` empty.
+	 */
+	badInput?: boolean;
+	/** The value a form reset is putting back, while it is under way. */
+	resetTo?: string | undefined;
+}
+
+/**
+ * Whether a field draws its overlay hint: it has one and shows no text. A
+ * reset under way shows the value it puts back, before the binding has it.
+ */
+export function showsHintOverlay(hint: FieldHint, { value, badInput = false, resetTo }: ShownText): boolean {
+	if (hint.overlay === undefined || badInput) return false;
+	return (resetTo ?? value).length === 0;
 }
 
 /**

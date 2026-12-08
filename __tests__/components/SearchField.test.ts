@@ -157,6 +157,39 @@ describe('SearchField', () => {
 			vi.useRealTimers();
 		});
 
+		it('goes in the same task as a form reset to a first value, before the binding is restored', async () => {
+			vi.useFakeTimers();
+			render(SearchFieldWrapper, { props: { initial: 'tea' } });
+			await type('');
+			expect(hint()).not.toBeNull();
+
+			(screen.getByTestId('form') as HTMLFormElement).reset();
+			await tick();
+			// The restore waits a task, and the browser may paint before it.
+			expect(bound()).toBe('');
+			expect(field().value).toBe('tea');
+			expect(hint()).toBeNull();
+
+			await vi.advanceTimersByTimeAsync(0);
+			expect(bound()).toBe('tea');
+			expect(hint()).toBeNull();
+			vi.useRealTimers();
+		});
+
+		it('comes back after a cancelled reset', async () => {
+			vi.useFakeTimers();
+			render(SearchFieldWrapper, { props: { initial: 'tea' } });
+			await type('');
+			const form = screen.getByTestId('form') as HTMLFormElement;
+			form.addEventListener('reset', (event) => event.preventDefault());
+
+			form.reset();
+			await vi.advanceTimersByTimeAsync(0);
+			expect(field().value).toBe('');
+			expect(hint()).not.toBeNull();
+			vi.useRealTimers();
+		});
+
 		it('is drawn in a disabled empty field, as a placeholder is', () => {
 			render(SearchFieldWrapper, { props: { disabled: true } });
 			expect(hint()).not.toBeNull();
@@ -524,11 +557,11 @@ describe('SearchField', () => {
 			expect(drawn['font']).toBe('inherit');
 		});
 
-		it('lets presses through the hint to the input, and cuts a long hint with an ellipsis', () => {
+		it('lets presses through the hint to the input, and cuts a long hint at the edge as a placeholder is', () => {
 			expect(declarationsOf(rules, '.search-field-hint')!['pointer-events']).toBe('none');
 			const text = declarationsOf(rules, '.search-field-hint-text')!;
 			expect(text['white-space']).toBe('nowrap');
-			expect(text['text-overflow']).toBe('ellipsis');
+			expect(text['text-overflow']).toBe('clip');
 			expect(text['overflow']).toBe('hidden');
 		});
 

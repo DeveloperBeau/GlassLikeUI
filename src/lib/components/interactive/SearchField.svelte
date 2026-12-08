@@ -60,7 +60,11 @@
 	const showsClear = $derived(showsClearButton(value, { clearable: true, disabled, readonly: false }));
 	// The label is the default hint. Said once as the name, it is drawn, not read again.
 	const hint = $derived(fieldHint(label, placeholder ?? label));
-	const showsOverlay = $derived(showsHintOverlay(hint, value));
+	// True from a form reset until the binding has the value it puts back.
+	let resetting = $state(false);
+	const showsOverlay = $derived(
+		showsHintOverlay(hint, { value, resetTo: resetting ? initialValue : undefined })
+	);
 
 	let inputEl = $state<HTMLInputElement | undefined>();
 
@@ -86,10 +90,14 @@
 	/** Keeps the field in step with a reset of its form. */
 	function resettable(input: HTMLInputElement) {
 		input.defaultValue = initialValue;
-		return onFormReset(input, () => {
-			input.value = initialValue;
-			value = initialValue;
-		});
+		return onFormReset(
+			input,
+			() => {
+				input.value = initialValue;
+				value = initialValue;
+			},
+			(isPending) => (resetting = isPending)
+		);
 	}
 
 	function clear() {
@@ -297,7 +305,7 @@
 	}
 
 	/* Drawn as the placeholder is: the input's padding, size and colour, on
-	   one line cut with an ellipsis. Clicks go through to the input. */
+	   one line. Clicks go through to the input. */
 	.search-field-hint {
 		position: absolute;
 		inset: 0;
@@ -313,11 +321,12 @@
 		user-select: none;
 	}
 
+	/* Cut at the edge, as a native placeholder is, with no ellipsis. */
 	.search-field-hint-text {
 		min-width: 0;
 		overflow: hidden;
 		white-space: nowrap;
-		text-overflow: ellipsis;
+		text-overflow: clip;
 	}
 
 	/* Text the browser fills in without an input event hides the hint too. */

@@ -9,8 +9,11 @@
   a `SearchField`, is drawn over the empty input with `aria-hidden` instead of
   being set as its `placeholder`, which VoiceOver, NVDA and JAWS read after
   the name. It looks the same, follows `dir="rtl"`, takes `GrayText` under
-  forced colours and hides under autofilled text. A `placeholder` that says
-  something else is still a real placeholder.
+  forced colours and hides under autofilled text, under text a `number`
+  field cannot read yet, and at once when a form reset puts text back. A
+  `placeholder` that says something else is still a real placeholder. The
+  hint elements, `.search-field-hint` and `.text-field-hint`, are public
+  styling hooks.
 
 ### Added
 

@@ -209,15 +209,27 @@ describe('fieldHint', () => {
 });
 
 describe('showsHintOverlay', () => {
+	const hint = { placeholder: undefined, overlay: 'Search' };
+
 	it('draws the overlay only while the field is empty', () => {
-		const hint = { placeholder: undefined, overlay: 'Search' };
-		expect(showsHintOverlay(hint, '')).toBe(true);
-		expect(showsHintOverlay(hint, 'a')).toBe(false);
-		expect(showsHintOverlay(hint, ' ')).toBe(false);
+		expect(showsHintOverlay(hint, { value: '' })).toBe(true);
+		expect(showsHintOverlay(hint, { value: 'a' })).toBe(false);
+		expect(showsHintOverlay(hint, { value: ' ' })).toBe(false);
 	});
 
 	it('draws nothing without an overlay', () => {
-		expect(showsHintOverlay({ placeholder: 'Find', overlay: undefined }, '')).toBe(false);
+		expect(showsHintOverlay({ placeholder: 'Find', overlay: undefined }, { value: '' })).toBe(false);
+	});
+
+	it('hides over text a number field cannot read, which leaves the value empty', () => {
+		expect(showsHintOverlay(hint, { value: '', badInput: true })).toBe(false);
+		expect(showsHintOverlay(hint, { value: '', badInput: false })).toBe(true);
+	});
+
+	it('follows the value a form reset puts back, before the binding has it', () => {
+		expect(showsHintOverlay(hint, { value: '', resetTo: 'tea' })).toBe(false);
+		expect(showsHintOverlay(hint, { value: 'typed', resetTo: '' })).toBe(true);
+		expect(showsHintOverlay(hint, { value: 'typed', resetTo: undefined })).toBe(false);
 	});
 });
 

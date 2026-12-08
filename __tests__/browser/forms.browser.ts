@@ -631,8 +631,9 @@ describe('a field reads its label once', () => {
 		}
 		const distinct = tree.find((node) => node.role === 'searchbox' && node.name === 'Search mail')!;
 		expect(distinct.placeholder).toBe('Names, places');
-		expect(tree.filter((node) => node.role === 'search').map((node) => node.name)).toEqual(['', 'Mail', '', '']);
-		expect(saying('Email').filter((node) => node.role === 'textbox')).toHaveLength(1);
+		expect(tree.filter((node) => node.role === 'search').map((node) => node.name)).toEqual(['', 'Mail', '', '', '', '']);
+		// The plain one and the one in the reset form.
+		expect(saying('Email').filter((node) => node.role === 'textbox')).toHaveLength(2);
 		expect(saying('Email').every((node) => node.placeholder === '')).toBe(true);
 	});
 
@@ -671,5 +672,72 @@ describe('a field reads its label once', () => {
 		expect(document.querySelector('.probe-say-default .search-field-hint')).toBeNull();
 		await userEvent.keyboard('{Escape}');
 		await until(() => document.querySelector('.probe-say-default .search-field-hint') !== null);
+	});
+
+	it('hides the hint over a value bound from outside and brings it back when it is emptied', async () => {
+		await render('announce');
+		const hintOf = (selector: string) => document.querySelector(`${selector} [class*='-hint ']`);
+		expect(hintOf('.probe-say-default')).not.toBeNull();
+		expect(hintOf('.probe-say-text')).not.toBeNull();
+
+		$('.probe-say-set').click();
+		await tick();
+		expect($<HTMLInputElement>('.probe-say-default input').value).toBe('tog');
+		expect($<HTMLInputElement>('.probe-say-text input').value).toBe('x@y.z');
+		expect(hintOf('.probe-say-default')).toBeNull();
+		expect(hintOf('.probe-say-text')).toBeNull();
+
+		$('.probe-say-unset').click();
+		await tick();
+		expect(hintOf('.probe-say-default')).not.toBeNull();
+		expect(hintOf('.probe-say-text')).not.toBeNull();
+	});
+
+	it('never leaves the hint over text a form reset puts back, not even for a frame', async () => {
+		await render('announce');
+		const fields = ['.probe-say-reset-search', '.probe-say-reset-text'];
+		const hintOf = (selector: string) => document.querySelector(`${selector} [class*='-hint ']`);
+		for (const selector of fields) {
+			await userEvent.clear($(`${selector} input`));
+			expect(hintOf(selector), selector).not.toBeNull();
+		}
+
+		const form = $<HTMLFormElement>('.probe-say-form');
+		const shown = () => fields.map((selector) => `${$<HTMLInputElement>(`${selector} input`).value}|${hintOf(selector) ? 'hint' : ''}`);
+		form.reset();
+		// The browser may paint once this task and its microtasks end, before the
+		// restore that waits a task. What it would paint then must have no hint.
+		await tick();
+		expect(shown()).toEqual(['tea|', 'ada@example.com|']);
+		await wait(50);
+		for (const selector of fields) expect(hintOf(selector), selector).toBeNull();
+	});
+
+	it('hides the hint while a number field holds text it cannot read', async () => {
+		await render('announce');
+		const input = $<HTMLInputElement>('.probe-say-number input');
+		const hint = () => document.querySelector('.probe-say-number .text-field-hint');
+		expect(hint()).not.toBeNull();
+
+		await userEvent.click(input);
+		await userEvent.keyboard('-');
+		await until(() => input.validity.badInput || input.value !== '');
+		expect(hint()).toBeNull();
+
+		await userEvent.keyboard('{Backspace}');
+		await until(() => hint() !== null);
+		expect(input.value).toBe('');
+	});
+
+	it('cuts a long hint at the edge, as a native placeholder is, with no ellipsis', async () => {
+		await render('announce');
+		const text = $('.probe-say-long .search-field-hint-text');
+		expect(text.scrollWidth).toBeGreaterThan(text.clientWidth);
+		const style = getComputedStyle(text);
+		expect(style.textOverflow).toBe('clip');
+		expect(style.whiteSpace).toBe('nowrap');
+		expect(style.overflowX).toBe('hidden');
+		const input = $('.probe-say-long input').getBoundingClientRect();
+		expect(text.getBoundingClientRect().right).toBeLessThanOrEqual(input.right + 0.5);
 	});
 });

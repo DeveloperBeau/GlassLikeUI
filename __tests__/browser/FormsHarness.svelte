@@ -21,6 +21,9 @@
 	let wrapping = $state(0);
 	let sheetOpen = $state(true);
 	let error = $state<string | undefined>();
+	let resetSearch = $state('tea');
+	let resetEmail = $state('ada@example.com');
+	let amount = $state('');
 	$effect(() => {
 		Object.assign(bag, { name, guests, flavour, wrapping, sheetOpen, query });
 	});
@@ -63,6 +66,17 @@
 		<div dir="rtl">
 			<SearchField label="חיפוש" class="probe-say-rtl" />
 		</div>
+		<TextField label="Amount" placeholder="Amount" type="number" bind:value={amount} class="probe-say-number" />
+		<SearchField
+			label="Search the controls and their many props, slots and styling hooks"
+			class="probe-say-long"
+		/>
+		<button type="button" class="probe-say-set" onclick={() => ((query = 'tog'), (name = 'x@y.z'))}>Set</button>
+		<button type="button" class="probe-say-unset" onclick={() => ((query = ''), (name = ''))}>Unset</button>
+		<form class="probe-say-form">
+			<SearchField label="Search mail" bind:value={resetSearch} class="probe-say-reset-search" />
+			<TextField label="Email" placeholder="Email" bind:value={resetEmail} class="probe-say-reset-text" />
+		</form>
 	</div>
 {:else if scene === 'glass-picker-light' || scene === 'glass-picker-dark'}
 	<div class="stage" class:light={scene === 'glass-picker-light'} class:dark={scene === 'glass-picker-dark'}>

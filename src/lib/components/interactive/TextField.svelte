@@ -84,7 +84,13 @@
 	const showsClear = $derived(showsClearButton(value, { clearable, disabled, readonly }));
 	// A placeholder that repeats the label is drawn, not read a second time.
 	const hint = $derived(fieldHint(label, placeholder));
-	const showsOverlay = $derived(showsHintOverlay(hint, value));
+	// True from a form reset until the binding has the value it puts back.
+	let resetting = $state(false);
+	// Text a number field holds but cannot read, such as a lone "-".
+	let badInput = $state(false);
+	const showsOverlay = $derived(
+		showsHintOverlay(hint, { value, badInput, resetTo: resetting ? initialValue : undefined })
+	);
 
 	let inputEl = $state<HTMLInputElement | undefined>();
 
@@ -100,6 +106,8 @@
 			input.value = value;
 			return null;
 		}
+		// A number field reports '' for text it cannot read, which still shows.
+		badInput = input.validity?.badInput ?? false;
 		return input.value;
 	}
 
@@ -123,10 +131,15 @@
 	/** Keeps the field in step with a reset of its form. */
 	function resettable(input: HTMLInputElement) {
 		input.defaultValue = initialValue;
-		return onFormReset(input, () => {
-			input.value = initialValue;
-			value = initialValue;
-		});
+		return onFormReset(
+			input,
+			() => {
+				input.value = initialValue;
+				value = initialValue;
+				badInput = false;
+			},
+			(isPending) => (resetting = isPending)
+		);
 	}
 
 	function clear() {
@@ -333,7 +346,7 @@
 	}
 
 	/* Drawn as the placeholder is: the input's padding, size and colour, on
-	   one line cut with an ellipsis. Clicks go through to the input. */
+	   one line. Clicks go through to the input. */
 	.text-field-hint {
 		position: absolute;
 		inset: 0;
@@ -348,11 +361,12 @@
 		user-select: none;
 	}
 
+	/* Cut at the edge, as a native placeholder is, with no ellipsis. */
 	.text-field-hint-text {
 		min-width: 0;
 		overflow: hidden;
 		white-space: nowrap;
-		text-overflow: ellipsis;
+		text-overflow: clip;
 	}
 
 	/* Text the browser fills in without an input event hides the hint too. */
