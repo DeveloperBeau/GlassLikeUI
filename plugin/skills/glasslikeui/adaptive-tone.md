@@ -10,7 +10,7 @@ As on iOS 26, text and glyphs on glass flip between dark and light to suit what 
   - `color: var(--glass-fg-secondary, var(--color-text-secondary))`
   - `color: var(--glass-fg-accent, var(--color-accent))`
 - `Text` (except `color="white"` and `"danger"`), `Label`, `SymbolImage`, plain `IconButton`s, `TabView` tabs, inactive `NavigationLink`s, the default `Badge`, `ProgressView` and the `GlassSection` subtitle follow the tone. Filled and glass buttons, the `Sheet` close button, the `List` card and the `ProgressView` platter reset it and keep the theme colour. The `NavigationBar`, `Sheet`, `Popover` panel, `Alert`, `Menu` panel (open submenus included) and `ActionSheet` measure a tone of their own, so text on them follows their backdrop too.
-- On toned glass `--glass-fg-gradient` carries gradient text and `--glass-fg-wash` a faint fill that leans away from the text. A toned `Alert`, `ActionSheet` or `Menu` also sets `--glass-fg-danger` for its destructive labels.
+- On toned glass `--glass-fg-gradient` carries gradient text and `--glass-fg-wash` a faint fill that leans away from the text. Hover and press on toned glass also lean away from the text, through `--glass-tone-hover-bg`, `--glass-tone-press-bg`, `--glass-tone-hover-subtle` and `--glass-tone-press-subtle`: lighter behind dark labels, darker behind light ones, so a label that holds 4.5:1 at rest still holds. For a hover or press fill of your own on glass, read them with the theme token as fallback, such as `background: var(--glass-tone-hover-bg, var(--glass-hover-bg))`. A toned `Alert`, `ActionSheet` or `Menu` also sets `--glass-fg-danger` for its destructive labels.
 
 ## What it can and cannot see
 

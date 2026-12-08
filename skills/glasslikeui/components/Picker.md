@@ -25,7 +25,7 @@ A menu picker over a native `<select>`, in the iOS Settings style: the label at 
 
 ## Glass and tone
 
-No fill or edge at rest. The label reads `--glass-fg` first. The value and chevrons read `--glass-fg-accent` on toned glass, else `--color-accent-text`, else the accent mixed toward the theme's text, so they hold 4.5:1 with the default colours. Hover and press show `--glass-hover-bg` and `--glass-active-bg`. Under more contrast it gets an edge. The list opens in the theme's colour scheme.
+No fill or edge at rest. The label reads `--glass-fg` first. The value and chevrons read `--glass-fg-accent` on toned glass, else `--color-accent-text`, else the accent mixed toward the theme's text, so they hold 4.5:1 with the default colours. Hover and press show `--glass-hover-bg` and `--glass-active-bg`, or `--glass-tone-hover-bg` and `--glass-tone-press-bg` on toned glass, which lean away from the label. Under more contrast it gets an edge. The list opens in the theme's colour scheme.
 
 ## Example
 

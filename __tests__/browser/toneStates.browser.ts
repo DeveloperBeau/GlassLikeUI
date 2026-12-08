@@ -212,8 +212,12 @@ function measure(target: Target): number {
 
 const ENGINE = /Firefox\//.test(navigator.userAgent) ? 'firefox' : /Chrome\//.test(navigator.userAgent) ? 'chromium' : 'webkit';
 
-/** Rest, hover and press for each control, logged, and each held to its floor. */
+/**
+ * Rest, hover and press for each control, logged, and each held to its floor.
+ * On toned glass hover and press may not lower the contrast either.
+ */
 async function checkStates(scene: Scene, setting: Setting, targets: Target[], tone: string) {
+	const toned = tone !== 'theme';
 	for (const target of targets) {
 		const control = document.querySelector<HTMLElement>(target.control);
 		expect(control, target.control).not.toBeNull();
@@ -233,6 +237,12 @@ async function checkStates(scene: Scene, setting: Setting, targets: Target[], to
 		const floor = target.glyph ? 3 : 4.5;
 		for (const [state, value] of [['rest', rest], ['hover', hover], ['pressed', pressed]] as const) {
 			expect.soft(value, `${target.control} ${state}`).toBeGreaterThanOrEqual(floor);
+		}
+		// On toned glass the shading leans away from the label, so the label
+		// never loses contrast under the pointer or while held.
+		if (toned) {
+			expect.soft(hover, `${target.control} hover against rest`).toBeGreaterThanOrEqual(rest - 0.005);
+			expect.soft(pressed, `${target.control} pressed against rest`).toBeGreaterThanOrEqual(rest - 0.005);
 		}
 	}
 }

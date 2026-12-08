@@ -1,5 +1,44 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- Hover and press on toned glass no longer cost a label its 4.5:1. They
+  used the theme's fills, which lean toward the theme's label colour, so on
+  glass toned the other way, or over a mid grey, a label lost contrast under
+  the pointer. Over a mid grey page in the dark theme, an `ActionSheet` or
+  `Alert` label held 4.77:1 at rest, 4.07:1 hovered and 3.77:1 pressed. Now
+  hover and press shade the control away from its label: lighter behind
+  dark labels, darker behind light ones. A label only gains contrast under
+  the pointer and while held, so one that holds 4.5:1 at rest, the stepped
+  danger red included, still holds. This covers the `Alert` and
+  `ActionSheet` capsules, `Menu` items and submenu triggers, `Picker`,
+  `Stepper` (whose press leaned toward its glyph, down to 3.36:1), the
+  plain `IconButton` and `SegmentedControl`. Off toned glass, each keeps the
+  theme's fill.
+- A held `SegmentedControl` segment no longer fades to 60% opacity, which
+  took its label to 2.99:1 on toned glass and to 4.23:1 on the light
+  theme's own track. It is shaded instead.
+
+### Added
+
+- `--glass-tone-hover-bg`, `--glass-tone-press-bg`, `--glass-tone-hover-subtle`
+  and `--glass-tone-press-subtle`: the hover and press fills on toned glass,
+  set by `data-glass-tone` and unset elsewhere. Read them with the theme
+  token as the fallback for a hover or press fill of your own on glass.
+
+### Visible change
+
+- On toned glass, hover and press darken under light labels, where they
+  used to lighten, and lighten under dark labels, where they used to darken.
+  The washes are stronger than the theme's, so the change shows: a capsule
+  under a light label darkens by 12% black on hover and 22% pressed, and one
+  under a dark label lightens by 35% and 55% white. On a capsule that is
+  already near white, as on light glass over a white page, the lightening
+  shows little. The `Alert` button still scales down when pressed.
+- A held `SegmentedControl` segment is shaded, not faded.
+
 ## 1.14.0
 
 ### Fixed

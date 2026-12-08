@@ -1,3 +1,18 @@
+# Upgrading to the next release
+
+No exports, props or classes were removed or renamed. Check these:
+
+- On toned glass, hover and press read the new `--glass-tone-hover-bg`,
+  `--glass-tone-press-bg`, `--glass-tone-hover-subtle` and
+  `--glass-tone-press-subtle`, which lean away from the label, before the
+  theme's `--glass-hover-bg`, `--glass-active-bg`, `--glass-hover-subtle` and
+  `--glass-active-subtle`. A page that set the theme tokens to restyle hover
+  on toned glass should set the tone tokens as well, or set them under
+  `[data-glass-tone='light']` and `[data-glass-tone='dark']` so the label
+  keeps its contrast. Off toned glass nothing changes.
+- A held `SegmentedControl` segment no longer sets `opacity: 0.6`. A test or
+  style that relied on that opacity should read its background instead.
+
 # Upgrading to v1.14
 
 No exports, props or classes were removed or renamed. Check these:
