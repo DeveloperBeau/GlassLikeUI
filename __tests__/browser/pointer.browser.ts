@@ -36,6 +36,9 @@ describe('the real pointer between tests', { shuffle: false }, () => {
 		expect(button.matches(':hover')).toBe(true);
 	});
 
+	// Depends on the test above running first in the same page, which is the
+	// order this file runs in. Run on its own (for example with -t), it passes
+	// even without setup.ts, because nothing has moved the pointer yet.
 	it('is off the page when the next test starts, so nothing it draws is hovered', async () => {
 		expect((await fullFrameButton()).matches(':hover')).toBe(false);
 	});
