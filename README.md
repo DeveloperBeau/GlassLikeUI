@@ -73,7 +73,7 @@ coding assistants how to use the library. It is in `skills/glasslikeui/`:
 - `components/`: one file per component (the stacks share `Stacks.md`), with
   every prop, its type and default, examples and common mistakes.
 
-Install it with one command for your assistant. The repository is its own
+Install it with your assistant's own command. The repository is its own
 plugin marketplace, so there is nothing else to add. The plugin lives in
 `plugin/`, a copy of `skills/glasslikeui` with no packages to install.
 
@@ -87,13 +87,15 @@ Claude Code:
 GitHub Copilot CLI:
 
 ```sh
-copilot plugin install DeveloperBeau/GlassLikeUI:plugin
+copilot plugin marketplace add DeveloperBeau/GlassLikeUI
+copilot plugin install glasslikeui@glasslikeui
 ```
 
-Codex, then install `glasslikeui` from the plugins directory:
+Codex:
 
 ```sh
 codex plugin marketplace add DeveloperBeau/GlassLikeUI
+codex plugin add glasslikeui@glasslikeui
 ```
 
 Gemini CLI:
@@ -124,9 +126,10 @@ upgrade if you copied it by hand. For an assistant without skill support,
 point it at `node_modules/glasslikeui/skills/glasslikeui/SKILL.md` from its
 rules or instructions file.
 
-Installed from GitHub, the skill follows the `release` branch when it
-updates. That is the latest version, which can be newer than the package your
-app runs.
+Installed from GitHub, the skill tracks the latest release, which can be newer
+than the package your app runs. The Claude Code and Codex plugins update
+when a release raises the plugin version. Gemini CLI and `npx skills`
+follow the `release` branch.
 
 - Install from GitHub for the latest skill in every project.
 - Use `npx skills sync` or the copy when the skill must match your installed package.
@@ -136,11 +139,13 @@ To pin a GitHub install instead, name the tag of your package version,
 
 ```sh
 /plugin marketplace add DeveloperBeau/GlassLikeUI#vX.Y.Z          # Claude Code
-copilot plugin marketplace add DeveloperBeau/GlassLikeUI#vX.Y.Z    # then: copilot plugin install glasslikeui@glasslikeui
+copilot plugin marketplace add DeveloperBeau/GlassLikeUI#vX.Y.Z
 codex plugin marketplace add DeveloperBeau/GlassLikeUI@vX.Y.Z
 gemini extensions install https://github.com/DeveloperBeau/GlassLikeUI --ref vX.Y.Z
 npx skills add DeveloperBeau/GlassLikeUI@vX.Y.Z --skill glasslikeui -a cursor
 ```
+
+Then install the plugin as above, with `glasslikeui@glasslikeui`.
 
 The plugin and extension installs need a tag from the first release with the
 plugin manifests or later. `npx skills` works with any tag from 1.11.0.

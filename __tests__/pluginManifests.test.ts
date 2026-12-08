@@ -16,6 +16,7 @@ const SOURCES: Record<string, string> = import.meta.glob(
 	[
 		'/.claude-plugin/*.json',
 		'/.agents/plugins/*.json',
+		'/.cursor-plugin/*.json',
 		'/gemini-extension.json',
 		'/plugin/.claude-plugin/*.json',
 		'/plugin/.cursor-plugin/*.json',
@@ -53,6 +54,18 @@ const SKILL = '/skills/glasslikeui/SKILL.md';
 function resolve(base: string, relative: string): string {
 	const parts = [...base.split('/'), ...relative.split('/')].filter((part) => part !== '' && part !== '.');
 	return parts.join('/');
+}
+
+/** True for a path inside the repository: not absolute, and never climbing out with `..`. */
+function isRelative(value: string): boolean {
+	return !value.startsWith('/') && !value.split('/').includes('..');
+}
+
+/** The names directly inside a folder of plugin/, files and folders alike. */
+function entriesIn(folder: string): string[] {
+	const prefix = `/plugin/${folder === '' ? '' : `${folder}/`}`;
+	const names = PLUGIN_FILES.filter((file) => file.startsWith(prefix)).map((file) => file.slice(prefix.length).split('/')[0] as string);
+	return [...new Set(names)].sort();
 }
 
 /** True when a repository path names a file or a folder holding files. The empty path is the root. */
@@ -107,7 +120,15 @@ const MANIFESTS: Manifest[] = [
 		base: '',
 		names: ['name', 'plugins.0.name'],
 		versions: [],
-		pluginRoots: ['plugins.0.source.url'],
+		pluginRoots: ['plugins.0.source.path'],
+		skills: []
+	},
+	{
+		file: '.cursor-plugin/marketplace.json',
+		base: '',
+		names: ['name', 'plugins.0.name'],
+		versions: ['plugins.0.version'],
+		pluginRoots: ['plugins.0.source'],
 		skills: []
 	},
 	{
@@ -160,7 +181,7 @@ describe('plugin manifests', () => {
 		for (const key of [...manifest.pluginRoots, ...manifest.skills]) {
 			const value = at(json, key);
 			expect(typeof value, `${manifest.file} ${key}`).toBe('string');
-			expect(value as string, `${manifest.file} ${key} must be relative`).toMatch(/^\.\//);
+			expect(isRelative(value as string), `${manifest.file} ${key} must be relative`).toBe(true);
 			expect(exists(resolve(manifest.base, value as string)), `${manifest.file} ${key}: ${String(value)}`).toBe(true);
 		}
 	});
@@ -178,6 +199,18 @@ describe('plugin manifests', () => {
 		}
 	});
 
+	it('serves the Codex plugin from the local folder, which Codex copies, not from a URL it would clone', () => {
+		expect(at(read('.agents/plugins/marketplace.json'), 'plugins.0.source.source')).toBe('local');
+	});
+
+	it('holds only the manifests and the one skill in the plugin root: no hooks, MCP servers, agents or commands', () => {
+		expect(entriesIn('')).toEqual(['.claude-plugin', '.codex-plugin', '.cursor-plugin', 'skills']);
+		expect(entriesIn('skills')).toEqual(['glasslikeui']);
+		expect(entriesIn('.claude-plugin')).toEqual(['plugin.json']);
+		expect(entriesIn('.codex-plugin')).toEqual(['plugin.json']);
+		expect(entriesIn('.cursor-plugin')).toEqual(['plugin.json']);
+	});
+
 	it('keeps package.json and lockfiles out of the plugin root, so no assistant installs packages with it', () => {
 		const offenders = PLUGIN_FILES.filter((file) => PACKAGE_FILES.includes(file.split('/').pop() as string));
 		expect(PLUGIN_FILES.length).toBeGreaterThan(0);
@@ -189,6 +222,9 @@ describe('plugin manifests', () => {
 		expect(typeof description).toBe('string');
 		for (const file of ['plugin/.cursor-plugin/plugin.json', 'plugin/.codex-plugin/plugin.json', 'gemini-extension.json']) {
 			expect(read(file).description, file).toBe(description);
+		}
+		for (const file of ['.claude-plugin/marketplace.json', '.cursor-plugin/marketplace.json']) {
+			expect(at(read(file), 'plugins.0.description'), file).toBe(description);
 		}
 	});
 
@@ -218,6 +254,14 @@ describe('plugin manifest checks on planted data', () => {
 		expect(at({ plugins: [{ version: '1.0.0' }] }, 'plugins.0.version')).toBe('1.0.0');
 		expect(at({ a: { b: 'c' } }, 'a.b')).toBe('c');
 		expect(at({ a: {} }, 'a.b.c')).toBeUndefined();
+	});
+
+	it('accepts paths inside the repository and refuses the rest', () => {
+		expect(isRelative('./plugin')).toBe(true);
+		expect(isRelative('plugin')).toBe(true);
+		expect(isRelative('/plugin')).toBe(false);
+		expect(isRelative('../plugin')).toBe(false);
+		expect(isRelative('./a/../../b')).toBe(false);
 	});
 
 	it('resolves manifest paths against their folder', () => {

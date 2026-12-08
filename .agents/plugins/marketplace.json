@@ -7,8 +7,8 @@
 		{
 			"name": "glasslikeui",
 			"source": {
-				"source": "url",
-				"url": "./plugin"
+				"source": "local",
+				"path": "./plugin"
 			},
 			"policy": {
 				"installation": "AVAILABLE",

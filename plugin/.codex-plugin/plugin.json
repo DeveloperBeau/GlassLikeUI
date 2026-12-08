@@ -26,8 +26,7 @@
 		"developerName": "DeveloperBeau",
 		"category": "Developer Tools",
 		"capabilities": [
-			"Read",
-			"Write"
+			"Read"
 		],
 		"websiteURL": "https://github.com/DeveloperBeau/GlassLikeUI"
 	}
