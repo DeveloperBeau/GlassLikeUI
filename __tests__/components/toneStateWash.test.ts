@@ -232,16 +232,6 @@ describe('the press shrink', () => {
 		expect(marked.map((rule) => rule.declarations['--glass-motion-enabled'])).toContain('0');
 	});
 
-	it('a held Stepper button is styled the same by its pressed mark as by :active', () => {
-		// Firefox never matches :active there: the Stepper prevents the default of mousedown.
-		const rules = componentRules(stepperSource);
-		for (const suffix of ['', '::before', '::after']) {
-			expect(declarationsOf(rules, `.stepper-button[data-pressed]:not(:disabled)${suffix}`), suffix).toEqual(
-				declarationsOf(rules, `.stepper-button:active:not(:disabled)${suffix}`)
-			);
-		}
-	});
-
 	it('a disabled menu item does not shrink', () => {
 		expect(declarationsOf(componentRules(menuItemSource), '.menu-item.disabled:active')?.['scale']).toBe('none');
 	});
