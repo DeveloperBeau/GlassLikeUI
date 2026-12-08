@@ -4,7 +4,7 @@ No exports, props or classes were removed or renamed. Check these:
 
 - On toned glass, hover and press read the new `--glass-tone-hover-bg`,
   `--glass-tone-press-bg`, `--glass-tone-hover-subtle` and
-  `--glass-tone-press-subtle`, which lean away from the label, before the
+  `--glass-tone-press-subtle`, which keep the label at 4.5:1, before the
   theme's `--glass-hover-bg`, `--glass-active-bg`, `--glass-hover-subtle` and
   `--glass-active-subtle`. A page that set the theme tokens to restyle hover
   on toned glass should set the tone tokens as well, or set them under
@@ -12,6 +12,14 @@ No exports, props or classes were removed or renamed. Check these:
   keeps its contrast. Off toned glass nothing changes.
 - A held `SegmentedControl` segment no longer sets `opacity: 0.6`. A test or
   style that relied on that opacity should read its background instead.
+- The `Alert` button's press shrink moved from `transform: scale(0.97)` to
+  `scale`, and the `ActionSheet`, `Menu`, `Picker`, `Stepper`,
+  `SegmentedControl` and plain `IconButton` controls now shrink the same way
+  while held. A page rule that sets `transform` on these controls is no
+  longer overridden while pressed, and a rule that sets `scale` on them
+  while pressed now competes with the library's. While held, each of them
+  but the `Picker` is `position: relative` and draws an empty `::after` that
+  keeps its hit area.
 
 # Upgrading to v1.14
 

@@ -9,14 +9,13 @@
   glass toned the other way, or over a mid grey, a label lost contrast under
   the pointer. Over a mid grey page in the dark theme, an `ActionSheet` or
   `Alert` label held 4.77:1 at rest, 4.07:1 hovered and 3.77:1 pressed. Now
-  hover and press shade the control away from its label: lighter behind
-  dark labels, darker behind light ones. A label only gains contrast under
-  the pointer and while held, so one that holds 4.5:1 at rest, the stepped
-  danger red included, still holds. This covers the `Alert` and
-  `ActionSheet` capsules, `Menu` items and submenu triggers, `Picker`,
-  `Stepper` (whose press leaned toward its glyph, down to 3.36:1), the
-  plain `IconButton` and `SegmentedControl`. Off toned glass, each keeps the
-  theme's fill.
+  hover and press darken the control on both tones: well away from the light
+  label of the dark tone, so it only gains contrast, and faintly under the
+  dark label of the light tone, little enough that it keeps 4.5:1. This
+  covers the `Alert` and `ActionSheet` capsules, `Menu` items and submenu
+  triggers, `Picker`, `Stepper` (whose press leaned toward its glyph, down
+  to 3.36:1), the plain `IconButton` and `SegmentedControl`. Off toned
+  glass, each keeps the theme's fill.
 - A held `SegmentedControl` segment no longer fades to 60% opacity, which
   took its label to 2.99:1 on toned glass and to 4.23:1 on the light
   theme's own track. It is shaded instead.
@@ -30,15 +29,23 @@
 
 ### Visible change
 
-- On toned glass, hover and press darken under light labels, where they
-  used to lighten, and lighten under dark labels, where they used to darken.
-  The washes are stronger than the theme's, so the change shows: a capsule
-  under a light label darkens by 12% black on hover and 22% pressed, and one
-  under a dark label lightens by 35% and 55% white. Where the capsule or row
-  is already near white, as on light glass over a white page, there is
-  nothing left to lighten, so hover and press show almost nothing there.
-  They used to darken it slightly. The `Alert` button still scales down when
-  pressed.
+- On toned glass under light labels, hover and press darken the control
+  (12% and 22% black on a capsule, 10% and 18% on a row), where they used to
+  lighten it.
+- On toned glass under dark labels, hover and press darken faintly: 6% and
+  10% black on an `Alert` or `ActionSheet` capsule, 2% and 3% on a menu row,
+  a segment, the `Picker` and a plain `IconButton`. Over a white page the
+  capsule change is clear. The row change is faint, about as the light
+  theme's own hover was, since a stronger one would take a label that sits
+  near 4.5:1 at rest below it.
+- The `ActionSheet` and `Alert` buttons, `Menu` items and submenu triggers,
+  the `Picker`, `Stepper`, `SegmentedControl` segments and the plain
+  `IconButton` shrink by 3% while held, as the `Alert` button already did,
+  and not under reduced motion (the `Alert` button used to shrink there
+  too). The shrink keeps the hit area, so a press near the edge still lands.
+  Firefox never matches `:active` on a `Stepper` button, which prevents the
+  default of `mousedown`, so a held `Stepper` button shows neither its fill
+  nor the shrink there, as before.
 - A held `SegmentedControl` segment is shaded, not faded.
 
 ## 1.14.0
