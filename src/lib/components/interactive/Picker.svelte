@@ -169,17 +169,21 @@
 		cursor: pointer;
 		/* The native list opens in the theme's colours. */
 		color-scheme: dark;
-		transition: background-color var(--transition-fast);
+		transition: background-color var(--transition-fast), scale var(--transition-fast);
 	}
 
 	@media (hover: hover) {
 		.picker-select:hover:not(:disabled) {
-			background: var(--glass-tone-hover-bg, var(--glass-hover-bg));
+			background: var(--glass-tone-hover-subtle, var(--glass-hover-bg));
 		}
 	}
 
+	/* Pressed, it shrinks a little, as on iOS, and not at all under reduced
+	   motion. A select draws no ::after to keep its hit area, and its list
+	   opens on the press, so the release does not need to land on it. */
 	.picker-select:active:not(:disabled) {
-		background: var(--glass-tone-press-bg, var(--glass-active-bg));
+		scale: calc(1 - 0.03 * var(--glass-motion-enabled));
+		background: var(--glass-tone-press-subtle, var(--glass-active-bg));
 	}
 
 	:global(:where(:root[data-theme='light'])) .picker-select {

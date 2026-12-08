@@ -319,7 +319,10 @@
 		font-weight: 500;
 		white-space: nowrap;
 		cursor: pointer;
-		transition: opacity var(--transition-fast);
+		transition:
+			opacity var(--transition-fast),
+			scale var(--transition-fast),
+			background-color var(--transition-fast);
 	}
 
 	.segmented-item.is-selected {
@@ -339,7 +342,16 @@
 	   glasslikeui.css). It is not faded: at 60% opacity the label fell under
 	   4.5:1 on light glass and over mid greys. */
 	.segmented-item:not(.is-selected):not(:disabled):active {
+		scale: calc(1 - 0.03 * var(--glass-motion-enabled));
 		background: var(--glass-tone-press-subtle, var(--glass-active-subtle));
+	}
+
+	/* Its hit area stays where it was while it shrinks, so a press near the
+	   edge still lands on the segment when it lets go. */
+	.segmented-item:not(.is-selected):not(:disabled):active::after {
+		content: '';
+		position: absolute;
+		inset: -2%;
 	}
 
 	.segmented-icon {

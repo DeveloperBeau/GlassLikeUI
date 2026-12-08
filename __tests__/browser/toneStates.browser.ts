@@ -214,10 +214,9 @@ const ENGINE = /Firefox\//.test(navigator.userAgent) ? 'firefox' : /Chrome\//.te
 
 /**
  * Rest, hover and press for each control, logged, and each held to its floor.
- * On toned glass hover and press may not lower the contrast either.
+ * On the dark tone hover and press may not lower the contrast either.
  */
 async function checkStates(scene: Scene, setting: Setting, targets: Target[], tone: string) {
-	const toned = tone !== 'theme';
 	for (const target of targets) {
 		const control = document.querySelector<HTMLElement>(target.control);
 		expect(control, target.control).not.toBeNull();
@@ -238,9 +237,10 @@ async function checkStates(scene: Scene, setting: Setting, targets: Target[], to
 		for (const [state, value] of [['rest', rest], ['hover', hover], ['pressed', pressed]] as const) {
 			expect.soft(value, `${target.control} ${state}`).toBeGreaterThanOrEqual(floor);
 		}
-		// On toned glass the shading leans away from the label, so the label
-		// never loses contrast under the pointer or while held.
-		if (toned) {
+		// On the dark tone the shading leans away from the light label, so the
+		// label never loses contrast under the pointer or while held. The light
+		// tone darkens faintly instead, held only to the floor above.
+		if (tone === 'dark') {
 			expect.soft(hover, `${target.control} hover against rest`).toBeGreaterThanOrEqual(rest - 0.005);
 			expect.soft(pressed, `${target.control} pressed against rest`).toBeGreaterThanOrEqual(rest - 0.005);
 		}
@@ -284,4 +284,69 @@ describe.each([SETTINGS[0]!, SETTINGS[4]!])('hover and press with the adaptive t
 			}
 		});
 	}
+});
+
+/** Toned glass over a mid grey page, where every control below is on screen. */
+const PRESS_SETTING = SETTINGS[2]!;
+
+/** The controls that shrink while held, and the scene that shows each. */
+const PRESSES: [Scene, string][] = [
+	['action-sheet', '.glass-action-sheet-button:not(.destructive):not(.cancel)'],
+	['alert', '.glass-alert-button:not(.destructive)'],
+	['menu', '.menu-item:not(.destructive)'],
+	['menu', '.menu-submenu-trigger'],
+	['glass', '.state-stepper .stepper-button:last-of-type'],
+	['glass', '.state-segmented .segmented-item:not(.is-selected)'],
+	['glass', '.state-icon']
+];
+
+/** The scale a control is drawn at, 1 when none is set. */
+function scaleOf(element: Element): number {
+	const value = getComputedStyle(element).scale;
+	return value === 'none' ? 1 : Number.parseFloat(value);
+}
+
+describe('the press shrink', () => {
+	for (const [scene, selector] of PRESSES) {
+		it(`${selector}: shrinks while held, and a press just inside its edge still clicks it`, async () => {
+			await render(scene, PRESS_SETTING);
+			await settled();
+			const control = document.querySelector<HTMLElement>(selector)!;
+			expect(control, selector).not.toBeNull();
+			const box = control.getBoundingClientRect();
+			let clicked = false;
+			const onClick = (event: Event) => {
+				if (event.target instanceof Element && event.target.closest(selector) === control) clicked = true;
+			};
+			// Capture, so a control that closes its surface on click is still seen.
+			document.addEventListener('click', onClick, { capture: true });
+			try {
+				// 0.3px in: outside the shrunk box of even a 44px control, which
+				// pulls each edge in by 1.5% of its size.
+				await commands.mouse([['move', box.left + 0.3, box.top + box.height / 2], ['down']]);
+				await settled();
+				expect(scaleOf(control)).toBeCloseTo(0.97, 3);
+				await commands.mouse([['up']]);
+				await settled();
+				expect(clicked, 'the release outside the shrunk box did not click it').toBe(true);
+			} finally {
+				document.removeEventListener('click', onClick, { capture: true });
+			}
+		});
+	}
+
+	it('does not shrink under reduced motion', async () => {
+		document.documentElement.setAttribute('data-reduced-motion', 'true');
+		try {
+			await render('action-sheet', PRESS_SETTING);
+			await settled();
+			const control = document.querySelector<HTMLElement>(PRESSES[0]![1])!;
+			const box = control.getBoundingClientRect();
+			await commands.mouse([['move', box.left + box.width / 2, box.top + box.height / 2], ['down']]);
+			await settled();
+			expect(scaleOf(control)).toBe(1);
+		} finally {
+			document.documentElement.removeAttribute('data-reduced-motion');
+		}
+	});
 });

@@ -43,14 +43,14 @@ function labels(fg: Rgb): Rgb[] {
 	return [0, 25, 50, 70, 100].map((share) => danger.map((c, i) => (c * share + fg[i]! * (100 - share)) / 100) as Rgb);
 }
 
-describe.each(['light', 'dark'] as const)('the %s tone', (tone) => {
-	const tokens = toneTokens(tone);
+describe('the dark tone', () => {
+	const tokens = toneTokens('dark');
 	const fg = colour(tokens['--glass-fg']!).rgb;
 
-	it.each(WASHES)('%s leans away from the label colour', (name) => {
+	it.each(WASHES)('%s is black, away from the white label', (name) => {
 		const wash = colour(tokens[name]!);
-		// White under the black label of the light tone, black under the white label of the dark tone.
-		expect(wash.rgb).toEqual(luminance(fg) > 0.5 ? [0, 0, 0] : [255, 255, 255]);
+		expect(fg).toEqual([255, 255, 255]);
+		expect(wash.rgb).toEqual([0, 0, 0]);
 		expect(wash.alpha).toBeGreaterThan(0);
 		expect(wash.alpha).toBeLessThan(1);
 	});
@@ -59,8 +59,8 @@ describe.each(['light', 'dark'] as const)('the %s tone', (tone) => {
 		const wash = colour(tokens[name]!);
 		for (const label of [fg, ...labels(fg)]) {
 			for (const surface of GREYS) {
-				// The tone's premise: a light label over darker glass (dark), a dark label over lighter glass (light).
-				if (luminance(label) > luminance(surface) !== (tone === 'dark')) continue;
+				// The tone's premise: a light label over darker glass.
+				if (luminance(label) <= luminance(surface)) continue;
 				const rest = contrast(label, surface);
 				if (rest < 4.5) continue;
 				expect(contrast(label, over(wash, surface)), `${label} on ${surface}`).toBeGreaterThanOrEqual(rest);
@@ -69,10 +69,68 @@ describe.each(['light', 'dark'] as const)('the %s tone', (tone) => {
 	});
 
 	it.each(WASHES)('%s is visible over mid grey glass', (name) => {
-		const wash = colour(tokens[name]!);
 		const grey: Rgb = [128, 128, 128];
-		expect(contrast(over(wash, grey), grey)).toBeGreaterThanOrEqual(1.1);
+		expect(contrast(over(colour(tokens[name]!), grey), grey)).toBeGreaterThanOrEqual(1.1);
 	});
+});
+
+/**
+ * The light tone darkens, faintly. The glass is often near white already,
+ * where a lighter shade cannot show. The dark label keeps at least 4.5:1:
+ * each wash is held to the lowest rest contrast the browser runs find on
+ * light-toned glass for the controls that use it.
+ */
+describe('the light tone', () => {
+	const tokens = toneTokens('light');
+	const fg = colour(tokens['--glass-fg']!).rgb;
+	/**
+	 * The lowest rest contrast on light-toned glass over the toneSurfaces
+	 * backdrops: 4.76:1 for a segment on glass over #a0a0a0 in the dark theme
+	 * (the -subtle pair), and 6.37:1 for a destructive capsule label (the -bg
+	 * pair, on ActionSheet and Alert capsules).
+	 */
+	const LOWEST_REST: Record<(typeof WASHES)[number], number> = {
+		'--glass-tone-hover-bg': 6.37,
+		'--glass-tone-press-bg': 6.37,
+		'--glass-tone-hover-subtle': 4.76,
+		'--glass-tone-press-subtle': 4.76
+	};
+	/** How far each wash must set itself apart from the rest fill over white. */
+	const SEEN: Record<(typeof WASHES)[number], number> = {
+		'--glass-tone-hover-bg': 1.1,
+		'--glass-tone-press-bg': 1.1,
+		'--glass-tone-hover-subtle': 1.04,
+		'--glass-tone-press-subtle': 1.06
+	};
+
+	it.each(WASHES)('%s is a faint black wash', (name) => {
+		const wash = colour(tokens[name]!);
+		expect(fg).toEqual([0, 0, 0]);
+		expect(wash.rgb).toEqual([0, 0, 0]);
+		expect(wash.alpha).toBeGreaterThan(0);
+		expect(wash.alpha).toBeLessThanOrEqual(0.1);
+	});
+
+	it.each(WASHES)('%s keeps 4.5:1 for every label at the lowest rest contrast found, danger labels included', (name) => {
+		const wash = colour(tokens[name]!);
+		for (const label of [fg, ...labels(fg)]) {
+			for (const surface of GREYS) {
+				// The tone's premise: a dark label over lighter glass.
+				if (luminance(label) >= luminance(surface)) continue;
+				if (contrast(label, surface) < LOWEST_REST[name]) continue;
+				expect(contrast(label, over(wash, surface)), `${label} on ${surface}`).toBeGreaterThanOrEqual(4.5);
+			}
+		}
+	});
+
+	it.each(WASHES)('%s shows over white glass', (name) => {
+		const white: Rgb = [255, 255, 255];
+		expect(contrast(over(colour(tokens[name]!), white), white)).toBeGreaterThanOrEqual(SEEN[name]);
+	});
+});
+
+describe.each(['light', 'dark'] as const)('the %s tone', (tone) => {
+	const tokens = toneTokens(tone);
 
 	it('presses deeper than it hovers', () => {
 		expect(colour(tokens['--glass-tone-press-bg']!).alpha).toBeGreaterThan(colour(tokens['--glass-tone-hover-bg']!).alpha);
@@ -100,8 +158,8 @@ const STATES: [string, string, string, string | null, string, string][] = [
 	['MenuItem', '.menu-item:active', menuItemSource, null, 'background', PRESS_SUBTLE],
 	['MenuItem', '.menu-item:focus-visible', menuItemSource, null, 'background', HOVER_SUBTLE],
 	['MenuSubmenu', '.menu-submenu-trigger:hover', menuSubmenuSource, null, 'background', HOVER_SUBTLE],
-	['Picker', '.picker-select:hover:not(:disabled)', pickerSource, '@media (hover: hover)', 'background', HOVER],
-	['Picker', '.picker-select:active:not(:disabled)', pickerSource, null, 'background', PRESS],
+	['Picker', '.picker-select:hover:not(:disabled)', pickerSource, '@media (hover: hover)', 'background', 'var(--glass-tone-hover-subtle, var(--glass-hover-bg))'],
+	['Picker', '.picker-select:active:not(:disabled)', pickerSource, null, 'background', 'var(--glass-tone-press-subtle, var(--glass-active-bg))'],
 	['Stepper', '.stepper-button:hover:not(:disabled)::before', stepperSource, '@media (hover: hover)', 'background-color', HOVER],
 	[
 		'Stepper',
@@ -131,5 +189,48 @@ describe('hover and press fills under labels', () => {
 	it('a held segment is shaded, not faded, so its label keeps its contrast', () => {
 		const held = declarationsOf(componentRules(segmentedSource), '.segmented-item:not(.is-selected):not(:disabled):active')!;
 		expect(held['opacity']).toBeUndefined();
+	});
+});
+
+/** The press shrink: its rule and the hit area kept under it, per control. Null where it draws no ::after. */
+const PRESSES: [string, string, string, string | null][] = [
+	['ActionSheet', '.glass-action-sheet-button:active:not(:disabled)', actionSheetSource, '.glass-action-sheet-button:active:not(:disabled)::after'],
+	['Alert', '.glass-alert-button:active:not(:disabled)', alertSource, '.glass-alert-button:active:not(:disabled)::after'],
+	['MenuItem', '.menu-item:active', menuItemSource, '.menu-item:active::after'],
+	['MenuSubmenu', '.menu-submenu-trigger:active', menuSubmenuSource, '.menu-submenu-trigger:active::after'],
+	['Picker', '.picker-select:active:not(:disabled)', pickerSource, null],
+	['Stepper', '.stepper-button:active:not(:disabled)', stepperSource, '.stepper-button:active:not(:disabled)::after'],
+	[
+		'SegmentedControl',
+		'.segmented-item:not(.is-selected):not(:disabled):active',
+		segmentedSource,
+		'.segmented-item:not(.is-selected):not(:disabled):active::after'
+	],
+	['IconButton', '.icon-button.variant-plain:active', iconButtonSource, '.icon-button.variant-plain:active::after']
+];
+
+describe('the press shrink', () => {
+	it.each(PRESSES)('%s %s shrinks by 3%, and not under reduced motion', (_name, selector, source, slop) => {
+		const rules = componentRules(source);
+		// --glass-motion-enabled is 0 under reduced motion, which makes this scale 1.
+		expect(declarationsOf(rules, selector)?.['scale']).toBe('calc(1 - 0.03 * var(--glass-motion-enabled))');
+		if (slop) {
+			const after = declarationsOf(rules, slop)!;
+			expect(after['content']).toBe("''");
+			expect(after['position']).toBe('absolute');
+			// 2% out on each side more than makes up the 3% the control shrinks by.
+			expect(after['inset']).toBe('-2%');
+		}
+	});
+
+	it('the stylesheet turns motion off under reduced motion, so no control shrinks there', () => {
+		const media = RULES.filter((rule) => rule.at === '@media (prefers-reduced-motion: reduce)' && rule.declarations['--glass-motion-enabled'] !== undefined);
+		expect(media.map((rule) => rule.declarations['--glass-motion-enabled'])).toContain('0');
+		const marked = RULES.filter((rule) => /data-reduced-motion='true'/.test(rule.selector) && rule.declarations['--glass-motion-enabled'] !== undefined);
+		expect(marked.map((rule) => rule.declarations['--glass-motion-enabled'])).toContain('0');
+	});
+
+	it('a disabled menu item does not shrink', () => {
+		expect(declarationsOf(componentRules(menuItemSource), '.menu-item.disabled:active')?.['scale']).toBe('none');
 	});
 });

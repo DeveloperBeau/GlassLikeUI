@@ -153,6 +153,21 @@
 		background: var(--glass-tone-hover-subtle, var(--glass-hover-subtle));
 	}
 
+	/* Pressed, it shrinks a little, as on iOS, and not at all under reduced
+	   motion, where --glass-motion-enabled is 0. scale changes no layout. The
+	   ::after keeps the hit area where it was, so a press near the edge
+	   still lands on the control when it lets go. */
+	.menu-submenu-trigger:active {
+		position: relative;
+		scale: calc(1 - 0.03 * var(--glass-motion-enabled));
+	}
+
+	.menu-submenu-trigger:active::after {
+		content: '';
+		position: absolute;
+		inset: -2%;
+	}
+
 	:where(.menu-submenu-trigger:focus-visible) {
 		outline: var(--glass-focus-ring-width, 2px) solid var(--glass-focus-ring-color, var(--glass-focus-ring-color-default, #9ecbff));
 		box-shadow: inset 0 0 0 calc(2 * var(--glass-focus-ring-width, 2px)) var(--glass-focus-ring-halo-color, var(--glass-focus-ring-halo-color-default, #000000));

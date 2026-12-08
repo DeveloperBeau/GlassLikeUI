@@ -277,21 +277,25 @@
 	--glass-fg-wash: rgba(0, 0, 0, 0.12);
 }
 
-/* Hover and press on toned glass shade the control away from its label:
-   lighter behind dark labels, darker behind light ones. The label then only
-   gains contrast under the pointer and while held, so a label that holds
-   4.5:1 at rest, the stepped danger red included, still holds. The theme's
-   own --glass-hover-bg and --glass-active-bg lean toward the theme's label
-   colour, which on glass toned the other way, or over a mid grey, cost a
-   label its 4.5:1. The -bg pair is for a control with a fill of its own,
-   such as an Alert or ActionSheet capsule, and the -subtle pair for a row on
-   the glass, such as a menu item. Controls read them with the theme token as
-   the fallback, so untoned glass keeps the theme's look. */
+/* Hover and press on toned glass. On the dark tone they shade the control
+   away from its light label, darker, so the label only gains contrast. On
+   the light tone the glass is often near white already, where a lighter
+   shade cannot show, so they darken it faintly: little enough that a label
+   that holds 4.5:1 at rest over the glass the tone is chosen for still
+   holds 4.5:1, as browser runs over mid grey and mismatched backdrops check.
+   The theme's own --glass-hover-bg and --glass-active-bg lean toward the
+   theme's label colour, which on glass toned the other way, or over a mid
+   grey, cost a label its 4.5:1. The -bg pair is for a capsule with a fill of
+   its own, such as an Alert or ActionSheet button, whose near white fill
+   leaves the label a wide margin. The -subtle pair is for a control on the
+   glass itself, such as a menu row, a segment or the Picker, which can sit
+   close to 4.5:1 at rest. Controls read them with the theme token as the
+   fallback, so untoned glass keeps the theme's look. */
 :where([data-glass-tone='light']) {
-	--glass-tone-hover-bg: rgba(255, 255, 255, 0.35);
-	--glass-tone-hover-subtle: rgba(255, 255, 255, 0.2);
-	--glass-tone-press-bg: rgba(255, 255, 255, 0.55);
-	--glass-tone-press-subtle: rgba(255, 255, 255, 0.35);
+	--glass-tone-hover-bg: rgba(0, 0, 0, 0.06);
+	--glass-tone-hover-subtle: rgba(0, 0, 0, 0.02);
+	--glass-tone-press-bg: rgba(0, 0, 0, 0.1);
+	--glass-tone-press-subtle: rgba(0, 0, 0, 0.03);
 }
 :where([data-glass-tone='dark']) {
 	--glass-tone-hover-bg: rgba(0, 0, 0, 0.12);

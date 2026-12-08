@@ -333,6 +333,20 @@
 		}
 	}
 
+	/* Pressed, it shrinks a little, as on iOS, and not at all under reduced
+	   motion, where --glass-motion-enabled is 0. scale changes no layout. The
+	   ::after keeps the hit area where it was, so a press near the edge
+	   still lands on the control when it lets go. */
+	.stepper-button:active:not(:disabled) {
+		scale: calc(1 - 0.03 * var(--glass-motion-enabled));
+	}
+
+	.stepper-button:active:not(:disabled)::after {
+		content: '';
+		position: absolute;
+		inset: -2%;
+	}
+
 	.stepper-button:active:not(:disabled)::before {
 		background-color: var(--glass-tone-press-bg, color-mix(in srgb, currentColor 16%, transparent));
 	}

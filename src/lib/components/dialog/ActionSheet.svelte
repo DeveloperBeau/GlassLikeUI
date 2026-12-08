@@ -483,7 +483,7 @@
 		border: none;
 		border-radius: var(--glass-radius-full);
 		cursor: pointer;
-		transition: background var(--transition-fast);
+		transition: background var(--transition-fast), scale var(--transition-fast);
 		--_danger-text: var(--color-danger-text, color-mix(in srgb, var(--color-danger) var(--_sheet-danger-strength, var(--glass-danger-text-strength, 25%)), var(--_sheet-toward, var(--glass-text-toward, white))));
 	}
 
@@ -491,8 +491,20 @@
 		background-image: linear-gradient(var(--glass-tone-hover-bg, var(--glass-hover-bg)), var(--glass-tone-hover-bg, var(--glass-hover-bg)));
 	}
 
+	/* Pressed, it shrinks a little, as on iOS, and not at all under reduced
+	   motion, where --glass-motion-enabled is 0. scale changes no layout. The
+	   ::after keeps the hit area where it was, so a press near the edge
+	   still lands on the control when it lets go. */
 	.glass-action-sheet-button:active:not(:disabled) {
+		position: relative;
+		scale: calc(1 - 0.03 * var(--glass-motion-enabled));
 		background-image: linear-gradient(var(--glass-tone-press-bg, var(--glass-active-bg)), var(--glass-tone-press-bg, var(--glass-active-bg)));
+	}
+
+	.glass-action-sheet-button:active:not(:disabled)::after {
+		content: '';
+		position: absolute;
+		inset: -2%;
 	}
 
 	/* A page's own --color-danger-text first. Then, on a measured tone, the

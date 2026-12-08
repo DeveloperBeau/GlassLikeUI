@@ -323,8 +323,8 @@ describe('Picker', () => {
 		});
 
 		it('shows a hover and a pressed state', () => {
-			expect(declarationsOf(rules, '.picker-select:hover:not(:disabled)', '@media (hover: hover)')!['background']).toBe('var(--glass-tone-hover-bg, var(--glass-hover-bg))');
-			expect(declarationsOf(rules, '.picker-select:active:not(:disabled)')!['background']).toBe('var(--glass-tone-press-bg, var(--glass-active-bg))');
+			expect(declarationsOf(rules, '.picker-select:hover:not(:disabled)', '@media (hover: hover)')!['background']).toBe('var(--glass-tone-hover-subtle, var(--glass-hover-bg))');
+			expect(declarationsOf(rules, '.picker-select:active:not(:disabled)')!['background']).toBe('var(--glass-tone-press-subtle, var(--glass-active-bg))');
 		});
 
 		it('sits at the end of the row, value and chevrons together', () => {
