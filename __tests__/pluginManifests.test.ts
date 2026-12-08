@@ -146,6 +146,15 @@ describe('plugin manifests', () => {
 		expect(skillSource).toMatch(new RegExp(`^---\\nname: ${packageJson.name}\\n`));
 	});
 
+	// Claude Code installs the packages of a plugin whose root holds package.json and an npm
+	// lockfile, unless package.json sets npm overrides. The plugin root is the repository root, so
+	// without overrides every user would get the whole dev toolchain, Playwright and Stryker
+	// included. There is no switch to turn that install off. If overrides go, move the plugin to a
+	// folder without package.json first.
+	it('keeps Claude Code from installing the dev toolchain with the plugin', () => {
+		expect(Object.keys(packageJson.overrides ?? {}).length).toBeGreaterThan(0);
+	});
+
 	it('keeps the manifests out of the npm package', () => {
 		for (const manifest of MANIFESTS) {
 			const top = manifest.file.split('/')[0] as string;
