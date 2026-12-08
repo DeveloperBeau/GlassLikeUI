@@ -310,11 +310,7 @@ function scaleOf(element: Element): number {
 
 describe('the press shrink', () => {
 	for (const [scene, selector] of PRESSES) {
-		// The Stepper prevents the default of mousedown, to keep focus on its
-		// spin button, and Firefox then never matches :active, so a held
-		// Stepper button shows neither its press fill nor the shrink there.
-		const noActive = ENGINE === 'firefox' && selector.includes('stepper');
-		it.skipIf(noActive)(`${selector}: shrinks while held, and a press just inside its edge still clicks it`, async () => {
+it(`${selector}: shrinks while held, and a press just inside its edge still clicks it`, async () => {
 			await render(scene, PRESS_SETTING);
 			await settled();
 			const control = document.querySelector<HTMLElement>(selector)!;

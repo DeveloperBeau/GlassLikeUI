@@ -271,6 +271,79 @@ describe('Stepper', () => {
 			Reflect.deleteProperty(document, 'visibilityState');
 		});
 
+		describe('the pressed mark', () => {
+			// Firefox never matches :active on a button whose mousedown default is
+			// prevented, so the held button is marked for the style to match.
+			it('marks only the held button, and unmarks it when the pointer comes up', async () => {
+				vi.useFakeTimers();
+				render(StepperWrapper, { props: { initial: 0 } });
+
+				await fireEvent.pointerDown(plus(), { button: 0, isPrimary: true });
+				expect(plus().hasAttribute('data-pressed')).toBe(true);
+				expect(minus().hasAttribute('data-pressed')).toBe(false);
+				await fireEvent.pointerUp(window);
+				expect(plus().hasAttribute('data-pressed')).toBe(false);
+			});
+
+			it.each([
+				['the pointer leaves the button', () => fireEvent(minus(), new Event('pointerleave'))],
+				['the pointer is cancelled', () => fireEvent(window, new Event('pointercancel'))],
+				['the window loses focus', () => fireEvent(window, new Event('blur'))],
+				[
+					'the page is hidden',
+					() => {
+						Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
+						return fireEvent(document, new Event('visibilitychange'));
+					}
+				]
+			])('unmarks it when %s', async (_reason, end) => {
+				vi.useFakeTimers();
+				render(StepperWrapper, { props: { initial: 5 } });
+
+				await fireEvent.pointerDown(minus(), { button: 0, isPrimary: true });
+				expect(minus().hasAttribute('data-pressed')).toBe(true);
+				await end();
+				expect(minus().hasAttribute('data-pressed')).toBe(false);
+				Reflect.deleteProperty(document, 'visibilityState');
+			});
+
+			it('marks a held button with auto-repeat off too, and still steps once', async () => {
+				vi.useFakeTimers();
+				render(Stepper, { props: { label: 'Guests', value: 0, autorepeat: false } });
+
+				await fireEvent.pointerDown(plus(), { button: 0, isPrimary: true });
+				expect(plus().hasAttribute('data-pressed')).toBe(true);
+				await vi.advanceTimersByTimeAsync(2000);
+				expect(spin().getAttribute('aria-valuenow')).toBe('0');
+				await fireEvent.pointerUp(window);
+				await fireEvent.click(plus());
+				expect(plus().hasAttribute('data-pressed')).toBe(false);
+				expect(spin().getAttribute('aria-valuenow')).toBe('1');
+			});
+
+			it.each([
+				['a secondary button', { button: 2, isPrimary: true }],
+				['a pointer that is not the primary one', { button: 0, isPrimary: false }]
+			])('does not mark it for %s', async (_name, init) => {
+				render(StepperWrapper, { props: { initial: 0 } });
+				await fireEvent.pointerDown(plus(), init);
+				expect(plus().hasAttribute('data-pressed')).toBe(false);
+			});
+
+			it('does not mark a disabled stepper', async () => {
+				render(Stepper, { props: { label: 'Guests', value: 0, disabled: true } });
+				await fireEvent.pointerDown(plus(), { button: 0, isPrimary: true });
+				expect(plus().hasAttribute('data-pressed')).toBe(false);
+			});
+
+			it('does not mark anything for the keyboard', async () => {
+				render(StepperWrapper, { props: { initial: 0 } });
+				await fireEvent.keyDown(spin(), { key: 'ArrowUp' });
+				expect(bound()).toBe('1');
+				expect(screen.getAllByRole('button').some((button) => button.hasAttribute('data-pressed'))).toBe(false);
+			});
+		});
+
 		it('keeps repeating while the page stays visible', async () => {
 			vi.useFakeTimers();
 			render(StepperWrapper, { props: { initial: 0, max: 50 } });

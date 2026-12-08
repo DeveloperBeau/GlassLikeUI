@@ -106,6 +106,12 @@
 	let repeatTimer: ReturnType<typeof setTimeout> | undefined;
 	let resetTimer: ReturnType<typeof setTimeout> | undefined;
 	let repeated = false;
+	/**
+	 * The button held down, drawn as pressed. The buttons prevent the default
+	 * of mousedown, to keep focus on the value, and Firefox then never matches
+	 * :active, so the press is marked here and the style matches either.
+	 */
+	let pressed = $state<1 | -1 | null>(null);
 
 	function stopRepeat() {
 		clearTimeout(repeatTimer);
@@ -119,7 +125,9 @@
 	}
 
 	function handlePointerDown(event: PointerEvent, direction: 1 | -1) {
-		if (!autorepeat || disabled || !event.isPrimary || event.button !== 0) return;
+		if (disabled || !event.isPrimary || event.button !== 0) return;
+		pressed = direction;
+		if (!autorepeat) return;
 		// No pointer capture: as on a native button, a press dragged off the
 		// button ends the hold when it leaves, and a release outside is no click.
 		stopRepeat();
@@ -135,6 +143,7 @@
 	}
 
 	function handlePointerEnd() {
+		pressed = null;
 		stopRepeat();
 		if (!repeated) return;
 		clearTimeout(resetTimer);
@@ -201,6 +210,7 @@
 			aria-label={decrementLabel}
 			aria-describedby={labelId}
 			disabled={!canDecrement}
+			data-pressed={pressed === -1 ? '' : undefined}
 			onmousedown={(event) => event.preventDefault()}
 			onpointerleave={handlePointerEnd}
 			onpointerdown={(event) => handlePointerDown(event, -1)}
@@ -218,6 +228,7 @@
 			aria-label={incrementLabel}
 			aria-describedby={labelId}
 			disabled={!canIncrement}
+			data-pressed={pressed === 1 ? '' : undefined}
 			onmousedown={(event) => event.preventDefault()}
 			onpointerleave={handlePointerEnd}
 			onpointerdown={(event) => handlePointerDown(event, 1)}
@@ -337,7 +348,8 @@
 	   motion, where --glass-motion-enabled is 0. scale changes no layout. The
 	   ::after keeps the hit area where it was, so a press near the edge
 	   still lands on the control when it lets go. */
-	.stepper-button:active:not(:disabled) {
+	.stepper-button:active:not(:disabled),
+	.stepper-button[data-pressed]:not(:disabled) {
 		scale: calc(1 - 0.03 * var(--glass-motion-enabled));
 	}
 
@@ -351,11 +363,13 @@
 		inset: 0;
 	}
 
-	.stepper-button:active:not(:disabled)::after {
+	.stepper-button:active:not(:disabled)::after,
+	.stepper-button[data-pressed]:not(:disabled)::after {
 		inset: -2%;
 	}
 
-	.stepper-button:active:not(:disabled)::before {
+	.stepper-button:active:not(:disabled)::before,
+	.stepper-button[data-pressed]:not(:disabled)::before {
 		background-color: var(--glass-tone-press-bg, color-mix(in srgb, currentColor 16%, transparent));
 	}
 
