@@ -383,7 +383,7 @@ describe('the modal trap keeps the browser order', () => {
 		['sheet', '.sheet-container'],
 		['alert', '.glass-alert'],
 		['action-sheet', '.glass-action-sheet'],
-		['popover', '[role="dialog"]']
+		['popover', '.glass-popover-panel']
 	] as const) {
 		it(`${scene}: Tab never leaves and reaches every control inside, with the engine defaults`, async () => {
 			await render(scene);

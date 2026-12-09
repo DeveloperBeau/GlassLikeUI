@@ -216,3 +216,46 @@ describe('openModalDialog with a dialog layer', () => {
 		expect(layer.getAttribute('popover')).toBe('manual');
 	});
 });
+
+describe('openModalDialog when the browser closes the layer', () => {
+	function layered() {
+		document.body.innerHTML = `
+			<button id="opener">Open</button>
+			<dialog id="layer"><div id="dialog" tabindex="-1"><button id="a">A</button></div></dialog>`;
+		const byId = (id: string) => document.getElementById(id) as HTMLElement;
+		byId('opener').focus();
+		return { byId, layer: byId('layer') as HTMLDialogElement };
+	}
+
+	it('runs onClosed when the browser closes it, such as a form with method dialog', () => {
+		const { byId, layer } = layered();
+		const onEscape = vi.fn();
+		const onClosed = vi.fn();
+		openModalDialog(byId('dialog'), { layer, initialFocus: () => null, onEscape, onClosed });
+		layer.dispatchEvent(new Event('close'));
+		expect(onClosed).toHaveBeenCalledTimes(1);
+		expect(onEscape).not.toHaveBeenCalled();
+	});
+
+	it('runs onEscape there when there is no onClosed', () => {
+		const { byId, layer } = layered();
+		const onEscape = vi.fn();
+		openModalDialog(byId('dialog'), { layer, initialFocus: () => null, onEscape });
+		layer.dispatchEvent(new Event('close'));
+		expect(onEscape).toHaveBeenCalledTimes(1);
+	});
+
+	it('does not count its own close once the component ends it', () => {
+		const { byId, layer } = layered();
+		const onClosed = vi.fn();
+		(layer as unknown as { close: () => void }).close = () => {
+			layer.removeAttribute('open');
+			layer.dispatchEvent(new Event('close'));
+		};
+		layer.setAttribute('open', '');
+		const end = openModalDialog(byId('dialog'), { layer, initialFocus: () => null, onEscape: () => {}, onClosed });
+		end();
+		layer.dispatchEvent(new Event('close'));
+		expect(onClosed).not.toHaveBeenCalled();
+	});
+});

@@ -207,3 +207,18 @@ describe('Alert', () => {
 		});
 	});
 });
+
+describe('Alert closed by the browser', () => {
+	it('closes with no action run when it has no Escape action, as the dialog is already gone', async () => {
+		const first = vi.fn();
+		const second = vi.fn();
+		const onClose = vi.fn();
+		await openWith({ actions: [{ label: 'Keep', onclick: first }, { label: 'Move', onclick: second }], onClose });
+		document.querySelector('.glass-alert-backdrop')!.dispatchEvent(new Event('close'));
+		await tick();
+		expect(screen.queryByRole('alertdialog')).toBeNull();
+		expect(first).not.toHaveBeenCalled();
+		expect(second).not.toHaveBeenCalled();
+		expect(onClose).toHaveBeenCalledTimes(1);
+	});
+});

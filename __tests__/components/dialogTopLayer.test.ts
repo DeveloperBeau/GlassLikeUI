@@ -99,6 +99,20 @@ describe('dialogs above a Popover', () => {
 		expect(screen.getByRole('alertdialog', { name: 'Delete board?' })).toBeInTheDocument();
 	});
 
+	it.each([
+		['runs the cancel action of an Alert', 0, 'Delete board?'],
+		['closes an ActionSheet', 1, 'More']
+	])('%s when the browser closes its dialog itself', async (_n, index) => {
+		await openPopover();
+		await fireEvent.click(document.querySelectorAll<HTMLButtonElement>('.glass-popover-panel button')[index]!);
+		await tick();
+		const layer = modal.at(-1)!;
+		layer.removeAttribute('open');
+		layer.dispatchEvent(new Event('close'));
+		await tick();
+		expect(document.querySelector('.glass-alert-backdrop, .glass-action-sheet-backdrop')).toBeNull();
+	});
+
 	it('turns the browser closing the dialog, such as a back gesture, into Escape', async () => {
 		await openPopover();
 		await fireEvent.click(document.querySelector<HTMLButtonElement>('.glass-popover-panel button')!);

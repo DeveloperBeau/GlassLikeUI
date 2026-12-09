@@ -157,13 +157,22 @@
 			// Centred on a compact width, it still grows out of its anchor, as an
 			// iPhone draws it. Only a sheet with no anchor scales in from the CSS.
 			if (hasAnchor && anchor) playGrow(dialog, anchor, prefersReducedMotion());
-			return openModalDialog(dialog, {
-				layer: dialog.parentElement,
+			// The <dialog> around the sheet is the alert dialog. The sheet inside
+			// is the glass, placed and grown here.
+			const layer = dialog.parentElement ?? dialog;
+			return openModalDialog(layer, {
+				layer,
 				initialFocus: () => {
 					const index = actionSheetFocusIndex(actions, anchored);
 					return index === null ? null : (buttonEls[index] ?? null);
 				},
-				onEscape: cancel
+				onEscape: cancel,
+				// The browser closed the dialog itself. It is gone from the screen,
+				// so the sheet closes too, as a tap outside would close it.
+				onClosed: () => {
+					cancel();
+					close();
+				}
 			});
 		});
 	});
@@ -188,15 +197,18 @@
 {/snippet}
 
 {#if isOpen}
-	<!-- Shown as a modal dialog, so the dim is its ::backdrop (see
-	     showModalInTopLayer). It only lays out and dims: the sheet inside is
-	     the alert dialog, so this one is a generic box. Chromium keeps a
-	     dialog's own role under role="presentation". -->
-	<!-- svelte-ignore a11y_no_interactive_element_to_noninteractive_role -->
+	<!-- The alert dialog, shown as a modal dialog so the dim is its ::backdrop
+	     (see showModalInTopLayer). It covers the viewport, takes a tap outside
+	     the sheet and lays the sheet out. The sheet inside draws the glass. -->
 	<dialog
 		class="glass-action-sheet-backdrop"
 		class:anchored
-		role="generic"
+		role="alertdialog"
+		aria-modal="true"
+		aria-labelledby={title ? titleId : undefined}
+		aria-label={title ? undefined : label}
+		aria-describedby={message ? messageId : undefined}
+		tabindex="-1"
 		onclick={handleBackdropClick}
 	>
 		<div
@@ -205,12 +217,6 @@
 			class:anchored
 			class:grows={hasAnchor}
 			data-placement={anchored ? 'anchored' : 'centered'}
-			role="alertdialog"
-			aria-modal="true"
-			aria-labelledby={title ? titleId : undefined}
-			aria-label={title ? undefined : label}
-			aria-describedby={message ? messageId : undefined}
-			tabindex="-1"
 			{@attach anchored ? undefined : tone}
 		>
 			<div class="glass-action-sheet-group" {@attach anchored ? tone : undefined}>
@@ -275,6 +281,11 @@
 	   its toolbar. A dim on the dialog box left a solid bar there instead. */
 	.glass-action-sheet-backdrop:modal {
 		background: transparent;
+	}
+
+	/* It takes focus only when no action can, as the alert dialog itself. */
+	.glass-action-sheet-backdrop:focus {
+		outline: none;
 	}
 
 	.glass-action-sheet-backdrop::backdrop {

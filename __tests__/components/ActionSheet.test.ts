@@ -33,7 +33,10 @@ afterEach(() => {
 });
 
 const opener = () => document.getElementById('opener') as HTMLButtonElement;
-const sheet = () => screen.getByRole('alertdialog');
+/** The alert dialog: the <dialog> layer, which holds the role, the name and focus. */
+const dialog = () => screen.getByRole('alertdialog');
+/** The sheet inside it, which draws the glass and is placed. */
+const sheet = () => document.querySelector<HTMLElement>('.glass-action-sheet')!;
 const labels = (root: Element) => [...root.querySelectorAll('button')].map((b) => b.textContent?.trim());
 
 const ACTIONS: AlertAction[] = [
@@ -58,20 +61,20 @@ describe('ActionSheet', () => {
 
 		it('is a modal alertdialog named by its title and described by its message', async () => {
 			await openWith({ title: 'Discard changes?', message: 'Your edits will be lost.' });
-			expect(sheet()).toHaveAttribute('aria-modal', 'true');
-			expect(sheet()).toHaveAccessibleName('Discard changes?');
-			expect(sheet()).toHaveAccessibleDescription('Your edits will be lost.');
+			expect(dialog()).toHaveAttribute('aria-modal', 'true');
+			expect(dialog()).toHaveAccessibleName('Discard changes?');
+			expect(dialog()).toHaveAccessibleDescription('Your edits will be lost.');
 		});
 
 		it('is named by its label when there is no title, Actions by default', async () => {
 			await openWith({});
-			expect(sheet()).toHaveAccessibleName('Actions');
-			expect(sheet()).not.toHaveAttribute('aria-describedby');
+			expect(dialog()).toHaveAccessibleName('Actions');
+			expect(dialog()).not.toHaveAttribute('aria-describedby');
 		});
 
 		it('takes a custom label', async () => {
 			await openWith({ label: 'Draft options' });
-			expect(sheet()).toHaveAccessibleName('Draft options');
+			expect(dialog()).toHaveAccessibleName('Draft options');
 		});
 
 		it('makes the page behind inert while open', async () => {
@@ -223,19 +226,19 @@ describe('ActionSheet', () => {
 					{ label: 'Cancel', role: 'cancel', onclick: onCancel }
 				]
 			});
-			expect(document.activeElement).toBe(sheet());
+			expect(document.activeElement).toBe(dialog());
 			// Return on the sheet itself runs nothing.
-			await fireEvent.keyDown(sheet(), { key: 'Enter' });
+			await fireEvent.keyDown(dialog(), { key: 'Enter' });
 			expect(onDelete).not.toHaveBeenCalled();
 			// Tab still reaches both buttons: Delete Photo forward, Cancel backward.
-			await fireEvent.keyDown(sheet(), { key: 'Tab' });
+			await fireEvent.keyDown(dialog(), { key: 'Tab' });
 			expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Delete Photo' }));
-			sheet().focus();
-			await fireEvent.keyDown(sheet(), { key: 'Tab', shiftKey: true });
+			dialog().focus();
+			await fireEvent.keyDown(dialog(), { key: 'Tab', shiftKey: true });
 			expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Cancel' }));
 			// And Escape from the sheet itself cancels.
-			sheet().focus();
-			await fireEvent.keyDown(sheet(), { key: 'Escape' });
+			dialog().focus();
+			await fireEvent.keyDown(dialog(), { key: 'Escape' });
 			expect(onCancel).toHaveBeenCalledTimes(1);
 			expect(onDelete).not.toHaveBeenCalled();
 		});
@@ -354,11 +357,11 @@ describe('ActionSheet', () => {
 		it('focuses the sheet, not the action, when an unanchored sheet has only a destructive action', async () => {
 			const onDelete = vi.fn();
 			await openWith({ actions: [{ label: 'Delete Photo', role: 'destructive', onclick: onDelete }] });
-			expect(document.activeElement).toBe(sheet());
-			await fireEvent.keyDown(sheet(), { key: 'Enter' });
+			expect(document.activeElement).toBe(dialog());
+			await fireEvent.keyDown(dialog(), { key: 'Enter' });
 			expect(onDelete).not.toHaveBeenCalled();
 			// Tab still reaches it.
-			await fireEvent.keyDown(sheet(), { key: 'Tab' });
+			await fireEvent.keyDown(dialog(), { key: 'Tab' });
 			expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Delete Photo' }));
 		});
 
@@ -369,7 +372,7 @@ describe('ActionSheet', () => {
 					{ label: 'Cancel', role: 'cancel', disabled: true }
 				]
 			});
-			expect(document.activeElement).toBe(sheet());
+			expect(document.activeElement).toBe(dialog());
 		});
 
 		it('does not conceal Cancel in the centred form', async () => {

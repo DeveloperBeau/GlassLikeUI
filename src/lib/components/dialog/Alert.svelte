@@ -84,7 +84,7 @@
 		if (!dialog) return;
 		return untrack(() =>
 			openModalDialog(dialog, {
-				layer: dialog.parentElement,
+				layer: dialog,
 				initialFocus: () => {
 					if (fieldEl) return fieldEl;
 					const index = initialFocusIndex(shown);
@@ -93,6 +93,16 @@
 				onEscape: () => {
 					const index = escapeActionIndex(shown);
 					if (index !== null) choose(index);
+				},
+				// The browser closed the dialog itself. It is gone from the screen,
+				// so the alert closes too, with its Escape action if it has one.
+				onClosed: () => {
+					const index = escapeActionIndex(shown);
+					if (index !== null) choose(index);
+					else if (isOpen) {
+						isOpen = false;
+						onClose?.();
+					}
 				}
 			})
 		);
@@ -100,22 +110,19 @@
 </script>
 
 {#if isOpen}
-	<!-- Shown as a modal dialog, so the dim is its ::backdrop (see
-	     showModalInTopLayer). It only lays out and dims: the alert inside is
-	     the alert dialog, so this one is a generic box. Chromium keeps a
-	     dialog's own role under role="presentation". -->
-	<!-- svelte-ignore a11y_no_interactive_element_to_noninteractive_role -->
-	<dialog class="glass-alert-backdrop" role="generic">
-		<div
-			bind:this={dialogEl}
-			class="glass-alert {className}"
-			role="alertdialog"
-			aria-modal="true"
-			aria-labelledby={titleId}
-			aria-describedby={message ? messageId : undefined}
-			tabindex="-1"
-			{@attach fromAction(adaptiveTone, () => ({}))}
-		>
+	<!-- The alert dialog, shown as a modal dialog so the dim is its ::backdrop
+	     (see showModalInTopLayer). It covers the viewport and centres the
+	     glass, which is drawn by the box inside. -->
+	<dialog
+		bind:this={dialogEl}
+		class="glass-alert-backdrop"
+		role="alertdialog"
+		aria-modal="true"
+		aria-labelledby={titleId}
+		aria-describedby={message ? messageId : undefined}
+		tabindex="-1"
+	>
+		<div class="glass-alert {className}" {@attach fromAction(adaptiveTone, () => ({}))}>
 			<div class="glass-alert-text">
 				<h2 class="glass-alert-title" id={titleId}>{title}</h2>
 				{#if message}
@@ -182,6 +189,11 @@
 	   its toolbar. A dim on the dialog box left a solid bar there instead. */
 	.glass-alert-backdrop:modal {
 		background: transparent;
+	}
+
+	/* It takes focus only when no button can, as the alert dialog itself. */
+	.glass-alert-backdrop:focus {
+		outline: none;
 	}
 
 	.glass-alert-backdrop::backdrop {

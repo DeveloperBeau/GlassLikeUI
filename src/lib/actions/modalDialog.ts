@@ -15,6 +15,14 @@ export interface ModalDialogOptions {
 	/** Runs when Escape is pressed inside the dialog. */
 	onEscape: () => void;
 	/**
+	 * Runs when the browser closes the `<dialog>` layer itself rather than the
+	 * component: a second Escape or back gesture that the browser no longer
+	 * lets the page cancel, a form with `method="dialog"`, or a `command="close"`
+	 * button. The dialog is already off the screen, so the component closes.
+	 * Without it, onEscape runs.
+	 */
+	onClosed?: () => void;
+	/**
 	 * The overlay around the dialog (its backdrop), shown in the top layer where
 	 * the browser supports it, so the dialog opened last is drawn above a
 	 * Popover or another dialog and no ancestor clips it. A `<dialog>` is shown
@@ -52,6 +60,11 @@ export function openModalDialog(dialog: HTMLElement, options: ModalDialogOptions
 	}
 	modalLayer?.addEventListener('cancel', onCancel);
 
+	function onClose() {
+		(options.onClosed ?? options.onEscape)();
+	}
+	modalLayer?.addEventListener('close', onClose);
+
 	function onKeydown(event: KeyboardEvent) {
 		if (event.key === 'Escape') {
 			event.preventDefault();
@@ -70,6 +83,8 @@ export function openModalDialog(dialog: HTMLElement, options: ModalDialogOptions
 		ended = true;
 		dialog.removeEventListener('keydown', onKeydown);
 		modalLayer?.removeEventListener('cancel', onCancel);
+		// Removed first: the close below is the component's own.
+		modalLayer?.removeEventListener('close', onClose);
 		// The page behind a modal dialog cannot take focus until it is closed.
 		if (modalLayer) closeTopLayerDialog(modalLayer);
 		releaseInert();

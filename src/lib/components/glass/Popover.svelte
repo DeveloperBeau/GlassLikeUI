@@ -86,6 +86,16 @@
 		if (returnFocus && source?.isConnected) source.focus({ preventScroll: true });
 	}
 
+	/**
+	 * The browser closed the sheet's dialog itself: a second Escape or back
+	 * gesture it no longer lets the page cancel, a form with
+	 * `method="dialog"`, or a `command="close"` button. It is off the screen,
+	 * so the popover closes too. Its own close comes after it is closed.
+	 */
+	function handleDialogClose() {
+		close(true);
+	}
+
 	/** A request to close the sheet that did not come as an Escape keydown, such as a back gesture. */
 	function handleCancel(e: Event) {
 		e.preventDefault();
@@ -168,7 +178,8 @@
 			const first = Array.from(panel.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).find(
 				isTabbable
 			);
-			(first ?? panel).focus({ preventScroll: true });
+			// With nothing to focus inside, the sheet's dialog takes focus itself.
+			(first ?? (layer instanceof HTMLDialogElement ? layer : panel)).focus({ preventScroll: true });
 		});
 	});
 
@@ -240,29 +251,26 @@
 
 {#if isOpen}
 	{#if presentation === 'sheet'}
-		<!-- Shown as a modal dialog, so the dim is its ::backdrop (see
-		     showModalInTopLayer). It only lays out and dims: the panel inside is
-		     the dialog, so this one is a generic box. Chromium keeps a
-		     dialog's own role under role="presentation". -->
-		<!-- svelte-ignore a11y_no_interactive_element_to_noninteractive_role -->
+		<!-- The dialog, shown as a modal dialog so the dim is its ::backdrop (see
+		     showModalInTopLayer). It covers the viewport and takes a tap outside
+		     the panel. The panel inside draws the glass. -->
 		<dialog
 			bind:this={layerEl}
+			id={panelId}
 			class="glass-popover-layer"
-			role="generic"
+			aria-modal="true"
+			aria-labelledby={labelledBy}
+			aria-label={labelledBy ? undefined : 'Popover'}
+			tabindex="-1"
 			onclick={handleBackdropClick}
 			oncancel={handleCancel}
+			onclose={handleDialogClose}
+			onkeydown={handleOwnKeydown}
 		>
 			<div
 				bind:this={panelEl}
-				id={panelId}
 				class="glass-popover-panel glass-popover-sheet {className}"
-				role="dialog"
-				aria-modal="true"
-				aria-labelledby={labelledBy}
-				aria-label={labelledBy ? undefined : 'Popover'}
-				tabindex="-1"
 				data-presentation="sheet"
-				onkeydown={handleOwnKeydown}
 				{@attach fromAction(adaptiveTone, () => ({}))}
 			>
 				{@render body()}
@@ -345,7 +353,9 @@
 		left: 0;
 		width: max-content;
 		height: auto;
-		z-index: 300;
+		/* In place, over the page's own fixed bars and banners. The top layer
+		   ignores it. */
+		z-index: var(--glass-floating-z, 100000);
 	}
 
 	.glass-popover-layer {
@@ -368,6 +378,11 @@
 	   its toolbar. A dim on the dialog box left a solid bar there instead. */
 	.glass-popover-layer:modal {
 		background: transparent;
+	}
+
+	/* It takes focus only when nothing inside can, as the dialog itself. */
+	.glass-popover-layer:focus {
+		outline: none;
 	}
 
 	.glass-popover-layer::backdrop {

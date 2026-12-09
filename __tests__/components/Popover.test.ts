@@ -235,10 +235,15 @@ describe('Popover', () => {
 
 		it('is a modal dialog rising from the bottom', async () => {
 			await openPopover();
+			// The dialog is the <dialog> layer; the panel inside draws the glass.
 			const dialog = screen.getByRole('dialog');
+			expect(dialog.tagName).toBe('DIALOG');
 			expect(dialog).toHaveAttribute('aria-modal', 'true');
-			expect(dialog).toHaveAttribute('data-presentation', 'sheet');
-			expect(dialog).toHaveClass('glass-popover-sheet');
+			expect(dialog).toHaveAccessibleName('Details');
+			const panel = dialog.querySelector('.glass-popover-panel')!;
+			expect(panel).toHaveAttribute('data-presentation', 'sheet');
+			expect(panel).toHaveClass('glass-popover-sheet');
+			expect(panel).not.toHaveAttribute('role');
 		});
 
 		it('makes the page behind it inert while open, and restores it on close', async () => {
@@ -259,9 +264,18 @@ describe('Popover', () => {
 		it('closes on a backdrop click but not on a click inside', async () => {
 			const { onClose } = await openPopover();
 			const dialog = screen.getByRole('dialog');
-			await fireEvent.click(dialog);
+			await fireEvent.click(dialog.querySelector('.glass-popover-panel')!);
 			expect(screen.getByRole('dialog')).toBeInTheDocument();
-			await fireEvent.click(dialog.parentElement!);
+			await fireEvent.click(dialog);
+			expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+			expect(onClose).toHaveBeenCalledTimes(1);
+			expect(focused()).toBe(trigger());
+		});
+
+		it('closes and gives focus back when the browser closes the sheet dialog itself', async () => {
+			const { onClose } = await openPopover();
+			screen.getByRole('dialog').dispatchEvent(new Event('close'));
+			await tick();
 			expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 			expect(onClose).toHaveBeenCalledTimes(1);
 			expect(focused()).toBe(trigger());
