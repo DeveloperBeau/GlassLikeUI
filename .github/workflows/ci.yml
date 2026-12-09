@@ -36,23 +36,23 @@ jobs:
       - name: Browser tests (Chromium, Firefox and WebKit)
         run: npm run test:browser
 
-      # Mutation testing covers only the TypeScript this change touches: the
-      # pull request's diff against its base, or the pushed range on release.
-      # Code that earlier changes already proved is not mutated again, so the
-      # step costs minutes, not an hour. `npm run test:mutation` still mutates
-      # everything for a full local audit.
-      - name: Mutation tests (changed files only)
+      # Mutation testing covers only the lines this change adds or edits in the
+      # library's TypeScript: the pull request's diff against its base, or the
+      # pushed range on release. Untouched lines, even in a file the change
+      # edits, are not mutated again, so the cost follows the size of the
+      # change. `npm run test:mutation` still mutates everything for a full
+      # local audit.
+      - name: Mutation tests (changed lines only)
         env:
           BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
         run: |
-          files=$(git diff --name-only --diff-filter=AMR "$BASE"...HEAD -- 'src/lib/*.ts' 'scripts/*.ts' \
-            | grep -v -e '^src/lib/test-setup\.ts$' -e '\.d\.ts$' || true)
-          if [ -z "$files" ]; then
-            echo "No TypeScript logic changed, so there is nothing to mutate."
+          ranges=$(.github/scripts/mutate-ranges.sh "$BASE")
+          if [ -z "$ranges" ]; then
+            echo "No TypeScript logic lines changed, so there is nothing to mutate."
             exit 0
           fi
-          echo "Mutating:"; echo "$files"
-          npx stryker run --mutate "$(echo "$files" | paste -sd, -)"
+          echo "Mutating:"; echo "$ranges" | tr , '\n'
+          npx stryker run --mutate "$ranges"
 
       - name: Upload mutation report
         if: always()
