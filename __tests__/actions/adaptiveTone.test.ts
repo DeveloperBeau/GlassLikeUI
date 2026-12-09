@@ -2735,3 +2735,207 @@ describe('adaptiveTone: round 3', () => {
 		expect(tone(node)).toBe('dark');
 	});
 });
+
+describe('adaptiveTone: a surface in a modal dialog', () => {
+	const BOX = { left: 0, top: 0, width: 400, height: 400, right: 400, bottom: 400, x: 0, y: 0 } as DOMRect;
+	const realClosest = Element.prototype.closest;
+	const realMatches = Element.prototype.matches;
+
+	/** jsdom has no :modal: an element marked data-test-modal is a modal dialog. */
+	beforeEach(() => {
+		vi.spyOn(Element.prototype, 'closest').mockImplementation(function (this: Element, selector: string) {
+			if (selector !== ':modal') return realClosest.call(this, selector);
+			for (let e: Element | null = this; e; e = e.parentElement) if (e.hasAttribute('data-test-modal')) return e;
+			return null;
+		});
+		vi.spyOn(Element.prototype, 'matches').mockImplementation(function (this: Element, selector: string) {
+			if (selector === ':modal') return this.hasAttribute('data-test-modal');
+			return realMatches.call(this, selector);
+		});
+	});
+
+	afterEach(() => {
+		vi.restoreAllMocks();
+	});
+
+	/** A page section holding a modal dialog holding a clear glass surface. */
+	function modal(pageFill: string, backdrop: string) {
+		styles.set(document.body, { backgroundColor: 'rgb(255, 255, 255)' });
+		const page = el('section', { backgroundColor: pageFill });
+		page.getBoundingClientRect = () => BOX;
+		const dialog = el('dialog', { position: 'fixed' }, page);
+		dialog.id = `dialog${Math.random().toString(36).slice(2)}`;
+		dialog.setAttribute('data-test-modal', '');
+		dialog.getBoundingClientRect = () => BOX;
+		pseudoStyles.set(`${dialog.id}::backdrop`, { backgroundColor: backdrop });
+		const node = el('div', { backgroundColor: 'rgba(0, 0, 0, 0)', position: 'fixed' }, dialog);
+		node.id = `glass${Math.random().toString(36).slice(2)}`;
+		node.getBoundingClientRect = () => ({ ...BOX, width: 200, height: 44, right: 200, bottom: 44 }) as DOMRect;
+		return { page, dialog, node };
+	}
+
+	it('reads the dim of the dialog ::backdrop over the page it blocks', () => {
+		const { dialog, node } = modal('rgba(0, 0, 0, 0)', 'rgba(0, 0, 0, 0.6)');
+		// Hit testing finds the surface, the dialog and the root: not the page.
+		stack = () => [node, dialog, document.documentElement];
+		attach(node);
+		expect(tone(node)).toBe('dark');
+	});
+
+	it('reads no dim from a clear ::backdrop', () => {
+		const { dialog, node } = modal('rgba(0, 0, 0, 0)', 'rgba(0, 0, 0, 0)');
+		stack = () => [node, dialog, document.documentElement];
+		attach(node);
+		expect(tone(node)).toBe('light');
+	});
+
+	it('reads the dim when hit testing finds nothing outside the dialog', () => {
+		const { dialog, node } = modal('rgba(0, 0, 0, 0)', 'rgba(0, 0, 0, 0.6)');
+		stack = () => [node, dialog];
+		attach(node);
+		expect(tone(node)).toBe('dark');
+	});
+
+	it('reads the page the dialog blocks, its own ancestors included, which hit testing skips', () => {
+		const { dialog, node } = modal('rgb(0, 0, 0)', 'rgba(0, 0, 0, 0)');
+		stack = () => [node, dialog, document.documentElement];
+		attach(node);
+		expect(tone(node)).toBe('dark');
+	});
+
+	it('does not read what is inside the dialog as behind it', () => {
+		const { dialog, node } = modal('rgba(0, 0, 0, 0)', 'rgba(0, 0, 0, 0)');
+		// Black, in the dialog at the point, but not hit: it is not behind the glass.
+		const decoy = el('div', { backgroundColor: 'rgb(0, 0, 0)' }, dialog);
+		decoy.getBoundingClientRect = () => BOX;
+		stack = () => [node, dialog, document.documentElement];
+		attach(node);
+		expect(tone(node)).toBe('light');
+	});
+
+	it('reads a part the page made inert once, not again as blocked', () => {
+		const { page, dialog, node } = modal('rgba(0, 0, 0, 0)', 'rgba(0, 0, 0, 0)');
+		// Half black over white is a mid grey, where black text holds. Twice
+		// over, it would be dark enough to want white.
+		const inert = el('div', { backgroundColor: 'rgba(0, 0, 0, 0.5)' }, page);
+		inert.setAttribute('inert', '');
+		inert.getBoundingClientRect = () => BOX;
+		stack = () => [node, dialog, document.documentElement];
+		attach(node);
+		expect(tone(node)).toBe('light');
+	});
+
+	it('looks inside an ancestor of the dialog even where its own box misses the point', () => {
+		styles.set(document.body, { backgroundColor: 'rgb(255, 255, 255)' });
+		const wrapper = el('div', {});
+		wrapper.getBoundingClientRect = () => ({ ...BOX, left: 500, right: 600 }) as DOMRect;
+		const sibling = el('section', { backgroundColor: 'rgb(0, 0, 0)' }, wrapper);
+		sibling.getBoundingClientRect = () => BOX;
+		const dialog = el('dialog', { position: 'fixed' }, wrapper);
+		dialog.id = 'dialog-in-wrapper';
+		dialog.setAttribute('data-test-modal', '');
+		dialog.getBoundingClientRect = () => BOX;
+		const node = el('div', { backgroundColor: 'rgba(0, 0, 0, 0)', position: 'fixed' }, dialog);
+		node.id = 'glass-in-wrapper';
+		node.getBoundingClientRect = () => ({ ...BOX, width: 200, height: 44, right: 200, bottom: 44 }) as DOMRect;
+		stack = () => [node, dialog, document.documentElement];
+		attach(node);
+		expect(tone(node)).toBe('dark');
+	});
+
+	it('skips a part of the page off the point that does not hold the dialog', () => {
+		const { dialog, node } = modal('rgba(0, 0, 0, 0)', 'rgba(0, 0, 0, 0)');
+		const away = el('div', {});
+		away.getBoundingClientRect = () => ({ ...BOX, left: 500, right: 600 }) as DOMRect;
+		// Black and at the point, but inside a box that misses it, as a child
+		// outside its parent's box is not looked for.
+		const inside = el('div', { backgroundColor: 'rgb(0, 0, 0)' }, away);
+		inside.getBoundingClientRect = () => BOX;
+		stack = () => [node, dialog, document.documentElement];
+		attach(node);
+		expect(tone(node)).toBe('light');
+	});
+
+	it('looks into a display: contents box with no size, which draws no box of its own', () => {
+		const { dialog, node } = modal('rgba(0, 0, 0, 0)', 'rgba(0, 0, 0, 0)');
+		const contents = el('div', { display: 'contents' });
+		contents.getBoundingClientRect = () => ({ ...BOX, left: 0, right: 0, width: 0, height: 0, bottom: 0 }) as DOMRect;
+		const inside = el('div', { backgroundColor: 'rgb(0, 0, 0)' }, contents);
+		inside.getBoundingClientRect = () => BOX;
+		stack = () => [node, dialog, document.documentElement];
+		attach(node);
+		expect(tone(node)).toBe('dark');
+	});
+
+	it('does not look into a box with no size that is not display: contents', () => {
+		const { dialog, node } = modal('rgba(0, 0, 0, 0)', 'rgba(0, 0, 0, 0)');
+		for (const [display, width, height] of [['block', 0, 0], ['contents', 10, 0], ['contents', 0, 10]] as const) {
+			const empty = el('div', { display });
+			empty.getBoundingClientRect = () => ({ ...BOX, left: 500, right: 500 + width, width, height, bottom: height }) as DOMRect;
+			const inside = el('div', { backgroundColor: 'rgb(0, 0, 0)' }, empty);
+			inside.getBoundingClientRect = () => BOX;
+		}
+		stack = () => [node, dialog, document.documentElement];
+		attach(node);
+		expect(tone(node)).toBe('light');
+	});
+
+	it('does not read an ancestor of the dialog whose box misses the point', () => {
+		styles.set(document.body, { backgroundColor: 'rgb(255, 255, 255)' });
+		const wrapper = el('div', { backgroundColor: 'rgb(0, 0, 0)' });
+		wrapper.getBoundingClientRect = () => ({ ...BOX, left: 500, right: 600 }) as DOMRect;
+		const dialog = el('dialog', { position: 'fixed' }, wrapper);
+		dialog.id = 'dialog-missed';
+		dialog.setAttribute('data-test-modal', '');
+		dialog.getBoundingClientRect = () => BOX;
+		const node = el('div', { backgroundColor: 'rgba(0, 0, 0, 0)', position: 'fixed' }, dialog);
+		node.id = 'glass-missed';
+		node.getBoundingClientRect = () => ({ ...BOX, width: 200, height: 44, right: 200, bottom: 44 }) as DOMRect;
+		stack = () => [node, dialog, document.documentElement];
+		attach(node);
+		expect(tone(node)).toBe('light');
+	});
+
+	it('reads a later part of the blocked page in front of an earlier one', () => {
+		const { dialog, node } = modal('rgba(0, 0, 0, 0)', 'rgba(0, 0, 0, 0)');
+		const earlier = el('div', { backgroundColor: 'rgb(255, 255, 255)' });
+		earlier.getBoundingClientRect = () => BOX;
+		const later = el('div', { backgroundColor: 'rgb(0, 0, 0)' });
+		later.getBoundingClientRect = () => BOX;
+		stack = () => [node, dialog, document.documentElement];
+		attach(node);
+		expect(tone(node)).toBe('dark');
+	});
+
+	it('puts the dim in front of the page it blocks, not behind it', () => {
+		// A light dim over a black page is a mid grey, where dark text holds.
+		// Behind the opaque page it would show nothing, and the glass would be black.
+		const { dialog, node } = modal('rgb(0, 0, 0)', 'rgba(255, 255, 255, 0.6)');
+		stack = () => [node, dialog, document.documentElement];
+		attach(node);
+		expect(tone(node)).toBe('light');
+	});
+
+	it('reads the page through a dim that does not cover it', () => {
+		const { dialog, node } = modal('rgb(0, 0, 0)', 'rgba(0, 0, 0, 0.3)');
+		stack = () => [node, dialog, document.documentElement];
+		attach(node);
+		expect(tone(node)).toBe('dark');
+	});
+
+	it('reads the dim over the canvas where nothing at all is outside the dialog', () => {
+		styles.set(document.body, { backgroundColor: 'rgb(255, 255, 255)' });
+		const dialog = el('dialog', { position: 'fixed' });
+		dialog.id = 'dialog-alone';
+		dialog.setAttribute('data-test-modal', '');
+		dialog.getBoundingClientRect = () => BOX;
+		pseudoStyles.set('dialog-alone::backdrop', { backgroundColor: 'rgba(0, 0, 0, 0.6)' });
+		const node = el('div', { backgroundColor: 'rgba(0, 0, 0, 0)', position: 'fixed' }, dialog);
+		node.id = 'glass-alone';
+		node.getBoundingClientRect = () => ({ ...BOX, width: 200, height: 44, right: 200, bottom: 44 }) as DOMRect;
+		stack = () => [node, dialog];
+		attach(node);
+		expect(tone(node)).toBe('dark');
+	});
+});
+

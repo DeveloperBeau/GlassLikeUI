@@ -438,7 +438,7 @@ function covers(layer: BackdropLayer): boolean {
 }
 
 /** The elements at a point, front first, with open shadow roots opened up. */
-function stackAt(x: number, y: number, inert: readonly InertPart[], layer: number): Element[] {
+function stackAt(x: number, y: number, inert: readonly InertPart[], layer: number, host: Element | null): Element[] {
 	const stack: Element[] = [];
 	for (const element of document.elementsFromPoint(x, y)) {
 		const root = element.shadowRoot;
@@ -447,7 +447,7 @@ function stackAt(x: number, y: number, inert: readonly InertPart[], layer: numbe
 		}
 		stack.push(element);
 	}
-	return inert.length === 0 ? stack : withInert(stack, x, y, inert, layer);
+	return inert.length === 0 && !host ? stack : withInert(stack, x, y, inert, layer, host);
 }
 
 function contains(box: DOMRect, x: number, y: number): boolean {
@@ -534,6 +534,25 @@ function inertAt(root: Element, x: number, y: number, found: Element[]) {
 }
 
 /**
+ * The elements under a point that a modal dialog blocks: everything outside
+ * it, its own ancestors included, which hit testing skips but which carry no
+ * inert attribute. The dialog is drawn in front, and an inert part is walked
+ * on its own (see inertAt), so neither is walked here. The rest is walked as
+ * inertAt walks.
+ */
+function blockedAt(root: Element, x: number, y: number, found: Element[], host: Element) {
+	if (root === host || root.hasAttribute('inert')) return;
+	const box = root.getBoundingClientRect();
+	const inside = contains(box, x, y);
+	if (!inside && !(box.width === 0 && box.height === 0 && getComputedStyle(root).display === 'contents')) {
+		if (!root.contains(host)) return;
+	}
+	const children = [...root.children];
+	for (let i = children.length - 1; i >= 0; i--) blockedAt(children[i]!, x, y, found, host);
+	if (inside) found.push(root);
+}
+
+/**
  * The stack with what is inert under the point added below everything hit
  * testing found but the body and the root, where the page behind a modal is.
  * The inert elements go in order of their stacking layer, highest first. One
@@ -541,9 +560,17 @@ function inertAt(root: Element, x: number, y: number, found: Element[]) {
  * out. Within a layer the order is the document's, which is approximate for
  * positioned and floated content.
  */
-function withInert(stack: Element[], x: number, y: number, inert: readonly InertPart[], layer: number): Element[] {
+function withInert(
+	stack: Element[],
+	x: number,
+	y: number,
+	inert: readonly InertPart[],
+	layer: number,
+	host: Element | null
+): Element[] {
 	const found: Element[] = [];
 	for (const part of inert) inertAt(part.root, x, y, found);
+	if (host) for (const child of [...document.body.children].reverse()) blockedAt(child, x, y, found, host);
 	const behind = found
 		.map((element, order) => ({ element, order, layer: paintLayer(element) }))
 		.filter((entry) => entry.layer <= layer && !stack.includes(entry.element))
@@ -555,20 +582,49 @@ function withInert(stack: Element[], x: number, y: number, inert: readonly Inert
 }
 
 function backdropAt(node: HTMLElement, x: number, y: number, canvas: Rgb, blur: number, inert: readonly InertPart[]): Rgb[] | null {
-	const stack = stackAt(x, y, inert, inert.length === 0 ? 0 : paintLayer(node));
+	// A modal dialog's ::backdrop paints under the dialog and over everything
+	// outside it. Hit testing never finds a pseudo-element, nor the page the
+	// dialog blocks, so both are added here.
+	const host = modalHost(node);
+	const stack = stackAt(x, y, inert, inert.length === 0 && !host ? 0 : paintLayer(node), host);
 	// The surface, its content and anything in front of it are not behind it.
 	let start = 0;
 	stack.forEach((element, index) => {
 		if (node.contains(element)) start = index + 1;
 	});
 	const layers: BackdropLayer[] = [];
+	// The dim goes in before the first element outside the dialog.
+	let dim = host ? modalBackdrop(host) : null;
 	for (const element of stack.slice(start)) {
+		if (dim && host && !host.contains(element)) {
+			layers.push(dim);
+			if (covers(dim)) return backdropCandidates(layers, canvas);
+			dim = null;
+		}
 		const own = layersAt(element, x, y, blur);
 		layers.push(...own);
 		// Nothing further down shows through, so stop reading styles.
-		if (own.some(covers)) break;
+		if (own.some(covers)) return backdropCandidates(layers, canvas);
 	}
+	if (dim) layers.push(dim);
 	return backdropCandidates(layers, canvas);
+}
+
+/** The modal dialog the surface is shown in, if any. */
+function modalHost(node: HTMLElement): Element | null {
+	let host: Element | null = null;
+	try {
+		host = node.closest(':modal');
+	} catch {
+		// An engine that cannot parse the selector has no modal dialogs.
+	}
+	return host;
+}
+
+/** The fill a modal dialog's ::backdrop draws, or null when it draws none. */
+function modalBackdrop(dialog: Element): BackdropLayer {
+	const colour = readColour(getComputedStyle(dialog, '::backdrop').backgroundColor);
+	return colour && colour.alpha > 0 ? [colour] : null;
 }
 
 /** A colour custom property set on the surface, if it reads as a colour. */

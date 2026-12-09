@@ -100,7 +100,12 @@
 </script>
 
 {#if isOpen}
-	<div class="glass-alert-backdrop" role="presentation">
+	<!-- Shown as a modal dialog, so the dim is its ::backdrop (see
+	     showModalInTopLayer). It only lays out and dims: the alert inside is
+	     the alert dialog, so this one is a generic box. Chromium keeps a
+	     dialog's own role under role="presentation". -->
+	<!-- svelte-ignore a11y_no_interactive_element_to_noninteractive_role -->
+	<dialog class="glass-alert-backdrop" role="generic">
 		<div
 			bind:this={dialogEl}
 			class="glass-alert {className}"
@@ -146,7 +151,7 @@
 				{/each}
 			</div>
 		</div>
-	</div>
+	</dialog>
 {/if}
 
 <style>
@@ -168,6 +173,18 @@
 		align-items: center;
 		justify-content: center;
 		padding: var(--spacing-md, 16px);
+		/* The dim, where the dialog cannot be shown as a modal. */
+		background: rgba(0, 0, 0, 0.4);
+		animation: glass-alert-fade var(--glass-alert-duration, 0.25s) ease-out;
+	}
+
+	/* Shown as a modal, the dim is the ::backdrop, which Safari also lays under
+	   its toolbar. A dim on the dialog box left a solid bar there instead. */
+	.glass-alert-backdrop:modal {
+		background: transparent;
+	}
+
+	.glass-alert-backdrop::backdrop {
 		background: rgba(0, 0, 0, 0.4);
 		animation: glass-alert-fade var(--glass-alert-duration, 0.25s) ease-out;
 	}

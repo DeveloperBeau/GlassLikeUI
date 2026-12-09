@@ -188,10 +188,15 @@
 {/snippet}
 
 {#if isOpen}
-	<div
+	<!-- Shown as a modal dialog, so the dim is its ::backdrop (see
+	     showModalInTopLayer). It only lays out and dims: the sheet inside is
+	     the alert dialog, so this one is a generic box. Chromium keeps a
+	     dialog's own role under role="presentation". -->
+	<!-- svelte-ignore a11y_no_interactive_element_to_noninteractive_role -->
+	<dialog
 		class="glass-action-sheet-backdrop"
 		class:anchored
-		role="presentation"
+		role="generic"
 		onclick={handleBackdropClick}
 	>
 		<div
@@ -237,7 +242,7 @@
 				</div>
 			{/if}
 		</div>
-	</div>
+	</dialog>
 {/if}
 
 <style>
@@ -261,12 +266,29 @@
 		justify-content: center;
 		padding: 16px;
 		box-sizing: border-box;
+		/* The dim, where the dialog cannot be shown as a modal. */
 		background: rgba(0, 0, 0, 0.4);
 		animation: glass-action-sheet-fade var(--glass-action-sheet-duration, 0.3s) ease-out;
 	}
 
-	/* Anchored, the page stays visible: iOS does not dim behind a popover. */
+	/* Shown as a modal, the dim is the ::backdrop, which Safari also lays under
+	   its toolbar. A dim on the dialog box left a solid bar there instead. */
+	.glass-action-sheet-backdrop:modal {
+		background: transparent;
+	}
+
+	.glass-action-sheet-backdrop::backdrop {
+		background: rgba(0, 0, 0, 0.4);
+		animation: glass-action-sheet-fade var(--glass-action-sheet-duration, 0.3s) ease-out;
+	}
+
+	/* Anchored, the page stays visible: iOS does not dim behind a popover.
+	   Separate rules, so an engine without ::backdrop keeps the first. */
 	.glass-action-sheet-backdrop.anchored {
+		background: transparent;
+	}
+
+	.glass-action-sheet-backdrop.anchored::backdrop {
 		background: transparent;
 	}
 

@@ -148,9 +148,27 @@ function solidGradient(image: string): Rgba | null {
 	return match ? channels(match[1]!) : null;
 }
 
+/** The modal dialog the point is painted by, whose ::backdrop dims everything outside it. */
+function modalAt(stack: Element[]): Element | null {
+	for (const element of stack) {
+		const host = element.closest(':modal');
+		if (host) return host;
+	}
+	return null;
+}
+
 function paintedAt(x: number, y: number): number[] {
 	const layers: Rgba[] = [];
-	for (const element of stackAt(x, y)) {
+	const stack = stackAt(x, y);
+	const host = modalAt(stack);
+	let dimmed = !host;
+	for (const element of stack) {
+		// The ::backdrop paints under the dialog and over everything outside it.
+		if (!dimmed && !host!.contains(element)) {
+			dimmed = true;
+			const [r, g, b, a] = channels(getComputedStyle(host!, '::backdrop').backgroundColor);
+			if (a > 0) layers.push([r, g, b, a]);
+		}
 		const style = getComputedStyle(element);
 		const opacity = Number.parseFloat(style.opacity);
 		// The background image paints over the background colour.

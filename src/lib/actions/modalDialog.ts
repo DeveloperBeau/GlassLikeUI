@@ -6,7 +6,7 @@
  */
 import { inertSiblings } from './inertSiblings';
 import { trapTab } from './focusTrap';
-import { showInTopLayer } from './topLayer';
+import { closeTopLayerDialog, showInTopLayer, showModalInTopLayer } from './topLayer';
 
 /** What a modal dialog needs from the component that shows it. */
 export interface ModalDialogOptions {
@@ -17,7 +17,8 @@ export interface ModalDialogOptions {
 	/**
 	 * The overlay around the dialog (its backdrop), shown in the top layer where
 	 * the browser supports it, so the dialog opened last is drawn above a
-	 * Popover or another dialog and no ancestor clips it.
+	 * Popover or another dialog and no ancestor clips it. A `<dialog>` is shown
+	 * as a modal dialog, with its dim on `::backdrop` (see showModalInTopLayer).
 	 */
 	layer?: HTMLElement | null | undefined;
 }
@@ -30,12 +31,26 @@ export interface ModalDialogOptions {
 export function openModalDialog(dialog: HTMLElement, options: ModalDialogOptions): () => void {
 	const doc = dialog.ownerDocument;
 	const opener = doc.activeElement;
-	if (options.layer) showInTopLayer(options.layer);
+	// Something inside, such as an autofocus field, may already have focus.
+	// Showing a modal dialog moves focus itself, so it is given back after.
+	const focusedInside = opener instanceof HTMLElement && dialog.contains(opener) ? opener : null;
+	const layer = options.layer;
+	const modalLayer = layer instanceof HTMLDialogElement ? layer : null;
+	if (modalLayer) showModalInTopLayer(modalLayer);
+	else if (layer) showInTopLayer(layer);
 	const releaseInert = inertSiblings(dialog);
 
-	const target = options.initialFocus();
-	// Leave focus alone if something inside (an autofocus field) already has it.
-	if (!dialog.contains(doc.activeElement)) (target ?? dialog).focus({ preventScroll: true });
+	const target = focusedInside ?? options.initialFocus() ?? dialog;
+	target.focus({ preventScroll: true });
+
+	// Escape is handled on keydown below, which stops the browser closing the
+	// dialog. Any other request to close it, such as a back gesture, is handled
+	// the same way, and the dialog stays open until the component removes it.
+	function onCancel(event: Event) {
+		event.preventDefault();
+		options.onEscape();
+	}
+	modalLayer?.addEventListener('cancel', onCancel);
 
 	function onKeydown(event: KeyboardEvent) {
 		if (event.key === 'Escape') {
@@ -54,6 +69,9 @@ export function openModalDialog(dialog: HTMLElement, options: ModalDialogOptions
 		if (ended) return;
 		ended = true;
 		dialog.removeEventListener('keydown', onKeydown);
+		modalLayer?.removeEventListener('cancel', onCancel);
+		// The page behind a modal dialog cannot take focus until it is closed.
+		if (modalLayer) closeTopLayerDialog(modalLayer);
 		releaseInert();
 		if (opener instanceof HTMLElement && opener.isConnected && opener !== doc.body) {
 			opener.focus({ preventScroll: true });
