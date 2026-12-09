@@ -266,12 +266,32 @@
 		}
 	}
 
-	/* The iOS cell highlight while the row is held. It also shrinks a
-	   little, as MenuItem does, and not at all under reduced motion, where
-	   --glass-motion-enabled is 0. scale changes no layout. */
+	/* The iOS cell highlight while the row is held. */
 	.list-row.interactive:active {
 		background: var(--glass-tone-press-subtle, var(--_tone-press, var(--_highlight)));
+	}
+
+	/* A row that is its own link or button also shrinks a little while held,
+	   as MenuItem does, and not at all under reduced motion, where
+	   --glass-motion-enabled is 0. scale changes no layout. A plain
+	   interactive row does not: it matches :active while a control in it is
+	   held, and shrinking would move that control out from under the
+	   pointer, so a press near its edge would not click. Nor does a row being
+	   swiped, which stays held through the drag: its strips are not scaled,
+	   so a gap would open between them and the row. The same holds for a row
+	   swiped open, whose strips show beside it. */
+	a.list-row.interactive:active,
+	button.list-row.interactive:active {
 		scale: calc(1 - 0.03 * var(--glass-motion-enabled));
+	}
+
+	:global(.swipe-row[data-swipe-dragging]) a.list-row.interactive:active,
+	:global(.swipe-row[data-swipe-dragging]) button.list-row.interactive:active,
+	:global(.swipe-row[data-swipe-state='open']) a.list-row.interactive:active,
+	:global(.swipe-row[data-swipe-state='open']) button.list-row.interactive:active,
+	:global(.swipe-row[data-swipe-state='fullSwipe']) a.list-row.interactive:active,
+	:global(.swipe-row[data-swipe-state='fullSwipe']) button.list-row.interactive:active {
+		scale: none;
 	}
 
 	/* An empty layer over the row, the same size at rest. While held it

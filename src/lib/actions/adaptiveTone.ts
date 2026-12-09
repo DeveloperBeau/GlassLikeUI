@@ -653,12 +653,20 @@ function dangerStepOf(
 	capsules: Partial<Record<BackdropTone, Rgb[]>>,
 	glass: readonly Rgb[]
 ): number | null {
-	const plain = getComputedStyle(node).getPropertyValue(PLAIN_DANGER).trim() === '1';
-	const onCapsule = capsules[tone] ?? (plain ? glass : undefined);
+	const onCapsule = capsules[tone] ?? (asksPlainDanger(node) ? glass : undefined);
 	if (!onCapsule) return null;
 	const danger = tokenColour(node, '--color-danger');
 	if (!danger || danger.alpha < 1) return null;
 	return dangerMix(tone, danger.rgb, onCapsule, tokenPercent(node, DANGER_STRENGTH[tone]) ?? 100);
+}
+
+/**
+ * Whether the surface asks for danger text measured on its glass. A
+ * destructive Button added after the surface was measured asks for a new
+ * measure itself (refreshAdaptiveTone), so it is not missed.
+ */
+function asksPlainDanger(node: HTMLElement): boolean {
+	return getComputedStyle(node).getPropertyValue(PLAIN_DANGER).trim() === '1';
 }
 
 /**

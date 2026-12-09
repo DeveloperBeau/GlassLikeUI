@@ -201,8 +201,14 @@ describe('hover and press fills under labels', () => {
 
 	it('a held ListRow shrinks as a menu row does, and keeps its hit area', () => {
 		const rules = componentRules(listRowSource);
-		expect(declarationsOf(rules, '.list-row.interactive:active')?.['scale']).toBe('calc(1 - 0.03 * var(--glass-motion-enabled))');
+		// Only a row that is its own link or button: a plain interactive row is
+		// :active while a control in it is held, and must not move that control.
+		expect(declarationsOf(rules, '.list-row.interactive:active')?.['scale']).toBeUndefined();
 		for (const tag of ['a', 'button']) {
+			expect(declarationsOf(rules, `${tag}.list-row.interactive:active`)?.['scale']).toBe('calc(1 - 0.03 * var(--glass-motion-enabled))');
+			for (const swiped of ['[data-swipe-dragging]', "[data-swipe-state='open']", "[data-swipe-state='fullSwipe']"]) {
+				expect(declarationsOf(rules, `.swipe-row${swiped} ${tag}.list-row.interactive:active`)?.['scale'], swiped).toBe('none');
+			}
 			expect(declarationsOf(rules, `${tag}.list-row.interactive::after`)).toEqual({ content: "''", position: 'absolute', inset: '0' });
 			expect(declarationsOf(rules, `${tag}.list-row.interactive:active::after`)?.['inset']).toBe('-2%');
 		}

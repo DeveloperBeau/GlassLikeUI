@@ -2,6 +2,7 @@
 	import type { Snippet } from 'svelte';
 	import type { HTMLAttributes } from 'svelte/elements';
 	import { fitFocusRing } from '../../actions/focusRingFit';
+	import { refreshAdaptiveTone } from '../../actions/adaptiveTone';
 	import { glassButtonVars, type ButtonVariant } from '../../constants/variants';
 	import {
 		DEFAULT_BUTTON_SHAPE,
@@ -71,6 +72,15 @@
 
 	const styles = $derived(buttonBoxStyle(size, shape));
 	const knownRole = $derived(resolveButtonRole(buttonRole));
+
+	// A destructive Button with no fill of its own has the toned glass around
+	// it measure danger text for it (see glasslikeui.css). The glass measures
+	// on its own triggers, so one added later, such as a Delete button shown
+	// in edit mode, asks for a new measure, on the next frame.
+	const measuresDanger = $derived(knownRole === 'destructive' && (variant === 'plain' || variant === 'outlined' || variant === 'tinted'));
+	$effect(() => {
+		if (measuresDanger) refreshAdaptiveTone();
+	});
 	const blocked = $derived(buttonBlocked(disabled, loading));
 	// Only a shape other than the default emits its box, so a default Button's
 	// inline style is unchanged.
