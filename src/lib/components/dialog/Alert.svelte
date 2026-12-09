@@ -84,7 +84,7 @@
 		if (!dialog) return;
 		return untrack(() =>
 			openModalDialog(dialog, {
-				layer: dialog.parentElement,
+				layer: dialog,
 				initialFocus: () => {
 					if (fieldEl) return fieldEl;
 					const index = initialFocusIndex(shown);
@@ -93,6 +93,16 @@
 				onEscape: () => {
 					const index = escapeActionIndex(shown);
 					if (index !== null) choose(index);
+				},
+				// The browser closed the dialog itself. It is gone from the screen,
+				// so the alert closes too, with its Escape action if it has one.
+				onClosed: () => {
+					const index = escapeActionIndex(shown);
+					if (index !== null) choose(index);
+					else if (isOpen) {
+						isOpen = false;
+						onClose?.();
+					}
 				}
 			})
 		);
@@ -100,17 +110,19 @@
 </script>
 
 {#if isOpen}
-	<div class="glass-alert-backdrop" role="presentation">
-		<div
-			bind:this={dialogEl}
-			class="glass-alert {className}"
-			role="alertdialog"
-			aria-modal="true"
-			aria-labelledby={titleId}
-			aria-describedby={message ? messageId : undefined}
-			tabindex="-1"
-			{@attach fromAction(adaptiveTone, () => ({}))}
-		>
+	<!-- The alert dialog, shown as a modal dialog so the dim is its ::backdrop
+	     (see showModalInTopLayer). It covers the viewport and centres the
+	     glass, which is drawn by the box inside. -->
+	<dialog
+		bind:this={dialogEl}
+		class="glass-alert-backdrop"
+		role="alertdialog"
+		aria-modal="true"
+		aria-labelledby={titleId}
+		aria-describedby={message ? messageId : undefined}
+		tabindex="-1"
+	>
+		<div class="glass-alert {className}" {@attach fromAction(adaptiveTone, () => ({}))}>
 			<div class="glass-alert-text">
 				<h2 class="glass-alert-title" id={titleId}>{title}</h2>
 				{#if message}
@@ -146,7 +158,7 @@
 				{/each}
 			</div>
 		</div>
-	</div>
+	</dialog>
 {/if}
 
 <style>
@@ -168,6 +180,23 @@
 		align-items: center;
 		justify-content: center;
 		padding: var(--spacing-md, 16px);
+		/* The dim, where the dialog cannot be shown as a modal. */
+		background: rgba(0, 0, 0, 0.4);
+		animation: glass-alert-fade var(--glass-alert-duration, 0.25s) ease-out;
+	}
+
+	/* Shown as a modal, the dim is the ::backdrop, which Safari also lays under
+	   its toolbar. A dim on the dialog box left a solid bar there instead. */
+	.glass-alert-backdrop:modal {
+		background: transparent;
+	}
+
+	/* It takes focus only when no button can, as the alert dialog itself. */
+	.glass-alert-backdrop:focus {
+		outline: none;
+	}
+
+	.glass-alert-backdrop::backdrop {
 		background: rgba(0, 0, 0, 0.4);
 		animation: glass-alert-fade var(--glass-alert-duration, 0.25s) ease-out;
 	}

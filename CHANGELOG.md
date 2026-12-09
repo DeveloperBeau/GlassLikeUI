@@ -4,6 +4,25 @@
 
 ### Fixed
 
+- Safari on iOS 26 and later no longer shows a solid bar under its toolbar
+  while an `Alert`, `ActionSheet`, `Sheet` or a `Popover` shown as a sheet
+  is open, and while a `Menu` or anchored `Popover` floats where nothing
+  around it clips it. Safari tints the strip under its toolbar to match a
+  modal dialog's `::backdrop` or a plain fixed dim, but fills it with the
+  page background for anything else in the top layer and for a dim with a
+  `backdrop-filter`, so the dim stopped at the toolbar over a bar of the page
+  colour (black in a dark theme). The `Alert`, `ActionSheet` and `Popover`
+  sheet are now modal `<dialog>` elements with the dim on `::backdrop`, the
+  `<dialog>` holding the dialog role and name. The `Sheet` stays a layer of
+  the page and dims without a blur. `Menu` and the anchored `Popover` float
+  in place at `--glass-floating-z`, and go in the top layer only where an
+  ancestor would clip them, move them or let later content cover them, such
+  as a `Glass` card (see the README). There the bar still shows while they
+  are open, as it does under an anchored `ActionSheet`. A `Menu` or
+  `Popover` opened inside a dialog is drawn above it and stays usable. When
+  the browser closes one of the modal dialogs itself, the component closes
+  too. The adaptive tone reads the `::backdrop` dim and the page the modal
+  blocks, so text on these surfaces keeps its contrast.
 - The rows of a `plain` `List` on toned glass follow the tone. Their title,
   subtitle and trailing text kept the theme colour, so on glass toned the
   other way from the theme they fell to 1.19:1 to 1.76:1. They now read
@@ -77,6 +96,12 @@
 
 ### Visible change
 
+- The `Sheet` backdrop dims the page without blurring it. A blur under the
+  dim brought back the bar under Safari's toolbar. `--glass-backdrop-blur` is
+  no longer read.
+- `Menu` and the anchored `Popover` floating in place stack at
+  `--glass-floating-z` (`100000`), over a page's fixed headers and banners,
+  where they were at `z-index` 200 and 300.
 - On toned glass that matches the theme, the rows of a `plain` `List` are
   pure black or white rather than the theme text colour, and a `plain`
   `Button` shows more of the accent. On toned glass of either kind, an

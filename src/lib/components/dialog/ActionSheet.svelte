@@ -157,13 +157,22 @@
 			// Centred on a compact width, it still grows out of its anchor, as an
 			// iPhone draws it. Only a sheet with no anchor scales in from the CSS.
 			if (hasAnchor && anchor) playGrow(dialog, anchor, prefersReducedMotion());
-			return openModalDialog(dialog, {
-				layer: dialog.parentElement,
+			// The <dialog> around the sheet is the alert dialog. The sheet inside
+			// is the glass, placed and grown here.
+			const layer = dialog.parentElement ?? dialog;
+			return openModalDialog(layer, {
+				layer,
 				initialFocus: () => {
 					const index = actionSheetFocusIndex(actions, anchored);
 					return index === null ? null : (buttonEls[index] ?? null);
 				},
-				onEscape: cancel
+				onEscape: cancel,
+				// The browser closed the dialog itself. It is gone from the screen,
+				// so the sheet closes too, as a tap outside would close it.
+				onClosed: () => {
+					cancel();
+					close();
+				}
 			});
 		});
 	});
@@ -188,10 +197,18 @@
 {/snippet}
 
 {#if isOpen}
-	<div
+	<!-- The alert dialog, shown as a modal dialog so the dim is its ::backdrop
+	     (see showModalInTopLayer). It covers the viewport, takes a tap outside
+	     the sheet and lays the sheet out. The sheet inside draws the glass. -->
+	<dialog
 		class="glass-action-sheet-backdrop"
 		class:anchored
-		role="presentation"
+		role="alertdialog"
+		aria-modal="true"
+		aria-labelledby={title ? titleId : undefined}
+		aria-label={title ? undefined : label}
+		aria-describedby={message ? messageId : undefined}
+		tabindex="-1"
 		onclick={handleBackdropClick}
 	>
 		<div
@@ -200,12 +217,6 @@
 			class:anchored
 			class:grows={hasAnchor}
 			data-placement={anchored ? 'anchored' : 'centered'}
-			role="alertdialog"
-			aria-modal="true"
-			aria-labelledby={title ? titleId : undefined}
-			aria-label={title ? undefined : label}
-			aria-describedby={message ? messageId : undefined}
-			tabindex="-1"
 			{@attach anchored ? undefined : tone}
 		>
 			<div class="glass-action-sheet-group" {@attach anchored ? tone : undefined}>
@@ -237,7 +248,7 @@
 				</div>
 			{/if}
 		</div>
-	</div>
+	</dialog>
 {/if}
 
 <style>
@@ -261,12 +272,34 @@
 		justify-content: center;
 		padding: 16px;
 		box-sizing: border-box;
+		/* The dim, where the dialog cannot be shown as a modal. */
 		background: rgba(0, 0, 0, 0.4);
 		animation: glass-action-sheet-fade var(--glass-action-sheet-duration, 0.3s) ease-out;
 	}
 
-	/* Anchored, the page stays visible: iOS does not dim behind a popover. */
+	/* Shown as a modal, the dim is the ::backdrop, which Safari also lays under
+	   its toolbar. A dim on the dialog box left a solid bar there instead. */
+	.glass-action-sheet-backdrop:modal {
+		background: transparent;
+	}
+
+	/* It takes focus only when no action can, as the alert dialog itself. */
+	.glass-action-sheet-backdrop:focus {
+		outline: none;
+	}
+
+	.glass-action-sheet-backdrop::backdrop {
+		background: rgba(0, 0, 0, 0.4);
+		animation: glass-action-sheet-fade var(--glass-action-sheet-duration, 0.3s) ease-out;
+	}
+
+	/* Anchored, the page stays visible: iOS does not dim behind a popover.
+	   Separate rules, so an engine without ::backdrop keeps the first. */
 	.glass-action-sheet-backdrop.anchored {
+		background: transparent;
+	}
+
+	.glass-action-sheet-backdrop.anchored::backdrop {
 		background: transparent;
 	}
 

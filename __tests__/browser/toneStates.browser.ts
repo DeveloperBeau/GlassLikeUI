@@ -191,9 +191,27 @@ function fillsOf(element: Element, x: number, y: number): Rgba[] {
 	return fills;
 }
 
+/** The modal dialog the point is painted by, whose ::backdrop dims everything outside it. */
+function modalAt(stack: Element[]): Element | null {
+	for (const element of stack) {
+		const host = element.closest(':modal');
+		if (host) return host;
+	}
+	return null;
+}
+
 function paintedAt(x: number, y: number): number[] {
 	const layers: Rgba[] = [];
-	outer: for (const element of stackAt(x, y)) {
+	const stack = stackAt(x, y);
+	const host = modalAt(stack);
+	let dimmed = !host;
+	outer: for (const element of stack) {
+		// The ::backdrop paints under the dialog and over everything outside it.
+		if (!dimmed && !host!.contains(element)) {
+			dimmed = true;
+			const [r, g, b, a] = channels(getComputedStyle(host!, '::backdrop').backgroundColor);
+			if (a > 0) layers.push([r, g, b, a]);
+		}
 		for (const fill of fillsOf(element, x, y)) {
 			if (fill[3] <= 0) continue;
 			layers.push(fill);

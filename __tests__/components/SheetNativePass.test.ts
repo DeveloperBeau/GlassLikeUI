@@ -455,12 +455,11 @@ describe('Non-modal sheet', () => {
 		expect(document.activeElement).toBe(other);
 	});
 
-	it('drops the dim and blur and lets presses beside the sheet through', () => {
+	it('drops the dim and lets presses beside the sheet through', () => {
 		const rules = componentRules(sheetSource);
 		const backdrop = declarationsOf(rules, ".sheet-backdrop[data-modal='false']");
 		expect(backdrop).toMatchObject({
 			background: 'transparent',
-			'backdrop-filter': 'none',
 			'pointer-events': 'none'
 		});
 		// The frame ignores the pointer, so the sheet in it takes it back. The

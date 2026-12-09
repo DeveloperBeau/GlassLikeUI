@@ -18,6 +18,7 @@
 	} from '../../actions/anchorPlacement';
 	import { prefersReducedMotion } from '../../actions/reducedMotion';
 	import { showInTopLayer } from '../../actions/topLayer';
+	import { needsTopLayer } from '../../actions/floatingLayer';
 
 	interface Props {
 		label: Snippet;
@@ -45,9 +46,10 @@
 	let triggerEl = $state<HTMLButtonElement>();
 	let panelEl = $state<HTMLDivElement>();
 	/**
-	 * Where the panel is drawn while it floats in the top layer. Null while it
-	 * is not there: before it opens, and in a browser without popover support,
-	 * where it stays absolutely positioned under its trigger.
+	 * Where the panel is drawn while it floats, fixed by its trigger. Null while
+	 * it does not: before it opens, and where it would have to go in the top
+	 * layer in a browser without popover support, where it stays absolutely
+	 * positioned under its trigger.
 	 */
 	let placement = $state<ScrollingPlacement | null>(null);
 
@@ -91,13 +93,17 @@
 	}
 
 	/**
-	 * Lifts the panel into the browser's top layer, so no clipping or isolated
-	 * glass around the trigger cuts it off or keeps its blur from reaching the
-	 * page behind. Returns whether it did.
+	 * Floats the panel, fixed by its trigger. Where something around the
+	 * menu would clip it, cover it or move it, such as a glass card, it goes
+	 * in the browser's top layer instead (see needsTopLayer). Otherwise it stays
+	 * in place, so Safari keeps drawing the page under its toolbar. Returns
+	 * whether it floats.
 	 */
 	function float(panel: HTMLElement, trigger: HTMLElement): boolean {
-		if (!showInTopLayer(panel)) return false;
+		const lifted = needsTopLayer(panel);
+		if (lifted && !showInTopLayer(panel)) return false;
 		panel.dataset.floating = 'true';
+		panel.setAttribute('data-layer', lifted ? 'top' : 'page');
 		applyPlacement(
 			placeScrollingPanel(
 				trigger.getBoundingClientRect(),
@@ -329,12 +335,17 @@
 		transform-origin: top right;
 	}
 
-	/* In the top layer (see topLayer.ts) the panel is placed by script against
-	   the viewport, by its trigger. These reset the browser's popover box. The
-	   rules above stay the fallback where there is no popover support. */
+	/* Floating, in place at its z-index or in the top layer (see
+	   floatingLayer.ts), the panel is placed by script against the viewport,
+	   by its trigger. These also reset the browser's popover box. The rules
+	   above stay the fallback where it would need the top layer and there is
+	   no popover support. */
 	.glass-menu-panel:global([data-floating='true']) {
 		position: fixed;
 		inset: auto;
+		/* In place, over the page's own fixed bars and banners. The top layer
+		   ignores it. */
+		z-index: var(--glass-floating-z, 100000);
 		margin: 0;
 		color: inherit;
 		max-height: calc(100vh - 16px);

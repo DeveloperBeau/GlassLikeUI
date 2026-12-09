@@ -427,10 +427,10 @@
 {/snippet}
 
 {#if present}
-	<!-- The backdrop and the sheet are siblings. An element with a
-	     backdrop-filter, or an opacity under 1, is the backdrop root of
-	     everything inside it, so a sheet inside the blurred backdrop blurred
-	     only the dimmed backdrop and the page showed sharp through it. The
+	<!-- The backdrop and the sheet are siblings. An element with an opacity
+	     under 1, as the fading backdrop has, is the backdrop root of
+	     everything inside it, so a sheet inside the backdrop blurred only the
+	     dimmed backdrop and the page showed sharp through it. The
 	     wrapper is a fixed layer over the viewport that takes no pointer, so
 	     each open sheet, with its backdrop, stacks over the one before. -->
 	<div class="sheet-root" bind:this={rootEl}>
@@ -468,12 +468,13 @@
 		pointer-events: none;
 	}
 
+	/* A dim with no blur. Safari on iOS 26 and later tints the strip under its
+	   toolbar to match a fixed dim at the bottom edge, but fills it with the
+	   page background, a solid bar, under one with a backdrop-filter. */
 	.sheet-backdrop {
 		position: fixed;
 		inset: 0;
 		background: rgba(0, 0, 0, 0.4);
-		backdrop-filter: blur(var(--glass-backdrop-blur, 4px));
-		-webkit-backdrop-filter: blur(var(--glass-backdrop-blur, 4px));
 		/* Under the sheet in the sheet's layer. Move the layer with --glass-sheet-z. */
 		z-index: 0;
 		pointer-events: auto;
@@ -837,8 +838,6 @@
 	   The sheet itself still takes the pointer, except while it slides out. */
 	.sheet-backdrop[data-modal='false'] {
 		background: transparent;
-		backdrop-filter: none;
-		-webkit-backdrop-filter: none;
 		pointer-events: none;
 	}
 

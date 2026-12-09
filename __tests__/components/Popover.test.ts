@@ -3,6 +3,14 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import PopoverWrapper from '../wrappers/PopoverWrapper.svelte';
 
+// A test that cares where the anchored popover goes says what the detector
+// found. The rest use the real one (see floatingLayer.test.ts).
+const floating = vi.hoisted(() => ({ clips: null as boolean | null }));
+vi.mock('../../src/lib/actions/floatingLayer', async (importOriginal) => {
+	const real = await importOriginal<typeof import('../../src/lib/actions/floatingLayer')>();
+	return { needsTopLayer: (panel: Element) => floating.clips ?? real.needsTopLayer(panel) };
+});
+
 function setWidth(width: number) {
 	Object.defineProperty(window, 'innerWidth', { configurable: true, value: width });
 	Object.defineProperty(window, 'innerHeight', { configurable: true, value: 800 });
@@ -23,6 +31,7 @@ async function openPopover(props = {}) {
 describe('Popover', () => {
 	beforeEach(() => setWidth(1280));
 	afterEach(() => {
+		floating.clips = null;
 		setWidth(1024);
 		document.documentElement.removeAttribute('data-reduced-motion');
 	});
@@ -165,17 +174,38 @@ describe('Popover', () => {
 			}
 		});
 
-		it('shows in the top layer where the browser supports popover', async () => {
+		it('shows in the top layer where something around it would clip it', async () => {
 			const show = vi.fn();
 			const proto = HTMLElement.prototype as unknown as { showPopover?: () => void };
 			const original = proto.showPopover;
 			proto.showPopover = show;
+			floating.clips = true;
 			try {
 				await openPopover();
 				// jsdom hides a [popover] element whatever showPopover does, so query the DOM.
 				const layer = document.querySelector('[role="dialog"]')!.parentElement!;
 				expect(layer).toHaveAttribute('popover', 'manual');
+				expect(layer.dataset.layer).toBe('top');
 				expect(show).toHaveBeenCalledTimes(1);
+			} finally {
+				if (original) proto.showPopover = original;
+				else delete proto.showPopover;
+			}
+		});
+
+		it('stays in place, fixed by its source, where nothing around it would clip it', async () => {
+			const show = vi.fn();
+			const proto = HTMLElement.prototype as unknown as { showPopover?: () => void };
+			const original = proto.showPopover;
+			proto.showPopover = show;
+			floating.clips = false;
+			try {
+				await openPopover();
+				const layer = screen.getByRole('dialog').parentElement!;
+				expect(layer).not.toHaveAttribute('popover');
+				expect(layer.dataset.layer).toBe('page');
+				expect(show).not.toHaveBeenCalled();
+				expect(layer.style.top).not.toBe('');
 			} finally {
 				if (original) proto.showPopover = original;
 				else delete proto.showPopover;
@@ -205,10 +235,15 @@ describe('Popover', () => {
 
 		it('is a modal dialog rising from the bottom', async () => {
 			await openPopover();
+			// The dialog is the <dialog> layer; the panel inside draws the glass.
 			const dialog = screen.getByRole('dialog');
+			expect(dialog.tagName).toBe('DIALOG');
 			expect(dialog).toHaveAttribute('aria-modal', 'true');
-			expect(dialog).toHaveAttribute('data-presentation', 'sheet');
-			expect(dialog).toHaveClass('glass-popover-sheet');
+			expect(dialog).toHaveAccessibleName('Details');
+			const panel = dialog.querySelector('.glass-popover-panel')!;
+			expect(panel).toHaveAttribute('data-presentation', 'sheet');
+			expect(panel).toHaveClass('glass-popover-sheet');
+			expect(panel).not.toHaveAttribute('role');
 		});
 
 		it('makes the page behind it inert while open, and restores it on close', async () => {
@@ -229,9 +264,18 @@ describe('Popover', () => {
 		it('closes on a backdrop click but not on a click inside', async () => {
 			const { onClose } = await openPopover();
 			const dialog = screen.getByRole('dialog');
-			await fireEvent.click(dialog);
+			await fireEvent.click(dialog.querySelector('.glass-popover-panel')!);
 			expect(screen.getByRole('dialog')).toBeInTheDocument();
-			await fireEvent.click(dialog.parentElement!);
+			await fireEvent.click(dialog);
+			expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+			expect(onClose).toHaveBeenCalledTimes(1);
+			expect(focused()).toBe(trigger());
+		});
+
+		it('closes and gives focus back when the browser closes the sheet dialog itself', async () => {
+			const { onClose } = await openPopover();
+			screen.getByRole('dialog').dispatchEvent(new Event('close'));
+			await tick();
 			expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 			expect(onClose).toHaveBeenCalledTimes(1);
 			expect(focused()).toBe(trigger());
