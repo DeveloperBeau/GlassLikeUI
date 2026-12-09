@@ -1534,8 +1534,14 @@ and pass the element as `anchor`, then open it with `bind:isOpen`.
   for what clips or moves the panel. Slotted content is walked through its
   slot. It is checked on each open, and `data-layer` on the panel says where
   it went: `page` or `top`.
-- These library containers send a menu inside them to the top layer: `Glass`
-  and `GlassCard` (they isolate, and lift their content with a `z-index`),
+- A menu inside a `Glass` or `GlassCard` floats in place. The surface and
+  its `.glass-content` are isolated, so a `z-index` or blend mode inside a
+  card stays in it, but while a panel floats in place inside (`data-layer`
+  `page`) both let go of that isolation, so the panel is drawn over later
+  cards and fixed bars. The glass paints the same pixels either way. An
+  `interactive` card, which scales on hover, still sends the menu to the top
+  layer, as does a browser without `:has()`.
+- These library containers send a menu inside them to the top layer:
   `NavigationBar` and the `TabView` bar (fixed, with a `z-index`), a
   swipeable `ListRow` (its content moves with a `transform`), and a
   `ScrollView` with pull to refresh (its content moves with a `transform`).
@@ -1543,7 +1549,7 @@ and pass the element as `anchor`, then open it with `bind:isOpen`.
   drawing the page under its toolbar and fills that strip with the page
   background, a solid bar along the bottom of the screen. To keep the page
   showing there, put the menu where nothing around it does any of the
-  above, such as outside a `Glass` card. Without popover support a panel
+  above. Without popover support a panel
   that needs the top layer sits under its trigger at `z-index` 200, inside
   the trigger's container, where that container can cut it off.
 - A panel taller than the room on its side of the trigger, such as a long

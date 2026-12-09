@@ -1,5 +1,23 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- A `Menu` or anchored `Popover` inside a `Glass` or `GlassCard` floats in
+  place instead of going in the top layer, so Safari on iOS 26 and later no
+  longer shows a solid bar under its toolbar while one is open there. Glass
+  drew its lens rim on `::after`, which paints after the content, so it
+  isolated the surface and gave `.glass-content` a `z-index` of 2 to keep the
+  content on top. Both are stacking contexts, which kept the panel's
+  `z-index` inside the card, so the panel needed the top layer to stay over
+  later cards and fixed bars. The rim is now a `.glass-rim` element before
+  `.glass-content`, which is on top in tree order with no `z-index`, and the
+  surface and its content stop isolating while a panel floats in place
+  inside them (`data-layer="page"`). The glass paints the same pixels as
+  before, open or closed. An `interactive` card, which scales on hover, and
+  a browser without `:has()` still use the top layer.
+
 ## 1.15.0
 
 ### Fixed

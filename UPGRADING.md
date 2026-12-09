@@ -1,3 +1,25 @@
+# Upgrading to the next release
+
+No exports or props were removed or renamed. Check these:
+
+- `Glass` renders an empty `<span class="glass-rim" aria-hidden="true">`
+  before its `.glass-content`, and its surface carries a new `has-rim` class.
+  The lens rim and sheen are drawn there, not on the surface's `::after`,
+  which `Glass` no longer draws. A page rule that restyled
+  `.glass-surface::after` on a `Glass` should style `.glass-rim` instead, and
+  a selector such as `.glass-surface > :first-child` now finds the rim.
+  Markup of your own that uses `lens.css` without a rim element is drawn as
+  before, rim on `::after` and content at `z-index: 2`.
+- `.glass-content` in a `Glass` has no `z-index` now; it is
+  `isolation: isolate`, so a `z-index` or blend mode inside still stays in
+  the card. While a `Menu` or anchored `Popover` floats in place inside the
+  card, the surface and its content are not isolated, so for that time a
+  `z-index` inside the card counts against the page: keep a fixed header's
+  `z-index` above any you set inside a card.
+- A `Menu` or anchored `Popover` inside a `Glass` now has
+  `data-layer="page"` and is not `:popover-open`. A test that expected the
+  top layer there should expect the page layer.
+
 # Upgrading to v1.15
 
 No exports, props or classes were removed or renamed. Check these:
