@@ -35,6 +35,8 @@ interface FakeStyle {
 	dangerStrengthDark?: string;
 	/** The --_glass-tone-keep-red custom property: veil the glass so danger text stays red. */
 	keepsRed?: string | undefined;
+	/** The --_glass-tone-plain-danger custom property: measure danger text on the glass itself. */
+	plainDanger?: string | undefined;
 }
 
 let styles: Map<Element, FakeStyle>;
@@ -108,6 +110,7 @@ function styleFor(el: Element, pseudo?: string | null): CSSStyleDeclaration {
 				'--_glass-tone-danger-strength-light': own?.dangerStrengthLight,
 				'--_glass-tone-danger-strength-dark': own?.dangerStrengthDark,
 				'--_glass-tone-keep-red': own?.keepsRed,
+				'--_glass-tone-plain-danger': own?.plainDanger,
 				'-webkit-backdrop-filter': own?.webkitBackdropFilter
 			})[name] ?? ''
 	} as unknown as CSSStyleDeclaration;
@@ -1798,6 +1801,41 @@ describe('adaptiveTone: danger text on a label capsule', () => {
 		attach(node);
 		expect(tone(node)).toBe('dark');
 		expect(danger(node)).toBeNull();
+	});
+
+	describe('on a surface that asks for danger text on its glass', () => {
+		it.each(['1', ' 1 '])('measures it on the glass, with no capsule, for %j', (value) => {
+			// The theme strength holds on black, so it is kept, as a capsule of nothing would keep it.
+			const node = surfaceOver('rgb(0, 0, 0)', { danger: DANGER, plainDanger: value, dangerStrengthDark: '33%' });
+			attach(node);
+			expect(tone(node)).toBe('dark');
+			expect(danger(node)).toBe('33');
+			expect(node.style.getPropertyValue('--_glass-tone-danger-mix')).toBe('33%');
+		});
+
+		it('steps the danger colour toward the tone where the strength does not hold on the glass', () => {
+			// Over white the tone is light: full red on white is under 4.5:1, so it steps toward black.
+			const node = surfaceOver('rgb(255, 255, 255)', { danger: DANGER, plainDanger: '1' });
+			attach(node);
+			expect(tone(node)).toBe('light');
+			const step = Number(danger(node));
+			expect(step).toBeGreaterThan(0);
+			expect(step).toBeLessThan(100);
+		});
+
+		it.each(['0', '', 'true'])('writes no step when the request is %j', (value) => {
+			const node = surfaceOver('rgb(0, 0, 0)', { danger: DANGER, plainDanger: value, dangerStrengthDark: '33%' });
+			attach(node);
+			expect(danger(node)).toBeNull();
+		});
+
+		it('still measures on the capsule where the surface names one', () => {
+			const plain = surfaceOver('rgb(0, 0, 0)', { danger: DANGER, plainDanger: '1' });
+			attach(plain);
+			const node = surfaceOver('rgb(0, 0, 0)', { danger: DANGER, plainDanger: '1', labelFillDark: 'rgba(255, 255, 255, 0.3)' });
+			attach(node);
+			expect(Number(danger(node))).toBeLessThan(Number(danger(plain)));
+		});
 	});
 
 	it('steps the danger colour toward the tone, 5% at a time, until it holds 4.5:1', () => {

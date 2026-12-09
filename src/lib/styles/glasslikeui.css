@@ -157,6 +157,8 @@
    find it unmarked. :where adds no specificity, so a shade you set wins.
    ======================================== */
 :where(.glass-accent-scope) {
+	/* As for an inline accent below: accent text inside keeps this accent. */
+	--glass-fg-accent: initial;
 	--color-accent-hover: color-mix(in srgb, var(--color-accent) 92%, black);
 	--color-accent-active: color-mix(in srgb, var(--color-accent) 85%, black);
 	--color-accent-10: color-mix(in srgb, var(--color-accent) 10%, transparent);
@@ -167,6 +169,12 @@
 	--color-danger-active: color-mix(in srgb, var(--color-danger) 85%, black);
 }
 :where([style*='--color-accent:']) {
+	/* The accent the glass measured is for the glass's own accent. An element
+	   that sets its own keeps it: accent text inside it takes the theme
+	   accent text made from that colour, as it would off toned glass. A tone
+	   rule on the same element comes later, so a toned surface with its own
+	   accent keeps the step it measured for that accent. */
+	--glass-fg-accent: initial;
 	--color-accent-hover: color-mix(in srgb, var(--color-accent) 92%, black);
 	--color-accent-active: color-mix(in srgb, var(--color-accent) 85%, black);
 	--color-accent-10: color-mix(in srgb, var(--color-accent) 10%, transparent);
@@ -236,12 +244,35 @@
 	   is measured as plain glass. A surface that sets them in its own rule,
 	   or has them written inline, keeps them. */
 	--_glass-tone-keep-red: initial;
+	--_glass-tone-plain-danger: initial;
 	--_glass-tone-label-fill-light: initial;
 	--_glass-tone-label-fill-dark: initial;
 	--_glass-tone-danger-strength-light: initial;
 	--_glass-tone-danger-strength-dark: initial;
 	--_glass-tone-veil: initial;
 	--_glass-tone-danger-mix: initial;
+}
+
+/* A surface holding a destructive Button with no fill of its own (plain,
+   outlined or tinted) has its danger text measured on its glass (see
+   adaptiveTone), so --glass-fg-danger holds 4.5:1 there. It starts from the
+   strength the Button gives its danger text in each theme: the theme's own
+   --glass-accent-text-strength for the tone that matches the theme, so
+   nothing changes where that holds. Only such a surface is measured, and it
+   comes after the reset, so a menu or dialog keeps its own values. */
+:where(.glass-surface, .navigation-bar, .sheet-container, .glass-popover-panel):where(
+		:has(.button.role-destructive:is(.variant-plain, .variant-outlined, .variant-tinted))
+	) {
+	--_glass-tone-plain-danger: 1;
+	--_glass-tone-danger-strength-light: 72%;
+	--_glass-tone-danger-strength-dark: var(--glass-accent-text-strength, 33%);
+}
+:where(:root[data-theme='light'])
+	:where(.glass-surface, .navigation-bar, .sheet-container, .glass-popover-panel):where(
+		:has(.button.role-destructive:is(.variant-plain, .variant-outlined, .variant-tinted))
+	) {
+	--_glass-tone-danger-strength-light: var(--glass-accent-text-strength, 72%);
+	--_glass-tone-danger-strength-dark: 33%;
 }
 
 /* The tone. :where keeps it at zero specificity, so a page's own --glass-fg

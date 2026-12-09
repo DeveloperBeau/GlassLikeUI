@@ -199,6 +199,15 @@
 		--_separator: var(--glass-list-separator, rgba(84, 84, 88, 0.65));
 		--_highlight: var(--glass-list-row-highlight, #3a3a3c);
 		--_secondary: #aeaeb2;
+		/* On toned glass (a plain List has no card, so its rows sit on the
+		   glass) hover and press lean away from the label, as --glass-fg-wash
+		   does: lighter under the dark label of the light tone, darker under
+		   the light label of the dark tone. The theme fills lean toward the
+		   theme label, which on glass toned the other way hides the toned
+		   label. Elsewhere --glass-fg-wash is unset, so both are unset too
+		   and the theme fills below apply. */
+		--_tone-hover: color-mix(in srgb, var(--glass-fg-wash) 50%, transparent);
+		--_tone-press: var(--glass-fg-wash);
 		display: block;
 		width: 100%;
 		padding: 0;
@@ -209,8 +218,9 @@
 		text-align: start;
 		font-family: inherit;
 		cursor: default;
-		/* Clips the separator, which runs on past the trailing accessory. */
-		overflow: hidden;
+		/* The press hit layer (::after) reaches past the row while it is held,
+		   so the row does not clip. Its content does (below). */
+		position: relative;
 	}
 
 	:global(:where(:root[data-theme='light'])) .list-row {
@@ -245,13 +255,61 @@
 		outline-offset: calc(-1 * var(--glass-focus-ring-width, 2px));
 	}
 
-	.list-row.interactive:hover {
-		background: var(--glass-hover-subtle);
+	/* On toned glass hover and press shade away from the label: the tone's
+	   own row shading (--glass-tone-hover-subtle and -press-subtle), then
+	   --glass-fg-wash where only that is set, then the theme fills. A pointer
+	   that cannot hover gets no hover fill, as on MenuItem and
+	   DisclosureGroup. */
+	@media (hover: hover) {
+		.list-row.interactive:hover {
+			background: var(--glass-tone-hover-subtle, var(--_tone-hover, var(--glass-hover-subtle)));
+		}
 	}
 
 	/* The iOS cell highlight while the row is held. */
 	.list-row.interactive:active {
-		background: var(--_highlight);
+		background: var(--glass-tone-press-subtle, var(--_tone-press, var(--_highlight)));
+	}
+
+	/* A row that is its own link or button also shrinks a little while held,
+	   as MenuItem does, and not at all under reduced motion, where
+	   --glass-motion-enabled is 0. scale changes no layout. A plain
+	   interactive row does not: it matches :active while a control in it is
+	   held, and shrinking would move that control out from under the
+	   pointer, so a press near its edge would not click. Nor does a row being
+	   swiped, which stays held through the drag: its strips are not scaled,
+	   so a gap would open between them and the row. The same holds for a row
+	   swiped open, whose strips show beside it. */
+	a.list-row.interactive:active,
+	button.list-row.interactive:active {
+		scale: calc(1 - 0.03 * var(--glass-motion-enabled));
+	}
+
+	:global(.swipe-row[data-swipe-dragging]) a.list-row.interactive:active,
+	:global(.swipe-row[data-swipe-dragging]) button.list-row.interactive:active,
+	:global(.swipe-row[data-swipe-state='open']) a.list-row.interactive:active,
+	:global(.swipe-row[data-swipe-state='open']) button.list-row.interactive:active,
+	:global(.swipe-row[data-swipe-state='fullSwipe']) a.list-row.interactive:active,
+	:global(.swipe-row[data-swipe-state='fullSwipe']) button.list-row.interactive:active {
+		scale: none;
+	}
+
+	/* An empty layer over the row, the same size at rest. While held it
+	   reaches 2% past each edge, more than the 1.5% the shrink takes in, so
+	   the hit area stays where it was. It is always there, so a press does
+	   not add or move a layer under the pointer. Only on a row that is its
+	   own link or button, which holds no control of its own: over a plain
+	   interactive row it would take the clicks of a control in the row. */
+	a.list-row.interactive::after,
+	button.list-row.interactive::after {
+		content: '';
+		position: absolute;
+		inset: 0;
+	}
+
+	a.list-row.interactive:active::after,
+	button.list-row.interactive:active::after {
+		inset: -2%;
 	}
 
 	@media (forced-colors: active) {
@@ -268,6 +326,9 @@
 		min-height: 44px;
 		/* The 44pt includes the padding. */
 		box-sizing: border-box;
+		/* Clips the separator, which runs on past the trailing accessory. The
+		   content fills the row, so this is the row's own box. */
+		overflow: hidden;
 	}
 
 	.row-leading {
@@ -306,22 +367,26 @@
 		content: none;
 	}
 
+	/* On toned glass the text follows the tone, as a plain List's rows sit
+	   on the glass. Elsewhere, and on a List card, which resets the tone,
+	   --glass-fg is unset and the theme colour stays. */
 	.row-title {
 		font-size: 17px;
 		line-height: 22px;
-		color: var(--color-text, var(--glass-text-color-default));
+		color: var(--glass-fg, var(--color-text, var(--glass-text-color-default)));
 	}
 
 	.row-subtitle {
 		font-size: 13px;
 		line-height: 18px;
-		color: var(--color-text-secondary, var(--_secondary));
+		color: var(--glass-fg-secondary, var(--color-text-secondary, var(--_secondary)));
 	}
 
+	/* Tertiary follows the secondary tone, as the SymbolImage colours do. */
 	.row-trailing {
 		display: flex;
 		align-items: center;
-		color: var(--color-text-tertiary);
+		color: var(--glass-fg-secondary, var(--color-text-tertiary));
 	}
 
 	/* Swipe actions. The action writes --swipe-x, the revealed distance of

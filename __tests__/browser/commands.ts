@@ -103,6 +103,7 @@ declare module 'vitest/browser' {
 		chromiumAxTree: () => Promise<AxNode[]>;
 		ariaSnapshot: (selector: string) => Promise<string>;
 		mouse: (steps: MouseStep[]) => Promise<void>;
+		forcedColors: (value: 'active' | 'none') => Promise<void>;
 	}
 }
 
@@ -126,4 +127,15 @@ export const mouse: BrowserCommand<[steps: MouseStep[]]> = async (context, steps
 		else if (step[0] === 'up') await page.mouse.up();
 		else await new Promise((resolve) => setTimeout(resolve, step[1]));
 	}
+};
+
+/**
+ * Turns Windows forced colours on or off for the test page. Playwright
+ * emulates it in Chromium and Firefox; a test reads matchMedia to see whether
+ * the engine took it.
+ */
+export const forcedColors: BrowserCommand<[value: 'active' | 'none']> = async (context, value) => {
+	if (context.provider.name !== 'playwright') throw new Error('forcedColors needs the playwright provider');
+	const page = (context as unknown as { page: import('playwright').Page }).page;
+	await page.emulateMedia({ forcedColors: value });
 };

@@ -574,7 +574,9 @@ the controls and navigation that float above the content.
   corners.
 - `inset`: the same inset card with smaller corners (`--glass-radius-sm`).
 - `grouped`: a card that runs edge to edge, with square corners.
-- `plain`: no card. The rows sit on the page.
+- `plain`: no card. The rows sit on the page, or on the glass around them. On
+  toned glass the title, subtitle and trailing text follow the tone, and hover
+  and press shade away from the label.
 
 A `ListRow` is 44px tall, or 52px with a `subtitle`, with the title at 17px and
 the subtitle at 13px. Its separator starts where the text starts, after any
@@ -1969,8 +1971,10 @@ on `rgb(64, 64, 66)`.
 `--color-danger-hover` and `-active` are worked out on `:root`, where you can
 still override them. Text in the accent or danger colour is worked out in the
 part itself, so a wrapper's colour reaches it without a mark. A wrapper that sets `--color-accent` or `--color-danger`
-inline works them out again from its own colour. A wrapper that sets either
-from a stylesheet cannot be detected, so mark it:
+inline works them out again from its own colour. On toned glass, accent text
+inside such a wrapper keeps the wrapper's accent instead of the accent the
+glass measured for its own, so its contrast there is yours to check. A
+wrapper that sets either from a stylesheet cannot be detected, so mark it:
 
 ```svelte
 <div class="my-theme glass-accent-scope">...</div>
