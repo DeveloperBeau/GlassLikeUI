@@ -122,16 +122,42 @@
 	}
 
 	.menu-item:hover {
-		background: var(--glass-hover-subtle);
+		background: var(--glass-tone-hover-subtle, var(--glass-hover-subtle));
 	}
 
-	.menu-item:active {
-		background: var(--glass-active-subtle);
-	}
-
+	/* Before :active, so a held row shows its press fill: a menu moves focus
+	   to the row under the pointer, and that focus matches :focus-visible. */
 	.menu-item:focus-visible {
-		background: var(--glass-hover-subtle);
+		background: var(--glass-tone-hover-subtle, var(--glass-hover-subtle));
 	}
+
+	/* Pressed, it shrinks a little, as on iOS, and not at all under reduced
+	   motion, where --glass-motion-enabled is 0. scale changes no layout. The
+	   ::after keeps the hit area where it was, so a press near the edge
+	   still lands on the control when it lets go. */
+	.menu-item:active {
+		scale: calc(1 - 0.03 * var(--glass-motion-enabled));
+		background: var(--glass-tone-press-subtle, var(--glass-active-subtle));
+	}
+
+	/* An empty layer over the control, the same size at rest. While held it
+	   reaches 2% past each edge, more than the 1.5% the shrink takes in, so
+	   the hit area stays where it was. It is always there, so a press does
+	   not add or move a layer under the pointer. */
+	.menu-item {
+		position: relative;
+	}
+
+	.menu-item::after {
+		content: '';
+		position: absolute;
+		inset: 0;
+	}
+
+	.menu-item:active::after {
+		inset: -2%;
+	}
+
 
 	/* Shared focus ring, drawn inside because the container clips. :where keeps
 	   it at zero specificity, so a page's own focus rules win. */
@@ -164,6 +190,7 @@
 	.menu-item.disabled:hover,
 	.menu-item.disabled:active {
 		background: none;
+		scale: none;
 	}
 
 	/* The checkmark column is kept on every checkable item, so labels line up

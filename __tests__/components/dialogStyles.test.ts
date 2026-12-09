@@ -67,7 +67,7 @@ function fillFor(expression: string, ink: Rgba): Rgba {
 function capsules(tokens: Record<string, string>): [Rgba, Rgba] {
 	const fill = colour(decl(alert, '.glass-alert-button')['background-color']!, tokens);
 	const image = decl(alert, '.glass-alert-button:hover:not(:disabled)')['background-image']!;
-	const layer = /^linear-gradient\((var\([^)]*\)), \1\)$/.exec(image);
+	const layer = /^linear-gradient\((var\(.*\)), \1\)$/.exec(image);
 	expect(layer, image).not.toBeNull();
 	return [fill, colour(layer![1]!, tokens)];
 }

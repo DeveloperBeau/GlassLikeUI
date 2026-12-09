@@ -147,7 +147,9 @@ function contrast(a: number[], b: number[]): number {
  * layers by hand: this test knows where it is.
  */
 function stackAt(x: number, y: number): Element[] {
-	const stack = document.elementsFromPoint(x, y);
+	// Once each: an element whose ::after covers the point, such as a held
+	// row's hit layer, is listed again for it, and its fill paints once.
+	const stack = [...new Set(document.elementsFromPoint(x, y))];
 	const page = document.querySelector('.tone-page');
 	if (page && !stack.includes(page)) {
 		const box = page.getBoundingClientRect();
@@ -708,3 +710,4 @@ describe('a plain Button in a toned bar inside a wrapper with its own accent', (
 		expect(colour('.bar-inline-accent')).not.toBe(getComputedStyle(bar).getPropertyValue('--glass-fg-accent'));
 	});
 });
+

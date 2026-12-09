@@ -218,8 +218,9 @@
 		text-align: start;
 		font-family: inherit;
 		cursor: default;
-		/* Clips the separator, which runs on past the trailing accessory. */
-		overflow: hidden;
+		/* The press hit layer (::after) reaches past the row while it is held,
+		   so the row does not clip. Its content does (below). */
+		position: relative;
 	}
 
 	:global(:where(:root[data-theme='light'])) .list-row {
@@ -254,13 +255,41 @@
 		outline-offset: calc(-1 * var(--glass-focus-ring-width, 2px));
 	}
 
-	.list-row.interactive:hover {
-		background: var(--_tone-hover, var(--glass-hover-subtle));
+	/* On toned glass hover and press shade away from the label: the tone's
+	   own row shading (--glass-tone-hover-subtle and -press-subtle), then
+	   --glass-fg-wash where only that is set, then the theme fills. A pointer
+	   that cannot hover gets no hover fill, as on MenuItem and
+	   DisclosureGroup. */
+	@media (hover: hover) {
+		.list-row.interactive:hover {
+			background: var(--glass-tone-hover-subtle, var(--_tone-hover, var(--glass-hover-subtle)));
+		}
 	}
 
-	/* The iOS cell highlight while the row is held. */
+	/* The iOS cell highlight while the row is held. It also shrinks a
+	   little, as MenuItem does, and not at all under reduced motion, where
+	   --glass-motion-enabled is 0. scale changes no layout. */
 	.list-row.interactive:active {
-		background: var(--_tone-press, var(--_highlight));
+		background: var(--glass-tone-press-subtle, var(--_tone-press, var(--_highlight)));
+		scale: calc(1 - 0.03 * var(--glass-motion-enabled));
+	}
+
+	/* An empty layer over the row, the same size at rest. While held it
+	   reaches 2% past each edge, more than the 1.5% the shrink takes in, so
+	   the hit area stays where it was. It is always there, so a press does
+	   not add or move a layer under the pointer. Only on a row that is its
+	   own link or button, which holds no control of its own: over a plain
+	   interactive row it would take the clicks of a control in the row. */
+	a.list-row.interactive::after,
+	button.list-row.interactive::after {
+		content: '';
+		position: absolute;
+		inset: 0;
+	}
+
+	a.list-row.interactive:active::after,
+	button.list-row.interactive:active::after {
+		inset: -2%;
 	}
 
 	@media (forced-colors: active) {
@@ -277,6 +306,9 @@
 		min-height: 44px;
 		/* The 44pt includes the padding. */
 		box-sizing: border-box;
+		/* Clips the separator, which runs on past the trailing accessory. The
+		   content fills the row, so this is the row's own box. */
+		overflow: hidden;
 	}
 
 	.row-leading {

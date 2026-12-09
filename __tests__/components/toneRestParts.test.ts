@@ -44,9 +44,11 @@ describe('ListRow text on toned glass', () => {
 });
 
 describe('ListRow hover and press on toned glass', () => {
-	it('reads the tone shading first, with the theme fills as the fallback', () => {
-		expect(at(row, '.list-row.interactive:hover')['background']).toBe('var(--_tone-hover, var(--glass-hover-subtle))');
-		expect(at(row, '.list-row.interactive:active')['background']).toBe('var(--_tone-press, var(--_highlight))');
+	it('reads the tone row shading first, then --glass-fg-wash, then the theme fills', () => {
+		expect(declarationsOf(row, '.list-row.interactive:hover', '@media (hover: hover)')?.['background']).toBe(
+			'var(--glass-tone-hover-subtle, var(--_tone-hover, var(--glass-hover-subtle)))'
+		);
+		expect(at(row, '.list-row.interactive:active')['background']).toBe('var(--glass-tone-press-subtle, var(--_tone-press, var(--_highlight)))');
 	});
 
 	it('derives the shading from --glass-fg-wash, with no fallback, so it is unset off toned glass', () => {
