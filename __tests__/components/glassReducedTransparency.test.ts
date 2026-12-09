@@ -57,6 +57,12 @@ const SHEETS: [string, CssRule[]][] = [
 
 const BACKDROP = ['.glass-surface::before', '.glass-surface.has-lensing::before'];
 
+/** The layers that draw the rim and sheen: a .glass-rim element, and ::after in lens.css for markup without one. */
+const RIM_LAYERS: Record<string, string[]> = {
+	'Glass.svelte': ['.glass-rim'],
+	'lens.css': ['.glass-surface::after', '.glass-rim']
+};
+
 describe.each(SHEETS)('%s surfaces', (_name, rules) => {
 	it('keeps the blur when nothing asks otherwise', () => {
 		expect(winning(rules, BACKDROP, 'backdrop-filter', null)).toBe(
@@ -67,7 +73,7 @@ describe.each(SHEETS)('%s surfaces', (_name, rules) => {
 		expect(winning(rules, ['.glass-surface'], 'background', null)).toBe('var(--glass-surface-bg)');
 		expect(winning(rules, ['.glass-surface::before'], 'background', null)).toBeUndefined();
 		// Normal blending: see glassLensEdge.test.ts.
-		expect(winning(rules, ['.glass-surface::after'], 'mix-blend-mode', null)).toBeUndefined();
+		for (const layer of RIM_LAYERS[_name]!) expect(winning(rules, [layer], 'mix-blend-mode', null), layer).toBeUndefined();
 	});
 
 	describe.each<Path>(['media', 'attribute'])('under the %s path', (path) => {
@@ -93,8 +99,10 @@ describe.each(SHEETS)('%s surfaces', (_name, rules) => {
 		});
 
 		it('drops the blended highlight', () => {
-			expect(winning(rules, ['.glass-surface::after'], 'background', path)).toBe('none');
-			expect(winning(rules, ['.glass-surface::after'], 'mix-blend-mode', path)).toBe('normal');
+			for (const layer of RIM_LAYERS[_name]!) {
+				expect(winning(rules, [layer], 'background', path), layer).toBe('none');
+				expect(winning(rules, [layer], 'mix-blend-mode', path) ?? 'normal', layer).toBe('normal');
+			}
 		});
 	});
 });

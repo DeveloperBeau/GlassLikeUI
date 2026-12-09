@@ -49,10 +49,13 @@ async function openMenu() {
 }
 
 describe('Menu in a real browser', () => {
-	it('floats in the top layer, over and past a clipping glass card', async () => {
+	it('floats in place, over and past a clipping glass card', async () => {
 		render();
 		const panel = await openMenu();
-		expect(panel.matches(':popover-open')).toBe(true);
+		// The card lets go of its isolation while the panel is open, so the
+		// panel stays out of the top layer (see glassInPlace.browser.ts).
+		expect(panel.dataset.layer).toBe('page');
+		expect(panel.matches(':popover-open')).toBe(false);
 		const card = document.querySelector('.clip-card')!.getBoundingClientRect();
 		const box = panel.getBoundingClientRect();
 		// Taller than the room left in the card, so it reaches past the card's bottom.

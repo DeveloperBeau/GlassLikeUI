@@ -94,10 +94,10 @@
 
 	/**
 	 * Floats the panel, fixed by its trigger. Where something around the
-	 * menu would clip it, cover it or move it, such as a glass card, it goes
-	 * in the browser's top layer instead (see needsTopLayer). Otherwise it stays
-	 * in place, so Safari keeps drawing the page under its toolbar. Returns
-	 * whether it floats.
+	 * menu would clip it, cover it or move it, such as a transformed card,
+	 * it goes in the browser's top layer instead (see needsTopLayer).
+	 * Otherwise it stays in place, so Safari keeps drawing the page under its
+	 * toolbar. Returns whether it floats.
 	 */
 	function float(panel: HTMLElement, trigger: HTMLElement): boolean {
 		const lifted = needsTopLayer(panel);

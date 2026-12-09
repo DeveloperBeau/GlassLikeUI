@@ -33,6 +33,15 @@ const SHEETS: [string, CssRule[]][] = [
 	['lens.css', parseRules(lensCss)]
 ];
 
+/**
+ * The layers that draw the rim in each sheet. Glass draws it with a .glass-rim
+ * element before its content; lens.css keeps ::after for markup without one.
+ */
+const RIM_LAYERS: Record<string, string[]> = {
+	'Glass.svelte': ['.glass-rim'],
+	'lens.css': ['.glass-surface::after', '.glass-rim']
+};
+
 /** The inset shadows of a box-shadow list, split at top level commas. */
 function insetShadows(value: string): string[] {
 	return value
@@ -41,8 +50,8 @@ function insetShadows(value: string): string[] {
 		.filter((part) => part.startsWith('inset'));
 }
 
-describe.each(SHEETS)('%s glass edge', (_name, rules) => {
-	const surfaceRules = rules.filter((r) => unscoped(r.selector).includes('.glass-surface'));
+describe.each(SHEETS)('%s glass edge', (name, rules) => {
+	const surfaceRules = rules.filter((r) => /\.glass-(surface|rim)\b/.test(unscoped(r.selector)));
 
 	it('finds the surface rules', () => {
 		expect(surfaceRules.length).toBeGreaterThan(5);
@@ -54,18 +63,23 @@ describe.each(SHEETS)('%s glass edge', (_name, rules) => {
 		}
 	});
 
+	const rimShadow = (layer: string) => {
+		const rim = surfaceRules.filter((r) => r.at === null && unscoped(r.selector) === layer);
+		return Object.assign({}, ...rim.map((r) => r.declarations))['box-shadow'] as string;
+	};
+
 	it('draws the rim with inset shadows that have no offset, so every side matches', () => {
-		const after = surfaceRules.filter((r) => r.at === null && unscoped(r.selector) === '.glass-surface::after');
-		const shadow = Object.assign({}, ...after.map((r) => r.declarations))['box-shadow'] as string;
-		const insets = insetShadows(shadow);
-		expect(insets.length).toBeGreaterThanOrEqual(2);
-		for (const inset of insets) expect(inset, inset).toMatch(/^inset 0 0 /);
+		for (const layer of RIM_LAYERS[name]!) {
+			const insets = insetShadows(rimShadow(layer));
+			expect(insets.length, layer).toBeGreaterThanOrEqual(2);
+			for (const inset of insets) expect(inset, inset).toMatch(/^inset 0 0 /);
+		}
 	});
 
 	it('keeps a specular rim in the highlight colour', () => {
-		const after = surfaceRules.filter((r) => r.at === null && unscoped(r.selector) === '.glass-surface::after');
-		const shadow = Object.assign({}, ...after.map((r) => r.declarations))['box-shadow'] as string;
-		expect(insetShadows(shadow)).toContain('inset 0 0 0 0.5px var(--glass-highlight)');
+		for (const layer of RIM_LAYERS[name]!) {
+			expect(insetShadows(rimShadow(layer)), layer).toContain('inset 0 0 0 0.5px var(--glass-highlight)');
+		}
 	});
 });
 
@@ -125,10 +139,11 @@ describe('the glass surface is never a backdrop root', () => {
 		// The surface's own children and pseudo-elements count: a blend on any of
 		// them makes the surface a backdrop root. A blend further down, inside
 		// .glass-content, is isolated by .glass-content's stacking context
-		// (z-index 2) and is safe, so only the rule's subject is checked.
+		// (isolation, or z-index 2 for markup without a rim element) and is
+		// safe, so only the rule's subject is checked.
 		const blends = sheets
 			.flatMap(([name, rules]) => rules.map((rule) => ({ name, rule, selector: unscoped(rule.selector) })))
-			.filter(({ selector }) => /\.glass-(surface|squircle|content)\b/.test(subject(selector)))
+			.filter(({ selector }) => /\.glass-(surface|squircle|content|rim)\b/.test(subject(selector)))
 			.filter(({ rule }) => rule.declarations['mix-blend-mode'] !== undefined);
 		expect(blends.length).toBeGreaterThan(0);
 		for (const { name, rule, selector } of blends) {
@@ -150,7 +165,7 @@ describe('squircle glass', () => {
 	const supported = rules.filter((r) => r.at === '@supports (corner-shape: superellipse(2))');
 
 	it('carries the superellipse to the backdrop and rim layers, so they follow the surface', () => {
-		for (const layer of ['.glass-squircle::before', '.glass-squircle::after']) {
+		for (const layer of ['.glass-squircle::before', '.glass-squircle::after', '.glass-squircle > .glass-rim']) {
 			expect(supported.find((r) => r.selector === layer)?.declarations['corner-shape'], layer).toBe('inherit');
 		}
 	});
@@ -163,14 +178,45 @@ describe('squircle glass', () => {
 	});
 });
 
-describe.each(SHEETS)('%s reduced transparency rim', (_name, rules) => {
+describe.each(SHEETS)('%s reduced transparency rim', (name, rules) => {
 	it('drops the soft glow and keeps the thin rim, on both the media and attribute paths', () => {
-		const after = rules.filter(
-			(r) =>
-				unscoped(r.selector).endsWith('.glass-surface::after') &&
-				(r.at?.includes('prefers-reduced-transparency') || unscoped(r.selector).includes('data-reduced-transparency'))
-		);
-		expect(after.length).toBe(2);
-		for (const rule of after) expect(rule.declarations['box-shadow']).toBe('inset 0 0 0 0.5px var(--glass-highlight)');
+		for (const layer of RIM_LAYERS[name]!) {
+			const rim = rules.filter(
+				(r) =>
+					unscoped(r.selector).endsWith(layer) &&
+					(r.at?.includes('prefers-reduced-transparency') || unscoped(r.selector).includes('data-reduced-transparency'))
+			);
+			expect(rim.length, layer).toBe(2);
+			for (const rule of rim) expect(rule.declarations['box-shadow']).toBe('inset 0 0 0 0.5px var(--glass-highlight)');
+		}
+	});
+});
+
+describe('the rim element', () => {
+	const glass = componentRules(glassSource);
+	const lens = parseRules(lensCss);
+	const base = (rules: CssRule[], selector: string) =>
+		Object.fromEntries(
+			Object.entries(
+				Object.assign({}, ...rules.filter((r) => r.at === null && unscoped(r.selector) === selector).map((r) => r.declarations)) as Record<string, string>
+			).map(([property, value]) => [property, value.replace(/\s+/g, ' ').replace(/\( /g, '(').replace(/ \)/g, ')')])
+		) as Record<string, string>;
+	const LOOK = ['position', 'inset', 'z-index', 'border-radius', 'pointer-events', 'border', 'box-shadow', 'background'];
+
+	it('draws the same rim in Glass.svelte and lens.css, and as lens.css draws it on ::after', () => {
+		const rim = base(glass, '.glass-rim');
+		for (const property of LOOK) {
+			expect(rim[property], property).toBeDefined();
+			expect(base(lens, '.glass-rim')[property], `lens.css ${property}`).toBe(rim[property]);
+			// ::after sits over the content at z-index 1; the element is under it in tree order.
+			if (property !== 'z-index') expect(base(lens, '.glass-surface::after')[property], `lens.css ::after ${property}`).toBe(rim[property]);
+		}
+	});
+
+	it('is the only rim on a surface that has one, with the content on top in tree order', () => {
+		expect(base(lens, '.glass-surface.has-rim::after').content).toBe('none');
+		expect(base(lens, '.glass-surface.has-rim > .glass-content')['z-index']).toBe('auto');
+		expect(base(glass, '.glass-content')['z-index']).toBe('auto');
+		expect(base(glass, '.glass-surface::after').content).toBeUndefined();
 	});
 });

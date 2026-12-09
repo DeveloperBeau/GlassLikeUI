@@ -239,4 +239,71 @@ describe('needsTopLayer, with what jsdom cannot compute', () => {
 		doc.body.appendChild(wrapper);
 		expect(needsTopLayer(panel)).toBe(false);
 	});
+
+	describe('a Glass card, which lets go of its isolation while a panel floats inside', () => {
+		/** A panel in a Glass card's content, the surface and content isolated as Glass draws them. */
+		function panelInGlass(surfaceClass = 'glass-surface has-rim', surfaceStyle = 'position: relative; isolation: isolate'): HTMLElement {
+			const surface = document.createElement('div');
+			surface.className = surfaceClass;
+			surface.setAttribute('style', surfaceStyle);
+			const rim = document.createElement('span');
+			rim.className = 'glass-rim';
+			const content = document.createElement('div');
+			content.className = 'glass-content';
+			content.setAttribute('style', 'position: relative; isolation: isolate');
+			const panel = document.createElement('div');
+			content.appendChild(panel);
+			surface.append(rim, content);
+			document.body.appendChild(surface);
+			return panel;
+		}
+
+		/** An engine that can or cannot release the isolation, which is a :has() rule. */
+		function hasSupport(supported: boolean) {
+			vi.stubGlobal('CSS', { supports: (query: string) => supported && query === 'selector(:has(*))' });
+		}
+
+		afterEach(() => {
+			vi.unstubAllGlobals();
+		});
+
+		it('keeps the panel in place, as the card stops isolating while it is open', () => {
+			hasSupport(true);
+			expect(needsTopLayer(panelInGlass())).toBe(false);
+		});
+
+		it('still lifts it where the engine has no :has(), so the card stays isolated', () => {
+			hasSupport(false);
+			expect(needsTopLayer(panelInGlass())).toBe(true);
+			vi.stubGlobal('CSS', undefined);
+			expect(needsTopLayer(panelInGlass())).toBe(true);
+		});
+
+		it('still lifts it from glass markup without the rim element, whose content stays isolated', () => {
+			hasSupport(true);
+			expect(needsTopLayer(panelInGlass('glass-surface'))).toBe(true);
+		});
+
+		it('lets only the Glass surface and its own content go, not any isolated wrapper', () => {
+			hasSupport(true);
+			const panel = panelInGlass();
+			const wrapper = document.createElement('div');
+			wrapper.className = 'glass-content';
+			wrapper.setAttribute('style', 'isolation: isolate');
+			panel.parentElement!.appendChild(wrapper);
+			wrapper.appendChild(panel);
+			expect(needsTopLayer(panel)).toBe(true);
+		});
+
+		it('still lifts it from an interactive card, which scales on hover and would then hold the panel', () => {
+			hasSupport(true);
+			expect(needsTopLayer(panelInGlass('glass-surface has-rim is-interactive'))).toBe(true);
+		});
+
+		it('still counts whatever else the card does: a z-index, a transform', () => {
+			hasSupport(true);
+			expect(needsTopLayer(panelInGlass(undefined, 'position: relative; isolation: isolate; z-index: 1'))).toBe(true);
+			expect(needsTopLayer(panelInGlass(undefined, 'position: relative; isolation: isolate; transform: scale(1.01)'))).toBe(true);
+		});
+	});
 });
