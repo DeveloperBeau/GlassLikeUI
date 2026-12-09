@@ -6,6 +6,7 @@ import iconButtonSource from '../../src/lib/components/interactive/IconButton.sv
 import tabViewSource from '../../src/lib/components/interactive/TabView.svelte?raw';
 import toggleSource from '../../src/lib/components/interactive/Toggle.svelte?raw';
 import listRowSource from '../../src/lib/components/list/ListRow.svelte?raw';
+import disclosureGroupSource from '../../src/lib/components/list/DisclosureGroup.svelte?raw';
 import menuSource from '../../src/lib/components/menu/Menu.svelte?raw';
 import menuItemSource from '../../src/lib/components/menu/MenuItem.svelte?raw';
 import navLinkSource from '../../src/lib/components/navigation/NavigationLink.svelte?raw';
@@ -40,6 +41,7 @@ const PARTS: [string, string, string, string | undefined][] = [
 	['TabView panel', tabViewSource, ':where(.tab-content:focus-visible)', INSET],
 	['Toggle', toggleSource, ':where(.toggle-input:focus-visible ~ .toggle-track)', OUTSET],
 	['ListRow', listRowSource, ':where(.list-row:focus-visible)', undefined],
+	['DisclosureGroup header', disclosureGroupSource, ':where(.disclosure-header:focus-visible)', undefined],
 	['Menu trigger', menuSource, ':where(.glass-menu-trigger:focus-visible)', OUTSET],
 	['MenuItem', menuItemSource, ':where(.menu-item:focus-visible)', undefined],
 	['MenuSubmenu trigger', menuSubmenuSource, ':where(.menu-submenu-trigger:focus-visible)', undefined],
@@ -91,6 +93,7 @@ const GLOBAL_RULE = specificity(':focus-visible');
 
 describe.each([
 	['ListRow', listRowSource, '.list-row:where(:focus-visible)'],
+	['DisclosureGroup header', disclosureGroupSource, '.disclosure-header:where(:focus-visible)'],
 	['MenuItem', menuItemSource, '.menu-item:where(:focus-visible)']
 ])('%s inward offset', (_name, source, selector) => {
 	const guard = componentRules(source).find((r) => unscoped(r.selector) === selector);

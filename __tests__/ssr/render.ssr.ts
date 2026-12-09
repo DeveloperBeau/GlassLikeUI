@@ -48,6 +48,7 @@ const PROPS: Record<string, Record<string, unknown>> = {
 	ToolbarSpacer: {},
 	List: { children },
 	ListRow: { children },
+	DisclosureGroup: { title: 'Details', children },
 	Text: { children },
 	Label: { title: 'Label', icon: 'star' },
 	SymbolImage: { name: 'star' },
@@ -188,5 +189,31 @@ describe('server rendering of the form controls', () => {
 		const none = html(Picker, { label: 'Size', value: 'zz', options, placeholder: 'Choose' });
 		expect(none).toMatch(/<option value=""[^>]*disabled[^>]*>Choose<\/option>/);
 		expect(none).not.toMatch(/<option[^>]*value="a"[^>]*selected/);
+	});
+});
+
+describe('server rendering of DisclosureGroup', () => {
+	const content = text('Release notes');
+
+	it('closed: a details element with no open attribute, so the content waits for a click with no script', () => {
+		const markup = html(lib.DisclosureGroup, { title: 'Version 2', subtitle: 'May', children: content });
+		expect(markup).toMatch(/<details[^>]*class="disclosure-group[^"]*"/);
+		expect(markup).not.toMatch(/<details[^>]*\sopen/);
+		expect(markup).toMatch(/<summary[^>]*class="disclosure-header[^"]*"[^>]*>[\s\S]*Version 2[\s\S]*May[\s\S]*<\/summary>/);
+		expect(markup).toMatch(/<svg[^>]*class="disclosure-chevron[^"]*"[^>]*aria-hidden="true"/);
+		// The content is in the first HTML, so find in page can reach it.
+		expect(markup).toMatch(/<\/summary>[\s\S]*Release notes[\s\S]*<\/details>/);
+	});
+
+	it('open: the open attribute is in the first HTML, and the name with it', () => {
+		const markup = html(lib.DisclosureGroup, { title: 'Version 2', open: true, name: 'releases', children: content });
+		expect(markup).toMatch(/<details[^>]*\sopen/);
+		expect(attr(markup, /<details[^>]*>/, 'name')).toBe('releases');
+	});
+
+	it('a label snippet with a heading sits in the summary, with its id', () => {
+		const label = createRawSnippet(() => ({ render: () => '<h2 id="v2">Version 2</h2>' }));
+		const markup = html(lib.DisclosureGroup, { label, children: content });
+		expect(markup).toMatch(/<summary[^>]*>[\s\S]*<h2 id="v2">Version 2<\/h2>[\s\S]*<\/summary>/);
 	});
 });
