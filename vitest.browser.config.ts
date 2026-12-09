@@ -17,6 +17,8 @@ export default defineConfig({
 	plugins: [svelte()],
 	test: {
 		include: ['__tests__/browser/**/*.browser.ts'],
+		// Each test starts with the pointer off the page (see setup.ts).
+		setupFiles: ['./__tests__/browser/setup.ts'],
 		browser: {
 			enabled: true,
 			headless: true,
