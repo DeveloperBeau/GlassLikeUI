@@ -270,7 +270,7 @@ describe('DisclosureGroup chevron', () => {
 
 describe('DisclosureGroup hover and press', () => {
 	it('shades away from the label on toned glass, and takes the theme fills elsewhere', () => {
-		expect(at('.disclosure-header:hover').background).toBe(
+		expect(at('.disclosure-header:hover', '@media (hover: hover)').background).toBe(
 			'var(--glass-tone-hover-subtle, var(--_tone-hover, var(--glass-hover-subtle)))'
 		);
 		expect(at('.disclosure-header:active').background).toBe(
@@ -278,6 +278,10 @@ describe('DisclosureGroup hover and press', () => {
 		);
 		expect(at('.disclosure-group')['--_tone-hover']).toBe('color-mix(in srgb, var(--glass-fg-wash) 50%, transparent)');
 		expect(at('.disclosure-group')['--_tone-press']).toBe('var(--glass-fg-wash)');
+	});
+
+	it('draws the hover fill only where a pointer can hover, so a tap leaves none behind', () => {
+		expect(declarationsOf(rules, '.disclosure-header:hover')).toBeUndefined();
 	});
 
 	it('shrinks by 3% while held, and not under reduced motion', () => {
@@ -375,3 +379,4 @@ describe('DisclosureGroup contrast on a List card', () => {
 		expect(at('.disclosure-subtitle').color).toBe('var(--glass-fg-secondary, var(--color-text-secondary, var(--_secondary)))');
 	});
 });
+

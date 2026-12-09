@@ -145,13 +145,40 @@ describe('DisclosureGroup open and close', () => {
 		expect(header('third').getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
 	});
 
-	it('lets a page open a group from the hash of a link to the heading in its label', async () => {
+	it('lets a page open a group from the hash of a link to the heading before it', async () => {
 		await render({ scene: 'card' });
 		const heading = document.getElementById('version-0')!;
-		heading.closest('details')!.open = true;
+		expect(heading.nextElementSibling).toBe(group('third'));
+		(heading.nextElementSibling as HTMLDetailsElement).open = true;
 		await wait(50);
 		expect(group('third').open).toBe(true);
 		expect(shown(group('third').querySelector('.third-content')!)).toBe(true);
+		// The hidden heading sits in the flow, just above the header, so a scroll to it shows the header.
+		const gap = header('third').getBoundingClientRect().top - heading.getBoundingClientRect().bottom;
+		expect(Math.abs(gap)).toBeLessThanOrEqual(1);
+	});
+
+	it('keeps every bound value in step when groups share a name and the user opens one', async () => {
+		let bound: boolean[] = [];
+		await render({ scene: 'card', name: 'releases', onall: (open: boolean[]) => (bound = open) });
+		// The second starts open.
+		await until(() => bound.join() === 'false,true,false');
+		expect(bound).toEqual([false, true, false]);
+		const [x, y] = centre(header('first'));
+		await commands.mouse([['move', x, y], ['down'], ['up']]);
+		await until(() => bound.join() === 'true,false,false');
+		expect(bound).toEqual([true, false, false]);
+		expect([group('first').open, group('second').open, group('third').open]).toEqual([true, false, false]);
+	});
+
+	it('closes the others, and reports it, when the page opens one through its binding', async () => {
+		let bound: boolean[] = [];
+		await render({ scene: 'card', name: 'releases', onall: (open: boolean[]) => (bound = open) });
+		await until(() => bound.join() === 'false,true,false');
+		document.querySelector<HTMLButtonElement>('.open-third')!.click();
+		await until(() => bound.join() === 'false,false,true');
+		expect(bound).toEqual([false, false, true]);
+		expect([group('first').open, group('second').open, group('third').open]).toEqual([false, false, true]);
 	});
 });
 
@@ -162,7 +189,7 @@ describe('DisclosureGroup accessibility tree', () => {
 		const triangles = tree.filter((node) => node.role === 'DisclosureTriangle' && !node.ignored);
 		expect(triangles.map((node) => node.name)).toEqual(['Version 2 May', 'Version 1', 'Version 0']);
 		expect(triangles.map((node) => node.expanded)).toEqual([false, true, false]);
-		// The chevron is not read, and the heading in the label is still a heading.
+		// The chevron is not read, and the hidden heading before the group is a heading.
 		expect(tree.some((node) => node.role === 'heading' && node.name === 'Version 0' && !node.ignored)).toBe(true);
 		expect(tree.filter((node) => !node.ignored && /chevron/i.test(node.name))).toEqual([]);
 	});
@@ -172,7 +199,7 @@ describe('DisclosureGroup accessibility tree', () => {
 		const snapshot = await commands.ariaSnapshot('.list');
 		console.log(`ARIA ${server.browser}\n${snapshot}`);
 		expect(snapshot).toContain('Version 2');
-		expect(snapshot).toContain('Version 0');
+		expect(snapshot).toContain('heading "Version 0" [level=2]');
 		// Closed content is not in the tree. Open content is.
 		expect(snapshot).not.toContain('Release notes');
 		expect(snapshot).toContain('Older notes');

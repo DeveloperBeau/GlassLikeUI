@@ -211,6 +211,16 @@ describe('server rendering of DisclosureGroup', () => {
 		expect(attr(markup, /<details[^>]*>/, 'name')).toBe('releases');
 	});
 
+	it('bound open: the first HTML is open and the page reads the bound value as true', async () => {
+		const { default: Wrapper } = await import('../wrappers/DisclosureGroupWrapper.svelte');
+		const markup = html(Wrapper, { title: 'Version 2', open: true, name: 'releases' });
+		expect(markup).toMatch(/<details[^>]*\sopen/);
+		expect(markup).toMatch(/<output data-testid="bound-open">true<\/output>/);
+		const closed = html(Wrapper, { title: 'Version 2', open: false });
+		expect(closed).not.toMatch(/<details[^>]*\sopen/);
+		expect(closed).toMatch(/<output data-testid="bound-open">false<\/output>/);
+	});
+
 	it('a label snippet with a heading sits in the summary, with its id', () => {
 		const label = createRawSnippet(() => ({ render: () => '<h2 id="v2">Version 2</h2>' }));
 		const markup = html(lib.DisclosureGroup, { label, children: content });

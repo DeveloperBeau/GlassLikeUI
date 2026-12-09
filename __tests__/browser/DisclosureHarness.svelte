@@ -12,15 +12,22 @@
 		name?: string;
 		/** The first group's bound open value, reported back. */
 		onfirst?: (open: boolean) => void;
+		/** Every group's bound open value, reported back in order. */
+		onall?: (open: boolean[]) => void;
 	}
 
-	let { scene, pageColour = '#000000', dir = 'ltr', name, onfirst }: Props = $props();
+	let { scene, pageColour = '#000000', dir = 'ltr', name, onfirst, onall }: Props = $props();
 	let firstOpen = $state(false);
+	let secondOpen = $state(true);
+	let thirdOpen = $state(false);
 	// Spread, so an omitted name stays omitted.
 	const shared = $derived(name === undefined ? {} : { name });
 
 	$effect(() => {
 		onfirst?.(firstOpen);
+	});
+	$effect(() => {
+		onall?.([firstOpen, secondOpen, thirdOpen]);
 	});
 </script>
 
@@ -28,11 +35,12 @@
 	<DisclosureGroup title="Version 2" subtitle="May" class="first" bind:open={firstOpen} {...shared}>
 		<ListRow>Release notes</ListRow>
 	</DisclosureGroup>
-	<DisclosureGroup title="Version 1" class="second" open {...shared}>
+	<DisclosureGroup title="Version 1" class="second" bind:open={secondOpen} {...shared}>
 		<p class="second-content">Older notes</p>
 	</DisclosureGroup>
-	<DisclosureGroup class="third" {...shared}>
-		{#snippet label()}<h2 id="version-0" class="heading">Version 0</h2>{/snippet}
+	<!-- The heading the docs recommend: before the group, hidden, in the flow. -->
+	<h2 id="version-0" class="visually-hidden">Version 0</h2>
+	<DisclosureGroup title="Version 0" class="third" bind:open={thirdOpen} {...shared}>
 		<p class="third-content">The first notes</p>
 	</DisclosureGroup>
 {/snippet}
@@ -47,6 +55,7 @@
 		</Glass>
 	{/if}
 	<button type="button" class="after">After</button>
+	<button type="button" class="open-third" onclick={() => (thirdOpen = true)}>Open the third</button>
 </div>
 
 <style>
@@ -55,9 +64,13 @@
 		padding: 80px 0 16px;
 	}
 
-	.heading {
-		margin: 0;
-		font: inherit;
+	.visually-hidden {
+		width: 1px;
+		height: 1px;
+		margin: -1px 0 0;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
 	}
 
 	/* The text colours a page in each theme sets, which the library leaves to

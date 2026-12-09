@@ -140,8 +140,12 @@
 		display: none;
 	}
 
-	.disclosure-header:hover {
-		background: var(--glass-tone-hover-subtle, var(--_tone-hover, var(--glass-hover-subtle)));
+	/* Only where a pointer can hover, so a tap on a touch screen leaves no
+	   hover fill behind on the header. */
+	@media (hover: hover) {
+		.disclosure-header:hover {
+			background: var(--glass-tone-hover-subtle, var(--_tone-hover, var(--glass-hover-subtle)));
+		}
 	}
 
 	/* The iOS cell highlight while the header is held. It shrinks a little,
