@@ -48,8 +48,12 @@ function inTopLayer(el: Element): boolean {
 	return false;
 }
 
-/** The parent element, or the host of the shadow root the element sits in. */
+/**
+ * The parent in the flattened tree: the slot a slotted element is shown in,
+ * else the parent element, else the host of the shadow root it sits in.
+ */
 function parentOf(el: Element): Element | null {
+	if (el.assignedSlot) return el.assignedSlot;
 	if (el.parentElement) return el.parentElement;
 	const root = el.parentNode;
 	return root && 'host' in root ? (root as ShadowRoot).host : null;
@@ -77,6 +81,9 @@ const FIXED_WILL_CHANGE = new Set([
 ]);
 
 const FIXED_CONTAIN = new Set(['layout', 'paint', 'strict', 'content']);
+
+/** Properties whose will-change makes the element a stacking context. */
+const STACK_WILL_CHANGE = new Set(['opacity', 'isolation', 'mix-blend-mode']);
 
 /**
  * Whether the element is the containing block of a fixed descendant, which
@@ -128,6 +135,9 @@ function stacksApart(style: CSSStyleDeclaration, el: Element, view: Window): boo
 	if (style.isolation === 'isolate') return true;
 	const blend = style.mixBlendMode;
 	if (blend && blend !== 'normal') return true;
+	if (words(style.willChange).some((w) => STACK_WILL_CHANGE.has(w))) return true;
+	const transition = (style as CSSStyleDeclaration & { viewTransitionName?: string }).viewTransitionName;
+	if (isSet(transition) || isSet(style.getPropertyValue('view-transition-name'))) return true;
 	const position = style.position;
 	if (position === 'fixed' || position === 'sticky') return true;
 	if (!style.zIndex || style.zIndex === 'auto') return false;

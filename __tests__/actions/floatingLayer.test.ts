@@ -78,7 +78,11 @@ describe('needsTopLayer', () => {
 		['mix-blend-mode', 'mix-blend-mode: multiply'],
 		['a positioned z-index', 'position: relative; z-index: 1'],
 		['position: fixed', 'position: fixed'],
-		['position: sticky', 'position: sticky']
+		['position: sticky', 'position: sticky'],
+		['will-change: opacity', 'will-change: opacity'],
+		['will-change: isolation', 'will-change: transform-origin, isolation'],
+		['will-change: mix-blend-mode', 'will-change: mix-blend-mode'],
+		['view-transition-name', 'view-transition-name: card']
 	])('lifts a panel whose ancestor stacks apart, so later content could cover it: %s', (_name, style) => {
 		expect(needsTopLayer(panelIn(style))).toBe(true);
 	});
@@ -94,7 +98,7 @@ describe('needsTopLayer', () => {
 			'transform: none',
 			'filter: none',
 			'clip-path: none',
-			'will-change: opacity',
+			'will-change: scroll-position',
 			'contain: size',
 			'container-type: normal',
 			'content-visibility: visible',
@@ -133,6 +137,19 @@ describe('needsTopLayer', () => {
 		const panel = document.createElement('div');
 		root.appendChild(panel);
 		expect(needsTopLayer(panel)).toBe(true);
+	});
+
+	it('walks a slotted panel through the slot it is shown in, not its light DOM parent', () => {
+		const host = panelIn('padding: 1px').parentElement!;
+		host.firstElementChild!.remove();
+		const root = host.attachShadow({ mode: 'open' });
+		root.innerHTML = '<div style="transform: translateZ(0)"><slot></slot></div>';
+		const panel = document.createElement('div');
+		host.appendChild(panel);
+		expect(panel.assignedSlot).not.toBeNull();
+		expect(needsTopLayer(panel)).toBe(true);
+		root.innerHTML = '<div style="padding: 2px"><slot></slot></div>';
+		expect(needsTopLayer(panel)).toBe(false);
 	});
 
 	it('keeps a detached panel in place', () => {

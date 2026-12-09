@@ -52,6 +52,13 @@
 	<Popover bind:isOpen={popoverSheetOpen} title="As a sheet">
 		{#snippet label()}Popover sheet{/snippet}
 		<p>On a phone the popover is a sheet.</p>
+		<Menu>
+			{#snippet label()}Popover options{/snippet}
+			{#snippet children()}
+				<MenuItem onclick={() => (picked = 'popover item')}>Popover item</MenuItem>
+				<MenuItem>Another</MenuItem>
+			{/snippet}
+		</Menu>
 	</Popover>
 	<button type="button" class="open-raw" onclick={() => rawDialog?.showModal()}>Raw dialog</button>
 	<p class="picked">{picked}</p>

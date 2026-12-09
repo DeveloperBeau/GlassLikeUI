@@ -343,6 +343,9 @@
 	.glass-menu-panel:global([data-floating='true']) {
 		position: fixed;
 		inset: auto;
+		/* In place, over the page's own fixed bars and banners. The top layer
+		   ignores it. */
+		z-index: var(--glass-floating-z, 100000);
 		margin: 0;
 		color: inherit;
 		max-height: calc(100vh - 16px);
