@@ -71,8 +71,10 @@
 	 */
 	let pressed = $state(false);
 
+	// A mouse only: touch and pen match :active on the select already, and no
+	// move with no button held would come to end the mark after a tap.
 	function handlePointerDown(event: PointerEvent) {
-		if (disabled || !event.isPrimary || event.button !== 0) return;
+		if (disabled || event.pointerType !== 'mouse' || !event.isPrimary || event.button !== 0) return;
 		pressed = true;
 	}
 
@@ -220,8 +222,13 @@
 	   does not need to land on it. The pressed mark is set from the pointer,
 	   since Chromium never matches :active on the select, and it needs no
 	   :has(), so the shrink shows in browsers without :has() too. */
-	.picker-control:has(> .picker-select:active:not(:disabled)),
 	.picker-control[data-pressed] {
+		scale: calc(1 - 0.03 * var(--glass-motion-enabled));
+	}
+
+	/* Its own rule: a browser without :has() drops a whole selector list
+	   that holds one, and the pressed mark above must still apply there. */
+	.picker-control:has(> .picker-select:active:not(:disabled)) {
 		scale: calc(1 - 0.03 * var(--glass-motion-enabled));
 	}
 

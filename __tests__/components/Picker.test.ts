@@ -2,6 +2,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/svelte';
 import fc from 'fast-check';
+import { compile } from 'svelte/compiler';
 import Picker from '../../src/lib/components/interactive/Picker.svelte';
 import PickerWrapper from '../wrappers/PickerWrapper.svelte';
 import source from '../../src/lib/components/interactive/Picker.svelte?raw';
@@ -297,7 +298,7 @@ describe('Picker', () => {
 
 		it('marks a primary pointer press', async () => {
 			render(PickerWrapper);
-			await fireEvent.pointerDown(select(), { button: 0, isPrimary: true });
+			await fireEvent.pointerDown(select(), { button: 0, isPrimary: true, pointerType: 'mouse' });
 			expect(mark()).toBe(true);
 		});
 
@@ -310,14 +311,14 @@ describe('Picker', () => {
 			['the window loses focus', () => fireEvent(window, new Event('blur'))]
 		])('unmarks it when %s', async (_reason, end) => {
 			render(PickerWrapper);
-			await fireEvent.pointerDown(select(), { button: 0, isPrimary: true });
+			await fireEvent.pointerDown(select(), { button: 0, isPrimary: true, pointerType: 'mouse' });
 			await end();
 			expect(mark()).toBe(false);
 		});
 
 		it('keeps it while the pointer moves with the button held', async () => {
 			render(PickerWrapper);
-			await fireEvent.pointerDown(select(), { button: 0, isPrimary: true });
+			await fireEvent.pointerDown(select(), { button: 0, isPrimary: true, pointerType: 'mouse' });
 			await fireEvent.pointerMove(window, { buttons: 1 });
 			expect(mark()).toBe(true);
 		});
@@ -325,7 +326,7 @@ describe('Picker', () => {
 		it('keeps it after the pointer comes up, while the list it opened may be open', async () => {
 			// Chromium sends the page a pointerup as soon as the list opens.
 			render(PickerWrapper);
-			await fireEvent.pointerDown(select(), { button: 0, isPrimary: true });
+			await fireEvent.pointerDown(select(), { button: 0, isPrimary: true, pointerType: 'mouse' });
 			await fireEvent.pointerUp(window);
 			expect(mark()).toBe(true);
 			await fireEvent.pointerMove(window, { buttons: 0 });
@@ -333,8 +334,12 @@ describe('Picker', () => {
 		});
 
 		it.each([
-			['a secondary button', { button: 2, isPrimary: true }],
-			['a pointer that is not the primary one', { button: 0, isPrimary: false }]
+			['a secondary button', { button: 2, isPrimary: true, pointerType: 'mouse' }],
+			['a pointer that is not the primary one', { button: 0, isPrimary: false, pointerType: 'mouse' }],
+			// Touch and pen match :active on the select, and after a tap no move
+			// with no button held would come to end the mark.
+			['a touch', { button: 0, isPrimary: true, pointerType: 'touch' }],
+			['a pen', { button: 0, isPrimary: true, pointerType: 'pen' }]
 		])('does not mark it for %s', async (_name, init) => {
 			render(PickerWrapper);
 			await fireEvent.pointerDown(select(), init);
@@ -343,8 +348,16 @@ describe('Picker', () => {
 
 		it('does not mark a disabled picker', async () => {
 			render(Picker, { props: { label: 'Size', options: [{ value: 's', label: 'Small' }], disabled: true } });
-			await fireEvent.pointerDown(select(), { button: 0, isPrimary: true });
+			await fireEvent.pointerDown(select(), { button: 0, isPrimary: true, pointerType: 'mouse' });
 			expect(mark()).toBe(false);
+		});
+
+		it('never puts the mark in a selector list with :has(), which a browser without :has() drops whole', () => {
+			const css = compile(source, { filename: 'Picker.svelte', css: 'external' }).css!.code.replace(/\/\*[\s\S]*?\*\//g, '');
+			const preludes = [...css.matchAll(/([^{}]+)\{/g)].map((match) => match[1]!);
+			const marked = preludes.filter((prelude) => prelude.includes('[data-pressed]'));
+			expect(marked.length).toBeGreaterThan(0);
+			for (const prelude of marked) expect(prelude, prelude).not.toMatch(/:has\(/);
 		});
 
 		it('styles the mark as :active', () => {
