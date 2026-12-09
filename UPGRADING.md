@@ -13,12 +13,24 @@ No exports or props were removed or renamed. Check these:
 - `.glass-content` in a `Glass` has no `z-index` now; it is
   `isolation: isolate`, so a `z-index` or blend mode inside still stays in
   the card. A card lets go of its isolation only while a `Menu` or anchored
-  `Popover` floats in place inside it, and only when nothing else in it has
-  a `z-index` other than 0 or a blend mode; otherwise the panel goes in the
-  top layer, as in 1.15.0.
-- A `Menu` or anchored `Popover` inside a `Glass` with no such content now
-  has `data-layer="page"` and is not `:popover-open`. A test that expected
-  the top layer there should expect the page layer.
+  `Popover` floats in place inside it, and only when nothing in it needs the
+  isolation (see the README `Menu` section for the full list). Anything the
+  check cannot read keeps the isolation, and the panel goes in the top
+  layer, as in 1.15.0. While the panel is open, the card is watched, and the
+  panel moves to the top layer if a change needs the isolation back.
+- A page that loads a style sheet from another origin without CORS, such as
+  a font service's CSS, keeps every menu in a `Glass` card in the top layer,
+  as its rules cannot be read. Add `crossorigin` to its `<link>` (the server
+  must send CORS headers) to let menus float in place.
+- `Button`, `Slider` and the `DisclosureGroup` header are now
+  `isolation: isolate`, which keeps their parts' `z-index` inside them. They
+  paint and hit-test the same. A page rule that relied on a part of one of
+  them stacking against something outside it should give that part's
+  control its own `z-index` instead.
+- A `Menu` or anchored `Popover` inside a `Glass` whose content needs
+  nothing of the card's isolation now has `data-layer="page"` and is not
+  `:popover-open`. A test that expected the top layer there should expect
+  the page layer. It may change to `top` while open.
 
 # Upgrading to v1.15
 

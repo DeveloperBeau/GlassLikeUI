@@ -12,6 +12,10 @@
   in place of `z-index: 2`, so a `z-index` or blend mode inside a card still
   stays in it. `lens.css` keeps the `::after` rim and `z-index: 2` for markup
   of your own without a rim element.
+- `Button`, `Slider` and the `DisclosureGroup` header are `isolation:
+  isolate`, so the `Button` loading spinner and the parts of the others keep
+  their `z-index` inside them, and a menu in a card holding one can float in
+  place. They paint and hit-test as before.
 
 ### Fixed
 
@@ -24,14 +28,25 @@
   `z-index` inside the card, so the panel needed the top layer to stay over
   later cards and fixed bars. The rim is now an element before the content,
   and while a panel floats in place inside a card (`data-layer="page"`) the
-  surface and its content stop isolating. A card only lets go where nothing
-  else in its content needs the isolation: a child with a `z-index` other
-  than 0 (such as a `GlassDimLayer`, a badge, or a `Slider`,
-  `DisclosureGroup` or `NavigationLink`, which set `z-index: 1`) or
-  a `mix-blend-mode` keeps the card isolated and sends the panel to the top
-  layer, as before. The glass and its content paint the same pixels as in
-  1.15.0, open or closed. An `interactive` card, which scales on hover, and a
-  browser without `:has()` still use the top layer.
+  surface and its content stop isolating.
+- A card lets go of its isolation only where nothing in it needs it, and
+  anything that cannot be read counts as needing it, so the worst case is
+  1.15.0's top layer and bar, never a card painted differently. It keeps its
+  isolation, and the panel goes in the top layer, for: a `z-index` other
+  than 0 or a `mix-blend-mode` on something in the card outside a stacking
+  context of its own (such as a `GlassDimLayer`, a badge or a
+  `NavigationLink`), counting flex and grid items past `display: contents`
+  and slots; a style rule in a state, such as `:hover` or `:focus-within`,
+  that could give something in the card one of those, a position, a display
+  or a pseudo-element's content, an animation of those, or turn off a
+  stacking context that holds one; a style sheet that cannot be read, such
+  as one from another origin without CORS; a custom element without an open
+  shadow root; a card of more than 1,500 elements or one that takes over 4ms
+  to read; an `interactive` card; and a browser without `:has()` or
+  `popover`. While the panel is open, a change in the card or a new style
+  sheet is checked again before it is painted, and the panel moves to the
+  top layer, still open and with focus where it was, if the card needs its
+  isolation back.
 
 ## 1.15.0
 
