@@ -93,8 +93,85 @@ describe('plain Button on toned glass', () => {
 		expect(at(button, '.button.variant-plain:hover')['color']).toBe('var(--glass-fg-accent, var(--_accent-text-hover))');
 	});
 
-	it('keeps its own danger text when destructive, as the measured accent is the glass accent', () => {
-		expect(at(button, '.button.variant-plain.role-destructive')['color']).toBe('var(--_accent-text)');
-		expect(at(button, '.button.variant-plain.role-destructive:hover')['color']).toBe('var(--_accent-text-hover)');
+});
+
+const UNFILLED = ['plain', 'outlined', 'tinted'].map((variant) => `.button.role-destructive.variant-${variant}`);
+
+describe('outlined and tinted Buttons on toned glass', () => {
+	it('read the measured accent first for the label and the outline', () => {
+		expect(at(button, '.button.variant-outlined')['color']).toBe('var(--glass-fg-accent, var(--_accent-text))');
+		expect(at(button, '.button.variant-outlined')['border']).toBe('1.5px solid var(--glass-fg-accent, var(--color-accent))');
+		expect(at(button, '.button.variant-outlined:hover')['color']).toBe('var(--glass-fg-accent, var(--_accent-text-hover))');
+		expect(at(button, '.button.variant-outlined:hover')['border-color']).toBe('var(--glass-fg-accent, var(--color-accent-hover))');
+		expect(at(button, '.button.variant-tinted')['color']).toBe('var(--glass-fg-accent, var(--_accent-text))');
+		expect(at(button, '.button.variant-tinted:hover')['color']).toBe('var(--glass-fg-accent, var(--_accent-text-hover))');
 	});
+
+	it.each([
+		['.button.variant-outlined:hover', 'var(--_tone-wash-faint, var(--color-accent-10))'],
+		['.button.variant-outlined:active', 'var(--_tone-wash, var(--color-accent-15))'],
+		['.button.variant-tinted', 'var(--_tone-wash-faint, var(--color-accent-15))'],
+		['.button.variant-tinted:hover', 'var(--_tone-wash, var(--color-accent-25))'],
+		['.button.variant-tinted:active', 'var(--_tone-wash-faint, var(--color-accent-10))']
+	])('%s fills with the shading that leans away from the label, then the accent wash', (selector, value) => {
+		expect(at(button, selector)['background']).toBe(value);
+	});
+
+	it('derives the shading from --glass-fg-wash, with no fallback, so it is unset off toned glass', () => {
+		const own = at(button, '.button');
+		expect(own['--_tone-wash-faint']).toBe('color-mix(in srgb, var(--glass-fg-wash) 50%, transparent)');
+		expect(own['--_tone-wash']).toBe('var(--glass-fg-wash)');
+	});
+});
+
+describe('a destructive Button with no fill of its own on toned glass', () => {
+	it('reads the danger text the glass measured, after a page --color-danger-text, not the measured accent', () => {
+		for (const selector of UNFILLED) {
+			expect(at(button, selector)['color']).toBe('var(--color-danger-text, var(--glass-fg-danger, var(--_accent-text)))');
+			expect(at(button, `${selector}:hover`)['color']).toBe('var(--color-danger-text, var(--glass-fg-danger, var(--_accent-text-hover)))');
+		}
+		expect(at(button, '.button.role-destructive.variant-outlined')['border-color']).toBe('var(--glass-fg-danger, var(--color-accent))');
+		expect(at(button, '.button.role-destructive.variant-outlined:hover')['border-color']).toBe('var(--glass-fg-danger, var(--color-accent-hover))');
+	});
+
+	// The test parser splits a selector list at every comma, so the rule is
+	// found by what it declares.
+	const optIns = () => RULES.filter((r) => r.at === null && ![undefined, 'initial'].includes(r.declarations['--_glass-tone-danger-strength-light']) && r.selector.includes('.glass-surface'));
+
+	it('has the surface holding it measure danger text on its glass, from the theme strengths', () => {
+		const [dark, light] = optIns();
+		expect(dark!.selector).toMatch(/^:where\(\.glass-surface$/);
+		expect(dark!.declarations).toEqual({
+			'--_glass-tone-plain-danger': '1',
+			'--_glass-tone-danger-strength-light': '72%',
+			'--_glass-tone-danger-strength-dark': 'var(--glass-accent-text-strength, 33%)'
+		});
+		expect(light!.selector).toMatch(/^:where\(:root\[data-theme='light'\]\)\s+:where\(\.glass-surface$/);
+		expect(light!.declarations).toEqual({
+			'--_glass-tone-danger-strength-light': 'var(--glass-accent-text-strength, 72%)',
+			'--_glass-tone-danger-strength-dark': '33%'
+		});
+		// Only a surface holding a destructive Button with no fill of its own asks.
+		expect(tokensCss).toContain(':has(.button.role-destructive:is(.variant-plain, .variant-outlined, .variant-tinted))');
+	});
+
+	it('comes after the reset, which clears the request for a surface inside', () => {
+		const reset = RULES.findIndex((r) => r.selector.includes('.list.list-card') && r.declarations['--glass-fg'] === 'initial');
+		expect(RULES[reset]!.declarations['--_glass-tone-plain-danger']).toBe('initial');
+		const optIn = RULES.findIndex((r) => r.declarations['--_glass-tone-plain-danger'] === '1');
+		expect(optIn).toBeGreaterThan(reset);
+	});
+});
+
+describe('accent text inside a scope with its own accent', () => {
+	it.each([":where([style*='--color-accent:'])", ':where(.glass-accent-scope)'])(
+		'%s drops the measured accent, and comes before the tone rules, so a toned surface keeps its own',
+		(selector) => {
+			const index = RULES.findIndex((r) => r.at === null && r.selector === selector && '--glass-fg-accent' in r.declarations);
+			expect(index).toBeGreaterThanOrEqual(0);
+			expect(RULES[index]!.declarations['--glass-fg-accent']).toBe('initial');
+			const tone = RULES.findIndex((r) => r.selector === ":where([data-glass-tone='light'])" && '--glass-fg-accent' in r.declarations);
+			expect(tone).toBeGreaterThan(index);
+		}
+	);
 });

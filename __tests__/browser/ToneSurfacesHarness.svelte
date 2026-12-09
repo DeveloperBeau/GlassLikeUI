@@ -17,7 +17,10 @@
 			| 'menu'
 			| 'menu-glass'
 			| 'glass-list'
-			| 'sheet-list';
+			| 'sheet-list'
+			| 'glass-buttons'
+			| 'sheet-buttons'
+			| 'local-accent';
 	}
 
 	let { scene }: Props = $props();
@@ -96,6 +99,17 @@
 				<MenuItem destructive>Delete</MenuItem>
 			{/snippet}
 		</Menu>
+	{:else if scene === 'local-accent'}
+		<!-- A wrapper with its own accent, set inline and from a stylesheet, in a
+		     toned bar and on the bare page. -->
+		<NavigationBar>
+			{#snippet leading()}<span style="--color-accent: #c800c8"><Button variant="plain" class="bar-inline-accent">Own</Button></span>{/snippet}
+			{#snippet trailing()}<span class="own-accent glass-accent-scope"><Button variant="plain" class="bar-scope-accent">Own</Button></span>{/snippet}
+		</NavigationBar>
+		<span style="--color-accent: #c800c8"><Button variant="plain" class="bare-inline-accent">Own</Button></span>
+		<span class="own-accent glass-accent-scope"><Button variant="plain" class="bare-scope-accent">Own</Button></span>
+	{:else if scene === 'glass-buttons'}
+		<Glass class="buttons-glass" padding="md">{@render buttons()}</Glass>
 	{:else if scene === 'alert'}
 		<Alert
 			bind:isOpen={open}
@@ -105,6 +119,16 @@
 		/>
 	{/if}
 </div>
+
+{#snippet buttons()}
+	<!-- Every Button variant with no fill of its own, plain and destructive. -->
+	<div class="button-grid">
+		{#each ['plain', 'outlined', 'tinted'] as const as variant (variant)}
+			<Button {variant} class="placed-{variant}">Edit</Button>
+			<Button {variant} buttonRole="destructive" class="placed-{variant}-destructive">Delete</Button>
+		{/each}
+	</div>
+{/snippet}
 
 {#if scene === 'sheet'}
 	<Sheet bind:isOpen={open} title="Sheet"><p class="sheet-text">Body</p><div class="sheet-patch" aria-hidden="true"></div></Sheet>
@@ -117,6 +141,8 @@
 			</List>
 		</div>
 	</Sheet>
+{:else if scene === 'sheet-buttons'}
+	<Sheet bind:isOpen={open} title="Sheet">{@render buttons()}</Sheet>
 {:else if scene === 'sheet-small'}
 	<!-- At the small detent only the top quarter of the sheet is in view. -->
 	<Sheet bind:isOpen={open} title="Sheet" detents={['small']}><p class="sheet-text">Body</p></Sheet>
@@ -154,6 +180,19 @@
 		--color-text: #1d1d1f;
 		--color-text-secondary: #545458;
 		--color-text-tertiary: #8e8e93;
+	}
+
+	:global(.own-accent) {
+		--color-accent: #c800c8;
+	}
+
+	/* Padded, so the glass shows around every outline. */
+	:global(.button-grid) {
+		padding: 12px;
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		gap: 12px;
+		justify-items: start;
 	}
 
 	/* Empty strips of glass, to read the painted colour from. */

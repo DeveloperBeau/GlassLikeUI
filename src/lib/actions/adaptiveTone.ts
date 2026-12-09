@@ -93,6 +93,12 @@ const DANGER_STRENGTH = {
  * text keeps its red.
  */
 const KEEP_RED = '--_glass-tone-keep-red';
+/**
+ * Set to 1 by a surface with danger text straight on its glass and no capsule
+ * under it, such as a NavigationBar holding a destructive plain Button, to
+ * have that text measured on the glass. glasslikeui.css sets it.
+ */
+const PLAIN_DANGER = '--_glass-tone-plain-danger';
 /** The danger mix measured, written inline for glasslikeui.css to read. */
 const DANGER_MIX_PROPERTY = '--_glass-tone-danger-mix';
 const VEIL_ATTRIBUTE = 'data-glass-tone-veil';
@@ -637,11 +643,18 @@ function tokenPercent(node: HTMLElement, name: string): number | null {
  * surface gives it for this tone where that holds 4.5:1 on the tone's label
  * capsule, the only thing behind the label, else the most below it that
  * does. Mixed toward black or white, the label keeps its hue, so it stays red
- * wherever a red can hold. Null where the surface names no capsule or the
- * danger colour is not opaque.
+ * wherever a red can hold. A surface that asks for it (PLAIN_DANGER) and
+ * names no capsule for the tone has its danger text measured on the glass.
+ * Null where it does neither or the danger colour is not opaque.
  */
-function dangerStepOf(node: HTMLElement, tone: BackdropTone, capsules: Partial<Record<BackdropTone, Rgb[]>>): number | null {
-	const onCapsule = capsules[tone];
+function dangerStepOf(
+	node: HTMLElement,
+	tone: BackdropTone,
+	capsules: Partial<Record<BackdropTone, Rgb[]>>,
+	glass: readonly Rgb[]
+): number | null {
+	const plain = getComputedStyle(node).getPropertyValue(PLAIN_DANGER).trim() === '1';
+	const onCapsule = capsules[tone] ?? (plain ? glass : undefined);
 	if (!onCapsule) return null;
 	const danger = tokenColour(node, '--color-danger');
 	if (!danger || danger.alpha < 1) return null;
@@ -712,7 +725,7 @@ function measure(node: HTMLElement, entry: Entry): Decision | null {
 		tone,
 		secondary: secondaryStep(tone, glass),
 		accent: accent && accent.alpha >= 1 ? accentStep(tone, accent.rgb, accentSurfaces(node, glass)) : null,
-		danger: dangerStepOf(node, tone, capsuleSurfaces(colours, glass)),
+		danger: dangerStepOf(node, tone, capsuleSurfaces(colours, glass), glass),
 		veil
 	};
 }

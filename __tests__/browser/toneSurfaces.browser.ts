@@ -25,7 +25,10 @@ type Scene =
 	| 'menu'
 	| 'menu-glass'
 	| 'glass-list'
-	| 'sheet-list';
+	| 'sheet-list'
+	| 'glass-buttons'
+	| 'sheet-buttons'
+	| 'local-accent';
 
 let app: ReturnType<typeof mount> | null = null;
 let override: HTMLStyleElement | null = null;
@@ -507,6 +510,8 @@ interface PlacedTarget {
 	/** The element whose colour is measured. */
 	label: string;
 	glyph?: boolean;
+	/** Measure the control's border against the glass around it instead, at 3:1. */
+	border?: boolean;
 }
 
 const ROW = '.list-row.interactive';
@@ -519,10 +524,27 @@ const ROW_TARGETS: PlacedTarget[] = [
 ];
 
 /** The scene, the surface that takes the tone, whether it follows the bare page, and its targets. */
+const BUTTON_TARGETS: PlacedTarget[] = ['plain', 'outlined', 'tinted'].flatMap((variant) =>
+	[`.placed-${variant}`, `.placed-${variant}-destructive`].flatMap((selector) => [
+		{ control: selector, label: selector },
+		...(variant === 'outlined' ? [{ control: selector, label: selector, border: true }] : [])
+	])
+);
+
 const PLACED: [Scene, string, 'page' | 'fill', PlacedTarget[]][] = [
-	['nav-button', 'header.navigation-bar', 'page', [{ control: '.nav-plain-button', label: '.nav-plain-button' }]],
+	[
+		'nav-button',
+		'header.navigation-bar',
+		'page',
+		[
+			{ control: '.nav-plain-button', label: '.nav-plain-button' },
+			{ control: '.nav-destructive-button', label: '.nav-destructive-button' }
+		]
+	],
 	['glass-list', '.list-glass', 'page', ROW_TARGETS],
-	['sheet-list', '.sheet-container', 'fill', ROW_TARGETS]
+	['sheet-list', '.sheet-container', 'fill', ROW_TARGETS],
+	['glass-buttons', '.buttons-glass', 'page', BUTTON_TARGETS],
+	['sheet-buttons', '.sheet-container', 'fill', BUTTON_TARGETS]
 ];
 
 const ENGINE = /Firefox\//.test(navigator.userAgent) ? 'firefox' : /Chrome\//.test(navigator.userAgent) ? 'chromium' : 'webkit';
@@ -542,6 +564,18 @@ function labelContrast(selector: string): number {
 	return contrast(paintedLabel(label, under), under);
 }
 
+/** A control's border against the glass just outside it. */
+function borderContrast(selector: string): number {
+	const control = document.querySelector<HTMLElement>(selector)!;
+	const box = control.getBoundingClientRect();
+	const outside = paintedAt(box.left - 2, box.top + box.height / 2);
+	const [r, g, b, a] = channels(getComputedStyle(control).borderLeftColor);
+	const border = [r * a + outside[0]! * (1 - a), g * a + outside[1]! * (1 - a), b * a + outside[2]! * (1 - a)];
+	return contrast(border, outside);
+}
+
+const measurePlaced = (target: PlacedTarget) => (target.border ? borderContrast(target.label) : labelContrast(target.label));
+
 describe.each(SETTINGS)('parts a page places on toned glass, $theme theme over $page, fill $fill', (setting) => {
 	for (const [scene, surfaceSelector, follows, targets] of PLACED) {
 		it(`${scene}: every label follows the tone, at rest, under the pointer and while held`, async () => {
@@ -559,24 +593,25 @@ describe.each(SETTINGS)('parts a page places on toned glass, $theme theme over $
 				const box = document.querySelector<HTMLElement>(target.control)!.getBoundingClientRect();
 				await commands.mouse([['move', -1, -1]]);
 				await settled();
-				const rest = labelContrast(target.label);
+				const rest = measurePlaced(target);
 				await commands.mouse([['move', box.left + box.width / 2, box.top + box.height / 2]]);
 				await settled();
-				const hover = labelContrast(target.label);
+				const hover = measurePlaced(target);
 				await commands.mouse([['down']]);
 				await settled();
-				const pressed = labelContrast(target.label);
+				const pressed = measurePlaced(target);
 				// Released over the control: Firefox keeps :active on a press let go off the page.
 				await commands.mouse([['up'], ['move', -1, -1]]);
 				console.log(
-					`PLACED ${ENGINE} | ${setting.theme} ${setting.page} ${setting.fill ?? 'theme fill'} | ${scene} ${target.label} | tone ${tone} | rest ${rest.toFixed(2)} hover ${hover.toFixed(2)} pressed ${pressed.toFixed(2)}`
+					`PLACED ${ENGINE} | ${setting.theme} ${setting.page} ${setting.fill ?? 'theme fill'} | ${scene} ${target.label}${target.border ? ' border' : ''} | tone ${tone} | rest ${rest.toFixed(2)} hover ${hover.toFixed(2)} pressed ${pressed.toFixed(2)}`
 				);
-				const floor = target.glyph ? 3 : 4.5;
+				const floor = target.glyph || target.border ? 3 : 4.5;
 				expect.soft(rest, `${target.label} at rest`).toBeGreaterThanOrEqual(floor);
 				expect.soft(hover, `${target.label} hovered`).toBeGreaterThanOrEqual(floor);
 				expect.soft(pressed, `${target.label} pressed`).toBeGreaterThanOrEqual(floor);
 			}
-		});
+			// Each target takes about two seconds: three states, each settled.
+		}, 60000);
 	}
 });
 
@@ -600,7 +635,7 @@ describe.each([
 					expect(document.querySelector(surfaceSelector)!.hasAttribute('data-glass-tone'), `${surfaceSelector} was never toned`).toBe(true);
 					await settled();
 					for (const target of targets) {
-						expect(labelContrast(target.label), target.label).toBeGreaterThanOrEqual(target.glyph ? 3 : 4.5);
+						expect(measurePlaced(target), target.label).toBeGreaterThanOrEqual(target.glyph || target.border ? 3 : 4.5);
 					}
 				} finally {
 					document.documentElement.removeAttribute(attribute);
@@ -635,10 +670,11 @@ describe('parts a page places on glass under forced colours', () => {
 				return getComputedStyle(probe).color;
 			};
 			const allowed = ['CanvasText', 'ButtonText', 'LinkText', 'GrayText'].map(system);
-			// Text only: Chromium leaves an SVG glyph's authored color in place, and
-			// SymbolImage, not these parts, sets the chevron's.
-			for (const target of targets.filter((t) => !t.glyph)) {
-				expect(allowed, target.label).toContain(getComputedStyle(document.querySelector(target.label)!).color);
+			// A glyph is painted with its stroke, which an SVG keeps as authored
+			// unless SymbolImage hands it the system colour.
+			for (const target of targets.filter((t) => !t.border)) {
+				const style = getComputedStyle(document.querySelector(target.label)!);
+				expect(allowed, target.label).toContain(target.glyph ? style.stroke : style.color);
 			}
 		});
 	}
@@ -653,5 +689,22 @@ describe('a destructive plain Button in a toned navigation bar', () => {
 		await settled();
 		const [r, g, b] = channels(getComputedStyle(document.querySelector('.nav-destructive-button')!).color);
 		expect(r, 'the destructive label is not red').toBeGreaterThan(Math.max(g!, b!) + 30);
+	});
+});
+
+
+describe('a plain Button in a toned bar inside a wrapper with its own accent', () => {
+	it.each([SETTINGS[1]!, SETTINGS[3]!])('$theme theme over $page: keeps that accent, as on the bare page', async (setting) => {
+		await render('local-accent', setting);
+		const bar = document.querySelector<HTMLElement>('header.navigation-bar')!;
+		await until(() => bar.hasAttribute('data-glass-tone-accent'), 15000);
+		expect(bar.hasAttribute('data-glass-tone-accent')).toBe(true);
+		await settled();
+		const colour = (selector: string) => getComputedStyle(document.querySelector(selector)!).color;
+		// Set inline, and from a stylesheet on a wrapper marked glass-accent-scope.
+		expect(colour('.bar-inline-accent')).toBe(colour('.bare-inline-accent'));
+		expect(colour('.bar-scope-accent')).toBe(colour('.bare-scope-accent'));
+		// The bar's own accent text, measured for the bar's accent, is not it.
+		expect(colour('.bar-inline-accent')).not.toBe(getComputedStyle(bar).getPropertyValue('--glass-fg-accent'));
 	});
 });

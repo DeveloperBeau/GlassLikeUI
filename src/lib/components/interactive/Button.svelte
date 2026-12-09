@@ -200,6 +200,14 @@
 		/* The accent as text, from this button's own accent colour. */
 		--_accent-text: var(--color-accent-text, color-mix(in srgb, var(--color-accent) var(--glass-accent-text-strength, 33%), var(--glass-text-toward, white)));
 		--_accent-text-hover: var(--color-accent-text-hover, var(--color-accent-text, color-mix(in srgb, var(--color-accent) var(--glass-accent-text-strength-hover, 26%), var(--glass-text-toward, white))));
+		/* On toned glass the outlined and tinted fills lean away from the
+		   label, as --glass-fg-wash does: lighter under the dark label of the
+		   light tone, darker under the light label of the dark tone. An accent
+		   wash leans toward one of them and cost the label its 4.5:1.
+		   Elsewhere --glass-fg-wash is unset, so these are unset too and the
+		   accent washes below apply. */
+		--_tone-wash-faint: color-mix(in srgb, var(--glass-fg-wash) 50%, transparent);
+		--_tone-wash: var(--glass-fg-wash);
 	}
 
 	.button.full-width {
@@ -299,21 +307,23 @@
 		box-shadow: 0 2px 10px -4px var(--color-accent-50);
 	}
 
-	/* Outlined variant */
+	/* Outlined variant. On toned glass the label and the outline are the
+	   accent the glass measured (--glass-fg-accent), and the hover and press
+	   fills lean away from the label. */
 	.button.variant-outlined {
 		background: transparent;
-		color: var(--_accent-text);
-		border: 1.5px solid var(--color-accent);
+		color: var(--glass-fg-accent, var(--_accent-text));
+		border: 1.5px solid var(--glass-fg-accent, var(--color-accent));
 	}
 
 	.button.variant-outlined:hover {
-		background: var(--color-accent-10);
-		border-color: var(--color-accent-hover);
-		color: var(--_accent-text-hover);
+		background: var(--_tone-wash-faint, var(--color-accent-10));
+		border-color: var(--glass-fg-accent, var(--color-accent-hover));
+		color: var(--glass-fg-accent, var(--_accent-text-hover));
 	}
 
 	.button.variant-outlined:active {
-		background: var(--color-accent-15);
+		background: var(--_tone-wash, var(--color-accent-15));
 	}
 
 	/* Plain variant. It has no fill, so on toned glass, such as a
@@ -330,29 +340,46 @@
 		text-decoration: underline;
 	}
 
-	/* The measured accent is the glass's blue, not this button's red, so a
-	   destructive plain button keeps its own danger text. */
-	.button.variant-plain.role-destructive {
-		color: var(--_accent-text);
-	}
 
-	.button.variant-plain.role-destructive:hover {
-		color: var(--_accent-text-hover);
-	}
-
-	/* Tinted variant */
+	/* Tinted variant. On toned glass the label is the measured accent and
+	   the tint leans away from it, deeper on hover, as the accent tint is. */
 	.button.variant-tinted {
-		background: var(--color-accent-15);
-		color: var(--_accent-text);
+		background: var(--_tone-wash-faint, var(--color-accent-15));
+		color: var(--glass-fg-accent, var(--_accent-text));
 	}
 
 	.button.variant-tinted:hover {
-		background: var(--color-accent-25);
-		color: var(--_accent-text-hover);
+		background: var(--_tone-wash, var(--color-accent-25));
+		color: var(--glass-fg-accent, var(--_accent-text-hover));
 	}
 
 	.button.variant-tinted:active {
-		background: var(--color-accent-10);
+		background: var(--_tone-wash-faint, var(--color-accent-10));
+	}
+
+	/* Destructive, with no fill of its own: the measured accent is the glass's
+	   blue, not this button's red. The glass measures danger text for it
+	   instead (--glass-fg-danger, see glasslikeui.css), and a page's own
+	   --color-danger-text wins, as on the Alert. Off toned glass this is the
+	   theme danger text, as before. */
+	.button.role-destructive.variant-plain,
+	.button.role-destructive.variant-outlined,
+	.button.role-destructive.variant-tinted {
+		color: var(--color-danger-text, var(--glass-fg-danger, var(--_accent-text)));
+	}
+
+	.button.role-destructive.variant-plain:hover,
+	.button.role-destructive.variant-outlined:hover,
+	.button.role-destructive.variant-tinted:hover {
+		color: var(--color-danger-text, var(--glass-fg-danger, var(--_accent-text-hover)));
+	}
+
+	.button.role-destructive.variant-outlined {
+		border-color: var(--glass-fg-danger, var(--color-accent));
+	}
+
+	.button.role-destructive.variant-outlined:hover {
+		border-color: var(--glass-fg-danger, var(--color-accent-hover));
 	}
 
 	/* Glass variants (SwiftUI .glass / .glassProminent) */
