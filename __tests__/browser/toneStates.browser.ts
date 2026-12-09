@@ -42,6 +42,8 @@ interface Target {
 	label?: string;
 	/** A glyph needs 3:1, text 4.5:1. */
 	glyph?: boolean;
+	/** It has a press fill of its own, so held it is painted unlike hovered. */
+	pressFill?: boolean;
 }
 
 /** The surface that takes the tone, and the controls on it. */
@@ -50,14 +52,14 @@ const CASES: [Scene, string, Target[]][] = [
 		'action-sheet',
 		'.glass-action-sheet',
 		[
-			{ control: '.glass-action-sheet-button.destructive' },
-			{ control: '.glass-action-sheet-button:not(.destructive):not(.cancel)' },
-			{ control: '.glass-action-sheet-button.cancel' }
+			{ control: '.glass-action-sheet-button.destructive', pressFill: true },
+			{ control: '.glass-action-sheet-button:not(.destructive):not(.cancel)', pressFill: true },
+			{ control: '.glass-action-sheet-button.cancel', pressFill: true }
 		]
 	],
-	['alert', '.glass-alert', [{ control: '.glass-alert-button.destructive' }, { control: '.glass-alert-button:not(.destructive)' }]],
-	['menu', '.glass-menu-panel', [{ control: '.menu-item:not(.destructive)' }, { control: '.menu-submenu-trigger' }, { control: '.menu-item.destructive' }]],
-	['submenu', '.glass-menu-panel', [{ control: '.menu-submenu-panel .menu-item' }]],
+	['alert', '.glass-alert', [{ control: '.glass-alert-button.destructive', pressFill: true }, { control: '.glass-alert-button:not(.destructive)', pressFill: true }]],
+	['menu', '.glass-menu-panel', [{ control: '.menu-item:not(.destructive)', pressFill: true }, { control: '.menu-submenu-trigger', pressFill: true }, { control: '.menu-item.destructive', pressFill: true }]],
+	['submenu', '.glass-menu-panel', [{ control: '.menu-submenu-panel .menu-item', pressFill: true }]],
 	[
 		'glass',
 		'.state-glass',
@@ -246,6 +248,9 @@ async function checkStates(scene: Scene, setting: Setting, targets: Target[], to
 		for (const [state, value] of [['rest', rest], ['hover', hover], ['pressed', pressed]] as const) {
 			expect.soft(value, `${target.control} ${state}`).toBeGreaterThanOrEqual(floor);
 		}
+		// A control with a press fill of its own shows it while held, under a
+		// mouse too, where :hover still matches.
+		if (target.pressFill) expect.soft(Math.abs(pressed - hover), `${target.control} pressed looks hovered`).toBeGreaterThan(0.01);
 		// On the dark tone the shading leans away from the light label, so the
 		// label never loses contrast under the pointer or while held. The light
 		// tone darkens faintly instead, held only to the floor above.
