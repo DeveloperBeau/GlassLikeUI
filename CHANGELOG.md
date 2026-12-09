@@ -21,7 +21,8 @@
 - A held submenu trigger now shows the press fill a menu row does.
 - A held `Picker` shows its press fill in Chromium, which opens the native
   list on mousedown and never matches `:active` on the select. The picker
-  marks a pointer press itself (`data-pressed` on `.picker-control`).
+  marks a mouse press itself (`data-pressed` on `.picker-control`). Touch
+  and pen already match `:active` there.
 - `data-reduced-motion="true"` on a section of the page now turns off the
   effects that read `--glass-motion-enabled` inside it, as it already did
   for the press effects that match it on any ancestor.
