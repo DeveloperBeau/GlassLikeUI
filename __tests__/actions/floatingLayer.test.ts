@@ -45,7 +45,7 @@ describe('needsTopLayer', () => {
 		['filter', 'filter: blur(1px)'],
 		['backdrop-filter', 'backdrop-filter: blur(4px)'],
 		['will-change: transform', 'will-change: transform'],
-		['will-change: filter', 'will-change: opacity, filter'],
+		['will-change: filter', 'will-change: scroll-position, filter'],
 		['will-change: backdrop-filter', 'will-change: backdrop-filter'],
 		['will-change: translate', 'will-change: translate'],
 		['will-change: rotate', 'will-change: rotate'],
@@ -184,6 +184,10 @@ describe('needsTopLayer, with what jsdom cannot compute', () => {
 
 	it('reads the prefixed backdrop filter, which holds fixed descendants', () => {
 		expect(needsTopLayer(withProperty('-webkit-backdrop-filter', 'blur(4px)'))).toBe(true);
+	});
+
+	it('reads view-transition-name where the engine has no property for it', () => {
+		expect(needsTopLayer(withProperty('view-transition-name', 'card'))).toBe(true);
 	});
 
 	it('reads the prefixed mask, which clips', () => {
