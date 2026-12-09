@@ -2171,7 +2171,7 @@ npm run package        # svelte-package build
 npm test               # vitest once
 npm run test:watch     # vitest watch
 npm run test:coverage  # with v8 coverage
-npm run test:mutation  # Stryker mutation tests
+npm run test:mutation  # Stryker mutation tests on every module (CI mutates only the lines a change touches)
 npm run test:browser   # real Chromium, Firefox and WebKit (npx playwright install first)
 ```
 

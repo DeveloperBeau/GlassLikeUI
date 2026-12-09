@@ -12,6 +12,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          # Full history, so the mutation step can diff against the base.
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -33,8 +36,23 @@ jobs:
       - name: Browser tests (Chromium, Firefox and WebKit)
         run: npm run test:browser
 
-      - name: Mutation tests
-        run: npm run test:mutation
+      # Mutation testing covers only the lines this change adds or edits in the
+      # library's TypeScript: the pull request's diff against its base, or the
+      # pushed range on release. Untouched lines, even in a file the change
+      # edits, are not mutated again, so the cost follows the size of the
+      # change. `npm run test:mutation` still mutates everything for a full
+      # local audit.
+      - name: Mutation tests (changed lines only)
+        env:
+          BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          ranges=$(.github/scripts/mutate-ranges.sh "$BASE")
+          if [ -z "$ranges" ]; then
+            echo "No TypeScript logic lines changed, so there is nothing to mutate."
+            exit 0
+          fi
+          echo "Mutating:"; echo "$ranges" | tr , '\n'
+          npx stryker run --mutate "$ranges"
 
       - name: Upload mutation report
         if: always()
