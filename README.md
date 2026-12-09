@@ -418,6 +418,27 @@ How it works:
   with `gradient` and the `GlassSection` title) reads `--glass-fg-gradient`,
   which runs from `--glass-fg` to `--glass-fg-secondary`, so it does not vanish
   when the backdrop is the opposite of the theme.
+- Hover and press on toned glass keep the label at 4.5:1 (3:1 for a glyph).
+  On the `dark` tone they darken the control, away from its light label, so
+  the label only gains contrast. On the `light` tone the glass is often near
+  white, where a lighter shade cannot show, so they darken it faintly: 2%
+  and 3% black on a control on the glass, 6% and 10% on an `Alert` or
+  `ActionSheet` capsule. That keeps a dark label that holds 4.5:1 at rest
+  over the backdrops the tests cover at 4.5:1 or more (a label right at
+  4.5:1 at rest can dip just under it while held). The `Alert` and
+  `ActionSheet` capsules (hover and press, the `Alert` press newly filled
+  too), `Menu` rows and submenu triggers, the rows of an open submenu,
+  `Picker`, `Stepper`, `SegmentedControl` and plain `IconButton` read
+  `--glass-tone-hover-bg`,
+  `--glass-tone-press-bg`, `--glass-tone-hover-subtle` and
+  `--glass-tone-press-subtle`, with the theme's `--glass-hover-bg`,
+  `--glass-active-bg`, `--glass-hover-subtle` and `--glass-active-subtle` as
+  the fallback off toned glass. Each of them also shrinks by 3% while held,
+  as on iOS, and not under reduced motion, whether the root or any section
+  of the page carries `data-reduced-motion="true"`. The `Picker` shrinks
+  its select and chevrons together. The shrink keeps the hit area, so
+  a press near the edge still lands. A held `SegmentedControl` segment is
+  shaded and shrinks, not faded.
 
 What it cannot see, and what to do:
 
@@ -554,7 +575,9 @@ the controls and navigation that float above the content.
   corners.
 - `inset`: the same inset card with smaller corners (`--glass-radius-sm`).
 - `grouped`: a card that runs edge to edge, with square corners.
-- `plain`: no card. The rows sit on the page.
+- `plain`: no card. The rows sit on the page, or on the glass around them. On
+  toned glass the title, subtitle and trailing text follow the tone, and hover
+  and press shade away from the label.
 
 A `ListRow` is 44px tall, or 52px with a `subtitle`, with the title at 17px and
 the subtitle at 13px. Its separator starts where the text starts, after any
@@ -1320,7 +1343,9 @@ screen reader and on touch.
   light page, 5.14:1 on glass over a light backdrop and 8.08:1 on glass over a
   dark one. If you set `--color-accent`, check yours.
 - The select is the 44px tall hit area across the value and chevrons. It
-  shows `--glass-hover-bg` on hover and `--glass-active-bg` while pressed, and
+  shows `--glass-hover-bg` on hover and `--glass-active-bg` while pressed
+  (`--glass-tone-hover-subtle` and `--glass-tone-press-subtle` on toned
+  glass), shrinks by 3% while pressed, and
   the shared focus ring. Its list opens in the theme's colour scheme
   (`color-scheme: dark`, or `light` under `data-theme="light"`).
 
@@ -1902,6 +1927,10 @@ These are unset by default, so you can set them on `:root` or on any ancestor.
 | `--glass-fg-danger`       | Danger text on a toned surface that names a label capsule, such as a destructive `Alert` action. | `--color-danger` at the theme's danger strength, mixed further toward `--glass-fg` until it holds 4.5:1 there, unset elsewhere |
 | `--glass-fg-gradient`     | Gradient text on a toned glass surface. Read before `--glass-text-gradient`. | `--glass-fg` to `--glass-fg-secondary`, unset elsewhere |
 | `--glass-fg-wash`         | Faint fill for a small part with text on toned glass, such as the default `Badge`. Leans away from `--glass-fg`. | `rgba(255, 255, 255, 0.12)` on `light`, `rgba(0, 0, 0, 0.12)` on `dark`, unset elsewhere |
+| `--glass-tone-hover-bg`   | Hover fill of a capsule on toned glass, such as an `Alert` or `ActionSheet` button, and the `Stepper` buttons. Keeps the label at 4.5:1. | `rgba(0, 0, 0, 0.06)` on `light`, `rgba(0, 0, 0, 0.12)` on `dark`, unset elsewhere (then `--glass-hover-bg`) |
+| `--glass-tone-press-bg`   | Its pressed fill, on the same capsules, the `Alert` button included. | `rgba(0, 0, 0, 0.1)` on `light`, `rgba(0, 0, 0, 0.22)` on `dark`, unset elsewhere (then `--glass-active-bg`) |
+| `--glass-tone-hover-subtle` | Hover fill of a control on the toned glass itself, such as a `Menu` item, a segment or the `Picker`. Keeps the label at 4.5:1. | `rgba(0, 0, 0, 0.02)` on `light`, `rgba(0, 0, 0, 0.1)` on `dark`, unset elsewhere (then `--glass-hover-subtle`) |
+| `--glass-tone-press-subtle` | Its pressed fill.                               | `rgba(0, 0, 0, 0.03)` on `light`, `rgba(0, 0, 0, 0.18)` on `dark`, unset elsewhere (then `--glass-active-subtle`) |
 | `--glass-text-gradient`   | The `GlassSection` title and `Text` with `gradient`. Set in `glasslikeui.css`. | `#ffffff` to `#c7c7cc` dark, `#1d1d1f` to `#48484a` light |
 | `--glass-button-fill`     | The resting fill of the plain `glass` `Button`. You own its contrast. | see below |
 | `--glass-button-fill-hover` | Its hover fill.                                 | `--glass-button-fill`, else the library hover fill |
@@ -2012,8 +2041,10 @@ on `rgb(64, 64, 66)`.
 `--color-danger-hover` and `-active` are worked out on `:root`, where you can
 still override them. Text in the accent or danger colour is worked out in the
 part itself, so a wrapper's colour reaches it without a mark. A wrapper that sets `--color-accent` or `--color-danger`
-inline works them out again from its own colour. A wrapper that sets either
-from a stylesheet cannot be detected, so mark it:
+inline works them out again from its own colour. On toned glass, accent text
+inside such a wrapper keeps the wrapper's accent instead of the accent the
+glass measured for its own, so its contrast there is yours to check. A
+wrapper that sets either from a stylesheet cannot be detected, so mark it:
 
 ```svelte
 <div class="my-theme glass-accent-scope">...</div>
@@ -2045,7 +2076,7 @@ press and wash colours keep the root's colour, which can put your label below
 | Safari 16.2+        | As 17, without the top layer (no `popover` before 17). |
 | Firefox 125+        | Full, except `prefers-reduced-transparency` (not reported in Firefox 159, as in Safari). A `.glass-squircle` glass surface keeps rounded corners. |
 | Firefox 121+        | As 125, without the top layer (no `popover` before 125). |
-| Firefox 113 to 120  | No `:has()`, so a `Glass` holding one short label does not centre it, `MenuSection` draws no separator before a following item, and a minimised `TabView` keeps its labels. |
+| Firefox 113 to 120  | No `:has()`, so a `Glass` holding one short label does not centre it, `MenuSection` draws no separator before a following item, and a minimised `TabView` keeps its labels. The `Picker` press shrink and fill under a mouse come from its own pressed mark, in rules of their own with no `:has()`, so they still show. |
 | Older               | `color-mix()` (Chrome 111, Safari 16.2, Firefox 113) shades buttons, badges and focus rings; without it those colours are dropped. Without `backdrop-filter`, surfaces fall back to near opaque through `@supports not`. |
 | SSR                 | All actions guard `typeof window`. |
 

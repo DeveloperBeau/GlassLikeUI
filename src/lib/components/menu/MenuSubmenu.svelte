@@ -150,7 +150,34 @@
 
 	.menu-submenu-trigger:hover,
 	.menu-submenu-trigger:focus-visible {
-		background: var(--glass-hover-subtle);
+		background: var(--glass-tone-hover-subtle, var(--glass-hover-subtle));
+	}
+
+	/* Pressed, it shrinks a little, as on iOS, and not at all under reduced
+	   motion, where --glass-motion-enabled is 0. scale changes no layout. The
+	   ::after keeps the hit area where it was, so a press near the edge
+	   still lands on the control when it lets go. */
+	.menu-submenu-trigger:active {
+		scale: calc(1 - 0.03 * var(--glass-motion-enabled));
+		background: var(--glass-tone-press-subtle, var(--glass-active-subtle));
+	}
+
+	/* An empty layer over the control, the same size at rest. While held it
+	   reaches 2% past each edge, more than the 1.5% the shrink takes in, so
+	   the hit area stays where it was. It is always there, so a press does
+	   not add or move a layer under the pointer. */
+	.menu-submenu-trigger {
+		position: relative;
+	}
+
+	.menu-submenu-trigger::after {
+		content: '';
+		position: absolute;
+		inset: 0;
+	}
+
+	.menu-submenu-trigger:active::after {
+		inset: -2%;
 	}
 
 	:where(.menu-submenu-trigger:focus-visible) {
@@ -193,6 +220,11 @@
 		--glass-fg-secondary: inherit;
 		--glass-fg-accent: inherit;
 		--glass-fg-danger: inherit;
+		/* And its rows shade on hover and press as the panel's do. */
+		--glass-tone-hover-bg: inherit;
+		--glass-tone-hover-subtle: inherit;
+		--glass-tone-press-bg: inherit;
+		--glass-tone-press-subtle: inherit;
 		background: var(--glass-hover-subtle);
 		border-radius: calc(var(--glass-radius-xl) - 8px);
 	}

@@ -1,10 +1,26 @@
 <script lang="ts">
 	import '$lib/styles/glasslikeui.css';
-	import { ActionSheet, Alert, Glass, Menu, MenuItem, MenuSection, MenuSubmenu, NavigationBar, Popover, Sheet } from '$lib';
+	import { ActionSheet, Alert, Button, Glass, List, ListRow, Menu, MenuItem, MenuSection, MenuSubmenu, NavigationBar, Popover, Sheet } from '$lib';
 
 	interface Props {
 		/** Which surface to show over the light page. */
-		scene: 'sheet' | 'sheet-small' | 'alert' | 'popover' | 'nav' | 'stripes' | 'action-sheet' | 'action-sheet-anchored' | 'menu' | 'menu-glass';
+		scene:
+			| 'sheet'
+			| 'sheet-small'
+			| 'alert'
+			| 'popover'
+			| 'nav'
+			| 'nav-button'
+			| 'stripes'
+			| 'action-sheet'
+			| 'action-sheet-anchored'
+			| 'menu'
+			| 'menu-glass'
+			| 'glass-list'
+			| 'sheet-list'
+			| 'glass-buttons'
+			| 'sheet-buttons'
+			| 'local-accent';
 	}
 
 	let { scene }: Props = $props();
@@ -25,6 +41,22 @@
 		</div>
 	{:else if scene === 'nav'}
 		<NavigationBar title="Library" />
+	{:else if scene === 'nav-button'}
+		<!-- A plain button in the bar, as an Edit or Done action. -->
+		<NavigationBar title="Library">
+			{#snippet leading()}<Button variant="plain" buttonRole="destructive" class="nav-destructive-button">Delete</Button>{/snippet}
+			{#snippet trailing()}<Button variant="plain" class="nav-plain-button">Edit</Button>{/snippet}
+		</NavigationBar>
+	{:else if scene === 'glass-list'}
+		<!-- A plain List has no card, so its rows sit on the glass. -->
+		<Glass class="list-glass" padding="none">
+			<div class="page-text">
+				<List style="plain">
+					<ListRow onclick={() => {}} subtitle="Subtitle">Row title</ListRow>
+					<ListRow>Second row{#snippet trailing()}Detail{/snippet}</ListRow>
+				</List>
+			</div>
+		</Glass>
 	{:else if scene === 'popover' && anchor}
 		<Popover bind:isOpen={open} {anchor} title="Popover"><p class="popover-text">Popover body</p></Popover>
 	{:else if scene === 'action-sheet'}
@@ -67,6 +99,17 @@
 				<MenuItem destructive>Delete</MenuItem>
 			{/snippet}
 		</Menu>
+	{:else if scene === 'local-accent'}
+		<!-- A wrapper with its own accent, set inline and from a stylesheet, in a
+		     toned bar and on the bare page. -->
+		<NavigationBar>
+			{#snippet leading()}<span style="--color-accent: #c800c8"><Button variant="plain" class="bar-inline-accent">Own</Button></span>{/snippet}
+			{#snippet trailing()}<span class="own-accent glass-accent-scope"><Button variant="plain" class="bar-scope-accent">Own</Button></span>{/snippet}
+		</NavigationBar>
+		<span style="--color-accent: #c800c8"><Button variant="plain" class="bare-inline-accent">Own</Button></span>
+		<span class="own-accent glass-accent-scope"><Button variant="plain" class="bare-scope-accent">Own</Button></span>
+	{:else if scene === 'glass-buttons'}
+		<Glass class="buttons-glass" padding="md">{@render buttons()}</Glass>
 	{:else if scene === 'alert'}
 		<Alert
 			bind:isOpen={open}
@@ -77,8 +120,29 @@
 	{/if}
 </div>
 
+{#snippet buttons()}
+	<!-- Every Button variant with no fill of its own, plain and destructive. -->
+	<div class="button-grid">
+		{#each ['plain', 'outlined', 'tinted'] as const as variant (variant)}
+			<Button {variant} class="placed-{variant}">Edit</Button>
+			<Button {variant} buttonRole="destructive" class="placed-{variant}-destructive">Delete</Button>
+		{/each}
+	</div>
+{/snippet}
+
 {#if scene === 'sheet'}
 	<Sheet bind:isOpen={open} title="Sheet"><p class="sheet-text">Body</p><div class="sheet-patch" aria-hidden="true"></div></Sheet>
+{:else if scene === 'sheet-list'}
+	<Sheet bind:isOpen={open} title="Sheet">
+		<div class="page-text">
+			<List style="plain">
+				<ListRow onclick={() => {}} subtitle="Subtitle">Row title</ListRow>
+				<ListRow>Second row{#snippet trailing()}Detail{/snippet}</ListRow>
+			</List>
+		</div>
+	</Sheet>
+{:else if scene === 'sheet-buttons'}
+	<Sheet bind:isOpen={open} title="Sheet">{@render buttons()}</Sheet>
 {:else if scene === 'sheet-small'}
 	<!-- At the small detent only the top quarter of the sheet is in view. -->
 	<Sheet bind:isOpen={open} title="Sheet" detents={['small']}><p class="sheet-text">Body</p></Sheet>
@@ -102,6 +166,33 @@
 		display: block;
 		color: var(--glass-fg-secondary, var(--color-text-secondary));
 		font-size: 17px;
+	}
+
+	/* The text colours a page in each theme sets, which the library leaves to
+	   the page: what a row falls back to off toned glass. */
+	:global(.page-text) {
+		--color-text: #f5f5f7;
+		--color-text-secondary: #aeaeb2;
+		--color-text-tertiary: #8e8e93;
+	}
+
+	:global(:root[data-theme='light'] .page-text) {
+		--color-text: #1d1d1f;
+		--color-text-secondary: #545458;
+		--color-text-tertiary: #8e8e93;
+	}
+
+	:global(.own-accent) {
+		--color-accent: #c800c8;
+	}
+
+	/* Padded, so the glass shows around every outline. */
+	:global(.button-grid) {
+		padding: 12px;
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		gap: 12px;
+		justify-items: start;
 	}
 
 	/* Empty strips of glass, to read the painted colour from. */

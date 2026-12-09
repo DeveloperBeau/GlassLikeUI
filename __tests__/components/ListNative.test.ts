@@ -156,9 +156,10 @@ describe('ListRow separators', () => {
 
 	it('runs the separator on to the trailing edge of the row', () => {
 		const line = at(row, '.list-row.has-divider .row-main::after');
-		// Far past the row, then clipped by it: the trailing accessory varies in width.
+		// Far past the row, then clipped by the row's content, which fills the
+		// row: the trailing accessory varies in width.
 		expect(line['inset-inline-end']).toBe('-100vw');
-		expect(at(row, '.list-row').overflow).toBe('hidden');
+		expect(at(row, '.list-row .row-content').overflow).toBe('hidden');
 	});
 
 	it('lays the separator along the bottom of the row', () => {
@@ -195,7 +196,7 @@ describe('ListRow separators', () => {
 
 describe('ListRow highlight', () => {
 	it('fills a pressed row with the iOS cell highlight', () => {
-		expect(at(row, '.list-row.interactive:active').background).toBe('var(--_highlight)');
+		expect(at(row, '.list-row.interactive:active').background).toBe('var(--glass-tone-press-subtle, var(--_tone-press, var(--_highlight)))');
 		expect(at(row, '.list-row')['--_highlight']).toBe('var(--glass-list-row-highlight, #3a3a3c)');
 		expect(at(row, `${LIGHT} .list-row`)['--_highlight']).toBe('var(--glass-list-row-highlight, #d1d1d6)');
 	});
@@ -213,14 +214,14 @@ describe('ListRow text contrast (4.5:1)', () => {
 		const secondary = colour(at(row, rowSel)['--_secondary']!);
 
 		it(`reads the title on the ${theme} card and when pressed`, () => {
-			expect(at(row, '.row-title').color).toBe('var(--color-text, var(--glass-text-color-default))');
+			expect(at(row, '.row-title').color).toBe('var(--glass-fg, var(--color-text, var(--glass-text-color-default)))');
 			for (const fill of [card, highlight]) {
 				expect(worstContrast(pageText(theme), fill, BACKDROPS)).toBeGreaterThanOrEqual(4.5);
 			}
 		});
 
 		it(`reads the subtitle on the ${theme} card and when pressed`, () => {
-			expect(at(row, '.row-subtitle').color).toBe('var(--color-text-secondary, var(--_secondary))');
+			expect(at(row, '.row-subtitle').color).toBe('var(--glass-fg-secondary, var(--color-text-secondary, var(--_secondary)))');
 			for (const fill of [card, highlight]) {
 				expect(worstContrast(secondary, fill, BACKDROPS)).toBeGreaterThanOrEqual(4.5);
 			}

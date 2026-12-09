@@ -46,18 +46,30 @@ function tokenText(expression: string, tokens: Record<string, string>): string {
 	return text.startsWith('var(') ? tokenText(text, tokens) : text;
 }
 
+/** Thrown for a var() with no value and no fallback: the property is unset. */
+class Unset extends Error {}
+
 /**
  * Works a CSS colour out in sRGB: hex, rgb(a), white, black, transparent,
  * var() with its fallback, and color-mix(in srgb, ...). `tokens` holds the
  * custom properties in scope. A var() with no value and no fallback throws.
+ * As in CSS, a custom property whose own value reads such a var() is unset,
+ * so a var() of it takes its fallback.
  */
 export function colour(expression: string, tokens: Record<string, string> = {}): Rgba {
 	const text = expression.trim().replace(/\s+/g, ' ');
 	if (text.startsWith('var(')) {
 		const [name, ...fallback] = split(text.slice(4, closing(text, 3)));
 		const value = tokens[name!];
-		if (value !== undefined) return colour(value, tokens);
-		if (!fallback.length) throw new Error(`no value for ${name}`);
+		if (value !== undefined) {
+			try {
+				return colour(value, tokens);
+			} catch (error) {
+				if (!(error instanceof Unset) || !fallback.length) throw error;
+				return colour(fallback.join(','), tokens);
+			}
+		}
+		if (!fallback.length) throw new Unset(`no value for ${name}`);
 		return colour(fallback.join(','), tokens);
 	}
 	if (text.startsWith('color-mix(')) {

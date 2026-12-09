@@ -147,7 +147,33 @@
 	}
 
 	.icon-button.variant-plain:hover {
-		background: var(--glass-hover-subtle);
+		background: var(--glass-tone-hover-subtle, var(--glass-hover-subtle));
+	}
+
+	/* Pressed, it shrinks a little, as on iOS, and not at all under reduced
+	   motion, where --glass-motion-enabled is 0. scale changes no layout. The
+	   ::after keeps the hit area where it was, so a press near the edge
+	   still lands on the control when it lets go. */
+	.icon-button.variant-plain:active {
+		scale: calc(1 - 0.03 * var(--glass-motion-enabled));
+	}
+
+	/* An empty layer over the control, the same size at rest. While held it
+	   reaches 2% past each edge, more than the 1.5% the shrink takes in, so
+	   the hit area stays where it was. It is always there, so a press does
+	   not add or move a layer under the pointer. */
+	.icon-button.variant-plain {
+		position: relative;
+	}
+
+	.icon-button.variant-plain::after {
+		content: '';
+		position: absolute;
+		inset: 0;
+	}
+
+	.icon-button.variant-plain:active::after {
+		inset: -2%;
 	}
 
 	.icon-button.variant-filled {

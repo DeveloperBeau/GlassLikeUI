@@ -123,7 +123,7 @@ describe('ActionSheet iOS 26 styles', () => {
 
 		it('lays the hover over the capsule fill, as Alert does', () => {
 			expect(decl('.glass-action-sheet-button:hover:not(:disabled)')['background-image']).toBe(
-				'linear-gradient(var(--glass-hover-bg), var(--glass-hover-bg))'
+				'linear-gradient(var(--glass-tone-hover-bg, var(--glass-hover-bg)), var(--glass-tone-hover-bg, var(--glass-hover-bg)))'
 			);
 		});
 
@@ -167,7 +167,7 @@ describe('ActionSheet iOS 26 styles', () => {
 		function capsule(): [Rgba, Rgba] {
 			const fill = colour(decl('.glass-action-sheet-button')['background-color']!, tokens);
 			const image = decl('.glass-action-sheet-button:hover:not(:disabled)')['background-image']!;
-			const layer = /^linear-gradient\((var\([^)]*\)), \1\)$/.exec(image);
+			const layer = /^linear-gradient\((var\(.*\)), \1\)$/.exec(image);
 			expect(layer, image).not.toBeNull();
 			return [fill, colour(layer![1]!, tokens)];
 		}

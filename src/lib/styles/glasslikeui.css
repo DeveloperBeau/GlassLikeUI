@@ -157,6 +157,8 @@
    find it unmarked. :where adds no specificity, so a shade you set wins.
    ======================================== */
 :where(.glass-accent-scope) {
+	/* As for an inline accent below: accent text inside keeps this accent. */
+	--glass-fg-accent: initial;
 	--color-accent-hover: color-mix(in srgb, var(--color-accent) 92%, black);
 	--color-accent-active: color-mix(in srgb, var(--color-accent) 85%, black);
 	--color-accent-10: color-mix(in srgb, var(--color-accent) 10%, transparent);
@@ -167,6 +169,12 @@
 	--color-danger-active: color-mix(in srgb, var(--color-danger) 85%, black);
 }
 :where([style*='--color-accent:']) {
+	/* The accent the glass measured is for the glass's own accent. An element
+	   that sets its own keeps it: accent text inside it takes the theme
+	   accent text made from that colour, as it would off toned glass. A tone
+	   rule on the same element comes later, so a toned surface with its own
+	   accent keeps the step it measured for that accent. */
+	--glass-fg-accent: initial;
 	--color-accent-hover: color-mix(in srgb, var(--color-accent) 92%, black);
 	--color-accent-active: color-mix(in srgb, var(--color-accent) 85%, black);
 	--color-accent-10: color-mix(in srgb, var(--color-accent) 10%, transparent);
@@ -227,17 +235,44 @@
 	--glass-fg-gradient: initial;
 	--glass-fg-wash: initial;
 	--glass-tone-active-bg: initial;
+	--glass-tone-hover-bg: initial;
+	--glass-tone-hover-subtle: initial;
+	--glass-tone-press-bg: initial;
+	--glass-tone-press-subtle: initial;
 	/* The private values a toned menu or dialog hands the adaptive tone, and
 	   the veil and danger mix it writes back, are its own: a glass inside it
 	   is measured as plain glass. A surface that sets them in its own rule,
 	   or has them written inline, keeps them. */
 	--_glass-tone-keep-red: initial;
+	--_glass-tone-plain-danger: initial;
 	--_glass-tone-label-fill-light: initial;
 	--_glass-tone-label-fill-dark: initial;
 	--_glass-tone-danger-strength-light: initial;
 	--_glass-tone-danger-strength-dark: initial;
 	--_glass-tone-veil: initial;
 	--_glass-tone-danger-mix: initial;
+}
+
+/* A surface holding a destructive Button with no fill of its own (plain,
+   outlined or tinted) has its danger text measured on its glass (see
+   adaptiveTone), so --glass-fg-danger holds 4.5:1 there. It starts from the
+   strength the Button gives its danger text in each theme: the theme's own
+   --glass-accent-text-strength for the tone that matches the theme, so
+   nothing changes where that holds. Only such a surface is measured, and it
+   comes after the reset, so a menu or dialog keeps its own values. */
+:where(.glass-surface, .navigation-bar, .sheet-container, .glass-popover-panel):where(
+		:has(.button.role-destructive:is(.variant-plain, .variant-outlined, .variant-tinted))
+	) {
+	--_glass-tone-plain-danger: 1;
+	--_glass-tone-danger-strength-light: 72%;
+	--_glass-tone-danger-strength-dark: var(--glass-accent-text-strength, 33%);
+}
+:where(:root[data-theme='light'])
+	:where(.glass-surface, .navigation-bar, .sheet-container, .glass-popover-panel):where(
+		:has(.button.role-destructive:is(.variant-plain, .variant-outlined, .variant-tinted))
+	) {
+	--_glass-tone-danger-strength-light: var(--glass-accent-text-strength, 72%);
+	--_glass-tone-danger-strength-dark: 33%;
 }
 
 /* The tone. :where keeps it at zero specificity, so a page's own --glass-fg
@@ -271,6 +306,33 @@
 }
 :where([data-glass-tone='dark']) {
 	--glass-fg-wash: rgba(0, 0, 0, 0.12);
+}
+
+/* Hover and press on toned glass. On the dark tone they shade the control
+   away from its light label, darker, so the label only gains contrast. On
+   the light tone the glass is often near white already, where a lighter
+   shade cannot show, so they darken it faintly: little enough that a label
+   that holds 4.5:1 at rest over the glass the tone is chosen for still
+   holds 4.5:1, as browser runs over mid grey and mismatched backdrops check.
+   The theme's own --glass-hover-bg and --glass-active-bg lean toward the
+   theme's label colour, which on glass toned the other way, or over a mid
+   grey, cost a label its 4.5:1. The -bg pair is for a capsule with a fill of
+   its own, such as an Alert or ActionSheet button, whose near white fill
+   leaves the label a wide margin. The -subtle pair is for a control on the
+   glass itself, such as a menu row, a segment or the Picker, which can sit
+   close to 4.5:1 at rest. Controls read them with the theme token as the
+   fallback, so untoned glass keeps the theme's look. */
+:where([data-glass-tone='light']) {
+	--glass-tone-hover-bg: rgba(0, 0, 0, 0.06);
+	--glass-tone-hover-subtle: rgba(0, 0, 0, 0.02);
+	--glass-tone-press-bg: rgba(0, 0, 0, 0.1);
+	--glass-tone-press-subtle: rgba(0, 0, 0, 0.03);
+}
+:where([data-glass-tone='dark']) {
+	--glass-tone-hover-bg: rgba(0, 0, 0, 0.12);
+	--glass-tone-hover-subtle: rgba(0, 0, 0, 0.1);
+	--glass-tone-press-bg: rgba(0, 0, 0, 0.22);
+	--glass-tone-press-subtle: rgba(0, 0, 0, 0.18);
 }
 :where([data-glass-tone='light'][data-glass-tone-secondary='80']) {
 	--glass-fg-secondary: color-mix(in srgb, #000000 80%, transparent);
@@ -482,6 +544,12 @@
 	--transition: 0s;
 	--transition-fast: 0s;
 	--transition-spring: 0s;
+	--glass-motion-enabled: 0;
+}
+/* A section of the page marked for reduced motion: the press shrink and the
+   other effects that read --glass-motion-enabled stop inside it too, as the
+   press effects that match [data-reduced-motion='true'] on any ancestor do. */
+[data-reduced-motion='true']:where(:not(:root)) {
 	--glass-motion-enabled: 0;
 }
 

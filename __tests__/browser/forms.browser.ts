@@ -292,6 +292,8 @@ describe('form controls on the page', () => {
 		await render('page');
 		expect(getComputedStyle($('.probe-stepper .stepper-button'), '::before').transitionDuration).toBe('0s');
 		expect(getComputedStyle($('.probe-picker select')).transitionDuration).toBe('0s');
+		// The select and its chevrons shrink together, from their wrapper.
+		expect(getComputedStyle($('.probe-picker .picker-control')).transitionDuration).toBe('0s');
 		expect(getComputedStyle($('.probe-name .text-field-box')).transitionDuration).toBe('0s');
 	});
 });

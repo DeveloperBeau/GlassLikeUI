@@ -2,6 +2,64 @@
 
 ## Unreleased
 
+### Fixed
+
+- The rows of a `plain` `List` on toned glass follow the tone. Their title,
+  subtitle and trailing text kept the theme colour, so on glass toned the
+  other way from the theme they fell to 1.19:1 to 1.76:1. They now read
+  `--glass-fg` and `--glass-fg-secondary` with the theme colour as the
+  fallback, and hold 4.5:1 at rest, hovered and pressed over every backdrop
+  the adaptive tone tests use. On toned glass, hover and press take the
+  tone's row shading (`--glass-tone-hover-subtle` and
+  `--glass-tone-press-subtle`), as `Menu` rows and `DisclosureGroup` headers
+  do, in place of the theme fills, whose opaque pressed highlight hid the
+  toned chevron (1.30:1).
+- A `plain` `Button` on toned glass, such as one in a `NavigationBar`
+  `trailing` slot, takes the accent the glass measured for its backdrop
+  (`--glass-fg-accent`), as the `Picker` value and the `TabView` tab do. It
+  kept the theme accent text, which fell to 1.23:1 to 2.95:1 over a page
+  that does not suit the theme.
+- A destructive `plain`, `outlined` or `tinted` `Button` on toned glass takes
+  the danger text the glass measures for it (`--glass-fg-danger`), as the
+  `Alert` and `Menu` do for theirs. The glass holding one measures it on its
+  own fill, from the Button's theme strength, so it stays as red as holds
+  4.5:1. It kept the theme danger text, down to 1.18:1.
+- `outlined` and `tinted` `Button`s on toned glass take the measured accent
+  for the label and the outline, and their fills lean away from the label
+  (`--glass-fg-wash`) in place of the accent washes. They fell to 1.08:1, and
+  the outline to 1.00:1.
+- Inside a wrapper with its own `--color-accent`, set inline or marked
+  `glass-accent-scope`, accent text on toned glass keeps the wrapper's accent
+  rather than the accent the glass measured for its own.
+- `SymbolImage` under forced colours takes the system colour of the text
+  around it. Chromium kept its authored colour and Firefox its authored
+  stroke, so a tertiary chevron stayed grey.
+- Hover and press on toned glass no longer cost a label its 4.5:1. They
+  used the theme's fills, which lean toward the theme's label colour, so on
+  glass toned the other way, or over a mid grey, a label lost contrast under
+  the pointer. Over a mid grey page in the dark theme, an `ActionSheet` or
+  `Alert` label held 4.77:1 at rest, 4.07:1 hovered and 3.77:1 pressed. Now
+  hover and press darken the control on both tones: well away from the light
+  label of the dark tone, so it only gains contrast, and faintly under the
+  dark label of the light tone, little enough that it keeps 4.5:1. This
+  covers the `Alert` and `ActionSheet` capsules, `Menu` items, submenu
+  triggers and the rows of an open submenu, `Picker`, `Stepper` (whose
+  press leaned toward its glyph, down to 3.36:1), the plain `IconButton`
+  and `SegmentedControl`. Off toned glass, each keeps the theme's fill.
+- A held `Alert` button now shows a press fill, as the `ActionSheet` does.
+  It showed its hover fill under a mouse and nothing under touch.
+- A held submenu trigger now shows the press fill a menu row does.
+- A held `Picker` shows its press fill in Chromium, which opens the native
+  list on mousedown and never matches `:active` on the select. The picker
+  marks a mouse press itself (`data-pressed` on `.picker-control`). Touch
+  and pen already match `:active` there.
+- `data-reduced-motion="true"` on a section of the page now turns off the
+  effects that read `--glass-motion-enabled` inside it, as it already did
+  for the press effects that match it on any ancestor.
+- A held `SegmentedControl` segment no longer fades to 60% opacity, which
+  took its label to 2.99:1 on toned glass and to 4.23:1 on the light
+  theme's own track. It is shaded instead.
+
 ### Added
 
 - `DisclosureGroup`: a `List` row that opens to show more, as SwiftUI's
@@ -12,6 +70,47 @@
   expanded or collapsed. It takes `bind:open`, an `open` default and a
   shared `name`. It honours reduced motion, more contrast, forced colours
   and right to left layouts, and on toned glass follows the tone.
+- `--glass-tone-hover-bg`, `--glass-tone-press-bg`, `--glass-tone-hover-subtle`
+  and `--glass-tone-press-subtle`: the hover and press fills on toned glass,
+  set by `data-glass-tone` and unset elsewhere. Read them with the theme
+  token as the fallback for a hover or press fill of your own on glass.
+
+### Visible change
+
+- On toned glass that matches the theme, the rows of a `plain` `List` are
+  pure black or white rather than the theme text colour, and a `plain`
+  `Button` shows more of the accent. On toned glass of either kind, an
+  `outlined` or `tinted` `Button` has a faint white or black fill that leans
+  away from its label in place of the accent tint. Off toned glass, on a
+  `List` card and with `data-glass-adaptive="off"`, nothing changes.
+- On toned glass under light labels, hover and press darken the control
+  (12% and 22% black on a capsule, 10% and 18% on a row), where they used to
+  lighten it.
+- On toned glass under dark labels, hover and press darken faintly: 6% and
+  10% black on an `Alert` or `ActionSheet` capsule (the `Alert` press is
+  new), 2% and 3% on a menu row,
+  a segment, the `Picker` and a plain `IconButton`. Over a white page the
+  capsule change is clear. The row change is faint, about as the light
+  theme's own hover was, since a stronger one would take a label that sits
+  near 4.5:1 at rest below it.
+- The `ActionSheet` and `Alert` buttons, `Menu` items and submenu triggers,
+  the `Picker`, `Stepper`, `SegmentedControl` segments and the plain
+  `IconButton` shrink by 3% while held, as the `Alert` button already did,
+  and not under reduced motion (the `Alert` button used to shrink there
+  too). The `Picker` shrinks its select and chevrons together. The shrink
+  keeps the hit area, so a press near the edge still lands.
+- A held `SegmentedControl` segment is shaded, not faded.
+- A held `ListRow` that is a link or a button (`href` or `onclick`) shrinks
+  by 3%, as a `Menu` row does, and keeps its hit area while it does. It does
+  not shrink under reduced motion, while it is swiped or swiped open, or when
+  it is only `interactive`, so a control inside it stays under the pointer.
+  An interactive row's hover fill shows only where the pointer can hover.
+- A destructive `Button` added to toned glass after the glass was measured,
+  such as a Delete button shown in edit mode, has the glass measure its
+  danger text again on the next frame.
+- Off toned glass, a held `Alert` button and a held submenu trigger now
+  take the theme's press fill (`--glass-active-bg` and
+  `--glass-active-subtle`), where they showed only their hover fill.
 
 ## 1.14.0
 

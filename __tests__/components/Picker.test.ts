@@ -2,6 +2,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/svelte';
 import fc from 'fast-check';
+import { compile } from 'svelte/compiler';
 import Picker from '../../src/lib/components/interactive/Picker.svelte';
 import PickerWrapper from '../wrappers/PickerWrapper.svelte';
 import source from '../../src/lib/components/interactive/Picker.svelte?raw';
@@ -290,6 +291,86 @@ describe('Picker', () => {
 		});
 	});
 
+	describe('the pressed mark', () => {
+		// Chromium opens the native list on mousedown and never matches :active
+		// on the select, so the picker marks a pointer press for its style.
+		const mark = () => select().parentElement!.hasAttribute('data-pressed');
+
+		it('marks a primary pointer press', async () => {
+			render(PickerWrapper);
+			await fireEvent.pointerDown(select(), { button: 0, isPrimary: true, pointerType: 'mouse' });
+			expect(mark()).toBe(true);
+		});
+
+		it.each([
+			['the pointer is cancelled', () => fireEvent(window, new Event('pointercancel'))],
+			['the pointer moves with no button held, as once the list has closed', () => fireEvent.pointerMove(window, { buttons: 0 })],
+			['an option is chosen', () => fireEvent.change(select(), { target: { value: select().options[select().options.length - 1]!.value } })],
+			['a key is pressed', () => fireEvent.keyDown(select(), { key: 'Escape' })],
+			['the select loses focus', () => fireEvent.blur(select())],
+			['the window loses focus', () => fireEvent(window, new Event('blur'))]
+		])('unmarks it when %s', async (_reason, end) => {
+			render(PickerWrapper);
+			await fireEvent.pointerDown(select(), { button: 0, isPrimary: true, pointerType: 'mouse' });
+			await end();
+			expect(mark()).toBe(false);
+		});
+
+		it('keeps it while the pointer moves with the button held', async () => {
+			render(PickerWrapper);
+			await fireEvent.pointerDown(select(), { button: 0, isPrimary: true, pointerType: 'mouse' });
+			await fireEvent.pointerMove(window, { buttons: 1 });
+			expect(mark()).toBe(true);
+		});
+
+		it('keeps it after the pointer comes up, while the list it opened may be open', async () => {
+			// Chromium sends the page a pointerup as soon as the list opens.
+			render(PickerWrapper);
+			await fireEvent.pointerDown(select(), { button: 0, isPrimary: true, pointerType: 'mouse' });
+			await fireEvent.pointerUp(window);
+			expect(mark()).toBe(true);
+			await fireEvent.pointerMove(window, { buttons: 0 });
+			expect(mark()).toBe(false);
+		});
+
+		it.each([
+			['a secondary button', { button: 2, isPrimary: true, pointerType: 'mouse' }],
+			['a pointer that is not the primary one', { button: 0, isPrimary: false, pointerType: 'mouse' }],
+			// Touch and pen match :active on the select, and after a tap no move
+			// with no button held would come to end the mark.
+			['a touch', { button: 0, isPrimary: true, pointerType: 'touch' }],
+			['a pen', { button: 0, isPrimary: true, pointerType: 'pen' }]
+		])('does not mark it for %s', async (_name, init) => {
+			render(PickerWrapper);
+			await fireEvent.pointerDown(select(), init);
+			expect(mark()).toBe(false);
+		});
+
+		it('does not mark a disabled picker', async () => {
+			render(Picker, { props: { label: 'Size', options: [{ value: 's', label: 'Small' }], disabled: true } });
+			await fireEvent.pointerDown(select(), { button: 0, isPrimary: true, pointerType: 'mouse' });
+			expect(mark()).toBe(false);
+		});
+
+		it('never puts the mark in a selector list with :has(), which a browser without :has() drops whole', () => {
+			const css = compile(source, { filename: 'Picker.svelte', css: 'external' }).css!.code.replace(/\/\*[\s\S]*?\*\//g, '');
+			const preludes = [...css.matchAll(/([^{}]+)\{/g)].map((match) => match[1]!);
+			const marked = preludes.filter((prelude) => prelude.includes('[data-pressed]'));
+			expect(marked.length).toBeGreaterThan(0);
+			for (const prelude of marked) expect(prelude, prelude).not.toMatch(/:has\(/);
+		});
+
+		it('styles the mark as :active', () => {
+			const rules = componentRules(source);
+			expect(declarationsOf(rules, '.picker-control[data-pressed] > .picker-select:not(:disabled)')).toEqual(
+				declarationsOf(rules, '.picker-select:active:not(:disabled)')
+			);
+			expect(declarationsOf(rules, '.picker-control[data-pressed]')).toEqual(
+				declarationsOf(rules, '.picker-control:has(> .picker-select:active:not(:disabled))')
+			);
+		});
+	});
+
 	describe('styles', () => {
 		const rules = componentRules(source);
 
@@ -323,8 +404,8 @@ describe('Picker', () => {
 		});
 
 		it('shows a hover and a pressed state', () => {
-			expect(declarationsOf(rules, '.picker-select:hover:not(:disabled)', '@media (hover: hover)')!['background']).toBe('var(--glass-hover-bg)');
-			expect(declarationsOf(rules, '.picker-select:active:not(:disabled)')!['background']).toBe('var(--glass-active-bg)');
+			expect(declarationsOf(rules, '.picker-select:hover:not(:disabled)', '@media (hover: hover)')!['background']).toBe('var(--glass-tone-hover-subtle, var(--glass-hover-bg))');
+			expect(declarationsOf(rules, '.picker-select:active:not(:disabled)')!['background']).toBe('var(--glass-tone-press-subtle, var(--glass-active-bg))');
 		});
 
 		it('sits at the end of the row, value and chevrons together', () => {
