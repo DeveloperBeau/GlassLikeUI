@@ -12,13 +12,13 @@ No exports or props were removed or renamed. Check these:
   before, rim on `::after` and content at `z-index: 2`.
 - `.glass-content` in a `Glass` has no `z-index` now; it is
   `isolation: isolate`, so a `z-index` or blend mode inside still stays in
-  the card. While a `Menu` or anchored `Popover` floats in place inside the
-  card, the surface and its content are not isolated, so for that time a
-  `z-index` inside the card counts against the page: keep a fixed header's
-  `z-index` above any you set inside a card.
-- A `Menu` or anchored `Popover` inside a `Glass` now has
-  `data-layer="page"` and is not `:popover-open`. A test that expected the
-  top layer there should expect the page layer.
+  the card. A card lets go of its isolation only while a `Menu` or anchored
+  `Popover` floats in place inside it, and only when nothing else in it has
+  a `z-index` other than 0 or a blend mode; otherwise the panel goes in the
+  top layer, as in 1.15.0.
+- A `Menu` or anchored `Popover` inside a `Glass` with no such content now
+  has `data-layer="page"` and is not `:popover-open`. A test that expected
+  the top layer there should expect the page layer.
 
 # Upgrading to v1.15
 

@@ -1538,9 +1538,14 @@ and pass the element as `anchor`, then open it with `bind:isOpen`.
   its `.glass-content` are isolated, so a `z-index` or blend mode inside a
   card stays in it, but while a panel floats in place inside (`data-layer`
   `page`) both let go of that isolation, so the panel is drawn over later
-  cards and fixed bars. The glass paints the same pixels either way. An
-  `interactive` card, which scales on hover, still sends the menu to the top
-  layer, as does a browser without `:has()`.
+  cards and fixed bars. The card lets go only where nothing else in it needs
+  the isolation: a child with a `z-index` other than 0, such as a
+  `GlassDimLayer`, a badge, or a `Slider`, `DisclosureGroup` or
+  `NavigationLink` (`z-index: 1`), or a child with a
+  `mix-blend-mode`, keeps the card isolated and sends the menu to the top
+  layer. So the card paints the same pixels either way. An `interactive`
+  card, which scales on hover, also sends the menu to the top layer, as does
+  a browser without `:has()`.
 - These library containers send a menu inside them to the top layer:
   `NavigationBar` and the `TabView` bar (fixed, with a `z-index`), a
   swipeable `ListRow` (its content moves with a `transform`), and a
@@ -2135,7 +2140,7 @@ press and wash colours keep the root's colour, which can put your label below
 | Safari 16.2+        | As 17, without the top layer for `Menu` and the anchored `Popover` (no `popover` before 17). |
 | Firefox 125+        | Full, except `prefers-reduced-transparency` (not reported in Firefox 159, as in Safari). A `.glass-squircle` glass surface keeps rounded corners. |
 | Firefox 121+        | As 125, without the top layer for `Menu` and the anchored `Popover` (no `popover` before 125). |
-| Firefox 113 to 120  | No `:has()`, so a `Glass` holding one short label does not centre it, `MenuSection` draws no separator before a following item, and a minimised `TabView` keeps its labels. The `Picker` press shrink and fill under a mouse come from its own pressed mark, in rules of their own with no `:has()`, so they still show. |
+| Firefox 113 to 120  | No `:has()`, so a `Glass` holding one short label does not centre it, `MenuSection` draws no separator before a following item, and a minimised `TabView` keeps its labels. A `Menu` or anchored `Popover` in a `Glass` card cannot float in place (the card cannot let go of its isolation) or use the top layer (no `popover`), so it falls back to `z-index` 200 inside the card, where the card can cut it off. The `Picker` press shrink and fill under a mouse come from its own pressed mark, in rules of their own with no `:has()`, so they still show. |
 | Older               | `color-mix()` (Chrome 111, Safari 16.2, Firefox 113) shades buttons, badges and focus rings; without it those colours are dropped. Without `backdrop-filter`, surfaces fall back to near opaque through `@supports not`. |
 | SSR                 | All actions guard `typeof window`. |
 

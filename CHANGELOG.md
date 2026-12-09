@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+### Changed
+
+- `Glass` renders an empty `<span class="glass-rim" aria-hidden="true">` as
+  the first child of its surface, before `.glass-content`, and the surface
+  carries a new `has-rim` class. The lens rim and sheen are drawn by that
+  span. `Glass` no longer draws the surface's `::after`.
+- `.glass-content` in a `Glass` has `z-index: auto` and `isolation: isolate`
+  in place of `z-index: 2`, so a `z-index` or blend mode inside a card still
+  stays in it. `lens.css` keeps the `::after` rim and `z-index: 2` for markup
+  of your own without a rim element.
+
 ### Fixed
 
 - A `Menu` or anchored `Popover` inside a `Glass` or `GlassCard` floats in
@@ -11,12 +22,16 @@
   isolated the surface and gave `.glass-content` a `z-index` of 2 to keep the
   content on top. Both are stacking contexts, which kept the panel's
   `z-index` inside the card, so the panel needed the top layer to stay over
-  later cards and fixed bars. The rim is now a `.glass-rim` element before
-  `.glass-content`, which is on top in tree order with no `z-index`, and the
-  surface and its content stop isolating while a panel floats in place
-  inside them (`data-layer="page"`). The glass paints the same pixels as
-  before, open or closed. An `interactive` card, which scales on hover, and
-  a browser without `:has()` still use the top layer.
+  later cards and fixed bars. The rim is now an element before the content,
+  and while a panel floats in place inside a card (`data-layer="page"`) the
+  surface and its content stop isolating. A card only lets go where nothing
+  else in its content needs the isolation: a child with a `z-index` other
+  than 0 (such as a `GlassDimLayer`, a badge, or a `Slider`,
+  `DisclosureGroup` or `NavigationLink`, which set `z-index: 1`) or
+  a `mix-blend-mode` keeps the card isolated and sends the panel to the top
+  layer, as before. The glass and its content paint the same pixels as in
+  1.15.0, open or closed. An `interactive` card, which scales on hover, and a
+  browser without `:has()` still use the top layer.
 
 ## 1.15.0
 
