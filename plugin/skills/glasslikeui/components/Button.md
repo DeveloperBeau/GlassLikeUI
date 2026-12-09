@@ -22,7 +22,7 @@ A push button or link, mirroring SwiftUI's button styles, `controlSize`, `button
 
 ## Behaviour
 
-- `variant`: `'filled'`, `'outlined'`, `'plain'`, `'tinted'`, `'destructive'`, `'glass'` (iOS 26 GlassButtonStyle) or `'glassProminent'`. Over photos or busy backdrops use `filled`, `glass` or `glassProminent`. `outlined`, `plain` and `tinted` hold 4.5:1 only over the theme's own surfaces.
+- `variant`: `'filled'`, `'outlined'`, `'plain'`, `'tinted'`, `'destructive'`, `'glass'` (iOS 26 GlassButtonStyle) or `'glassProminent'`. Over photos or busy backdrops use `filled`, `glass` or `glassProminent`. `outlined`, `plain` and `tinted` hold 4.5:1 only over the theme's own surfaces. On toned glass, such as a `NavigationBar`, `plain`, `outlined` and `tinted` labels and outlines take the accent the glass measured for its backdrop (`--glass-fg-accent`), and the `outlined` and `tinted` fills lean away from the label, so they hold 4.5:1 there too. A destructive one takes the danger text the glass measures for it (`--glass-fg-danger`). Inside a wrapper with its own `--color-accent` (inline, or marked `glass-accent-scope`) the label keeps that accent, and its contrast is yours to check.
 - `size`: `'sm'`, `'md'`, `'lg'` or `'xl'`. `shape`: `'capsule'`, `'circle'` (a short label) or `'roundedRect'`.
 - `buttonRole`: `'cancel'`, `'destructive'` (the accent becomes `--color-danger` within the variant), `'confirm'` (semibold) or its alias `'primary'`. It shows as `data-role`, not an ARIA role.
 - `loading` shows a spinner, sets `aria-busy` and `aria-disabled`, keeps focus and blocks clicks and form submission. `loadingLabel` is read instead of the label.

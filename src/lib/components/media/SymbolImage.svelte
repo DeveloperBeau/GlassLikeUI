@@ -43,4 +43,16 @@
 	.symbol-image {
 		flex-shrink: 0;
 	}
+
+	/* Forced colours: the glyph takes the system colour of the text around
+	   it, as text does. The colour is set inline and an SVG keeps an authored
+	   colour (Chromium), and its stroke attribute is never forced (Firefox),
+	   so both are set here, the colour as important to outrank the inline
+	   one. Icons drawn with fill="currentColor" follow it too. */
+	@media (forced-colors: active) {
+		.symbol-image {
+			color: inherit !important;
+			stroke: currentColor;
+		}
+	}
 </style>

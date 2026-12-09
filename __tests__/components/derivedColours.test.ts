@@ -44,13 +44,19 @@ describe('the shades on :root', () => {
 	});
 });
 
+/**
+ * A scope with its own accent also drops the accent toned glass measured for
+ * its own accent, so accent text inside keeps the scope's accent.
+ */
+const LOCAL_ACCENT = { '--glass-fg-accent': 'initial', ...ACCENT };
+
 describe('a scope with its own colours', () => {
 	it('marked with the class, works every shade out again', () => {
-		expect(declared(':where(.glass-accent-scope)')).toEqual({ ...ACCENT, ...DANGER });
+		expect(declared(':where(.glass-accent-scope)')).toEqual({ ...LOCAL_ACCENT, ...DANGER });
 	});
 
 	it('that sets the accent inline, works the accent shades out again', () => {
-		expect(declared(":where([style*='--color-accent:'])")).toEqual(ACCENT);
+		expect(declared(":where([style*='--color-accent:'])")).toEqual(LOCAL_ACCENT);
 	});
 
 	it('that sets the danger colour inline, works the danger shades out again', () => {
