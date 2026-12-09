@@ -73,9 +73,49 @@ describe('plainSelector', () => {
 		['[title=":hover"]', '[title=":hover"]', false, false],
 		["[title=':hover']:hover", "[title=':hover']:is(*)", true, false],
 		['[title=":hover', '[title=":hover', false, false],
-		['.a:hover(', '.a:is(*)', true, false]
+		['.a:hover(', '.a:is(*)', true, false],
+		['.a:is(.b:not(.c)):hover', '.a:is(.b:not(.c)):is(*)', true, false],
+		['.a:nth-child(2n of .b:hover)', '.a:nth-child(2n of .b:is(*))', true, false],
+		['.a:nth-child()', '.a:nth-child(*)', true, false],
+		['.a:not()', '.a:is(*)', true, false],
+		['.a:first-line', '.a', false, true],
+		['.a:first-letter', '.a', false, true],
+		['.a:before', '.a', false, true]
 	])('%s reads as %s', (selector, plain, stateful, pseudo) => {
 		expect(plainSelector(selector)).toEqual({ selector: plain, stateful, pseudo });
+	});
+
+	it.each([
+		'root',
+		'first-child',
+		'last-child',
+		'only-child',
+		'first-of-type',
+		'last-of-type',
+		'only-of-type',
+		'empty',
+		'scope',
+		'host',
+		'defined'
+	])('keeps :%s, which holds whatever the state', (name) => {
+		expect(plainSelector(`.a:${name}`)).toEqual({ selector: `.a:${name}`, stateful: false, pseudo: false });
+	});
+
+	it.each([
+		'nth-child(2)',
+		'nth-last-child(2)',
+		'nth-of-type(2)',
+		'nth-last-of-type(2)',
+		'not(.b)',
+		'is(.b)',
+		'where(.b)',
+		'has(.b)',
+		'lang(en)',
+		'dir(ltr)',
+		'host(.b)',
+		'host-context(.b)'
+	])('keeps :%s, which holds whatever the state', (name) => {
+		expect(plainSelector(`.a:${name}`)).toEqual({ selector: `.a:${name}`, stateful: false, pseudo: false });
 	});
 
 	it('gives null where nothing is left to match with', () => {
@@ -88,6 +128,8 @@ describe('splitList', () => {
 	it('splits at top level commas only', () => {
 		expect(splitList('.a, .b:is(.c, .d), [x=","], .e\\,f, .g')).toEqual(['.a', '.b:is(.c, .d)', '[x=","]', '.e\\,f', '.g']);
 		expect(splitList(" .a ,, [y=','] ")).toEqual(['.a', "[y=',']"]);
+		expect(splitList(`[x="a,b"], .c`)).toEqual(['[x="a,b"]', '.c']);
+		expect(splitList(`[x="a'"], [y='b"'], .c`)).toEqual([`[x="a'"]`, `[y='b"']`, '.c']);
 	});
 });
 
@@ -115,6 +157,14 @@ describe('the declarations a rule in a state sets', () => {
 		expect(leavingStyle(declared(values))).toBe(expected);
 	});
 
+	it('reads only the whole word as a CSS-wide keyword', () => {
+		expect(leavingStyle(declared({ 'animation-name': 'my-inherit' }))).toBe(false);
+		expect(leavingStyle(declared({ 'animation-name': 'inherit-x' }))).toBe(false);
+		expect(leavingStyle(declared({ 'animation-name': 'revert-layer' }))).toBe(true);
+		expect(leavingStyle(declared({ 'animation-name': 'unset' }))).toBe(true);
+		expect(leavingStyle(declared({ 'animation-name': 'initial' }))).toBe(true);
+	});
+
 	it('counts an animation only of risky keyframes', () => {
 		expect(leavingStyle(declared({ animation: '1s ease spin' }), new Set(['spin']))).toBe(true);
 		expect(leavingStyle(declared({ 'animation-name': 'fade, spin' }), new Set(['spin']))).toBe(true);
@@ -138,6 +188,31 @@ describe('the declarations a rule in a state sets', () => {
 		expect(freedProperties(declared({ isolation: 'isolate', opacity: '0.5', transform: 'scale(2)', scale: '0.97', filter: 'blur(1px)' }))).toEqual([]);
 	});
 
+	it.each([
+		['isolation', 'auto', 'isolate'],
+		['opacity', '1', '0.5'],
+		['will-change', 'auto', 'opacity'],
+		['contain', 'none', 'paint'],
+		['container-type', 'normal', 'size'],
+		['content-visibility', 'visible', 'auto'],
+		['transform', 'none', 'scale(2)'],
+		['translate', 'none', '1px'],
+		['rotate', 'none', '1deg'],
+		['scale', 'none', '2'],
+		['perspective', 'none', '10px'],
+		['filter', 'none', 'blur(1px)'],
+		['backdrop-filter', 'none', 'blur(1px)'],
+		['-webkit-backdrop-filter', 'none', 'blur(1px)'],
+		['clip-path', 'none', 'inset(0)'],
+		['mask', 'none', 'url(#m)'],
+		['mask-image', 'none', 'url(#m)'],
+		['-webkit-mask-image', 'none', 'url(#m)']
+	])('frees %s at %s, not at %s', (property, off, on) => {
+		expect(freedProperties(declared({ [property]: off }))).toEqual([property]);
+		expect(freedProperties(declared({ [property]: on }))).toEqual([]);
+		expect(freed(declared({ [property]: on }), [property]).getPropertyValue(property)).toBe(off);
+	});
+
 	it('is risky for either', () => {
 		expect(riskyStyle(declared({ isolation: 'auto' }))).toBe(true);
 		expect(riskyStyle(declared({ 'z-index': '1' }))).toBe(true);
@@ -156,6 +231,21 @@ describe('freed', () => {
 		expect(off.getPropertyValue('-webkit-backdrop-filter')).toBe('none');
 		expect(off.transform).toBe('scale(2)');
 		expect(off.getPropertyValue('color')).toBe('red');
+		// A method of the style still runs against the style itself.
+		const real = getComputedStyle(document.body);
+		expect(freed(real, []).getPropertyValue('display')).toBe(real.getPropertyValue('display'));
+		expect(typeof freed(real, ['isolation']).item).toBe('function');
+		expect(freed(real, ['isolation']).item(0)).toBe(real.item(0));
+		// A symbol key reads through.
+		expect(Object.prototype.toString.call(freed(real, ['isolation']))).toBe(Object.prototype.toString.call(real));
+	});
+
+	it('maps a vendor property by its camelCase name', () => {
+		const style = { webkitMaskImage: 'url(#m)', maskWebkit: 'x', getPropertyValue: () => '' } as unknown as CSSStyleDeclaration & Record<string, unknown>;
+		const off = freed(style, ['-webkit-mask-image']) as CSSStyleDeclaration & Record<string, unknown>;
+		expect(off.webkitMaskImage).toBe('none');
+		// Only a leading webkit is the vendor prefix.
+		expect(off.maskWebkit).toBe('x');
 	});
 });
 
@@ -262,11 +352,58 @@ describe('needsOwnGroup', () => {
 		const x = content.querySelector('.x')!;
 		const real = window.getComputedStyle.bind(window);
 		vi.spyOn(window, 'getComputedStyle').mockImplementation((el, pseudo) => {
-			if (el === x && pseudo === '::after') return { content: '""', zIndex: '-1', position: 'absolute', display: 'block' } as unknown as CSSStyleDeclaration;
-			if (el === x && pseudo === '::before') return { content: 'none', zIndex: '-1', position: 'absolute', display: 'block' } as unknown as CSSStyleDeclaration;
+			if (el === x && pseudo === '::after') return { content: '""', zIndex: '-1', position: 'absolute', display: 'block', animationName: 'none' } as unknown as CSSStyleDeclaration;
+			if (el === x && pseudo === '::before') return { content: 'none', zIndex: '-1', position: 'absolute', display: 'block', animationName: 'none' } as unknown as CSSStyleDeclaration;
 			return real(el, pseudo);
 		});
 		expect(needsOwnGroup(content, panel, reader())).toBe(true);
+	});
+
+	/** Mocks the ::before and ::after of an element with the given computed styles. */
+	function pseudos(el: Element, before: Record<string, string>, after: Record<string, string>) {
+		const real = window.getComputedStyle.bind(window);
+		const base = { content: 'none', zIndex: 'auto', position: 'static', display: 'block', mixBlendMode: 'normal', animationName: 'none' };
+		vi.spyOn(window, 'getComputedStyle').mockImplementation((target, pseudo) => {
+			if (target === el && pseudo === '::before') return { ...base, ...before } as unknown as CSSStyleDeclaration;
+			if (target === el && pseudo === '::after') return { ...base, ...after } as unknown as CSSStyleDeclaration;
+			return real(target, pseudo);
+		});
+	}
+
+	it('reads ::before on its own', () => {
+		const { content, panel } = card('<div class="x"></div>');
+		pseudos(content.querySelector('.x')!, { content: '""', zIndex: '1', position: 'relative' }, {});
+		expect(needsOwnGroup(content, panel, reader())).toBe(true);
+	});
+
+	it('lets go for a pseudo-element that draws but stays in the group', () => {
+		const { content, panel } = card('<div class="x"></div>');
+		pseudos(content.querySelector('.x')!, { content: '""', position: 'absolute' }, { content: '""', zIndex: '0', position: 'absolute' });
+		expect(needsOwnGroup(content, panel, reader())).toBe(false);
+	});
+
+	it('lays a pseudo-element out in its own element: a z-index counts in a flex element, not in a block one', () => {
+		const { content, panel } = card('<div class="x" style="display: flex"></div><div class="y"></div>');
+		const x = content.querySelector('.x')!;
+		pseudos(x, { content: '""', zIndex: '2' }, {});
+		expect(needsOwnGroup(content, panel, reader())).toBe(true);
+		vi.restoreAllMocks();
+		content.setAttribute('style', 'display: flex');
+		pseudos(content.querySelector('.y')!, { content: '""', zIndex: '2' }, {});
+		expect(needsOwnGroup(content, panel, reader())).toBe(false);
+	});
+
+	it('reads the animations of a pseudo-element, every name in the list', () => {
+		rule('@keyframes rise { from { z-index: 1; } }');
+		const { content, panel } = card('<div class="x"></div>');
+		pseudos(content.querySelector('.x')!, {}, { content: '""', animationName: 'fade, rise' });
+		expect(needsOwnGroup(content, panel, reader())).toBe(true);
+	});
+
+	it('does not read the pseudo-elements of a stacking context, which holds them', () => {
+		const { content, panel } = card('<div class="x" style="isolation: isolate"></div>');
+		pseudos(content.querySelector('.x')!, { content: '""', zIndex: '-1', position: 'absolute' }, {});
+		expect(needsOwnGroup(content, panel, reader())).toBe(false);
 	});
 
 	it('does not count a pseudo-element that draws nothing', () => {
@@ -350,6 +487,49 @@ describe('needsOwnGroup reads the rules that apply in a state', () => {
 		rule('.x:hover { color: red; scale: 0.97; } .x { z-index: 3; }');
 		const { content, panel } = card('<div class="x"></div>');
 		expect(needsOwnGroup(content, panel, reader())).toBe(false);
+	});
+
+	it('does not search the page for a rule that sets nothing risky', () => {
+		rule('.x:hover { color: red; } @font-face { font-family: f; src: local(f); }');
+		const { content, panel } = card('<div class="x"></div>');
+		const search = vi.spyOn(document, 'querySelectorAll');
+		expect(needsOwnGroup(content, panel, reader())).toBe(false);
+		expect(search).not.toHaveBeenCalled();
+	});
+
+	it('frees what a rule in a state turns off only on the element itself, not on a pseudo-element', () => {
+		rule('.x:hover::after { isolation: auto; }');
+		const { content, panel } = card('<div class="x"></div>');
+		expect(needsOwnGroup(content, panel, reader())).toBe(false);
+	});
+
+	it('reads a stacking context around the element as it is, not with what the rule turns off', () => {
+		rule('.x:hover { position: relative; z-index: 2; isolation: auto; }');
+		const { content, panel } = card('<div style="isolation: isolate"><div class="x"></div></div>');
+		expect(needsOwnGroup(content, panel, reader())).toBe(false);
+	});
+
+	it('reads keyframes inside @media, and only those whose frames set something risky', () => {
+		rule('@media (min-width: 1px) { @keyframes rise { from { color: red; } to { z-index: 2; } } } @keyframes calm { from { color: red; } to { color: blue; } }');
+		const { content, panel } = card('<div style="animation-name: calm"></div>');
+		expect(needsOwnGroup(content, panel, reader())).toBe(false);
+		content.firstElementChild!.setAttribute('style', 'animation-name: rise');
+		expect(needsOwnGroup(content, panel, reader())).toBe(true);
+	});
+
+	it('keeps the group for a nested rule that sets something risky, and not for one that does not', () => {
+		const { content, panel } = card();
+		const sheet = (style: Record<string, string>) => ({
+			cssRules: [{ type: 1, selectorText: '.y', style: declared({}), cssRules: [{ type: 1, selectorText: '&:hover', style: declared(style) }] }]
+		});
+		try {
+			Object.defineProperty(document, 'adoptedStyleSheets', { value: [sheet({ color: 'red' })], configurable: true });
+			expect(needsOwnGroup(content, panel, reader())).toBe(false);
+			Object.defineProperty(document, 'adoptedStyleSheets', { value: [sheet({ 'z-index': '4' })], configurable: true });
+			expect(needsOwnGroup(content, panel, reader())).toBe(true);
+		} finally {
+			Reflect.deleteProperty(document, 'adoptedStyleSheets');
+		}
 	});
 
 	it('reads rules inside @media and other groups, and in imported sheets', () => {

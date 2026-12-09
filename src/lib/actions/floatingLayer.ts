@@ -50,13 +50,8 @@ export function needsTopLayer(panel: Element): boolean {
  */
 export function watchInPlace(panel: HTMLElement): () => void {
 	const doc = panel.ownerDocument;
-	const view = doc.defaultView;
-	if (panel.getAttribute('data-layer') !== 'page' || typeof view?.MutationObserver !== 'function') return () => {};
-	const cards: Element[] = [];
-	for (let el = parentOf(panel); el; el = parentOf(el)) {
-		if (el.classList.contains('glass-surface') && el.classList.contains('has-rim')) cards.push(el);
-	}
-	if (cards.length === 0) return () => {};
+	const view = doc.defaultView!;
+	if (panel.getAttribute('data-layer') !== 'page' || typeof view.MutationObserver !== 'function') return () => {};
 	const observer = new view.MutationObserver((records) => {
 		if (!panel.isConnected || panel.getAttribute('data-layer') !== 'page') {
 			observer.disconnect();
@@ -68,9 +63,12 @@ export function watchInPlace(panel: HTMLElement): () => void {
 		observer.disconnect();
 		if (showInTopLayer(panel)) panel.setAttribute('data-layer', 'top');
 	});
-	const all = { subtree: true, childList: true, attributes: true, characterData: true };
-	for (const card of cards) observer.observe(card, all);
-	observer.observe(doc.head, all);
+	// Each card around the panel, whole, and every ancestor's own attributes,
+	// such as a transform added to one.
+	for (let el = parentOf(panel); el; el = parentOf(el)) {
+		observer.observe(el, { attributes: true, childList: true, subtree: isGlassLayer(el) });
+	}
+	observer.observe(doc.head, { attributes: true, childList: true, subtree: true, characterData: true });
 	return () => observer.disconnect();
 }
 
@@ -177,17 +175,17 @@ function clips(style: CSSStyleDeclaration): boolean {
 /** Whether the element is a Glass surface with a rim element, or its content. */
 function isGlassLayer(el: Element): boolean {
 	const surface = el.classList.contains('glass-content') ? el.parentElement : el;
-	return !!surface?.classList.contains('glass-surface') && surface.classList.contains('has-rim');
+	return surface?.matches('.glass-surface.has-rim') === true;
 }
 
 function letsGo(el: Element, view: Window, panel: Element): boolean {
-	const css = (view as Window & { CSS?: { supports?: (query: string) => boolean } }).CSS;
-	if (!css?.supports?.('selector(:has(*))')) return false;
+	const css = (view as Window & { CSS?: { supports(query: string): boolean } }).CSS;
+	if (css?.supports('selector(:has(*))') !== true) return false;
 	// Content added while the panel is open can need the card's isolation
 	// back, and the panel then moves to the top layer (see watchInPlace),
 	// which needs popover.
-	const element = (view as Window & { HTMLElement?: typeof HTMLElement }).HTMLElement;
-	if (typeof element?.prototype?.showPopover !== 'function') return false;
+	const element = (view as Window & { HTMLElement: typeof HTMLElement }).HTMLElement;
+	if (typeof element.prototype.showPopover !== 'function') return false;
 	const isContent = el.classList.contains('glass-content');
 	const surface = (isContent ? el.parentElement : el)!;
 	// An interactive surface scales on hover, and a transform would then hold
@@ -203,7 +201,7 @@ function readerFor(view: Window): CardReader {
 		// With display: contents there is no box, so nothing is held.
 		holds: (style, el) =>
 			style.display !== 'contents' && (holdsFixed(style) || clips(style) || stacksApart(style, el, view, null)),
-		now: () => view.performance?.now?.() ?? Date.now()
+		now: () => view.performance.now()
 	};
 }
 

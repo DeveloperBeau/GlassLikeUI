@@ -77,11 +77,8 @@ function draws(style: CSSStyleDeclaration): boolean {
 	return !!style.content && style.content !== 'none' && style.content !== 'normal';
 }
 
-function addNames(names: Set<string>, value: string | undefined): void {
-	for (const name of (value ?? '').split(',')) {
-		const trimmed = name.trim();
-		if (trimmed && trimmed !== 'none') names.add(trimmed);
-	}
+function addNames(names: Set<string>, value: string): void {
+	for (const name of value.split(',')) names.add(name.trim());
 }
 
 /**
@@ -137,9 +134,6 @@ const STRUCTURAL = new Set([
 	'defined'
 ]);
 
-/** Structural pseudo-classes whose argument is a selector, which may hold a state. */
-const SELECTOR_ARGUMENTS = new Set(['not', 'is', 'where', 'has', 'host', 'host-context']);
-
 /** Pseudo-elements written with one colon. */
 const LEGACY_PSEUDO_ELEMENTS = new Set(['before', 'after', 'first-line', 'first-letter']);
 
@@ -183,7 +177,7 @@ export function plainSelector(selector: string): (PlainSelector & { stateful: bo
 		}
 		const element = selector[i + 1] === ':';
 		const start = element ? i + 2 : i + 1;
-		const name = /^[a-zA-Z-]*/.exec(selector.slice(start))![0];
+		const name = /[a-zA-Z-]*/.exec(selector.slice(start))![0];
 		const lower = name.toLowerCase();
 		const end = skipArguments(selector, start + name.length);
 		if (element || LEGACY_PSEUDO_ELEMENTS.has(lower)) {
@@ -191,7 +185,9 @@ export function plainSelector(selector: string): (PlainSelector & { stateful: bo
 		} else if (!STRUCTURAL.has(lower)) {
 			stateful = true;
 			out += ':is(*)';
-		} else if (SELECTOR_ARGUMENTS.has(lower) && end > start + name.length) {
+		} else if (end > start + name.length) {
+			// An argument may be a selector with a state in it, as in :has(:focus)
+			// or :nth-child(2n of :hover).
 			const inner = plainSelector(selector.slice(start + name.length + 1, end - 1));
 			if (!inner || inner.stateful) {
 				stateful = true;
@@ -283,7 +279,7 @@ const HOLDING: Record<string, string> = {
  * one of those (riskyKeyframes).
  */
 export function leavingStyle(style: CSSStyleDeclaration, riskyKeyframes: ReadonlySet<string> = new Set()): boolean {
-	const get = (property: string) => style.getPropertyValue(property).trim();
+	const get = (property: string) => style.getPropertyValue(property);
 	const z = get('z-index');
 	if (z && (unknown(z) || (z !== 'auto' && Number.parseFloat(z) !== 0))) return true;
 	const blend = get('mix-blend-mode');
@@ -296,7 +292,7 @@ export function leavingStyle(style: CSSStyleDeclaration, riskyKeyframes: Readonl
 	if (content && content !== 'none' && content !== 'normal') return true;
 	for (const property of ['animation', 'animation-name']) {
 		const value = get(property);
-		if (value && (unknown(value) || value.split(/[\s,]+/).some((word) => riskyKeyframes.has(word)))) return true;
+		if (value && (unknown(value) || value.split(/[\s,]/).some((word) => riskyKeyframes.has(word)))) return true;
 	}
 	return false;
 }
@@ -304,8 +300,7 @@ export function leavingStyle(style: CSSStyleDeclaration, riskyKeyframes: Readonl
 /** The properties a rule sets that could turn a stacking context off: to their off value, or to one it cannot tell. */
 export function freedProperties(style: CSSStyleDeclaration): string[] {
 	return Object.keys(HOLDING).filter((property) => {
-		const value = style.getPropertyValue(property).trim();
-		if (!value) return false;
+		const value = style.getPropertyValue(property);
 		if (unknown(value)) return true;
 		return property === 'opacity' ? Number.parseFloat(value) >= 1 : value === HOLDING[property];
 	});
@@ -336,9 +331,8 @@ type RuleList = ArrayLike<CSSRule>;
 
 /** The rules of a sheet, or null where they cannot be read, such as a stylesheet from another origin. */
 function rulesOf(sheet: CSSStyleSheet | null | undefined): RuleList | null {
-	if (!sheet) return null;
 	try {
-		return sheet.cssRules;
+		return sheet!.cssRules;
 	} catch {
 		return null;
 	}
@@ -365,12 +359,12 @@ interface StyleRuleLike extends CSSRule {
  */
 function riskyKeyframesIn(rules: RuleList, names: Set<string>): boolean {
 	for (const rule of Array.from(rules) as StyleRuleLike[]) {
-		if (rule.type === 7 && rule.name && rule.cssRules) {
-			if ((Array.from(rule.cssRules) as StyleRuleLike[]).some((frame) => frame.style && riskyStyle(frame.style))) names.add(rule.name);
+		if (rule.type === 7) {
+			if ((Array.from(rule.cssRules!) as StyleRuleLike[]).some((frame) => riskyStyle(frame.style!))) names.add(rule.name!);
 		} else if (rule.type === 3) {
 			const imported = rulesOf(rule.styleSheet);
-			if (!imported || !riskyKeyframesIn(imported, names)) return false;
-		} else if (rule.cssRules && !riskyKeyframesIn(rule.cssRules, names)) return false;
+			if (imported === null || !riskyKeyframesIn(imported, names)) return false;
+		} else if (rule.cssRules) riskyKeyframesIn(rule.cssRules, names);
 	}
 	return true;
 }
@@ -393,7 +387,7 @@ function stateRulesReach(
 	for (const scope of scopes) {
 		for (const sheet of sheetsOf(scope)) {
 			const rules = rulesOf(sheet);
-			if (!rules || !riskyKeyframesIn(rules, keyframes)) return true;
+			if (rules === null || !riskyKeyframesIn(rules, keyframes)) return true;
 		}
 	}
 	for (const name of animations) if (keyframes.has(name)) return true;
@@ -408,26 +402,25 @@ function stateRulesReach(
 		for (const rule of Array.from(rules) as StyleRuleLike[]) {
 			if (rule.type === 3) {
 				if (rulesReach(rulesOf(rule.styleSheet)!, scope)) return true;
-				continue;
-			}
-			if (rule.type !== 1 || rule.selectorText === undefined) {
-				if (rule.cssRules && rule.type !== 7 && rulesReach(rule.cssRules, scope)) return true;
-				continue;
-			}
-			// A nested rule's selector is relative to this one's: not read, so counted.
-			if (rule.cssRules && (Array.from(rule.cssRules) as StyleRuleLike[]).some((inner) => inner.style && riskyStyle(inner.style, keyframes))) return true;
-			if (rule.style && riskyStyle(rule.style, keyframes) && selectorReaches(rule.selectorText, rule.style, scope)) return true;
+			} else if (rule.type !== 1) {
+				// A group, such as @media, @supports or @layer, read whatever its condition.
+				if (rule.cssRules && rulesReach(rule.cssRules, scope)) return true;
+			} else if (ruleReaches(rule, scope)) return true;
 		}
 		return false;
 	}
 
-	function selectorReaches(selectors: string, style: CSSStyleDeclaration, scope: Document | ShadowRoot): boolean {
-		const leaves = leavingStyle(style, keyframes);
-		const frees = freedProperties(style);
-		return splitList(selectors).some((selector) => oneReaches(selector, leaves, frees, scope));
+	function ruleReaches(rule: StyleRuleLike, scope: Document | ShadowRoot): boolean {
+		// A nested rule's selector is relative to this one's: not read, so counted.
+		if (Array.from(rule.cssRules ?? []).some((inner) => riskyStyle((inner as StyleRuleLike).style!, keyframes))) return true;
+		const leaves = leavingStyle(rule.style!, keyframes);
+		const frees = freedProperties(rule.style!);
+		// Most rules set nothing that matters: the page is not searched for them.
+		if (!leaves && frees.length === 0) return false;
+		return splitList(rule.selectorText!).some((selector) => selectorReaches(selector, leaves, frees, scope));
 	}
 
-	function oneReaches(selector: string, leaves: boolean, frees: string[], scope: Document | ShadowRoot): boolean {
+	function selectorReaches(selector: string, leaves: boolean, frees: string[], scope: Document | ShadowRoot): boolean {
 		const plain = plainSelector(selector);
 		if (!plain) return true;
 		if (!plain.stateful) return false;
@@ -437,27 +430,28 @@ function stateRulesReach(
 		} catch {
 			return true;
 		}
-		return matches.some((match) => {
-			if ((scope === doc && !content.contains(match)) || panel.contains(match)) return false;
-			// Out of its group, unless a stacking context around it holds it.
-			if (leaves && !heldWithin(match, plain.pseudo, frees)) return true;
-			// A stacking context turned off frees what it held, unless it still
-			// is one for another reason, or one around it holds that.
-			if (frees.length === 0 || plain.pseudo) return false;
-			const style = freed(reader.view.getComputedStyle(match), frees);
-			return !reader.holds(style, match) && !heldWithin(match, false, []);
-		});
+		return matches.some(
+			(match) =>
+				(scope !== doc || content.contains(match)) &&
+				!panel.contains(match) &&
+				// Out of its group, unless a stacking context around it holds it.
+				((leaves && !heldWithin(match, plain.pseudo)) ||
+					// A stacking context turned off frees what it held, unless it still
+					// is one for another reason, or one around it holds that. A
+					// pseudo-element holds nothing.
+					(!plain.pseudo && !reader.holds(freed(reader.view.getComputedStyle(match), frees), match) && !heldWithin(match, false)))
+		);
 	}
 
 	/**
 	 * Whether a stacking context in the card around the element keeps it to
 	 * itself: from its parent up, or from the element itself for a
-	 * pseudo-element, with the properties the rule turns off taken off it.
+	 * pseudo-element.
 	 */
-	function heldWithin(match: Element, pseudo: boolean, frees: string[]): boolean {
-		for (let el: Element | null = pseudo ? match : reader.parentOf(match); el && el !== content; el = reader.parentOf(el)) {
-			const style = reader.view.getComputedStyle(el);
-			if (reader.holds(el === match ? freed(style, frees) : style, el)) return true;
+	function heldWithin(match: Element, pseudo: boolean): boolean {
+		// Every match is inside the card, so the walk up reaches its content.
+		for (let el = (pseudo ? match : reader.parentOf(match))!; el !== content; el = reader.parentOf(el)!) {
+			if (reader.holds(reader.view.getComputedStyle(el), el)) return true;
 		}
 		return false;
 	}

@@ -310,6 +310,46 @@ describe('needsTopLayer, with what jsdom cannot compute', () => {
 			expect(needsTopLayer(panel)).toBe(false);
 		});
 
+		it('reads an element with display: contents as holding nothing', () => {
+			hasSupport(true);
+			const panel = panelInGlass();
+			besidePanel(panel, 'display: contents; isolation: isolate', 'position: relative; z-index: 1');
+			expect(needsTopLayer(panel)).toBe(true);
+		});
+
+		it.each([
+			['a transform', 'transform: scale(1)'],
+			['a clip-path', 'clip-path: inset(0)'],
+			['isolation', 'isolation: isolate']
+		])('reads %s as holding what is inside it', (_name, style) => {
+			hasSupport(true);
+			const panel = panelInGlass();
+			besidePanel(panel, style, 'position: relative; z-index: 1');
+			expect(needsTopLayer(panel)).toBe(false);
+		});
+
+		it('keeps the group once the card takes too long to read', () => {
+			hasSupport(true);
+			const panel = panelInGlass();
+			besidePanel(panel, '');
+			let t = 0;
+			vi.spyOn(performance, 'now').mockImplementation(() => (t += 10));
+			expect(needsTopLayer(panel)).toBe(true);
+		});
+
+		it('reads a glass content at the top of a shadow root, with no element parent', () => {
+			hasSupport(true);
+			const host = document.createElement('div');
+			document.body.append(host);
+			const content = document.createElement('div');
+			content.className = 'glass-content';
+			content.setAttribute('style', 'isolation: isolate');
+			const panel = document.createElement('div');
+			content.append(panel);
+			host.attachShadow({ mode: 'open' }).append(content);
+			expect(needsTopLayer(panel)).toBe(true);
+		});
+
 		describe('watchInPlace', () => {
 			const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 
@@ -408,6 +448,87 @@ describe('needsTopLayer, with what jsdom cannot compute', () => {
 				const plain = panelInGlass('glass-surface');
 				plain.setAttribute('data-layer', 'page');
 				watchInPlace(plain)();
+			});
+
+			it('sets up no observer for a panel not in place, or in an engine with none', () => {
+				hasSupport(true);
+				const made = vi.fn();
+				const Real = window.MutationObserver;
+				vi.stubGlobal(
+					'MutationObserver',
+					class extends Real {
+						constructor(callback: MutationCallback) {
+							super(callback);
+							made();
+						}
+					}
+				);
+				const panel = panelInGlass();
+				panel.setAttribute('data-layer', 'top');
+				watchInPlace(panel)();
+				expect(made).not.toHaveBeenCalled();
+				panel.setAttribute('data-layer', 'page');
+				watchInPlace(panel)();
+				expect(made).toHaveBeenCalledTimes(1);
+				vi.stubGlobal('MutationObserver', undefined);
+				watchInPlace(panel)();
+				expect(made).toHaveBeenCalledTimes(1);
+			});
+
+			it('runs no check for a change inside the panel alone, and one for a change beside it', async () => {
+				hasSupport(true);
+				const panel = panelInGlass();
+				// Content that needs the isolation, there before the watch starts.
+				besidePanel(panel, 'position: absolute; z-index: -1');
+				const stop = floating(panel);
+				panel.append(document.createElement('i'));
+				await flush();
+				expect(panel.dataset.layer).toBe('page');
+				panel.append(document.createElement('i'));
+				besidePanel(panel, '');
+				await flush();
+				expect(panel.dataset.layer).toBe('top');
+				stop();
+			});
+
+			it('checks again for a new style sheet alone', async () => {
+				hasSupport(true);
+				const panel = panelInGlass();
+				besidePanel(panel, '').className = 'later-hover';
+				const stop = floating(panel);
+				const style = document.createElement('style');
+				style.textContent = '.later-hover:hover { position: relative; z-index: 2; }';
+				document.head.append(style);
+				await flush();
+				expect(panel.dataset.layer).toBe('top');
+				stop();
+			});
+
+			it('checks again for a change to an ancestor outside the card, such as a transform', async () => {
+				hasSupport(true);
+				const panel = panelInGlass();
+				const outer = document.createElement('div');
+				document.body.append(outer);
+				outer.append(panel.closest('.glass-surface')!);
+				const stop = floating(panel);
+				outer.append(document.createElement('i'));
+				await flush();
+				expect(panel.dataset.layer).toBe('page');
+				outer.style.transform = 'scale(1)';
+				await flush();
+				expect(panel.dataset.layer).toBe('top');
+				stop();
+			});
+
+			it('stops observing once the panel has left the page', async () => {
+				hasSupport(true);
+				const panel = panelInGlass();
+				const stop = floating(panel);
+				const disconnect = vi.spyOn(MutationObserver.prototype, 'disconnect');
+				panel.remove();
+				await flush();
+				expect(disconnect).toHaveBeenCalled();
+				stop();
 			});
 
 			it('leaves the layer alone where the panel cannot be shown in the top layer', async () => {
