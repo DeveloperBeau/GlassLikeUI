@@ -47,6 +47,8 @@ export interface AxNode {
 	description: string;
 	/** The placeholder Chromium exposes after the name, or '' for none. */
 	placeholder: string;
+	/** Whether a disclosure is open, or undefined for a node that has no such state. */
+	expanded?: boolean;
 }
 
 /**
@@ -78,7 +80,8 @@ export const chromiumAxTree: BrowserCommand<[]> = async (context) => {
 				placeholder: String(
 					n.name?.sources?.find((source) => source.attribute === 'placeholder' || source.attribute === 'aria-placeholder')
 						?.attributeValue?.value ?? ''
-				)
+				),
+				expanded: n.properties?.find((property) => property.name === 'expanded')?.value.value as boolean | undefined
 			})
 		);
 	} finally {
