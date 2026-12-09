@@ -92,9 +92,14 @@
   too). The `Picker` shrinks its select and chevrons together. The shrink
   keeps the hit area, so a press near the edge still lands.
 - A held `SegmentedControl` segment is shaded, not faded.
-- A held interactive `ListRow` shrinks by 3%, as a `Menu` row does, and not
-  under reduced motion. A row that is a link or a button keeps its hit area
-  while it shrinks. Its hover fill shows only where the pointer can hover.
+- A held `ListRow` that is a link or a button (`href` or `onclick`) shrinks
+  by 3%, as a `Menu` row does, and keeps its hit area while it does. It does
+  not shrink under reduced motion, while it is swiped or swiped open, or when
+  it is only `interactive`, so a control inside it stays under the pointer.
+  An interactive row's hover fill shows only where the pointer can hover.
+- A destructive `Button` added to toned glass after the glass was measured,
+  such as a Delete button shown in edit mode, has the glass measure its
+  danger text again on the next frame.
 - Off toned glass, a held `Alert` button and a held submenu trigger now
   take the theme's press fill (`--glass-active-bg` and
   `--glass-active-subtle`), where they showed only their hover fill.
