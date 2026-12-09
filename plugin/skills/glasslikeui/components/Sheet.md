@@ -29,7 +29,7 @@ A bottom sheet with detents and drag to snap, as a SwiftUI `.sheet` with `presen
 - Drag below the smallest detent, or flick down, to dismiss, unless `interactiveDismissDisabled`.
 - With more than one detent the grabber is a keyboard `slider` and the first Tab stop. `labels` translates its words.
 - The sheet measures its adaptive tone, as `Glass` does, so its title and content follow the backdrop. The close button keeps the theme colour on its own glass.
-- The dimmed backdrop is a sibling of the sheet, not its parent, so the sheet blurs the page. Both sit in a `.sheet-root` wrapper, a fixed layer over the viewport at `--glass-sheet-z` (default `1000`) that ignores the pointer. A sheet opened from another covers it.
+- The dimmed backdrop is a sibling of the sheet, not its parent, so the sheet blurs the page. Both sit in a `.sheet-root` wrapper, a fixed layer over the viewport that ignores the pointer. A sheet opened from another covers it. For a modal sheet the wrapper is a modal `<dialog>`, and the dim and blur are its `::backdrop`; `--glass-sheet-z` (default `1000`) places it only where the browser has no modal dialogs, and a non-modal sheet.
 
 ## Accessibility
 

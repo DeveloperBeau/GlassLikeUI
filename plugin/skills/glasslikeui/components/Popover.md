@@ -18,7 +18,7 @@ A glass panel anchored to its source that grows out of it, as SwiftUI's `.popove
 
 - Give `label` (a snippet) and it renders its own trigger button. Or leave `label` out, pass `anchor` and open it with `bind:isOpen`.
 - A non-modal `dialog` named by `title`, else by the trigger. Pass `title`. Escape (in the panel or on the source) and a press outside close it and return focus.
-- It uses the top layer where `popover` is supported.
+- As a sheet it is a modal `<dialog>`, its dim the `::backdrop`. Anchored, it floats in place, or in the top layer where `popover` is supported and something around it would clip it, by the rule `Menu` follows.
 - The panel measures its adaptive tone, as `Glass` does, so its text follows the backdrop.
 
 ## Example

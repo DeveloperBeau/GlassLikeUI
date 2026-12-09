@@ -37,6 +37,28 @@ No exports, props or classes were removed or renamed. Check these:
   read the attribute.
 - `data-reduced-motion="true"` on any element now sets
   `--glass-motion-enabled: 0` inside it, not only on the root.
+- `Alert`, `ActionSheet`, a modal `Sheet` and a `Popover` shown as a sheet
+  are now modal `<dialog>` elements opened with `showModal()`. The layers
+  `.glass-alert-backdrop`, `.glass-action-sheet-backdrop`, `.sheet-root` and
+  `.glass-popover-layer` are `<dialog role="generic">` elements, and their dim
+  is on `::backdrop`: the element's own background is transparent while it
+  is a modal. CSS of yours that restyled the dim on those classes should
+  target `::backdrop` as well, such as `.glass-alert-backdrop::backdrop`. The
+  `.sheet-backdrop` element of a modal sheet only takes the press that closes
+  it. The page behind is blocked by the browser, ancestors included, as well
+  as made `inert`. jsdom has no `showModal`, so unit tests there see the
+  layer opened with the `open` attribute.
+- `Menu` and the anchored `Popover` float in place, `position: fixed` against
+  the viewport, and use the top layer only where something around them would
+  clip them, move them or let later content cover them (see the `Menu`
+  section of the README). `data-layer` on `.glass-menu-panel` and
+  `.glass-popover-anchor-layer` says which: `page` or `top`. A test that
+  expected `popover="manual"` on every open panel should read `data-layer`. In
+  the top layer, Safari on iOS 26 and later draws a solid bar under its
+  toolbar while the panel is open; keep a menu out of `Glass` cards and other
+  containers in that list to avoid it. Without popover support, a panel that
+  needs the top layer keeps the absolute placement under its trigger; one
+  that does not now floats in place there too.
 
 # Upgrading to v1.14
 

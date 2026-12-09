@@ -4,6 +4,21 @@
 
 ### Fixed
 
+- Safari on iOS 26 and later no longer shows a solid bar under its toolbar
+  while an `Alert`, `ActionSheet`, modal `Sheet` or a `Popover` shown as a
+  sheet is open, and while a `Menu` or anchored `Popover` floats where
+  nothing around it clips it. Safari tints the strip under its toolbar to
+  match a modal dialog's `::backdrop`, but fills it with the page background
+  for anything else in the top layer, so the dim, drawn by an element in the
+  top layer, stopped at the toolbar over a bar of the page colour (black in a
+  dark theme). The dimmed overlays are now modal `<dialog>` elements with the
+  dim, and the `Sheet` blur, on `::backdrop`. `Menu` and the anchored
+  `Popover` float in place, and go in the top layer only where an ancestor
+  would clip them, move them or let later content cover them, such as a
+  `Glass` card (see the README). There the bar still shows while they are
+  open. A `Menu` or `Popover` opened inside a modal dialog is drawn above it
+  and stays usable. The adaptive tone reads the `::backdrop` dim and the page
+  the modal blocks, so text on these surfaces keeps its contrast.
 - Hover and press on toned glass no longer cost a label its 4.5:1. They
   used the theme's fills, which lean toward the theme's label colour, so on
   glass toned the other way, or over a mid grey, a label lost contrast under

@@ -80,7 +80,7 @@ Safari (WebKit 27.2) and Firefox 159 do not report `prefers-reduced-transparency
 
 ## Browser support
 
-- Full: Chrome and Edge 114 (118 for `prefers-reduced-transparency`), Safari 17, Firefox 125. Floating panels (`Menu`, `Alert`, `ActionSheet`, `Popover`) use the top layer through `popover` from those versions; before them they sit at a high `z-index`, where a clipping ancestor can cut them off.
+- Full: Chrome and Edge 114 (118 for `prefers-reduced-transparency`), Safari 17, Firefox 125. `Alert`, `ActionSheet`, a modal `Sheet` and a `Popover` shown as a sheet are modal `<dialog>` elements with their dim on `::backdrop`. `Menu` and the anchored `Popover` float in place, and use the top layer through `popover` from those versions only where something around them would clip them; before them they sit at a high `z-index`, where that ancestor can cut them off.
 - `:has()` (Firefox 121) centres a lone label in `Glass`, draws `MenuSection` separators and hides labels in a minimised `TabView`.
 - `color-mix()` (Chrome 111, Safari 16.2, Firefox 113) is needed for button, badge and focus ring shades.
 - `prefers-reduced-transparency` is reported by Chrome and Edge only, from 118.

@@ -791,6 +791,9 @@ when there is none).
   object with the same value, such as an inline literal, does not reset it.
   If `detents` stops offering the picked size, the sheet moves to the nearest
   one and reports it through `onDetentChange`.
+- A modal sheet's layer, `.sheet-root`, is a `<dialog>` shown with
+  `showModal()`, so its dim and blur are the `::backdrop`, which Safari on iOS
+  26 and later carries under its toolbar. It closes once the slide out ends.
 - `modal={false}` shows a non-modal sheet: no dimmed backdrop, and the page
   behind stays usable. It is a `dialog` without `aria-modal`; Tab is not
   trapped, the page is not made inert or scroll locked, Escape closes it only
@@ -1391,8 +1394,10 @@ and pass the element as `anchor`, then open it with `bind:isOpen`.
   iPhone: the page behind is inert, Tab stays inside, and a tap on the dimmed
   backdrop or Escape closes it. Set `compactAdaptation="popover"` to keep the
   anchored popover instead.
-- Where the browser supports the `popover` attribute the panel goes in the top
-  layer, so no ancestor's `overflow` or stacking clips it.
+- The modal sheet is a `<dialog>` shown with `showModal()`, its dim the
+  `::backdrop`. The anchored popover floats in place, `position: fixed` at
+  `z-index` 300, or in the top layer where something around it would clip it,
+  by the rule `Menu` follows, Safari toolbar strip included.
 - `onClose` fires once each time it closes. Under reduced motion it fades in
   with no grow or slide.
 
@@ -1434,12 +1439,30 @@ and pass the element as `anchor`, then open it with `bind:isOpen`.
   under `dir="rtl"`. Up and Down move within the menu that has focus.
 - `morph` grows the panel out of the trigger instead of the default scale and
   fade. Under reduced motion it only fades.
-- Where the browser supports the `popover` attribute, the panel is shown in
-  the top layer and placed against the viewport, 8px from its trigger: below
-  when it fits, else above. No `overflow`, `isolation` or glass around the
-  trigger clips it, and it follows the trigger as the page scrolls, off
-  screen too when the trigger leaves the viewport. Elsewhere
-  it sits under its trigger at `z-index` 200, inside the trigger's container.
+- The panel floats, `position: fixed` and placed against the viewport, 8px
+  from its trigger: below when it fits, else above. It follows the trigger as
+  the page scrolls, off screen too when the trigger leaves the viewport.
+- It floats in place, at `z-index` 200, unless something around the menu
+  would clip it, move it or let later content cover it. Then it goes in the
+  top layer, where the browser supports the `popover` attribute. These
+  ancestors send it there: a `transform`, `translate`, `rotate`, `scale`,
+  `perspective`, `filter` or `backdrop-filter`, a `will-change` naming one of
+  those, `contain: layout`, `paint`, `strict` or `content`, a
+  `container-type`, `content-visibility: auto` or `hidden`, a `clip-path` or
+  mask, and a stacking context of its own: `opacity` under 1, `isolation:
+  isolate`, a `mix-blend-mode`, `position: fixed` or `sticky`, or a
+  `z-index` on a positioned, flex or grid item. A `Glass` is one (it
+  isolates). `overflow` alone is not: it cannot clip a panel fixed to the
+  viewport. The root, the body and a modal dialog count only for what clips
+  or moves the panel. It is checked on each open, and `data-layer` on the
+  panel says where it went: `page` or `top`.
+- While a panel is in the top layer, Safari on iOS 26 and later stops
+  drawing the page under its toolbar and fills that strip with the page
+  background, a solid bar along the bottom of the screen. To keep the page
+  showing there, put the menu where nothing around it does any of the
+  above: outside a `Glass` card, for one. Without popover support a panel
+  that needs the top layer sits under its trigger at `z-index` 200, inside
+  the trigger's container, where that container can cut it off.
 - A panel taller than the room on its side of the trigger, such as a long
   menu by a trigger near the bottom of the viewport, is capped to that room
   (its inline `max-height`) and scrolls inside, as an iOS menu does. It never
@@ -1548,10 +1571,12 @@ interface AlertAction {
   the corners. Menu and action sheet text reads `--glass-fg` first, so it
   follows the backdrop's tone when that is set.
 - A list with two cancel actions or an empty label logs a console warning.
-- Where the browser supports the `popover` attribute, the alert and the
-  action sheet are shown in the top layer, so one opened from a `Popover` is
-  drawn above it and is not clipped by it. Elsewhere they sit at `z-index`
-  1100.
+- The alert and the action sheet are modal `<dialog>` elements, shown with
+  `showModal()`, so one opened from a `Popover` is drawn above it and is not
+  clipped by it. The dim is the dialog's `::backdrop`, which Safari on iOS 26
+  and later carries under its toolbar. Where the browser has no modal
+  dialogs they are opened with the `open` attribute at `z-index` 1100 and
+  dim themselves. A `Menu` or `Popover` opened inside one is drawn above it.
 
 ## Actions
 
@@ -1997,11 +2022,11 @@ press and wash colours keep the root's colour, which can put your label below
 | ------------------- | ------- |
 | Chrome / Edge 118+  | Full. Reports `prefers-reduced-transparency` (from 118). |
 | Chrome / Edge 114+  | Full, except `prefers-reduced-transparency`, which is not reported before 118. |
-| Chrome / Edge 111+  | Full, except that `Menu`, `Alert`, `ActionSheet` and `Popover` are not shown in the top layer (no `popover` before 114): they sit at a high `z-index` and a clipping or isolated ancestor can cut them off. |
+| Chrome / Edge 111+  | Full, except that `Menu` and the anchored `Popover` cannot use the top layer (no `popover` before 114): where something around them would clip them, they sit at a high `z-index` and that ancestor can cut them off. |
 | Safari 17+          | Full, except `prefers-reduced-transparency`, which Safari does not report (checked in WebKit 27.2): set `data-reduced-transparency="true"` from an in-app setting. |
-| Safari 16.2+        | As 17, without the top layer (no `popover` before 17). |
+| Safari 16.2+        | As 17, without the top layer for `Menu` and the anchored `Popover` (no `popover` before 17). |
 | Firefox 125+        | Full, except `prefers-reduced-transparency` (not reported in Firefox 159, as in Safari). A `.glass-squircle` glass surface keeps rounded corners. |
-| Firefox 121+        | As 125, without the top layer (no `popover` before 125). |
+| Firefox 121+        | As 125, without the top layer for `Menu` and the anchored `Popover` (no `popover` before 125). |
 | Firefox 113 to 120  | No `:has()`, so a `Glass` holding one short label does not centre it, `MenuSection` draws no separator before a following item, and a minimised `TabView` keeps its labels. The `Picker` press shrink and fill under a mouse come from its own pressed mark, in rules of their own with no `:has()`, so they still show. |
 | Older               | `color-mix()` (Chrome 111, Safari 16.2, Firefox 113) shades buttons, badges and focus rings; without it those colours are dropped. Without `backdrop-filter`, surfaces fall back to near opaque through `@supports not`. |
 | SSR                 | All actions guard `typeof window`. |
