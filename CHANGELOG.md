@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- `DisclosureGroup`: a `List` row that opens to show more, as SwiftUI's
+  `DisclosureGroup`. The header is drawn as a `ListRow`, with `title`,
+  `subtitle`, `leading` or a `label` snippet of your own, and a trailing
+  chevron that turns down while open. It is a native `details` element, so
+  it works with no script, find in page opens it and screen readers hear
+  expanded or collapsed. It takes `bind:open`, an `open` default and a
+  shared `name`. It honours reduced motion, more contrast, forced colours
+  and right to left layouts, and on toned glass follows the tone.
+
 ## 1.14.0
 
 ### Fixed

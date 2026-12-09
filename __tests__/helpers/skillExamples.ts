@@ -20,6 +20,7 @@ export interface DocExample {
 // declare it itself. A name an example uses that is in neither place fails svelte-check.
 const CONTEXT: Readonly<Record<string, string>> = {
 	activeTab: "let activeTab = $state('home');",
+	advancedOpen: 'let advancedOpen = $state(false);',
 	close: 'function close(): void {}',
 	copy: 'function copy(): void {}',
 	discard: 'function discard(): void {}',

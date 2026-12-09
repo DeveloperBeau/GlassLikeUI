@@ -245,6 +245,7 @@ drops behind the container's background and dims nothing.
 | `Text`                   | Dynamic-Type-aware text. `leading` and `trailing` alignment follow the writing direction. |
 | `Label`                  | Icon + title pair with SwiftUI label styles.     |
 | `List` / `ListRow`       | `plain`, `inset`, `grouped` or `insetGrouped` list on an opaque card, with swipe actions on either edge. |
+| `DisclosureGroup`        | A list row that opens to show more, over a native `details` element. |
 | `Menu` / `MenuItem` / `MenuSection` / `MenuSubmenu` | Pull-down menu with sections, submenus, checkable and disabled items. |
 | `HStack` / `VStack` / `ZStack` / `Grid` / `Spacer` / `Divider` / `ScrollView` | Layout primitives. |
 | `SymbolImage`            | SVG icon renderer.                               |
@@ -570,6 +571,45 @@ pressed highlight.
 A swipeable row slides on the card colour inside a `List`, even when your page
 sets `--color-bg`. Outside a card, or in a `plain` list, it slides on
 `--color-bg`.
+
+## DisclosureGroup
+
+`DisclosureGroup` mirrors SwiftUI's `DisclosureGroup` in a `List`: a row that
+opens to show more. Its header is drawn as a `ListRow`, with a title, an
+optional `subtitle` and `leading` icon, and a chevron on the trailing edge
+that points down while the group is open.
+
+```svelte
+<List>
+  <DisclosureGroup title="Advanced" subtitle="3 settings" bind:open={advancedOpen}>
+    <ListRow>Proxy</ListRow>
+    <ListRow>Private relay</ListRow>
+  </DisclosureGroup>
+</List>
+```
+
+It is a native `<details>` element with the header as its `<summary>`, so it
+opens and closes with no script, by a click, a tap, Enter or Space. The
+browser's find in page opens a closed group that holds a match, and a screen
+reader hears the header as expanded or collapsed. `bind:open` follows the
+user. Set `open` on its own to choose how a group starts. Groups that share a
+`name` open one at a time, as native `details` elements do.
+
+Pass a `label` snippet in place of `title` to put a heading of your own in
+the header, such as one with an `id` that a link points at. The header is
+always in view, so the browser does not open the group when the page scrolls
+to that `id`: open it yourself, for example with `bind:open` when the URL
+hash names it. Do not put a button or a link in the header: the whole header
+is the control.
+
+The header is at least 44px tall, 52px with a subtitle, and the content has
+no padding of its own. The title and subtitle hold 4.5:1 and the chevron
+3:1 on the card, hovered and pressed, in both themes. In a `plain` list on
+toned glass the text follows the tone, and hover and press shade the header
+away from it. Under reduced motion the chevron does not turn and a held
+header does not shrink. In a right to left layout the chevron points left
+while closed. Under more contrast the chevron takes the text colour, and
+under forced colours it takes `CanvasText`.
 
 ## Swipe actions and pull to refresh
 

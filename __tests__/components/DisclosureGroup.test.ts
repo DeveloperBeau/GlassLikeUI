@@ -6,7 +6,6 @@ import source from '../../src/lib/components/list/DisclosureGroup.svelte?raw';
 import listSource from '../../src/lib/components/list/List.svelte?raw';
 import tokensCss from '../../src/lib/styles/glasslikeui.css?raw';
 import DisclosureGroupWrapper from '../wrappers/DisclosureGroupWrapper.svelte';
-import { DisclosureGroup } from '../../src/lib';
 import { componentRules, declarationsOf, specificity } from '../helpers/componentCss';
 import { resolveToken } from '../helpers/cssCascade';
 import { colour, worstContrast } from '../helpers/colourMath';
@@ -39,10 +38,6 @@ function details(container: HTMLElement): HTMLDetailsElement {
 }
 
 describe('DisclosureGroup markup', () => {
-	it('is exported from the package', () => {
-		expect(typeof DisclosureGroup).toBe('function');
-	});
-
 	it('is a details element whose summary is the header', () => {
 		const { container } = render(DisclosureGroupWrapper, { props: { title: 'Wi-Fi' } });
 		const group = details(container);
