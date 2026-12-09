@@ -37,28 +37,45 @@ No exports, props or classes were removed or renamed. Check these:
   read the attribute.
 - `data-reduced-motion="true"` on any element now sets
   `--glass-motion-enabled: 0` inside it, not only on the root.
-- `Alert`, `ActionSheet`, a modal `Sheet` and a `Popover` shown as a sheet
-  are now modal `<dialog>` elements opened with `showModal()`. The layers
-  `.glass-alert-backdrop`, `.glass-action-sheet-backdrop`, `.sheet-root` and
-  `.glass-popover-layer` are `<dialog role="generic">` elements, and their dim
-  is on `::backdrop`: the element's own background is transparent while it
-  is a modal. CSS of yours that restyled the dim on those classes should
-  target `::backdrop` as well, such as `.glass-alert-backdrop::backdrop`. The
-  `.sheet-backdrop` element of a modal sheet only takes the press that closes
-  it. The page behind is blocked by the browser, ancestors included, as well
-  as made `inert`. jsdom has no `showModal`, so unit tests there see the
+- `Alert`, `ActionSheet` and a `Popover` shown as a sheet are now modal
+  `<dialog>` elements opened with `showModal()`. The layers
+  `.glass-alert-backdrop`, `.glass-action-sheet-backdrop` and
+  `.glass-popover-layer` are now `<dialog>` elements, and each holds the
+  role, name and `aria-modal` the box inside it had: `role="alertdialog"` or
+  `dialog` and `aria-labelledby` moved from `.glass-alert`,
+  `.glass-action-sheet` and `.glass-popover-sheet` to the `<dialog>`. A test
+  that read those on the inner box, or expected focus on it when nothing
+  inside can take it, should read the `<dialog>`. Their dim is on
+  `::backdrop`: the element's own background is transparent while it is a
+  modal. CSS of yours that restyled the dim should target `::backdrop` too,
+  such as `.glass-alert-backdrop::backdrop`.
+- While one of those is open the browser blocks everything outside it, the
+  dialog's own ancestors included, as well as making the page `inert`. A
+  toast, banner, date picker or other overlay the page adds to the body while
+  it is open cannot be used. Render it inside the dialog, or open it after
+  the dialog closes. jsdom has no `showModal`, so unit tests there see the
   layer opened with the `open` attribute.
+- The `Sheet` stays a layer of the page, at `--glass-sheet-z` as before, but
+  its backdrop no longer blurs the page, and `--glass-backdrop-blur` is no
+  longer read. Set a `backdrop-filter` on `.sheet-backdrop` yourself to get
+  the blur back, and the bar under Safari's toolbar with it.
 - `Menu` and the anchored `Popover` float in place, `position: fixed` against
   the viewport, and use the top layer only where something around them would
   clip them, move them or let later content cover them (see the `Menu`
-  section of the README). `data-layer` on `.glass-menu-panel` and
-  `.glass-popover-anchor-layer` says which: `page` or `top`. A test that
-  expected `popover="manual"` on every open panel should read `data-layer`. In
-  the top layer, Safari on iOS 26 and later draws a solid bar under its
-  toolbar while the panel is open; keep a menu out of `Glass` cards and other
-  containers in that list to avoid it. Without popover support, a panel that
-  needs the top layer keeps the absolute placement under its trigger; one
-  that does not now floats in place there too.
+  section of the README for the list). `data-layer` on `.glass-menu-panel`
+  and `.glass-popover-anchor-layer` says which: `page` or `top`. A test that
+  expected `popover="manual"` on every open panel should read `data-layer`.
+  In place they stack at `--glass-floating-z` (`100000`), where they were at
+  `z-index` 200 and 300. Lower it if a fixed element of yours must sit over
+  an open menu. In the top layer, Safari on iOS 26 and later draws a solid
+  bar under its toolbar while the panel is open; keep a menu out of `Glass`
+  cards and the other containers in that list to avoid it. Without popover
+  support, a panel that needs the top layer keeps the absolute placement
+  under its trigger at `z-index` 200; one that does not now floats in place
+  there too.
+- Safari before 17.4 does not pass custom properties into `::backdrop`, so
+  there the dim of an `Alert`, `ActionSheet` or `Popover` sheet fades in at
+  its default length whatever the duration tokens say.
 
 # Upgrading to v1.14
 

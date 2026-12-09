@@ -793,9 +793,6 @@ when there is none).
   object with the same value, such as an inline literal, does not reset it.
   If `detents` stops offering the picked size, the sheet moves to the nearest
   one and reports it through `onDetentChange`.
-- A modal sheet's layer, `.sheet-root`, is a `<dialog>` shown with
-  `showModal()`, so its dim and blur are the `::backdrop`, which Safari on iOS
-  26 and later carries under its toolbar. It closes once the slide out ends.
 - `modal={false}` shows a non-modal sheet: no dimmed backdrop, and the page
   behind stays usable. It is a `dialog` without `aria-modal`; Tab is not
   trapped, the page is not made inert or scroll locked, Escape closes it only
@@ -1397,9 +1394,11 @@ and pass the element as `anchor`, then open it with `bind:isOpen`.
   backdrop or Escape closes it. Set `compactAdaptation="popover"` to keep the
   anchored popover instead.
 - The modal sheet is a `<dialog>` shown with `showModal()`, its dim the
-  `::backdrop`. The anchored popover floats in place, `position: fixed` at
-  `z-index` 300, or in the top layer where something around it would clip it,
-  by the rule `Menu` follows, Safari toolbar strip included.
+  `::backdrop`. The `<dialog>` is the `dialog` role, named and `aria-modal`;
+  the panel inside draws the glass. The anchored popover floats in place,
+  `position: fixed` at `--glass-floating-z`, or in the top layer where
+  something around it would clip it, by the rule `Menu` follows, Safari
+  toolbar strip included.
 - `onClose` fires once each time it closes. Under reduced motion it fades in
   with no grow or slide.
 
@@ -1444,25 +1443,37 @@ and pass the element as `anchor`, then open it with `bind:isOpen`.
 - The panel floats, `position: fixed` and placed against the viewport, 8px
   from its trigger: below when it fits, else above. It follows the trigger as
   the page scrolls, off screen too when the trigger leaves the viewport.
-- It floats in place, at `z-index` 200, unless something around the menu
-  would clip it, move it or let later content cover it. Then it goes in the
-  top layer, where the browser supports the `popover` attribute. These
-  ancestors send it there: a `transform`, `translate`, `rotate`, `scale`,
-  `perspective`, `filter` or `backdrop-filter`, a `will-change` naming one of
-  those, `contain: layout`, `paint`, `strict` or `content`, a
-  `container-type`, `content-visibility: auto` or `hidden`, a `clip-path` or
-  mask, and a stacking context of its own: `opacity` under 1, `isolation:
-  isolate`, a `mix-blend-mode`, `position: fixed` or `sticky`, or a
-  `z-index` on a positioned, flex or grid item. A `Glass` is one (it
-  isolates). `overflow` alone is not: it cannot clip a panel fixed to the
-  viewport. The root, the body and a modal dialog count only for what clips
-  or moves the panel. It is checked on each open, and `data-layer` on the
-  panel says where it went: `page` or `top`.
+- It floats in place, at `--glass-floating-z` (default `100000`, over a
+  page's fixed headers and banners), unless something around the menu would
+  clip it, move it or let later content cover it. Then it goes in the top
+  layer, where the browser supports the `popover` attribute. These ancestors
+  send it there:
+  - one that holds fixed descendants: a `transform`, `translate`, `rotate`,
+    `scale`, `perspective`, `filter` or `backdrop-filter`, a `will-change`
+    naming one of those, `contain: layout`, `paint`, `strict` or `content`,
+    a `container-type`, or `content-visibility: auto` or `hidden`;
+  - one that clips everything in it: a `clip-path` or a mask;
+  - a stacking context of its own, which later content can paint over:
+    `opacity` under 1, `isolation: isolate`, a `mix-blend-mode`, a
+    `will-change` of `opacity`, `isolation` or `mix-blend-mode`, a
+    `view-transition-name`, `position: fixed` or `sticky`, or a `z-index` on
+    a positioned, flex or grid item.
+
+  `overflow` alone does not count: it cannot clip a panel fixed to the
+  viewport. The root, the body, and a modal dialog or open popover count only
+  for what clips or moves the panel. Slotted content is walked through its
+  slot. It is checked on each open, and `data-layer` on the panel says where
+  it went: `page` or `top`.
+- These library containers send a menu inside them to the top layer: `Glass`
+  and `GlassCard` (they isolate, and lift their content with a `z-index`),
+  `NavigationBar` and the `TabView` bar (fixed, with a `z-index`), a
+  swipeable `ListRow` (its content moves with a `transform`), and a
+  `ScrollView` with pull to refresh (its content moves with a `transform`).
 - While a panel is in the top layer, Safari on iOS 26 and later stops
   drawing the page under its toolbar and fills that strip with the page
   background, a solid bar along the bottom of the screen. To keep the page
   showing there, put the menu where nothing around it does any of the
-  above: outside a `Glass` card, for one. Without popover support a panel
+  above, such as outside a `Glass` card. Without popover support a panel
   that needs the top layer sits under its trigger at `z-index` 200, inside
   the trigger's container, where that container can cut it off.
 - A panel taller than the room on its side of the trigger, such as a long
@@ -1575,10 +1586,25 @@ interface AlertAction {
 - A list with two cancel actions or an empty label logs a console warning.
 - The alert and the action sheet are modal `<dialog>` elements, shown with
   `showModal()`, so one opened from a `Popover` is drawn above it and is not
-  clipped by it. The dim is the dialog's `::backdrop`, which Safari on iOS 26
-  and later carries under its toolbar. Where the browser has no modal
-  dialogs they are opened with the `open` attribute at `z-index` 1100 and
-  dim themselves. A `Menu` or `Popover` opened inside one is drawn above it.
+  clipped by it. The `<dialog>` covers the viewport and is the
+  `alertdialog`, named and described; the box inside draws the glass. The
+  dim is the dialog's `::backdrop`, which Safari on iOS 26 and later carries
+  under its toolbar. Where the browser has no modal dialogs they are opened
+  with the `open` attribute at `z-index` 1100 and dim themselves. A `Menu`
+  or `Popover` opened inside one is drawn above it.
+- While one is open the browser blocks everything outside it. A toast,
+  banner or picker the page adds to the body then cannot be used: render it
+  inside the dialog, or wait for it to close.
+- When the browser closes the dialog itself (a second Escape it no longer
+  lets the page cancel, or a back gesture), the component closes too: the
+  alert runs its Escape action if it has one, the action sheet cancels.
+- An anchored action sheet (beside its anchor on a regular width) has a clear
+  `::backdrop`, as iOS does not dim behind a popover. Safari on iOS 26 and
+  later fills the strip under its toolbar with the page background while one
+  is open; a faint dim does not change that, only a visible one does.
+- Safari before 17.4 does not pass custom properties into `::backdrop`, so
+  there the dim's fade runs at its default length whatever
+  `--glass-alert-duration` or `--glass-action-sheet-duration` says.
 
 ## Actions
 
@@ -1701,10 +1727,12 @@ the key to the one on top. `Alert`, `ActionSheet` and the compact `Popover` use
 the same trap.
 
 The dimmed backdrop and the sheet are siblings inside a `.sheet-root` wrapper,
-not the sheet inside the backdrop. The backdrop has a `backdrop-filter` and
-fades its `opacity`, and either makes an element the backdrop root of
-everything inside it, so a sheet inside it blurred only the dimmed backdrop
-and the page showed through sharp. The wrapper is a fixed layer over the
+not the sheet inside the backdrop. The backdrop fades its `opacity`, which
+makes an element the backdrop root of everything inside it, so a sheet inside
+it blurred only the dimmed backdrop and the page showed through sharp. The
+backdrop dims without blurring the page: Safari on iOS 26 and later fills the
+strip under its toolbar with the page background, a solid bar, under a fixed
+dim with a `backdrop-filter`, and tints it to match a plain one. The wrapper is a fixed layer over the
 viewport at `--glass-sheet-z` (default `1000`) that ignores the pointer; the
 modal backdrop and the sheet take it back. Each open sheet is one such layer,
 so a sheet opened from another covers it with its own backdrop. Set the token
@@ -1726,8 +1754,7 @@ parts, in both themes):
   reduced transparency, because `--glass-surface-bg` is resolved on `:root`.
 - Glass `Button`s lose their blur and get a solid fill. `glassProminent`
   becomes solid accent with its `--color-on-accent` label.
-- `Sheet` turns its blur off, including the backdrop blur
-  (`--glass-backdrop-blur`), and its background becomes near opaque
+- `Sheet` turns its blur off, and its background becomes near opaque
   (`--glass-sheet-bg` at 0.98 alpha). `Menu` goes opaque with it.
 - The `NavigationBar` scroll edge effect becomes a solid bar, near opaque (`--glass-nav-bg` at 0.98 alpha), with no blur or fade.
 
@@ -1872,6 +1899,7 @@ These are unset by default, so you can set them on `:root` or on any ancestor.
 | `--color-on-danger`       | The `destructive` `Button` label.                 | `white`               |
 | `--glass-sheet-max-width` | `Sheet` width cap on viewports from 769px.        | `900px`               |
 | `--glass-sheet-z`         | Stacking of each open `Sheet` and its backdrop.   | `1000`                |
+| `--glass-floating-z`      | Stacking of a `Menu` or anchored `Popover` floating in place, not in the top layer. | `100000` |
 | `--glass-sheet-inset`     | Gap around an `inset` `Sheet` below full height.  | `8px`                 |
 | `--glass-sheet-inset-radius` | Lower corner radius of an `inset` `Sheet`.     | `--glass-radius-xl`   |
 | `--glass-sheet-full-height-alpha` | Least background alpha of an `inset` `Sheet` at full height. | `0.94` |

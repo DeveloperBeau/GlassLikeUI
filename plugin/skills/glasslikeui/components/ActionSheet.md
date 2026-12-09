@@ -17,7 +17,7 @@ Takes the same `AlertAction` objects as [Alert](Alert.md).
 
 ## Behaviour
 
-- It is a modal `<dialog>` with its dim on `::backdrop`, so Safari's toolbar strip takes the dim.
+- It is a modal `<dialog>`, the `alertdialog` itself, with its dim on `::backdrop`, so Safari's toolbar strip takes the dim. Anything the page adds to the body while it is open is blocked. Anchored, its `::backdrop` is clear, and Safari shows a solid bar under its toolbar while it is open.
 - Escape and a click outside run the cancel action, or just close it when there is none.
 - Anchored, Cancel is not drawn but stays for screen readers and the keyboard.
 - Focus never starts on a destructive action. When every visible action is destructive, as in a sheet with only Delete, focus starts on the sheet itself, so one Return never deletes.
