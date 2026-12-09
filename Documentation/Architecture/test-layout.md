@@ -1,6 +1,6 @@
 # Test layout
 
-The gate, from the repository root after `npm ci`, is `npx svelte-check --tsconfig ./tsconfig.json`, `npm run test:coverage`, `npm run test:ssr`, `npm run test:mutation`, `npm run package` and then `REQUIRE_DIST=1 npx vitest run __tests__/package`. The CI workflow in `.github/workflows/ci.yml` runs the same steps on every pull request and uploads the mutation report. The publish workflow runs `npm test` again before it publishes a tag.
+The gate, from the repository root after `npm ci`, is `npx svelte-check --tsconfig ./tsconfig.json`, `npm run test:coverage`, `npm run test:ssr`, `npm run test:mutation`, `npm run package` and then `REQUIRE_DIST=1 npx vitest run __tests__/package`. The CI workflow in `.github/workflows/ci.yml` runs the same steps on every pull request and push to `release`, except that it mutates only the lines the change adds or edits (see [Stryker](stryker.md)), and uploads the mutation report. The publish workflow runs `npm test` again before it publishes a tag.
 
 ## Unit tests
 

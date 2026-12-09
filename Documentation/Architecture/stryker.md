@@ -39,4 +39,12 @@ To check one file while working, pass it on the command line:
 npx stryker run --mutate src/lib/actions/sheetLogic.ts
 ```
 
-The thresholds still apply to that file alone. Run the full `npm run test:mutation` before opening a pull request.
+The thresholds still apply to that file alone.
+
+## In CI
+
+CI mutates only the lines a change adds or edits. `.github/scripts/mutate-ranges.sh` reads `git diff -U0` against the pull request's base, or the pushed range on `release`, and turns each added or edited block in `src/lib` and `scripts` TypeScript into a range such as `src/lib/actions/sheetLogic.ts:40-52`. The ranges go to `stryker run --mutate`, comma-separated. Untouched lines, even in a file the change edits, are not mutated again, so the run's cost follows the size of the change. When no logic line changed, the step passes without running Stryker. A range with no mutants, such as a barrel or type-only line, gives a score of NaN, which Stryker passes.
+
+The `break` threshold applies to the changed lines alone, so one surviving mutant in a small change can fail it. Kill it with a test. If it is a true equivalent mutant, mark that line with a `// Stryker disable next-line <mutator>: <reason>` comment instead of lowering the threshold.
+
+`npm run test:mutation` still mutates every module, for a full audit.
