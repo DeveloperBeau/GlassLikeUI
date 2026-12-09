@@ -2,6 +2,7 @@
 import { describe, it, expect } from 'vitest';
 import tokensCss from '../../src/lib/styles/glasslikeui.css?raw';
 import listRowSource from '../../src/lib/components/list/ListRow.svelte?raw';
+import disclosureGroupSource from '../../src/lib/components/list/DisclosureGroup.svelte?raw';
 import buttonSource from '../../src/lib/components/interactive/Button.svelte?raw';
 import symbolSource from '../../src/lib/components/media/SymbolImage.svelte?raw';
 import { parseRules } from '../helpers/cssCascade';
@@ -20,6 +21,7 @@ import { contrast, luminance, type Rgb } from '../helpers/contrast';
 const RULES = parseRules(tokensCss);
 const row = componentRules(listRowSource);
 const button = componentRules(buttonSource);
+const disclosure = componentRules(disclosureGroupSource);
 
 function at(rules: typeof row, selector: string): Record<string, string> {
 	const found = declarationsOf(rules, selector);
@@ -87,6 +89,31 @@ describe('ListRow hover and press on toned glass', () => {
 				}
 			}
 		});
+	});
+});
+
+describe('DisclosureGroup on toned glass, as a ListRow', () => {
+	it.each([
+		['.disclosure-group', 'var(--glass-fg, var(--color-text, var(--glass-text-color-default)))'],
+		['.disclosure-subtitle', 'var(--glass-fg-secondary, var(--color-text-secondary, var(--_secondary)))']
+	])('%s reads the tone first, with the theme colour as the fallback', (selector, value) => {
+		expect(at(disclosure, selector)['color']).toBe(value);
+	});
+
+	it('draws the chevron in the tone secondary colour, as a ListRow draws its trailing part', () => {
+		expect(at(disclosure, '.disclosure-group')['--_chevron']).toBe(
+			'var(--glass-fg-secondary, var(--color-text-secondary, var(--_secondary)))'
+		);
+		expect(at(disclosure, '.disclosure-chevron')['color']).toBe('var(--_chevron)');
+	});
+
+	it('reads the same hover and press shading as a ListRow, derived the same way', () => {
+		expect(declarationsOf(disclosure, '.disclosure-header:hover', '@media (hover: hover)')?.['background']).toBe(
+			declarationsOf(row, '.list-row.interactive:hover', '@media (hover: hover)')?.['background']
+		);
+		expect(at(disclosure, '.disclosure-header:active')['background']).toBe(at(row, '.list-row.interactive:active')['background']);
+		expect(at(disclosure, '.disclosure-group')['--_tone-hover']).toBe(at(row, '.list-row')['--_tone-hover']);
+		expect(at(disclosure, '.disclosure-group')['--_tone-press']).toBe(at(row, '.list-row')['--_tone-press']);
 	});
 });
 

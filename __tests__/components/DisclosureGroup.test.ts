@@ -284,9 +284,17 @@ describe('DisclosureGroup hover and press', () => {
 		expect(declarationsOf(rules, '.disclosure-header:hover')).toBeUndefined();
 	});
 
-	it('shrinks by 3% while held, and not under reduced motion', () => {
-		expect(at('.disclosure-header:active').scale).toBe('calc(1 - 0.03 * var(--glass-motion-enabled, 1))');
-		expect(at("[data-reduced-motion='true'] .disclosure-header:active").scale).toBe('none');
+	it('shrinks by 3% while held, as a ListRow that is its own control, and not while a control in the header is held', () => {
+		const SHRINK = '.disclosure-header:active:not(:has(a[href]:active)):not(:has(button:active)):not(:has(input:active)):not(:has(select:active)):not(:has(textarea:active)):not(:has([tabindex]:active))';
+		expect(at(SHRINK).scale).toBe('calc(1 - 0.03 * var(--glass-motion-enabled))');
+		// The fill is on plain :active, the shrink only on the guarded rule.
+		expect(at('.disclosure-header:active').scale).toBeUndefined();
+		// Reduced motion, for the page or a section, is --glass-motion-enabled at 0: no rule of its own.
+		expect(rules.filter((r) => r.selector.includes('data-reduced-motion') && 'scale' in r.declarations)).toEqual([]);
+	});
+
+	it('keeps the parts of the header over its hit layer, so a control there takes its own clicks', () => {
+		expect(at('.disclosure-header > *')).toEqual({ position: 'relative', 'z-index': '1' });
 	});
 
 	it('keeps the hit area where it was while it shrinks', () => {

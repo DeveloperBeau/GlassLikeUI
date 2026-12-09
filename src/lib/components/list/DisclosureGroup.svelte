@@ -148,21 +148,34 @@
 		}
 	}
 
-	/* The iOS cell highlight while the header is held. It shrinks a little,
-	   as a held control on iOS does, and not at all under reduced motion,
-	   where --glass-motion-enabled is 0. */
+	/* The iOS cell highlight while the header is held, as on a ListRow. */
 	.disclosure-header:active {
 		background: var(--glass-tone-press-subtle, var(--_tone-press, var(--_highlight)));
-		scale: calc(1 - 0.03 * var(--glass-motion-enabled, 1));
+	}
+
+	/* The summary is its own control, so it shrinks a little while held, as a
+	   ListRow that is its own link or button does, and not at all under
+	   reduced motion, where --glass-motion-enabled is 0. Not while a control
+	   a page put in the header is held: :active reaches the summary then
+	   too, and the shrink would move that control. */
+	.disclosure-header:active:not(:has(a[href]:active)):not(:has(button:active)):not(:has(input:active)):not(:has(select:active)):not(:has(textarea:active)):not(:has([tabindex]:active)) {
+		scale: calc(1 - 0.03 * var(--glass-motion-enabled));
 	}
 
 	/* An empty layer over the header, the same size at rest. While held it
 	   reaches 2% past each edge, more than the 1.5% the shrink takes in, so a
-	   press near the edge still lands on the header when it lets go. */
+	   press near the edge still lands on the header when it lets go. It sits
+	   under the header's own parts, so a control in the header still takes
+	   its clicks. */
 	.disclosure-header::after {
 		content: '';
 		position: absolute;
 		inset: 0;
+	}
+
+	.disclosure-header > :global(*) {
+		position: relative;
+		z-index: 1;
 	}
 
 	.disclosure-header:active::after {
@@ -232,9 +245,6 @@
 	}
 	:global([data-reduced-motion='true']) .disclosure-chevron {
 		transition: none;
-	}
-	:global([data-reduced-motion='true']) .disclosure-header:active {
-		scale: none;
 	}
 
 	/* The separator starts where the text does, as under a ListRow. */

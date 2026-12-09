@@ -370,6 +370,29 @@ describe('DisclosureGroup motion', () => {
 	});
 });
 
+describe('DisclosureGroup with a control in its header', () => {
+	it('does not shrink or toggle while the control is held and clicked, and the control gets the click', async () => {
+		let clicks = 0;
+		await render({ scene: 'card', withControl: true, oncontrol: () => void clicks++ });
+		const control = document.querySelector<HTMLButtonElement>('.header-control')!;
+		const [x, y] = centre(control);
+		await commands.mouse([['move', x, y], ['down']]);
+		await settled();
+		expect(control.matches(':active')).toBe(true);
+		expect(['none', '1']).toContain(getComputedStyle(header('fourth')).scale);
+		await commands.mouse([['up']]);
+		await wait(100);
+		expect(clicks).toBe(1);
+		expect(group('fourth').open).toBe(false);
+		// Held anywhere else, the header shrinks as before.
+		const [hx, hy] = centre(header('fourth').querySelector('span')!);
+		await commands.mouse([['move', hx, hy], ['down']]);
+		await settled();
+		expect(getComputedStyle(header('fourth')).scale).toBe('0.97');
+		await commands.mouse([['up']]);
+	});
+});
+
 describe('DisclosureGroup right to left', () => {
 	it('puts the chevron on the left, pointing left, and turns it down when open', async () => {
 		await render({ scene: 'card', dir: 'rtl' });

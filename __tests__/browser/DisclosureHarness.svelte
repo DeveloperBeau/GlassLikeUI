@@ -14,9 +14,13 @@
 		onfirst?: (open: boolean) => void;
 		/** Every group's bound open value, reported back in order. */
 		onall?: (open: boolean[]) => void;
+		/** Adds a group whose header holds a button, which the docs advise against but a page may do. */
+		withControl?: boolean;
+		/** Counts clicks on that button. */
+		oncontrol?: () => void;
 	}
 
-	let { scene, pageColour = '#000000', dir = 'ltr', name, onfirst, onall }: Props = $props();
+	let { scene, pageColour = '#000000', dir = 'ltr', name, onfirst, onall, withControl = false, oncontrol }: Props = $props();
 	let firstOpen = $state(false);
 	let secondOpen = $state(true);
 	let thirdOpen = $state(false);
@@ -43,6 +47,13 @@
 	<DisclosureGroup title="Version 0" class="third" bind:open={thirdOpen} {...shared}>
 		<p class="third-content">The first notes</p>
 	</DisclosureGroup>
+	{#if withControl}
+		<DisclosureGroup class="fourth">
+			{#snippet label()}<span>With a control</span>
+				<button type="button" class="header-control" onclick={() => oncontrol?.()}>Info</button>{/snippet}
+			<p>Fourth notes</p>
+		</DisclosureGroup>
+	{/if}
 {/snippet}
 
 <div class="disclosure-page page-text" {dir} style:background={pageColour}>
