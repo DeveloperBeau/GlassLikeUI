@@ -3,6 +3,7 @@ import { describe, it, expect } from 'vitest';
 import tokensCss from '../../src/lib/styles/glasslikeui.css?raw';
 import listRowSource from '../../src/lib/components/list/ListRow.svelte?raw';
 import buttonSource from '../../src/lib/components/interactive/Button.svelte?raw';
+import symbolSource from '../../src/lib/components/media/SymbolImage.svelte?raw';
 import { parseRules } from '../helpers/cssCascade';
 import { componentRules, declarationsOf } from '../helpers/componentCss';
 import { colour, over } from '../helpers/colourMath';
@@ -174,4 +175,13 @@ describe('accent text inside a scope with its own accent', () => {
 			expect(tone).toBeGreaterThan(index);
 		}
 	);
+});
+
+describe('SymbolImage under forced colours', () => {
+	it('takes the system colour of the text around it, over its inline colour and its stroke attribute', () => {
+		const forced = declarationsOf(componentRules(symbolSource), '.symbol-image', '@media (forced-colors: active)');
+		expect(forced).toBeDefined();
+		expect(forced!['color']).toBe('inherit !important');
+		expect(forced!['stroke']).toBe('currentColor');
+	});
 });
