@@ -16,6 +16,8 @@
 
 	let { scene, pageColour = '#000000', dir = 'ltr', name, onfirst }: Props = $props();
 	let firstOpen = $state(false);
+	// Spread, so an omitted name stays omitted.
+	const shared = $derived(name === undefined ? {} : { name });
 
 	$effect(() => {
 		onfirst?.(firstOpen);
@@ -23,13 +25,13 @@
 </script>
 
 {#snippet groups()}
-	<DisclosureGroup title="Version 2" subtitle="May" class="first" bind:open={firstOpen} {name}>
+	<DisclosureGroup title="Version 2" subtitle="May" class="first" bind:open={firstOpen} {...shared}>
 		<ListRow>Release notes</ListRow>
 	</DisclosureGroup>
-	<DisclosureGroup title="Version 1" class="second" open {name}>
+	<DisclosureGroup title="Version 1" class="second" open {...shared}>
 		<p class="second-content">Older notes</p>
 	</DisclosureGroup>
-	<DisclosureGroup class="third" {name}>
+	<DisclosureGroup class="third" {...shared}>
 		{#snippet label()}<h2 id="version-0" class="heading">Version 0</h2>{/snippet}
 		<p class="third-content">The first notes</p>
 	</DisclosureGroup>

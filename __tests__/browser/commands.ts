@@ -48,7 +48,7 @@ export interface AxNode {
 	/** The placeholder Chromium exposes after the name, or '' for none. */
 	placeholder: string;
 	/** Whether a disclosure is open, or undefined for a node that has no such state. */
-	expanded?: boolean;
+	expanded?: boolean | undefined;
 }
 
 /**
