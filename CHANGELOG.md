@@ -19,6 +19,9 @@
 - A held `Alert` button now shows a press fill, as the `ActionSheet` does.
   It showed its hover fill under a mouse and nothing under touch.
 - A held submenu trigger now shows the press fill a menu row does.
+- A held `Picker` shows its press fill in Chromium, which opens the native
+  list on mousedown and never matches `:active` on the select. The picker
+  marks a pointer press itself (`data-pressed` on `.picker-control`).
 - `data-reduced-motion="true"` on a section of the page now turns off the
   effects that read `--glass-motion-enabled` inside it, as it already did
   for the press effects that match it on any ancestor.
@@ -52,6 +55,9 @@
   too). The `Picker` shrinks its select and chevrons together. The shrink
   keeps the hit area, so a press near the edge still lands.
 - A held `SegmentedControl` segment is shaded, not faded.
+- Off toned glass, a held `Alert` button and a held submenu trigger now
+  take the theme's press fill (`--glass-active-bg` and
+  `--glass-active-subtle`), where they showed only their hover fill.
 
 ## 1.14.0
 

@@ -29,6 +29,11 @@ No exports, props or classes were removed or renamed. Check these:
   you put in one, such as a badge dot, now anchors to the button instead of
   an outer element. A page rule that styles `::after` on these controls now
   shares it with the library.
+- A pressed `Picker` sets `data-pressed` on its `.picker-control` from the
+  pointer press until the pointer next moves with no button held (which
+  comes once its list has closed), or a choice, a key, a cancelled pointer
+  or a loss of focus ends it. A test that pressed the select and read `:active` can
+  read the attribute.
 - `data-reduced-motion="true"` on any element now sets
   `--glass-motion-enabled: 0` inside it, not only on the root.
 

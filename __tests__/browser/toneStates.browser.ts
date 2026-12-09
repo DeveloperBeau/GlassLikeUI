@@ -64,7 +64,7 @@ const CASES: [Scene, string, Target[]][] = [
 		'glass',
 		'.state-glass',
 		[
-			{ control: '.state-picker .picker-select' },
+			{ control: '.state-picker .picker-select', pressFill: true },
 			{ control: '.state-stepper .stepper-button:last-of-type', glyph: true },
 			{ control: '.state-segmented .segmented-item:not(.is-selected)' },
 			{ control: '.state-icon', glyph: true },
@@ -322,7 +322,7 @@ function scaleOf(element: Element): number {
 
 describe('the press shrink', () => {
 	for (const [scene, selector] of PRESSES) {
-it(`${selector}: shrinks while held, and a press just inside its edge still clicks it`, async () => {
+		it(`${selector}: shrinks while held, and a press just inside its edge still clicks it`, async () => {
 			await render(scene, PRESS_SETTING);
 			await settled();
 			const control = document.querySelector<HTMLElement>(selector)!;
@@ -350,6 +350,25 @@ it(`${selector}: shrinks while held, and a press just inside its edge still clic
 			}
 		});
 	}
+
+	// Chromium opens the native list on mousedown and never matches :active
+	// on the select, so the Picker marks its own press. Its release lands in
+	// the list, not on the page, so only the press is checked.
+	it('.state-picker: shrinks the select and its chevrons and fills the select while held', async () => {
+		await render('glass', PRESS_SETTING);
+		await settled();
+		const wrapper = document.querySelector<HTMLElement>('.state-picker .picker-control')!;
+		const select = wrapper.querySelector<HTMLSelectElement>('.picker-select')!;
+		const box = select.getBoundingClientRect();
+		await commands.mouse([['move', Math.round(box.left + box.width / 2), Math.round(box.top + box.height / 2)]]);
+		await settled();
+		const hovered = getComputedStyle(select).backgroundColor;
+		await commands.mouse([['down']]);
+		await settled();
+		expect(scaleOf(wrapper)).toBeCloseTo(0.97, 3);
+		expect(scaleOf(select)).toBe(1);
+		expect(getComputedStyle(select).backgroundColor, 'the press fill').not.toBe(hovered);
+	});
 
 	it.each([
 		['the root', () => document.documentElement],

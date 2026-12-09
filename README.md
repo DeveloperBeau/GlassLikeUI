@@ -2002,7 +2002,7 @@ press and wash colours keep the root's colour, which can put your label below
 | Safari 16.2+        | As 17, without the top layer (no `popover` before 17). |
 | Firefox 125+        | Full, except `prefers-reduced-transparency` (not reported in Firefox 159, as in Safari). A `.glass-squircle` glass surface keeps rounded corners. |
 | Firefox 121+        | As 125, without the top layer (no `popover` before 125). |
-| Firefox 113 to 120  | No `:has()`, so a `Glass` holding one short label does not centre it, `MenuSection` draws no separator before a following item, and a minimised `TabView` keeps its labels. |
+| Firefox 113 to 120  | No `:has()`, so a `Glass` holding one short label does not centre it, `MenuSection` draws no separator before a following item, and a minimised `TabView` keeps its labels. The `Picker` press shrink and fill come from its own pressed mark, not `:has()`, so they still show. |
 | Older               | `color-mix()` (Chrome 111, Safari 16.2, Firefox 113) shades buttons, badges and focus rings; without it those colours are dropped. Without `backdrop-filter`, surfaces fall back to near opaque through `@supports not`. |
 | SSR                 | All actions guard `typeof window`. |
 

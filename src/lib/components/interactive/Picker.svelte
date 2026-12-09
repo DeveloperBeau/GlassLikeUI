@@ -60,7 +60,32 @@
 		});
 	}
 
+	/**
+	 * Whether the picker is pressed: from a pointer press until its list is
+	 * done with. Chromium opens the native list on mousedown, sends the page
+	 * a pointerup at once and never matches :active on the select, so the
+	 * press is marked here, and the style matches either. While the list is
+	 * open the page gets no pointer moves, so the mark ends at the first move
+	 * with no button held, which comes once the list has closed, and on a
+	 * choice, a key, a cancelled pointer or a loss of focus.
+	 */
+	let pressed = $state(false);
+
+	function handlePointerDown(event: PointerEvent) {
+		if (disabled || !event.isPrimary || event.button !== 0) return;
+		pressed = true;
+	}
+
+	function release() {
+		pressed = false;
+	}
+
+	function handlePointerMove(event: PointerEvent) {
+		if (pressed && event.buttons === 0) pressed = false;
+	}
+
 	function handleChange(event: Event) {
+		pressed = false;
 		const select = event.currentTarget as HTMLSelectElement;
 		const next = select.value;
 		const option = options.find((candidate) => candidate.value === next);
@@ -75,9 +100,11 @@
 	}
 </script>
 
+<svelte:window onpointercancel={release} onpointermove={handlePointerMove} onblur={release} />
+
 <div class="picker {className}" class:is-disabled={disabled}>
 	<label class="picker-label" class:is-hidden={hidesLabel} for={selectId}>{label}</label>
-	<span class="picker-control">
+	<span class="picker-control" data-pressed={pressed && !disabled ? '' : undefined}>
 		<select
 			id={selectId}
 			class="picker-select"
@@ -85,6 +112,9 @@
 			{required}
 			{name}
 			onchange={handleChange}
+			onpointerdown={handlePointerDown}
+			onkeydown={release}
+			onblur={release}
 			{@attach (select: HTMLSelectElement) => fitFocusRing(select, (node) => node)}
 			{@attach resettable}
 		>
@@ -179,15 +209,19 @@
 		}
 	}
 
-	.picker-select:active:not(:disabled) {
+	.picker-select:active:not(:disabled),
+	.picker-control[data-pressed] > .picker-select:not(:disabled) {
 		background: var(--glass-tone-press-subtle, var(--glass-active-bg));
 	}
 
 	/* Pressed, the select and its chevrons shrink together, a little, as on
 	   iOS, and not at all under reduced motion. A select draws no ::after to
 	   keep its hit area, and its list opens on the press, so the release
-	   does not need to land on it. */
-	.picker-control:has(> .picker-select:active:not(:disabled)) {
+	   does not need to land on it. The pressed mark is set from the pointer,
+	   since Chromium never matches :active on the select, and it needs no
+	   :has(), so the shrink shows in browsers without :has() too. */
+	.picker-control:has(> .picker-select:active:not(:disabled)),
+	.picker-control[data-pressed] {
 		scale: calc(1 - 0.03 * var(--glass-motion-enabled));
 	}
 

@@ -290,6 +290,74 @@ describe('Picker', () => {
 		});
 	});
 
+	describe('the pressed mark', () => {
+		// Chromium opens the native list on mousedown and never matches :active
+		// on the select, so the picker marks a pointer press for its style.
+		const mark = () => select().parentElement!.hasAttribute('data-pressed');
+
+		it('marks a primary pointer press', async () => {
+			render(PickerWrapper);
+			await fireEvent.pointerDown(select(), { button: 0, isPrimary: true });
+			expect(mark()).toBe(true);
+		});
+
+		it.each([
+			['the pointer is cancelled', () => fireEvent(window, new Event('pointercancel'))],
+			['the pointer moves with no button held, as once the list has closed', () => fireEvent.pointerMove(window, { buttons: 0 })],
+			['an option is chosen', () => fireEvent.change(select(), { target: { value: select().options[select().options.length - 1]!.value } })],
+			['a key is pressed', () => fireEvent.keyDown(select(), { key: 'Escape' })],
+			['the select loses focus', () => fireEvent.blur(select())],
+			['the window loses focus', () => fireEvent(window, new Event('blur'))]
+		])('unmarks it when %s', async (_reason, end) => {
+			render(PickerWrapper);
+			await fireEvent.pointerDown(select(), { button: 0, isPrimary: true });
+			await end();
+			expect(mark()).toBe(false);
+		});
+
+		it('keeps it while the pointer moves with the button held', async () => {
+			render(PickerWrapper);
+			await fireEvent.pointerDown(select(), { button: 0, isPrimary: true });
+			await fireEvent.pointerMove(window, { buttons: 1 });
+			expect(mark()).toBe(true);
+		});
+
+		it('keeps it after the pointer comes up, while the list it opened may be open', async () => {
+			// Chromium sends the page a pointerup as soon as the list opens.
+			render(PickerWrapper);
+			await fireEvent.pointerDown(select(), { button: 0, isPrimary: true });
+			await fireEvent.pointerUp(window);
+			expect(mark()).toBe(true);
+			await fireEvent.pointerMove(window, { buttons: 0 });
+			expect(mark()).toBe(false);
+		});
+
+		it.each([
+			['a secondary button', { button: 2, isPrimary: true }],
+			['a pointer that is not the primary one', { button: 0, isPrimary: false }]
+		])('does not mark it for %s', async (_name, init) => {
+			render(PickerWrapper);
+			await fireEvent.pointerDown(select(), init);
+			expect(mark()).toBe(false);
+		});
+
+		it('does not mark a disabled picker', async () => {
+			render(Picker, { props: { label: 'Size', options: [{ value: 's', label: 'Small' }], disabled: true } });
+			await fireEvent.pointerDown(select(), { button: 0, isPrimary: true });
+			expect(mark()).toBe(false);
+		});
+
+		it('styles the mark as :active', () => {
+			const rules = componentRules(source);
+			expect(declarationsOf(rules, '.picker-control[data-pressed] > .picker-select:not(:disabled)')).toEqual(
+				declarationsOf(rules, '.picker-select:active:not(:disabled)')
+			);
+			expect(declarationsOf(rules, '.picker-control[data-pressed]')).toEqual(
+				declarationsOf(rules, '.picker-control:has(> .picker-select:active:not(:disabled))')
+			);
+		});
+	});
+
 	describe('styles', () => {
 		const rules = componentRules(source);
 
