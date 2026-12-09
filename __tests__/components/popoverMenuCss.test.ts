@@ -63,8 +63,8 @@ describe('Menu CSS', () => {
 	it('dims a disabled item and drops its hover fill', () => {
 		const rules = componentRules(menuItemSource);
 		expect(declarationsOf(rules, '.menu-item.disabled')!.opacity).toBe('0.55');
-		expect(declarationsOf(rules, '.menu-item.disabled:hover')).toEqual({ background: 'none' });
-		expect(declarationsOf(rules, '.menu-item.disabled:active')).toEqual({ background: 'none' });
+		expect(declarationsOf(rules, '.menu-item.disabled:hover')).toEqual({ background: 'none', scale: 'none' });
+		expect(declarationsOf(rules, '.menu-item.disabled:active')).toEqual({ background: 'none', scale: 'none' });
 	});
 
 	it('hides the title visually in the small layout but keeps it for assistive technology', () => {

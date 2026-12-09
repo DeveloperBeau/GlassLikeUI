@@ -1,5 +1,65 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- Hover and press on toned glass no longer cost a label its 4.5:1. They
+  used the theme's fills, which lean toward the theme's label colour, so on
+  glass toned the other way, or over a mid grey, a label lost contrast under
+  the pointer. Over a mid grey page in the dark theme, an `ActionSheet` or
+  `Alert` label held 4.77:1 at rest, 4.07:1 hovered and 3.77:1 pressed. Now
+  hover and press darken the control on both tones: well away from the light
+  label of the dark tone, so it only gains contrast, and faintly under the
+  dark label of the light tone, little enough that it keeps 4.5:1. This
+  covers the `Alert` and `ActionSheet` capsules, `Menu` items, submenu
+  triggers and the rows of an open submenu, `Picker`, `Stepper` (whose
+  press leaned toward its glyph, down to 3.36:1), the plain `IconButton`
+  and `SegmentedControl`. Off toned glass, each keeps the theme's fill.
+- A held `Alert` button now shows a press fill, as the `ActionSheet` does.
+  It showed its hover fill under a mouse and nothing under touch.
+- A held submenu trigger now shows the press fill a menu row does.
+- A held `Picker` shows its press fill in Chromium, which opens the native
+  list on mousedown and never matches `:active` on the select. The picker
+  marks a mouse press itself (`data-pressed` on `.picker-control`). Touch
+  and pen already match `:active` there.
+- `data-reduced-motion="true"` on a section of the page now turns off the
+  effects that read `--glass-motion-enabled` inside it, as it already did
+  for the press effects that match it on any ancestor.
+- A held `SegmentedControl` segment no longer fades to 60% opacity, which
+  took its label to 2.99:1 on toned glass and to 4.23:1 on the light
+  theme's own track. It is shaded instead.
+
+### Added
+
+- `--glass-tone-hover-bg`, `--glass-tone-press-bg`, `--glass-tone-hover-subtle`
+  and `--glass-tone-press-subtle`: the hover and press fills on toned glass,
+  set by `data-glass-tone` and unset elsewhere. Read them with the theme
+  token as the fallback for a hover or press fill of your own on glass.
+
+### Visible change
+
+- On toned glass under light labels, hover and press darken the control
+  (12% and 22% black on a capsule, 10% and 18% on a row), where they used to
+  lighten it.
+- On toned glass under dark labels, hover and press darken faintly: 6% and
+  10% black on an `Alert` or `ActionSheet` capsule (the `Alert` press is
+  new), 2% and 3% on a menu row,
+  a segment, the `Picker` and a plain `IconButton`. Over a white page the
+  capsule change is clear. The row change is faint, about as the light
+  theme's own hover was, since a stronger one would take a label that sits
+  near 4.5:1 at rest below it.
+- The `ActionSheet` and `Alert` buttons, `Menu` items and submenu triggers,
+  the `Picker`, `Stepper`, `SegmentedControl` segments and the plain
+  `IconButton` shrink by 3% while held, as the `Alert` button already did,
+  and not under reduced motion (the `Alert` button used to shrink there
+  too). The `Picker` shrinks its select and chevrons together. The shrink
+  keeps the hit area, so a press near the edge still lands.
+- A held `SegmentedControl` segment is shaded, not faded.
+- Off toned glass, a held `Alert` button and a held submenu trigger now
+  take the theme's press fill (`--glass-active-bg` and
+  `--glass-active-subtle`), where they showed only their hover fill.
+
 ## 1.14.0
 
 ### Fixed

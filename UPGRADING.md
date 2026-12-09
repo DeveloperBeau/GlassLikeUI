@@ -1,3 +1,43 @@
+# Upgrading to the next release
+
+No exports, props or classes were removed or renamed. Check these:
+
+- On toned glass, hover and press read the new `--glass-tone-hover-bg`,
+  `--glass-tone-press-bg`, `--glass-tone-hover-subtle` and
+  `--glass-tone-press-subtle`, which keep the label at 4.5:1, before the
+  theme's `--glass-hover-bg`, `--glass-active-bg`, `--glass-hover-subtle` and
+  `--glass-active-subtle`. A page that set the theme tokens to restyle hover
+  on toned glass should set the tone tokens as well, or set them under
+  `[data-glass-tone='light']` and `[data-glass-tone='dark']` so the label
+  keeps its contrast. Off toned glass nothing changes.
+- A held `SegmentedControl` segment no longer sets `opacity: 0.6`. A test or
+  style that relied on that opacity should read its background instead.
+- The `Alert` button's press shrink moved from `transform: scale(0.97)` to
+  `scale`, and the `ActionSheet`, `Menu`, `Picker`, `Stepper`,
+  `SegmentedControl` and plain `IconButton` controls now shrink the same way
+  while held. A page rule that sets `transform` on these controls is no
+  longer overridden while pressed, and a rule that sets `scale` on them
+  while pressed now competes with the library's. The `Picker` shrinks from
+  its `.picker-control` wrapper, so the select and its chevrons move
+  together.
+- The `ActionSheet` and `Alert` buttons, `MenuItem`, the `MenuSubmenu`
+  trigger and the plain `IconButton` are now always `position: relative`
+  (the `Stepper` buttons and `SegmentedControl` segments already were), and
+  each of them always draws an empty `::after`, which grows 2% past its
+  edges while held to keep the hit area. A plain `IconButton` and a
+  `MenuItem` were `position: static`, so an absolutely positioned child
+  you put in one, such as a badge dot, now anchors to the button instead of
+  an outer element. A page rule that styles `::after` on these controls now
+  shares it with the library.
+- A pressed `Picker` sets `data-pressed` on its `.picker-control` from a
+  mouse press (not touch or pen, which match `:active` on the select) until
+  the pointer next moves with no button held (which
+  comes once its list has closed), or a choice, a key, a cancelled pointer
+  or a loss of focus ends it. A test that pressed the select and read `:active` can
+  read the attribute.
+- `data-reduced-motion="true"` on any element now sets
+  `--glass-motion-enabled: 0` inside it, not only on the root.
+
 # Upgrading to v1.14
 
 No exports, props or classes were removed or renamed. Check these:
