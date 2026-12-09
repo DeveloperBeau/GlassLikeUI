@@ -7,6 +7,11 @@ import MenuRichWrapper from '../wrappers/MenuRichWrapper.svelte';
 import menuSource from '../../src/lib/components/menu/Menu.svelte?raw';
 import { componentRules, declarationsOf } from '../helpers/componentCss';
 
+// Where the panel goes is the detector's call, tested on its own in
+// floatingLayer.test.ts. Here each test says what it found.
+const layer = vi.hoisted(() => ({ clips: true }));
+vi.mock('../../src/lib/actions/floatingLayer', () => ({ needsTopLayer: () => layer.clips }));
+
 type Proto = { showPopover?: () => void };
 const proto = HTMLElement.prototype as unknown as Proto;
 
@@ -31,6 +36,7 @@ beforeEach(() => {
 	Object.defineProperty(window, 'innerWidth', { configurable: true, value: 390 });
 	Object.defineProperty(window, 'innerHeight', { configurable: true, value: 844 });
 	shown = [];
+	layer.clips = true;
 	proto.showPopover = function (this: HTMLElement) {
 		shown.push(this);
 	};
@@ -49,13 +55,50 @@ async function openMenu(name = 'Projects') {
 }
 
 describe('Menu in the top layer', () => {
-	it('shows the panel as a manual popover, so no clipping glass around the trigger cuts it off', async () => {
+	it('shows the panel as a manual popover where something around it would clip it', async () => {
 		fakeLayout(TRIGGER);
 		render(MenuWrapper);
 		const panel = await openMenu();
 		expect(panel).toHaveAttribute('popover', 'manual');
 		expect(shown).toEqual([panel]);
 		expect(panel.dataset.floating).toBe('true');
+		expect(panel.dataset.layer).toBe('top');
+	});
+
+	it('floats the panel in place, fixed by its trigger, where nothing around it would clip it', async () => {
+		layer.clips = false;
+		fakeLayout(TRIGGER);
+		render(MenuWrapper);
+		const panel = await openMenu();
+		expect(panel).not.toHaveAttribute('popover');
+		expect(shown).toEqual([]);
+		expect(panel.dataset.floating).toBe('true');
+		expect(panel.dataset.layer).toBe('page');
+		expect(panel.style.top).toBe('138px');
+		expect(panel.style.left).toBe('40px');
+	});
+
+	it('floats in place even without popover support where nothing clips it', async () => {
+		layer.clips = false;
+		delete proto.showPopover;
+		fakeLayout(TRIGGER);
+		render(MenuWrapper);
+		const panel = await openMenu();
+		expect(panel.dataset.layer).toBe('page');
+		expect(panel.style.top).toBe('138px');
+	});
+
+	it('decides again on each open', async () => {
+		layer.clips = false;
+		fakeLayout(TRIGGER);
+		render(MenuWrapper);
+		const first = await openMenu();
+		expect(first.dataset.layer).toBe('page');
+		await openMenu();
+		layer.clips = true;
+		const second = await openMenu();
+		expect(second.dataset.layer).toBe('top');
+		expect(shown).toEqual([second]);
 	});
 
 	it('places the panel 8px below its trigger, against the viewport', async () => {

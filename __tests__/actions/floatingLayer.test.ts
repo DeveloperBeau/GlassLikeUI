@@ -1,0 +1,221 @@
+import { describe, it, expect, afterEach, vi } from 'vitest';
+import { needsTopLayer } from '../../src/lib/actions/floatingLayer';
+
+/** A panel inside a chain of wrappers, outermost first, each with the given inline style. */
+function panelIn(...styles: string[]): HTMLElement {
+	let parent: HTMLElement = document.body;
+	for (const style of styles) {
+		const wrapper = document.createElement('div');
+		wrapper.setAttribute('style', style);
+		parent.appendChild(wrapper);
+		parent = wrapper;
+	}
+	const panel = document.createElement('div');
+	parent.appendChild(panel);
+	return panel;
+}
+
+afterEach(() => {
+	document.body.innerHTML = '';
+	document.body.removeAttribute('style');
+	document.documentElement.removeAttribute('style');
+});
+
+describe('needsTopLayer', () => {
+	it('keeps a panel in place where nothing around it would clip, move or cover it', () => {
+		expect(needsTopLayer(panelIn('position: relative', 'display: flex', 'padding: 8px'))).toBe(false);
+	});
+
+	it('keeps a panel in place inside a container that only clips overflow', () => {
+		// A fixed panel is clipped by overflow only through an ancestor that holds
+		// fixed descendants, which is counted on its own.
+		for (const overflow of ['hidden', 'clip', 'auto', 'scroll']) {
+			expect(needsTopLayer(panelIn(`overflow: ${overflow}`))).toBe(false);
+			expect(needsTopLayer(panelIn(`overflow-x: ${overflow}`))).toBe(false);
+			expect(needsTopLayer(panelIn(`overflow-y: ${overflow}`))).toBe(false);
+		}
+	});
+
+	it.each([
+		['transform', 'transform: translateZ(0)'],
+		['translate', 'translate: 10px'],
+		['rotate', 'rotate: 1deg'],
+		['scale', 'scale: 1.01'],
+		['perspective', 'perspective: 100px'],
+		['filter', 'filter: blur(1px)'],
+		['backdrop-filter', 'backdrop-filter: blur(4px)'],
+		['will-change: transform', 'will-change: transform'],
+		['will-change: filter', 'will-change: opacity, filter'],
+		['will-change: backdrop-filter', 'will-change: backdrop-filter'],
+		['will-change: translate', 'will-change: translate'],
+		['will-change: rotate', 'will-change: rotate'],
+		['will-change: scale', 'will-change: scale'],
+		['will-change: perspective', 'will-change: perspective'],
+		['will-change: -webkit-backdrop-filter', 'will-change: -webkit-backdrop-filter'],
+		['will-change: contain', 'will-change: contain'],
+		['contain: size paint', 'contain: size paint'],
+		['contain: paint', 'contain: paint'],
+		['contain: layout', 'contain: layout'],
+		['contain: strict', 'contain: strict'],
+		['contain: content', 'contain: content'],
+		['container-type', 'container-type: inline-size'],
+		['content-visibility: auto', 'content-visibility: auto'],
+		['content-visibility: hidden', 'content-visibility: hidden']
+	])('lifts a panel whose ancestor holds fixed descendants: %s', (_name, style) => {
+		expect(needsTopLayer(panelIn(style))).toBe(true);
+	});
+
+	it.each([
+		['clip-path', 'clip-path: inset(0)'],
+		['mask-image', 'mask-image: linear-gradient(black, transparent)']
+	])('lifts a panel whose ancestor clips everything inside it: %s', (_name, style) => {
+		expect(needsTopLayer(panelIn(style))).toBe(true);
+	});
+
+	it.each([
+		['opacity under 1', 'opacity: 0.99'],
+		['isolation', 'isolation: isolate'],
+		['mix-blend-mode', 'mix-blend-mode: multiply'],
+		['a positioned z-index', 'position: relative; z-index: 1'],
+		['position: fixed', 'position: fixed'],
+		['position: sticky', 'position: sticky']
+	])('lifts a panel whose ancestor stacks apart, so later content could cover it: %s', (_name, style) => {
+		expect(needsTopLayer(panelIn(style))).toBe(true);
+	});
+
+	it('lifts a panel in a flex or grid item with a z-index, which stacks apart unpositioned', () => {
+		expect(needsTopLayer(panelIn('display: flex', 'z-index: 1'))).toBe(true);
+		expect(needsTopLayer(panelIn('display: grid', 'z-index: 1'))).toBe(true);
+		expect(needsTopLayer(panelIn('display: block', 'z-index: 1'))).toBe(false);
+	});
+
+	it('does not count what does nothing: none values, full opacity, a normal blend, an unpositioned z-index', () => {
+		const style = [
+			'transform: none',
+			'filter: none',
+			'clip-path: none',
+			'will-change: opacity',
+			'contain: size',
+			'container-type: normal',
+			'content-visibility: visible',
+			'opacity: 1',
+			'mix-blend-mode: normal',
+			'isolation: auto',
+			'z-index: 3'
+		].join('; ');
+		expect(needsTopLayer(panelIn(style))).toBe(false);
+	});
+
+	it('finds the cause however far up it is', () => {
+		expect(needsTopLayer(panelIn('transform: scale(1)', 'padding: 4px', 'margin: 2px', 'display: block'))).toBe(true);
+	});
+
+	it('reads only the ancestors, not the panel itself', () => {
+		const panel = panelIn('padding: 4px');
+		panel.setAttribute('style', 'position: fixed; z-index: 200; backdrop-filter: blur(4px)');
+		expect(needsTopLayer(panel)).toBe(false);
+	});
+
+	it('counts the body and root only for what holds fixed descendants or clips', () => {
+		document.body.setAttribute('style', 'overflow-x: hidden; opacity: 0.9; position: relative; z-index: 1');
+		document.documentElement.setAttribute('style', 'isolation: isolate');
+		expect(needsTopLayer(panelIn('padding: 4px'))).toBe(false);
+		document.body.setAttribute('style', 'transform: translateX(0)');
+		expect(needsTopLayer(panelIn('padding: 4px'))).toBe(true);
+		document.body.removeAttribute('style');
+		document.documentElement.setAttribute('style', 'filter: grayscale(1)');
+		expect(needsTopLayer(panelIn('padding: 4px'))).toBe(true);
+	});
+
+	it('looks past a shadow root to its host', () => {
+		const host = panelIn('transform: translateZ(0)');
+		const root = host.attachShadow({ mode: 'open' });
+		const panel = document.createElement('div');
+		root.appendChild(panel);
+		expect(needsTopLayer(panel)).toBe(true);
+	});
+
+	it('keeps a detached panel in place', () => {
+		expect(needsTopLayer(document.createElement('div'))).toBe(false);
+	});
+});
+
+describe('needsTopLayer, with what jsdom cannot compute', () => {
+	afterEach(() => {
+		vi.restoreAllMocks();
+		document.body.innerHTML = '';
+	});
+
+	/** Makes one wrapper's computed style read as given, through getPropertyValue only. */
+	function withProperty(name: string, value: string) {
+		const panel = panelIn('padding: 1px');
+		const wrapper = panel.parentElement!;
+		const real = window.getComputedStyle.bind(window);
+		vi.spyOn(window, 'getComputedStyle').mockImplementation((el: Element, pseudo?: string | null) => {
+			const style = real(el, pseudo);
+			if (el !== wrapper) return style;
+			return new Proxy(style, {
+				get(target, key) {
+					if (key === 'getPropertyValue') return (n: string) => (n === name ? value : target.getPropertyValue(n));
+					const v = Reflect.get(target, key);
+					return typeof v === 'function' ? v.bind(target) : v;
+				}
+			});
+		});
+		return panel;
+	}
+
+	it('reads the prefixed backdrop filter, which holds fixed descendants', () => {
+		expect(needsTopLayer(withProperty('-webkit-backdrop-filter', 'blur(4px)'))).toBe(true);
+	});
+
+	it('reads the prefixed mask, which clips', () => {
+		expect(needsTopLayer(withProperty('-webkit-mask-image', 'linear-gradient(black, transparent)'))).toBe(true);
+	});
+
+	it('looks past a modal dialog or an open popover, which the page cannot cover', () => {
+		for (const selector of [':modal', ':popover-open']) {
+			const panel = panelIn('position: fixed');
+			const layer = panel.parentElement!;
+			const real = Element.prototype.matches;
+			const spy = vi.spyOn(Element.prototype, 'matches').mockImplementation(function (this: Element, s: string) {
+				if (s === ':modal' || s === ':popover-open') return this === layer && s === selector;
+				return real.call(this, s);
+			});
+			expect(needsTopLayer(panel)).toBe(false);
+			spy.mockRestore();
+			document.body.innerHTML = '';
+		}
+	});
+
+	it('still counts what clips or moves a panel inside a modal dialog', () => {
+		const panel = panelIn('position: fixed; transform: translateZ(0)');
+		const layer = panel.parentElement!;
+		const real = Element.prototype.matches;
+		vi.spyOn(Element.prototype, 'matches').mockImplementation(function (this: Element, s: string) {
+			if (s === ':modal') return this === layer;
+			return real.call(this, s);
+		});
+		expect(needsTopLayer(panel)).toBe(true);
+	});
+
+	it('treats a stacking context as one where the engine cannot parse the top layer selectors', () => {
+		const panel = panelIn('position: fixed');
+		const real = Element.prototype.matches;
+		vi.spyOn(Element.prototype, 'matches').mockImplementation(function (this: Element, s: string) {
+			if (s === ':modal' || s === ':popover-open') throw new SyntaxError('unknown pseudo-class');
+			return real.call(this, s);
+		});
+		expect(needsTopLayer(panel)).toBe(true);
+	});
+
+	it('keeps a panel in a document with no window in place', () => {
+		const doc = document.implementation.createHTMLDocument('');
+		const wrapper = doc.createElement('div');
+		wrapper.setAttribute('style', 'transform: translateZ(0)');
+		const panel = doc.createElement('div');
+		wrapper.appendChild(panel);
+		doc.body.appendChild(wrapper);
+		expect(needsTopLayer(panel)).toBe(false);
+	});
+});

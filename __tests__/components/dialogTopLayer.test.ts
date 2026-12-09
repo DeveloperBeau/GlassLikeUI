@@ -8,6 +8,10 @@ import sheetSource from '../../src/lib/components/dialog/ActionSheet.svelte?raw'
 import popoverSource from '../../src/lib/components/glass/Popover.svelte?raw';
 import { componentRules, declarationsOf } from '../helpers/componentCss';
 
+// The Popover here is lifted into the top layer, as it is inside a clipping
+// card, so the order the two are shown in can be read.
+vi.mock('../../src/lib/actions/floatingLayer', () => ({ needsTopLayer: () => true }));
+
 type Proto = { showPopover?: () => void };
 type DialogProto = { showModal?: () => void };
 const proto = HTMLElement.prototype as unknown as Proto;

@@ -6,7 +6,8 @@
 	import { fitFocusRing } from '../../actions/focusRingFit';
 	import { FOCUSABLE_SELECTOR, isTabbable, trapTab } from '../../actions/focusTrap';
 	import { inertSiblings } from '../../actions/inertSiblings';
-	import { showInTopLayer } from '../../actions/topLayer';
+	import { closeTopLayerDialog, showInTopLayer, showModalInTopLayer } from '../../actions/topLayer';
+	import { needsTopLayer } from '../../actions/floatingLayer';
 	import { prefersReducedMotion } from '../../actions/reducedMotion';
 	import {
 		placeAnchored,
@@ -65,7 +66,8 @@
 
 	let triggerEl = $state<HTMLButtonElement>();
 	let panelEl = $state<HTMLDivElement>();
-	let layerEl = $state<HTMLDivElement>();
+	let layerEl = $state<HTMLElement>();
+	let releaseInert: (() => void) | null = null;
 	let viewportWidth = $state(typeof window === 'undefined' ? 1024 : window.innerWidth);
 	let placement = $state<AnchorPlacement | null>(null);
 
@@ -77,7 +79,17 @@
 		if (!isOpen) return;
 		isOpen = false;
 		onClose?.();
+		// The sheet's source sits behind a modal dialog, so the page is made
+		// usable again before it takes focus back.
+		if (layerEl instanceof HTMLDialogElement) closeTopLayerDialog(layerEl);
+		releaseInert?.();
 		if (returnFocus && source?.isConnected) source.focus({ preventScroll: true });
+	}
+
+	/** A request to close the sheet that did not come as an Escape keydown, such as a back gesture. */
+	function handleCancel(e: Event) {
+		e.preventDefault();
+		close(true);
 	}
 
 	function toggle() {
@@ -137,12 +149,18 @@
 		if (e.target === e.currentTarget) close(true);
 	}
 
-	// Shows the panel: top layer, place, grow from the source, then focus inside.
+	// Shows the panel: the sheet as a modal dialog, the anchored popover in
+	// place or, where something around it would clip it, in the top layer (see
+	// needsTopLayer). Then place it, grow it from the source and focus inside.
 	$effect(() => {
 		const panel = panelEl;
 		const layer = layerEl;
 		if (!panel || !layer) return;
-		showInTopLayer(layer);
+		if (layer instanceof HTMLDialogElement) showModalInTopLayer(layer);
+		else {
+			const lifted = needsTopLayer(layer) && showInTopLayer(layer);
+			layer.setAttribute('data-layer', lifted ? 'top' : 'page');
+		}
 		position();
 		if (presentation === 'popover' && source) playGrow(panel, source, prefersReducedMotion());
 		void tick().then(() => {
@@ -165,7 +183,12 @@
 	// The sheet is modal: the page behind it is inert while it shows.
 	$effect(() => {
 		if (!layerEl || presentation !== 'sheet') return;
-		return inertSiblings(layerEl);
+		const release = inertSiblings(layerEl);
+		releaseInert = release;
+		return () => {
+			release();
+			if (releaseInert === release) releaseInert = null;
+		};
 	});
 
 	// An anchored popover follows its source as the page scrolls or resizes.
@@ -217,11 +240,17 @@
 
 {#if isOpen}
 	{#if presentation === 'sheet'}
-		<div
+		<!-- Shown as a modal dialog, so the dim is its ::backdrop (see
+		     showModalInTopLayer). It only lays out and dims: the panel inside is
+		     the dialog, so this one is a generic box. Chromium keeps a
+		     dialog's own role under role="presentation". -->
+		<!-- svelte-ignore a11y_no_interactive_element_to_noninteractive_role -->
+		<dialog
 			bind:this={layerEl}
 			class="glass-popover-layer"
-			role="presentation"
+			role="generic"
 			onclick={handleBackdropClick}
+			oncancel={handleCancel}
 		>
 			<div
 				bind:this={panelEl}
@@ -238,7 +267,7 @@
 			>
 				{@render body()}
 			</div>
-		</div>
+		</dialog>
 	{:else}
 		<div
 			bind:this={layerEl}
@@ -296,8 +325,9 @@
 		outline-offset: calc(-1 * var(--glass-focus-ring-width, 2px));
 	}
 
-	/* Both layers may be shown in the top layer with the popover attribute.
-	   These reset the browser's popover box, so the layer is only a position. */
+	/* The anchored layer may be shown in the top layer with the popover
+	   attribute, and the sheet's layer is a modal dialog. These reset the
+	   browser's popover and dialog boxes, so the layer is only a position. */
 	.glass-popover-anchor-layer,
 	.glass-popover-layer {
 		margin: 0;
@@ -321,12 +351,27 @@
 	.glass-popover-layer {
 		position: fixed;
 		inset: 0;
+		/* Shown before it is opened as a modal too, so the panel has its size
+		   from the first frame. */
+		display: block;
 		width: auto;
 		height: auto;
 		max-width: none;
 		max-height: none;
+		/* The dim, where the dialog cannot be shown as a modal. */
 		background: rgba(0, 0, 0, 0.3);
 		z-index: 1000;
+		animation: glass-popover-fade var(--transition-spring, 0.4s cubic-bezier(0.32, 0.72, 0, 1));
+	}
+
+	/* Shown as a modal, the dim is the ::backdrop, which Safari also lays under
+	   its toolbar. A dim on the dialog box left a solid bar there instead. */
+	.glass-popover-layer:modal {
+		background: transparent;
+	}
+
+	.glass-popover-layer::backdrop {
+		background: rgba(0, 0, 0, 0.3);
 		animation: glass-popover-fade var(--transition-spring, 0.4s cubic-bezier(0.32, 0.72, 0, 1));
 	}
 
