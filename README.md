@@ -1944,8 +1944,10 @@ on `rgb(64, 64, 66)`.
 `--color-danger-hover` and `-active` are worked out on `:root`, where you can
 still override them. Text in the accent or danger colour is worked out in the
 part itself, so a wrapper's colour reaches it without a mark. A wrapper that sets `--color-accent` or `--color-danger`
-inline works them out again from its own colour. A wrapper that sets either
-from a stylesheet cannot be detected, so mark it:
+inline works them out again from its own colour. On toned glass, accent text
+inside such a wrapper keeps the wrapper's accent instead of the accent the
+glass measured for its own, so its contrast there is yours to check. A
+wrapper that sets either from a stylesheet cannot be detected, so mark it:
 
 ```svelte
 <div class="my-theme glass-accent-scope">...</div>

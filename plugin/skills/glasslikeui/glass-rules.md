@@ -23,7 +23,7 @@ The blur comes from a `backdrop-filter` layer inside each surface. These rules k
 - Do not target library pseudo-elements (`::before`, `::after`) or internal class chains.
 - Do not select library children by position (`:first-child`, `:nth-child`). Use a prop, a documented class such as `.sheet-close-btn`, or a `data-*` attribute such as `data-close-placement`.
 - Tokens: `--color-accent`, `--color-on-accent`, `--color-danger`, `--color-text`, `--glass-radius-lg` (and `-sm`, `-md`, `-xl`, `-full`), `--glass-surface-color`, `--glass-button-fill`, `--glass-track`, `--glass-slider-fill`, `--glass-segmented-thumb`, `--glass-list-background`, `--glass-sheet-max-width`, `--glass-sheet-z`, `--glass-focus-ring-color`. Set them on `:root` or an ancestor.
-- A wrapper that sets `--color-accent` or `--color-danger` from a stylesheet needs `class="glass-accent-scope"`, so hover and press shades follow it.
+- A wrapper that sets `--color-accent` or `--color-danger` from a stylesheet needs `class="glass-accent-scope"`, so hover and press shades follow it, and accent text inside it on toned glass keeps that accent.
 
 ## Clear glass
 
