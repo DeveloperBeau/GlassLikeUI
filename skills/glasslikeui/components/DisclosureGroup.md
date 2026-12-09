@@ -6,7 +6,7 @@ A row of a `List` that opens to show more, as SwiftUI's DisclosureGroup. The hea
 
 - `children` (`Snippet`), required. The content shown under the header while open.
 - `title` (`string`), default `''`.
-- `label` (`Snippet`), no default. A header of your own in place of `title` and `subtitle`, such as a heading with an `id`.
+- `label` (`Snippet`), no default. A header of your own in place of `title` and `subtitle`, such as text with a `Badge`. Not a heading: see below.
 - `subtitle` (`string`), default `''`.
 - `leading` (`Snippet`), no default.
 - `open` (`boolean`), default `false`. Bindable.
@@ -22,7 +22,8 @@ A row of a `List` that opens to show more, as SwiftUI's DisclosureGroup. The hea
 - The header is at least 44px, 52px with a subtitle. On toned glass (a `plain` list on `Glass`) the text follows the tone and hover and press shade away from it.
 - Under reduced motion the chevron does not turn and a held header does not shrink. In a right to left layout the chevron points left while closed.
 - The content has no padding of its own. Put `ListRow`s in it, or pad your own content.
-- Opening a group from a link to an `id` in its `label` is yours to do: the header is always in view, so the browser does not open it.
+- Keep headings out of the header. Chromium keeps a heading inside a `<summary>`, but Firefox and Safari expose the summary as a button, and a screen reader there can flatten it to plain text. Only Chromium's tree is tested. Put the heading just before the group, visually hidden when the title already says it, as in the example.
+- A link to that heading's `id` scrolls to the group but does not open it. Open it yourself, for example by setting the bound `open` when the URL hash names it.
 
 ## Example
 
@@ -32,14 +33,34 @@ A row of a `List` that opens to show more, as SwiftUI's DisclosureGroup. The hea
     <ListRow>Proxy</ListRow>
     <ListRow>Private relay</ListRow>
   </DisclosureGroup>
-  <DisclosureGroup>
-    {#snippet label()}<h2 id="notes">Release notes</h2>{/snippet}
-    <p>What changed.</p>
+  <!-- A link target and a heading for screen readers, outside the header. -->
+  <h3 id="notes" class="visually-hidden">Release notes</h3>
+  <DisclosureGroup title="Release notes">
+    <p class="notes">What changed.</p>
   </DisclosureGroup>
 </List>
+
+<style>
+  .visually-hidden {
+    width: 1px;
+    height: 1px;
+    margin: -1px 0 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  /* The content has no padding of its own. */
+  .notes {
+    margin: 0;
+    padding: 8px 16px 16px;
+  }
+</style>
 ```
 
 ## Mistakes
+
+- Putting a heading in `label`. Firefox and Safari may read it as plain text inside a button.
 
 - Putting a button or a link in the header. The whole header is the control, so a control inside it cannot be reached on its own.
 - Leaving out both `title` and `label`, which leaves the header with no name.

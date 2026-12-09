@@ -595,12 +595,42 @@ reader hears the header as expanded or collapsed. `bind:open` follows the
 user. Set `open` on its own to choose how a group starts. Groups that share a
 `name` open one at a time, as native `details` elements do.
 
-Pass a `label` snippet in place of `title` to put a heading of your own in
-the header, such as one with an `id` that a link points at. The header is
-always in view, so the browser does not open the group when the page scrolls
-to that `id`: open it yourself, for example with `bind:open` when the URL
-hash names it. Do not put a button or a link in the header: the whole header
-is the control.
+Pass a `label` snippet in place of `title` and `subtitle` for a header of
+your own, such as text with a `Badge`. Do not put a button or a link in it:
+the whole header is the control.
+
+Keep headings out of the header. Chromium exposes a heading inside a
+`<summary>` as a heading, but Firefox and Safari expose the summary as a
+button, and a screen reader there can read what is inside it as plain text,
+so heading navigation may skip it. Only Chromium's accessibility tree is
+checked in the tests: Playwright cannot read the native trees of Firefox and
+WebKit. Put the heading just before the group instead. When the title already
+says it, hide the heading visually and leave it in the flow, so a link to its
+`id` scrolls to the group:
+
+```svelte
+<List>
+  <h3 id="version-2" class="visually-hidden">Version 2</h3>
+  <DisclosureGroup title="Version 2" bind:open={versionTwoOpen}>
+    <ListRow>Release notes</ListRow>
+  </DisclosureGroup>
+</List>
+
+<style>
+  .visually-hidden {
+    width: 1px;
+    height: 1px;
+    margin: -1px 0 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+</style>
+```
+
+The browser does not open a group when the page scrolls to an `id` before
+it, or inside its always visible header. Open it yourself, for example by
+setting the bound `open` when the URL hash names it.
 
 The header is at least 44px tall, 52px with a subtitle, and the content has
 no padding of its own. The title and subtitle hold 4.5:1 and the chevron
