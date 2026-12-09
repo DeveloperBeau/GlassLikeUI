@@ -32,7 +32,7 @@ export function needsTopLayer(panel: Element): boolean {
 		// A modal dialog or open popover is drawn above the page already, so
 		// nothing outside it can paint over a panel inside it.
 		if (inTopLayer(el)) continue;
-		if (stacksApart(style, el, view)) return true;
+		if (stacksApart(style, el, view, panel)) return true;
 	}
 	return false;
 }
@@ -132,25 +132,74 @@ function clips(style: CSSStyleDeclaration): boolean {
  * then counts against the page. The release is a :has() rule, so an engine
  * without :has() keeps the isolation, and the panel goes in the top layer
  * there, as it does in an interactive card.
+ *
+ * The content lets go only when nothing else in it needs the isolation (see
+ * needsOwnGroup), so the card paints the same while the panel is open.
  */
-function letsGo(el: Element, view: Window): boolean {
-	if (!view.CSS?.supports?.('selector(:has(*))')) return false;
-	const surface = el.classList.contains('glass-content') ? el.parentElement : el;
+function letsGo(el: Element, view: Window, panel: Element): boolean {
+	const css = (view as Window & { CSS?: { supports?: (query: string) => boolean } }).CSS;
+	if (!css?.supports?.('selector(:has(*))')) return false;
+	const isContent = el.classList.contains('glass-content');
+	const surface = isContent ? el.parentElement : el;
 	if (!surface?.classList.contains('glass-surface') || !surface.classList.contains('has-rim')) return false;
 	// An interactive surface scales on hover, and a transform would then hold
 	// the open panel: clip it to the card and move it with the card.
-	return !surface.classList.contains('is-interactive');
+	if (surface.classList.contains('is-interactive')) return false;
+	return !(isContent && needsOwnGroup(el, panel, view));
+}
+
+/**
+ * Whether anything in a Glass card's content, beside the panel, relies on
+ * the content's isolation to paint as it does: a z-index other than 0, which
+ * would stack against the page (a negative one drops behind the card), or a
+ * blend mode, which would blend with the glass and the page. Elements and
+ * their ::before and ::after are read, down to the first stacking context,
+ * which keeps what is inside it to itself. Read on each open.
+ */
+function needsOwnGroup(content: Element, panel: Element, view: Window): boolean {
+	const queue: Element[] = childrenOf(content);
+	while (queue.length > 0) {
+		const el = queue.pop()!;
+		if (el === panel) continue;
+		const style = view.getComputedStyle(el);
+		if (leavesGroup(style, parentOf(el), view)) return true;
+		// Inside a stacking context of its own, nothing can leave the group, and
+		// one around the panel sends the panel to the top layer anyway.
+		if (!el.contains(panel) && (holdsFixed(style) || clips(style) || stacksApart(style, el, view, null))) continue;
+		for (const pseudo of ['::before', '::after']) {
+			const layer = view.getComputedStyle(el, pseudo);
+			if (layer.content && layer.content !== 'none' && layer.content !== 'normal' && leavesGroup(layer, el, view)) return true;
+		}
+		queue.push(...childrenOf(el));
+	}
+	return false;
+}
+
+function childrenOf(el: Element): Element[] {
+	return [...Array.from(el.children), ...Array.from(el.shadowRoot?.children ?? [])];
+}
+
+/** Whether an element or pseudo-element stacks or blends with the nearest group around it. */
+function leavesGroup(style: CSSStyleDeclaration, parent: Element | null, view: Window): boolean {
+	const blend = style.mixBlendMode;
+	if (blend && blend !== 'normal') return true;
+	const z = style.zIndex;
+	if (!z || z === 'auto' || Number.parseFloat(z) === 0) return false;
+	if (style.position && style.position !== 'static') return true;
+	const display = parent ? view.getComputedStyle(parent).display : '';
+	return /flex|grid/.test(display);
 }
 
 /**
  * Whether the element is a stacking context of its own. A panel inside one
  * is stacked within it, so content painted after it, such as the next card,
- * can cover the panel whatever the panel's z-index.
+ * can cover the panel whatever the panel's z-index. With no panel, a Glass
+ * card's isolation counts too.
  */
-function stacksApart(style: CSSStyleDeclaration, el: Element, view: Window): boolean {
+function stacksApart(style: CSSStyleDeclaration, el: Element, view: Window, panel: Element | null): boolean {
 	const opacity = Number.parseFloat(style.opacity);
 	if (Number.isFinite(opacity) && opacity < 1) return true;
-	if (style.isolation === 'isolate' && !letsGo(el, view)) return true;
+	if (style.isolation === 'isolate' && !(panel && letsGo(el, view, panel))) return true;
 	const blend = style.mixBlendMode;
 	if (blend && blend !== 'normal') return true;
 	if (words(style.willChange).some((w) => STACK_WILL_CHANGE.has(w))) return true;

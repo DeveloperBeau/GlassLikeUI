@@ -295,6 +295,66 @@ describe('needsTopLayer, with what jsdom cannot compute', () => {
 			expect(needsTopLayer(panel)).toBe(true);
 		});
 
+		/** Adds a child with the given style to the card content around the panel, beside it. */
+		function besidePanel(panel: HTMLElement, style: string, inside = ''): HTMLElement {
+			const content = panel.closest('.glass-content')!;
+			const child = document.createElement('div');
+			child.setAttribute('style', style);
+			content.insertBefore(child, content.firstChild);
+			if (!inside) return child;
+			const inner = document.createElement('div');
+			inner.setAttribute('style', inside);
+			child.appendChild(inner);
+			return inner;
+		}
+
+		it.each([
+			['a negative z-index, which would drop behind the card', 'position: absolute; z-index: -1'],
+			['a positive z-index, which would stack against the page', 'position: relative; z-index: 1'],
+			['a blend mode, which would blend with the glass and the page', 'mix-blend-mode: difference']
+		])('still lifts it where the content holds %s', (_name, style) => {
+			hasSupport(true);
+			const panel = panelInGlass();
+			besidePanel(panel, style);
+			expect(needsTopLayer(panel)).toBe(true);
+		});
+
+		it('looks for them however deep they are, past wrappers that do not stack', () => {
+			hasSupport(true);
+			const panel = panelInGlass();
+			besidePanel(panel, 'padding: 4px', 'position: absolute; z-index: -1');
+			expect(needsTopLayer(panel)).toBe(true);
+		});
+
+		it('counts a z-index on an unpositioned flex or grid item, and not on an unpositioned block', () => {
+			hasSupport(true);
+			let panel = panelInGlass();
+			besidePanel(panel, 'display: flex', 'z-index: 2');
+			expect(needsTopLayer(panel)).toBe(true);
+			document.body.innerHTML = '';
+			panel = panelInGlass();
+			besidePanel(panel, 'display: block', 'z-index: 2');
+			expect(needsTopLayer(panel)).toBe(false);
+		});
+
+		it('keeps it in place where those sit inside a stacking context of their own, or are at z-index 0', () => {
+			hasSupport(true);
+			const panel = panelInGlass();
+			besidePanel(panel, 'isolation: isolate', 'position: absolute; z-index: -1');
+			besidePanel(panel, 'opacity: 0.5', 'mix-blend-mode: multiply');
+			besidePanel(panel, 'position: relative; z-index: 0');
+			expect(needsTopLayer(panel)).toBe(false);
+		});
+
+		it('does not count what is inside the panel itself', () => {
+			hasSupport(true);
+			const panel = panelInGlass();
+			const item = document.createElement('div');
+			item.setAttribute('style', 'position: relative; z-index: 1; mix-blend-mode: multiply');
+			panel.appendChild(item);
+			expect(needsTopLayer(panel)).toBe(false);
+		});
+
 		it('still lifts it from an interactive card, which scales on hover and would then hold the panel', () => {
 			hasSupport(true);
 			expect(needsTopLayer(panelInGlass('glass-surface has-rim is-interactive'))).toBe(true);

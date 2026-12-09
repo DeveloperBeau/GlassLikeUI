@@ -2,6 +2,8 @@ import { describe, it, expect, afterEach } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { mount, unmount, flushSync, tick } from 'svelte';
 import GlassInPlaceHarness from './GlassInPlaceHarness.svelte';
+import lensCss from '$lib/styles/lens.css?inline';
+import lens115Css from './glass115/lens.css?inline';
 
 /**
  * A Menu or anchored Popover inside a Glass card floats in place, not in the
@@ -22,9 +24,29 @@ import GlassInPlaceHarness from './GlassInPlaceHarness.svelte';
 
 let app: ReturnType<typeof mount> | null = null;
 
-type Props = { cardTop?: number; legacy?: boolean; release?: boolean; tint?: string; inDialog?: boolean };
+type Props = {
+	cardTop?: number;
+	legacy?: boolean;
+	release?: boolean;
+	tint?: string;
+	inDialog?: boolean;
+	extra?: 'none' | 'below' | 'dim' | 'blend' | 'badge' | 'zero';
+	sticky?: boolean;
+};
+
+/** The lens.css of the build drawn: this one, or 1.15.0's with the 1.15.0 Glass. */
+function useLens(css: string) {
+	let style = document.getElementById('glass-in-place-lens');
+	if (!style) {
+		style = document.createElement('style');
+		style.id = 'glass-in-place-lens';
+		document.head.append(style);
+	}
+	style.textContent = css;
+}
 
 function render(props: Props = {}) {
+	useLens(props.legacy ? lens115Css : lensCss);
 	const target = document.createElement('div');
 	document.body.append(target);
 	app = mount(GlassInPlaceHarness, { target, props });
@@ -212,6 +234,140 @@ describe('an anchored Popover in a Glass card floats in place, on top', () => {
 	});
 });
 
+describe('the card gives its isolation back however the panel goes', () => {
+	const isolation = () => [getComputedStyle($('.first-card')).isolation, getComputedStyle($('.first-card > .glass-content')).isolation];
+
+	it('on a second press of the trigger', async () => {
+		render();
+		await openMenu('Options');
+		expect(isolation()).toEqual(['auto', 'auto']);
+		button('Options').click();
+		await tick();
+		await until(() => document.querySelector('.glass-menu-panel') === null);
+		expect(isolation()).toEqual(['isolate', 'isolate']);
+	});
+
+	it('when the Menu is unmounted while open', async () => {
+		render();
+		await openMenu('Options');
+		expect(isolation()).toEqual(['auto', 'auto']);
+		button('Remove menu').click();
+		flushSync();
+		await tick();
+		expect(document.querySelector('.glass-menu-panel')).toBeNull();
+		expect(isolation()).toEqual(['isolate', 'isolate']);
+	});
+
+	it('when the anchored Popover closes on Escape', async () => {
+		render();
+		await openPopover();
+		expect(isolation()).toEqual(['auto', 'auto']);
+		await userEvent.keyboard('{Escape}');
+		await tick();
+		await until(() => document.querySelector('.glass-popover-panel') === null);
+		expect(isolation()).toEqual(['isolate', 'isolate']);
+	});
+});
+
+/** A screenshot of the card's top right corner, where neither panel reaches. */
+async function corner(): Promise<Uint8ClampedArray> {
+	return pixels($('.probe-area'));
+}
+
+/** Fails where an open panel covers the probed corner, which would make the comparison moot. */
+function cornerClear(panel: Element) {
+	const a = panel.getBoundingClientRect();
+	const b = $('.probe-area').getBoundingClientRect();
+	expect(a.right <= b.left || a.left >= b.right || a.bottom <= b.top || a.top >= b.bottom).toBe(true);
+}
+
+describe('content that relies on the card isolation paints the same while a panel is open', () => {
+	for (const [name, extra] of [
+		['a z-index: -1 child', 'below'],
+		['a GlassDimLayer', 'dim'],
+		['a mix-blend-mode: difference child', 'blend'],
+		['a z-index: 1 badge', 'badge']
+	] as const) {
+		it(`${name}: the Menu goes in the top layer and the card is left isolated`, async () => {
+			render({ extra });
+			await settledCard();
+			const rest = await corner();
+			const panel = await openMenu('Options');
+			expect(panel.dataset.layer).toBe('top');
+			expect(getComputedStyle($('.first-card')).isolation).toBe('isolate');
+			expect(getComputedStyle($('.first-card > .glass-content')).isolation).toBe('isolate');
+			cornerClear(panel);
+			expect(differences(rest, await corner())).toBe(0);
+			await userEvent.keyboard('{Escape}');
+			await tick();
+			expect(differences(rest, await corner())).toBe(0);
+		});
+
+		it(`${name}: the anchored Popover does the same`, async () => {
+			render({ extra });
+			await settledCard();
+			const rest = await corner();
+			const { panel, layer } = await openPopover();
+			expect(layer.dataset.layer).toBe('top');
+			expect(getComputedStyle($('.first-card')).isolation).toBe('isolate');
+			cornerClear(panel);
+			expect(differences(rest, await corner())).toBe(0);
+		});
+	}
+
+	it('a z-index: -1 child stays painted over the glass, by hit test, open and closed', async () => {
+		render({ extra: 'below' });
+		const probe = $('.probe');
+		const box = probe.getBoundingClientRect();
+		const x = box.left + box.width / 2;
+		const y = box.top + box.height / 2;
+		// Front first: the child is hit before the card's surface, not behind it.
+		const aboveCard = () => {
+			const stack = document.elementsFromPoint(x, y);
+			return stack.indexOf(probe) !== -1 && stack.indexOf(probe) < stack.indexOf($('.first-card'));
+		};
+		expect(aboveCard()).toBe(true);
+		await openMenu('Options');
+		expect(aboveCard()).toBe(true);
+		button('Options').click();
+		await tick();
+		await until(() => document.querySelector('.glass-menu-panel') === null);
+		expect(aboveCard()).toBe(true);
+	});
+
+	it('a z-index: 1 badge stays under an earlier sticky header at z-index 1, open and closed', async () => {
+		render({ extra: 'badge', sticky: true, cardTop: 100 });
+		const badge = $('.probe.badge');
+		const header = $('.sticky-header');
+		// Scroll the badge up under the sticky header.
+		window.scrollTo(0, badge.getBoundingClientRect().top - 50);
+		await until(() => Math.abs(badge.getBoundingClientRect().top - 50) < 2, 1500);
+		const box = badge.getBoundingClientRect();
+		const hb = header.getBoundingClientRect();
+		const x = box.left + box.width / 2;
+		const y = (box.top + Math.min(box.bottom, hb.bottom)) / 2;
+		expect(y).toBeLessThan(hb.bottom);
+		expect(header.contains(document.elementFromPoint(x, y))).toBe(true);
+		const panel = await openMenu('Options');
+		expect(panel.dataset.layer).toBe('top');
+		expect(header.contains(document.elementFromPoint(x, y))).toBe(true);
+		await userEvent.keyboard('{Escape}');
+		await tick();
+		expect(header.contains(document.elementFromPoint(x, y))).toBe(true);
+	});
+
+	it('a z-index: 0 child needs no isolation, so the Menu still floats in place and the corner is unchanged', async () => {
+		render({ extra: 'zero' });
+		await settledCard();
+		const rest = await corner();
+		const panel = await openMenu('Options');
+		expect(panel.dataset.layer).toBe('page');
+		expect(getComputedStyle($('.first-card')).isolation).toBe('auto');
+		cornerClear(panel);
+		expect(differences(rest, await corner())).toBe(0);
+	});
+});
+
 /** The RGBA pixels of a screenshot of the element. */
 async function pixels(element: HTMLElement): Promise<Uint8ClampedArray> {
 	const base64 = await page.screenshot({ element, base64: true, save: false });
@@ -246,23 +402,27 @@ async function settledCard() {
 // are not compared.
 const chromium = /Chrome\//.test(navigator.userAgent);
 
-describe.runIf(chromium)('the glass paints the same pixels as the 1.15.0 layering', () => {
+describe.runIf(chromium)('the glass paints the same pixels as the 1.15.0 build', () => {
 	for (const [name, props, reduced] of [
 		['clear glass', {}, false],
 		['tinted glass', { tint: 'rgba(0, 122, 255, 0.35)' }, false],
 		['reduced transparency', {}, true],
 		['reduced transparency, tinted', { tint: 'rgba(0, 122, 255, 0.35)' }, true]
 	] as const) {
-		it(`${name}: the new layers, isolated or let go, match the old`, async () => {
+		it(`${name}: the new layers, isolated or let go, match the 1.15.0 Glass and lens.css`, async () => {
 			if (reduced) document.documentElement.setAttribute('data-reduced-transparency', 'true');
 			render({ ...props, legacy: true });
 			await settledCard();
+			expect(getComputedStyle($('.first-card > .glass-content')).zIndex).toBe('2');
+			expect(document.querySelector('.first-card > .glass-rim')).toBeNull();
 			const before = await pixels($('.shot'));
 			unmount(app!);
 			app = null;
 			document.body.innerHTML = '';
 			render({ ...props });
 			await settledCard();
+			// The baseline was the 1.15.0 build: its rim on ::after, its content at z-index 2.
+			expect(getComputedStyle($('.first-card > .glass-content')).zIndex).toBe('auto');
 			expect(getComputedStyle($('.first-card'), '::after').content).toBe('none');
 			expect(getComputedStyle($('.first-card > .glass-content')).zIndex).toBe('auto');
 			const after = await pixels($('.shot'));
