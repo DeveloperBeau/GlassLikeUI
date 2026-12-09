@@ -6,6 +6,7 @@ import iconButtonSource from '../../src/lib/components/interactive/IconButton.sv
 import tabViewSource from '../../src/lib/components/interactive/TabView.svelte?raw';
 import toggleSource from '../../src/lib/components/interactive/Toggle.svelte?raw';
 import listRowSource from '../../src/lib/components/list/ListRow.svelte?raw';
+import disclosureGroupSource from '../../src/lib/components/list/DisclosureGroup.svelte?raw';
 import menuSource from '../../src/lib/components/menu/Menu.svelte?raw';
 import menuItemSource from '../../src/lib/components/menu/MenuItem.svelte?raw';
 import navLinkSource from '../../src/lib/components/navigation/NavigationLink.svelte?raw';
@@ -71,6 +72,7 @@ describe.each<[string, string, string, string]>([
 	['Menu trigger', menuSource, ':where(.glass-menu-trigger:focus-visible)', OUTSIDE],
 	['NavigationLink', navLinkSource, ':where(.navigation-link:focus-visible)', OUTSIDE],
 	['ListRow', listRowSource, ':where(.list-row:focus-visible)', INSIDE],
+	['DisclosureGroup header', disclosureGroupSource, ':where(.disclosure-header:focus-visible)', INSIDE],
 	['MenuItem', menuItemSource, ':where(.menu-item:focus-visible)', INSIDE]
 ])('%s halo', (_name, source, selector, shadow) => {
 	it('sits against the ring, with no specificity', () => {

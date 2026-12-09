@@ -9,6 +9,7 @@ import pickerSource from '../../src/lib/components/interactive/Picker.svelte?raw
 import stepperSource from '../../src/lib/components/interactive/Stepper.svelte?raw';
 import iconButtonSource from '../../src/lib/components/interactive/IconButton.svelte?raw';
 import listRowSource from '../../src/lib/components/list/ListRow.svelte?raw';
+import disclosureGroupSource from '../../src/lib/components/list/DisclosureGroup.svelte?raw';
 import segmentedSource from '../../src/lib/components/interactive/SegmentedControl.svelte?raw';
 import { parseRules } from '../helpers/cssCascade';
 import { componentRules, declarationsOf } from '../helpers/componentCss';
@@ -173,6 +174,23 @@ const STATES: [string, string, string, string | null, string, string][] = [
 	],
 	['IconButton', '.icon-button.variant-plain:hover', iconButtonSource, null, 'background', HOVER_SUBTLE],
 	['SegmentedControl', '.segmented-item:not(.is-selected):not(:disabled):active', segmentedSource, null, 'background', PRESS_SUBTLE],
+	// As ListRow: the tone's row shading, then --glass-fg-wash, then the theme fills.
+	[
+		'DisclosureGroup',
+		'.disclosure-header:hover',
+		disclosureGroupSource,
+		'@media (hover: hover)',
+		'background',
+		'var(--glass-tone-hover-subtle, var(--_tone-hover, var(--glass-hover-subtle)))'
+	],
+	[
+		'DisclosureGroup',
+		'.disclosure-header:active',
+		disclosureGroupSource,
+		null,
+		'background',
+		'var(--glass-tone-press-subtle, var(--_tone-press, var(--_highlight)))'
+	],
 ];
 
 it('an open submenu takes the hover and press shading of the menu it sits in', () => {
@@ -217,6 +235,23 @@ describe('hover and press fills under labels', () => {
 		expect(declarationsOf(rules, '.list-row .row-content')?.['overflow']).toBe('hidden');
 	});
 
+	it('a DisclosureGroup header shades and shrinks as a ListRow that is its own control', () => {
+		const row = componentRules(listRowSource);
+		const header = componentRules(disclosureGroupSource);
+		for (const [rowSelector, headerSelector, at] of [
+			['.list-row.interactive:hover', '.disclosure-header:hover', '@media (hover: hover)'],
+			['.list-row.interactive:active', '.disclosure-header:active', null]
+		] as const) {
+			expect(declarationsOf(header, headerSelector, at)?.['background']).toBe(declarationsOf(row, rowSelector, at)?.['background']);
+		}
+		expect(declarationsOf(header, '.disclosure-header:active:not(:has(a[href]:active)):not(:has(button:active)):not(:has(input:active)):not(:has(select:active)):not(:has(textarea:active)):not(:has([tabindex]:active))')?.['scale']).toBe(declarationsOf(row, 'button.list-row.interactive:active')?.['scale']);
+		expect(declarationsOf(header, '.disclosure-header:active::after')?.['inset']).toBe(declarationsOf(row, 'button.list-row.interactive:active::after')?.['inset']);
+		// Its own derived shading is the row's, too.
+		for (const name of ['--_tone-hover', '--_tone-press']) {
+			expect(declarationsOf(header, '.disclosure-group')?.[name], name).toBe(declarationsOf(row, '.list-row')?.[name]);
+		}
+	});
+
 	it('a held segment is shaded, not faded, so its label keeps its contrast', () => {
 		const held = declarationsOf(componentRules(segmentedSource), '.segmented-item:not(.is-selected):not(:disabled):active')!;
 		expect(held['opacity']).toBeUndefined();
@@ -237,7 +272,9 @@ const PRESSES: [string, string, string, string | null][] = [
 		segmentedSource,
 		'.segmented-item:not(.is-selected):not(:disabled):active::after'
 	],
-	['IconButton', '.icon-button.variant-plain:active', iconButtonSource, '.icon-button.variant-plain:active::after']
+	['IconButton', '.icon-button.variant-plain:active', iconButtonSource, '.icon-button.variant-plain:active::after'],
+	// The summary is its own control, as a ListRow that is its own link or button.
+	['DisclosureGroup', '.disclosure-header:active:not(:has(a[href]:active)):not(:has(button:active)):not(:has(input:active)):not(:has(select:active)):not(:has(textarea:active)):not(:has([tabindex]:active))', disclosureGroupSource, '.disclosure-header:active::after']
 ];
 
 describe('the press shrink', () => {

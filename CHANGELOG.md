@@ -62,6 +62,14 @@
 
 ### Added
 
+- `DisclosureGroup`: a `List` row that opens to show more, as SwiftUI's
+  `DisclosureGroup`. The header is drawn as a `ListRow`, with `title`,
+  `subtitle`, `leading` or a `label` snippet of your own, and a trailing
+  chevron that turns down while open. It is a native `details` element, so
+  it works with no script, find in page opens it and screen readers hear
+  expanded or collapsed. It takes `bind:open`, an `open` default and a
+  shared `name`. It honours reduced motion, more contrast, forced colours
+  and right to left layouts, and on toned glass follows the tone.
 - `--glass-tone-hover-bg`, `--glass-tone-press-bg`, `--glass-tone-hover-subtle`
   and `--glass-tone-press-subtle`: the hover and press fills on toned glass,
   set by `data-glass-tone` and unset elsewhere. Read them with the theme

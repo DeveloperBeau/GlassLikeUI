@@ -64,6 +64,7 @@ Lists and navigation:
 
 - [List](components/List.md): rows on an opaque card.
 - [ListRow](components/ListRow.md): a row with slots and swipe actions.
+- [DisclosureGroup](components/DisclosureGroup.md): a row that opens to show more.
 - [NavigationBar](components/NavigationBar.md): top bar with large title.
 - [NavigationLink](components/NavigationLink.md): pill link.
 - [TabView](components/TabView.md): floating tab bar and content.
