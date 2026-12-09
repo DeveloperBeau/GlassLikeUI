@@ -71,10 +71,11 @@ describe.each<[string, Path]>([
 });
 
 describe('the sheet reads the tokens', () => {
-	it('blurs the backdrop with a token that falls back to 4px', () => {
+	it('dims the page behind with no blur, so Safari tints the strip under its toolbar to match', () => {
 		const rule = sheetRule(/^\.sheet-backdrop\.svelte-\w+$/);
-		expect(rule?.declarations['backdrop-filter']).toBe('blur(var(--glass-backdrop-blur, 4px))');
-		expect(rule?.declarations['-webkit-backdrop-filter']).toBe('blur(var(--glass-backdrop-blur, 4px))');
+		expect(rule?.declarations.background).toBe('rgba(0, 0, 0, 0.4)');
+		expect(rule?.declarations['backdrop-filter']).toBeUndefined();
+		expect(rule?.declarations['-webkit-backdrop-filter']).toBeUndefined();
 	});
 
 	it('has no literal blur(4px) left outside the token fallback', () => {

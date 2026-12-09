@@ -79,7 +79,6 @@
 	} from '../../actions/dragSnapMath';
 	import { startSheetExit, type SheetExit } from '../../actions/sheetExit';
 	import { inertSiblings } from '../../actions/inertSiblings';
-	import { closeTopLayerDialog, showModalInTopLayer } from '../../actions/topLayer';
 	import { trapTab } from '../../actions/focusTrap';
 	import {
 		canCloseSheet,
@@ -207,8 +206,7 @@
 		exit = null;
 		mounted = false;
 		// The opener sits behind the sheet, so it cannot take focus until the page
-		// is no longer inert, nor while the modal dialog blocks it.
-		if (rootEl instanceof HTMLDialogElement) closeTopLayerDialog(rootEl);
+		// is no longer inert.
 		releaseInert?.();
 		if (giveBack && opener instanceof HTMLElement && opener.isConnected) {
 			opener.focus({ preventScroll: true });
@@ -241,16 +239,6 @@
 		} else if (action === 'trap' && sheetEl) {
 			trapTab(e, sheetEl);
 		}
-	}
-
-	/**
-	 * A request to close the modal dialog that did not come through the Escape
-	 * handler, such as a back gesture. The dialog stays open for the exit
-	 * animation, and the sheet closes as it does on Escape.
-	 */
-	function handleCancel(e: Event) {
-		e.preventDefault();
-		close();
 	}
 
 	function handleBackdropClick(e: MouseEvent) {
@@ -314,19 +302,11 @@
 	});
 
 	// Move focus into the dialog when it appears and give it back on close.
-	// A modal sheet is shown as a modal dialog in the top layer here, once the
-	// opener is recorded, so its dim is the dialog's ::backdrop.
 	$effect(() => {
-		const sheet = sheetEl;
-		if (!sheet) return;
-		untrack(() => {
-			opener = document.activeElement;
-			// Something inside, such as an autofocus field, may already have focus.
-			// Showing a modal dialog moves focus itself, so it is given back after.
-			const focusedInside = opener instanceof HTMLElement && sheet.contains(opener) ? opener : null;
-			if (modal && rootEl instanceof HTMLDialogElement) showModalInTopLayer(rootEl);
-			(focusedInside ?? sheet).focus({ preventScroll: true });
-		});
+		if (!sheetEl) return;
+		opener = document.activeElement;
+		// Leave focus alone if something inside (an autofocus field) already has it.
+		if (!sheetEl.contains(opener)) sheetEl.focus({ preventScroll: true });
 	});
 
 	// The page behind a modal dialog is inert for as long as the sheet is on screen.
@@ -447,24 +427,13 @@
 {/snippet}
 
 {#if present}
-	<!-- The backdrop and the sheet are siblings. An element with a
-	     backdrop-filter, or an opacity under 1, is the backdrop root of
-	     everything inside it, so a sheet inside the blurred backdrop blurred
-	     only the dimmed backdrop and the page showed sharp through it. The
+	<!-- The backdrop and the sheet are siblings. An element with an opacity
+	     under 1, as the fading backdrop has, is the backdrop root of
+	     everything inside it, so a sheet inside the backdrop blurred only the
+	     dimmed backdrop and the page showed sharp through it. The
 	     wrapper is a fixed layer over the viewport that takes no pointer, so
 	     each open sheet, with its backdrop, stacks over the one before. -->
-	<!-- A modal sheet's layer is a modal dialog, so its dim and blur are the
-	     ::backdrop (see showModalInTopLayer). It only lays out and dims: the
-	     sheet inside is the dialog, so this one is a generic box. Chromium
-	     keeps a dialog's own role under role="presentation". -->
-	<svelte:element
-		this={modal ? 'dialog' : 'div'}
-		class="sheet-root"
-		bind:this={rootEl}
-		role={modal ? 'generic' : undefined}
-		data-sheet-state={sheetState}
-		oncancel={modal ? handleCancel : undefined}
-	>
+	<div class="sheet-root" bind:this={rootEl}>
 		<div
 			class="sheet-backdrop"
 			class:open={isOpen}
@@ -483,7 +452,7 @@
 		{:else}
 			{@render panel()}
 		{/if}
-	</svelte:element>
+	</div>
 {/if}
 
 <style>
@@ -497,50 +466,15 @@
 		inset: 0;
 		z-index: var(--glass-sheet-z, 1000);
 		pointer-events: none;
-		/* Reset the browser's dialog box, for a modal sheet's layer (see
-		   showModalInTopLayer). Shown before it is opened as a modal too, so the
-		   sheet has its size from the first frame. */
-		display: block;
-		margin: 0;
-		padding: 0;
-		border: none;
-		width: auto;
-		height: auto;
-		max-width: none;
-		max-height: none;
-		overflow: visible;
-		background: transparent;
-		color: inherit;
 	}
 
-	/* A modal sheet's dim and blur. As a modal dialog they are its ::backdrop,
-	   which Safari also lays under its toolbar: a blurred dim on an element
-	   left a solid bar there instead. They fade with the sheet's slide. */
-	.sheet-root::backdrop {
-		background: rgba(0, 0, 0, 0.4);
-		backdrop-filter: blur(var(--glass-backdrop-blur, 4px));
-		-webkit-backdrop-filter: blur(var(--glass-backdrop-blur, 4px));
-		transition: opacity var(--transition-spring, 0.4s cubic-bezier(0.32, 0.72, 0, 1));
-	}
-
-	.sheet-root[data-sheet-state='closing']::backdrop {
-		opacity: 0;
-	}
-
-	/* Shown as a modal dialog, the backdrop element only takes the press that
-	   closes the sheet. Where the dialog cannot be a modal, it dims as before. */
-	.sheet-root:modal > .sheet-backdrop {
-		background: transparent;
-		backdrop-filter: none;
-		-webkit-backdrop-filter: none;
-	}
-
+	/* A dim with no blur. Safari on iOS 26 and later tints the strip under its
+	   toolbar to match a fixed dim at the bottom edge, but fills it with the
+	   page background, a solid bar, under one with a backdrop-filter. */
 	.sheet-backdrop {
 		position: fixed;
 		inset: 0;
 		background: rgba(0, 0, 0, 0.4);
-		backdrop-filter: blur(var(--glass-backdrop-blur, 4px));
-		-webkit-backdrop-filter: blur(var(--glass-backdrop-blur, 4px));
 		/* Under the sheet in the sheet's layer. Move the layer with --glass-sheet-z. */
 		z-index: 0;
 		pointer-events: auto;
@@ -904,8 +838,6 @@
 	   The sheet itself still takes the pointer, except while it slides out. */
 	.sheet-backdrop[data-modal='false'] {
 		background: transparent;
-		backdrop-filter: none;
-		-webkit-backdrop-filter: none;
 		pointer-events: none;
 	}
 
