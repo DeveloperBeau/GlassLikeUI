@@ -370,8 +370,8 @@ describe('DisclosureGroup contrast on a List card', () => {
 		expect(at('.disclosure-chevron').color).toBe('var(--_chevron)');
 	});
 
-	it('follows the tone for the title and subtitle on toned glass', () => {
-		expect(at('.disclosure-header').color).toBe('var(--glass-fg, var(--color-text, var(--glass-text-color-default)))');
+	it('follows the tone for the header and the content on toned glass', () => {
+		expect(at('.disclosure-group').color).toBe('var(--glass-fg, var(--color-text, var(--glass-text-color-default)))');
 		expect(at('.disclosure-subtitle').color).toBe('var(--glass-fg-secondary, var(--color-text-secondary, var(--_secondary)))');
 	});
 });

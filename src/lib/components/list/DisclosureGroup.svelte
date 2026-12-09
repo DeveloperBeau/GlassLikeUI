@@ -92,7 +92,9 @@
 		position: relative;
 		display: block;
 		width: 100%;
-		color: inherit;
+		/* The header and the content both sit on the card, or on the glass, so
+		   both take the text colour that holds there. */
+		color: var(--glass-fg, var(--color-text, var(--glass-text-color-default)));
 	}
 
 	:global(:where(:root[data-theme='light'])) .disclosure-group {
@@ -126,7 +128,6 @@
 		/* No native triangle: the chevron stands in for it. */
 		list-style: none;
 		cursor: pointer;
-		color: var(--glass-fg, var(--color-text, var(--glass-text-color-default)));
 		font-size: 17px;
 		line-height: 22px;
 		/* A tap selects no text, as on a ListRow that is a button. */

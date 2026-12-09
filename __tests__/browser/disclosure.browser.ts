@@ -232,16 +232,18 @@ interface Part {
 
 const PARTS: Part[] = [
 	{ selector: '.first .disclosure-title', floor: 4.5 },
+	// Open content sits on the same card or glass, under no fill of the header.
+	{ selector: '.second .second-content', floor: 4.5 },
 	{ selector: '.first .disclosure-subtitle', floor: 4.5 },
 	{ selector: '.first .disclosure-chevron', floor: 3 }
 ];
 
-/** The contrast of each part, read where the header paints beside the text, so the glyphs do not cover the fill. */
+/** The contrast of each part against the fills painted under its centre. Text and the chevron paint no fill of their own. */
 function partContrasts(): number[] {
-	const box = header('first').getBoundingClientRect();
-	// The middle of the header, between the text and the chevron.
-	const under = paintedAt(box.left + box.width / 2, box.top + box.height / 2);
-	return PARTS.map((part) => labelContrast(document.querySelector(part.selector)!, under));
+	return PARTS.map((part) => {
+		const element = document.querySelector(part.selector)!;
+		return labelContrast(element, paintedAt(...centre(element)));
+	});
 }
 
 async function statesOf(label: string): Promise<void> {
