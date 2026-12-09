@@ -10,7 +10,7 @@ import { componentRules, declarationsOf } from '../helpers/componentCss';
 
 // The Popover here is lifted into the top layer, as it is inside a clipping
 // card, so the order the two are shown in can be read.
-vi.mock('../../src/lib/actions/floatingLayer', () => ({ needsTopLayer: () => true }));
+vi.mock('../../src/lib/actions/floatingLayer', () => ({ needsTopLayer: () => true, watchInPlace: () => () => {} }));
 
 type Proto = { showPopover?: () => void };
 type DialogProto = { showModal?: () => void };

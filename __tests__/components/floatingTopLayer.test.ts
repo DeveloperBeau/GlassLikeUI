@@ -10,7 +10,7 @@ import { componentRules, declarationsOf } from '../helpers/componentCss';
 // Where the panel goes is the detector's call, tested on its own in
 // floatingLayer.test.ts. Here each test says what it found.
 const layer = vi.hoisted(() => ({ clips: true }));
-vi.mock('../../src/lib/actions/floatingLayer', () => ({ needsTopLayer: () => layer.clips }));
+vi.mock('../../src/lib/actions/floatingLayer', () => ({ needsTopLayer: () => layer.clips, watchInPlace: () => () => {} }));
 
 type Proto = { showPopover?: () => void };
 const proto = HTMLElement.prototype as unknown as Proto;
