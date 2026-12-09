@@ -515,6 +515,12 @@
 	--transition-spring: 0s;
 	--glass-motion-enabled: 0;
 }
+/* A section of the page marked for reduced motion: the press shrink and the
+   other effects that read --glass-motion-enabled stop inside it too, as the
+   press effects that match [data-reduced-motion='true'] on any ancestor do. */
+[data-reduced-motion='true']:where(:not(:root)) {
+	--glass-motion-enabled: 0;
+}
 
 /* ========================================
    No backdrop-filter support: opaque fallback

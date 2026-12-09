@@ -16,10 +16,10 @@ import { colour, over } from '../helpers/colourMath';
 import { contrast, luminance, type Rgb } from '../helpers/contrast';
 
 /**
- * Hover and press on toned glass shade the control away from its label:
- * lighter behind the dark label of the light tone, darker behind the light
- * label of the dark tone. A label then only gains contrast under the pointer
- * and while held. The theme's own hover and press fills lean toward the
+ * Hover and press on toned glass darken the control: well away from the light
+ * label of the dark tone, so it only gains contrast under the pointer and
+ * while held, and faintly under the dark label of the light tone, where the
+ * glass is often near white already, so it keeps 4.5:1. The theme's own hover and press fills lean toward the
  * theme's label, which on glass toned the other way cost a label its 4.5:1
  * (4.07:1 hovered and 3.77:1 pressed on an ActionSheet over a mid grey page).
  * The browser run (toneStates.browser.ts) measures the same from the page.
@@ -158,6 +158,8 @@ const STATES: [string, string, string, string | null, string, string][] = [
 	['MenuItem', '.menu-item:active', menuItemSource, null, 'background', PRESS_SUBTLE],
 	['MenuItem', '.menu-item:focus-visible', menuItemSource, null, 'background', HOVER_SUBTLE],
 	['MenuSubmenu', '.menu-submenu-trigger:hover', menuSubmenuSource, null, 'background', HOVER_SUBTLE],
+	['MenuSubmenu', '.menu-submenu-trigger:active', menuSubmenuSource, null, 'background', PRESS_SUBTLE],
+	['Alert', '.glass-alert-button:active:not(:disabled)', alertSource, null, 'background-image', `linear-gradient(${PRESS}, ${PRESS})`],
 	['Picker', '.picker-select:hover:not(:disabled)', pickerSource, '@media (hover: hover)', 'background', 'var(--glass-tone-hover-subtle, var(--glass-hover-bg))'],
 	['Picker', '.picker-select:active:not(:disabled)', pickerSource, null, 'background', 'var(--glass-tone-press-subtle, var(--glass-active-bg))'],
 	['Stepper', '.stepper-button:hover:not(:disabled)::before', stepperSource, '@media (hover: hover)', 'background-color', HOVER],
@@ -172,6 +174,12 @@ const STATES: [string, string, string, string | null, string, string][] = [
 	['IconButton', '.icon-button.variant-plain:hover', iconButtonSource, null, 'background', HOVER_SUBTLE],
 	['SegmentedControl', '.segmented-item:not(.is-selected):not(:disabled):active', segmentedSource, null, 'background', PRESS_SUBTLE],
 ];
+
+it('an open submenu takes the hover and press shading of the menu it sits in', () => {
+	// A submenu panel is a menu, so the reset would start it afresh.
+	const panel = declarationsOf(componentRules(menuSubmenuSource), '.menu-submenu-panel')!;
+	for (const name of WASHES) expect(panel[name], name).toBe('inherit');
+});
 
 describe('hover and press fills under labels', () => {
 	it.each(STATES)('%s %s reads the tone shading first', (_name, selector, source, at, property, value) => {
@@ -198,7 +206,7 @@ const PRESSES: [string, string, string, string | null][] = [
 	['Alert', '.glass-alert-button:active:not(:disabled)', alertSource, '.glass-alert-button:active:not(:disabled)::after'],
 	['MenuItem', '.menu-item:active', menuItemSource, '.menu-item:active::after'],
 	['MenuSubmenu', '.menu-submenu-trigger:active', menuSubmenuSource, '.menu-submenu-trigger:active::after'],
-	['Picker', '.picker-select:active:not(:disabled)', pickerSource, null],
+	['Picker', '.picker-control:has(> .picker-select:active:not(:disabled))', pickerSource, null],
 	['Stepper', '.stepper-button:active:not(:disabled)', stepperSource, '.stepper-button:active:not(:disabled)::after'],
 	[
 		'SegmentedControl',
@@ -230,6 +238,16 @@ describe('the press shrink', () => {
 		expect(media.map((rule) => rule.declarations['--glass-motion-enabled'])).toContain('0');
 		const marked = RULES.filter((rule) => /data-reduced-motion='true'/.test(rule.selector) && rule.declarations['--glass-motion-enabled'] !== undefined);
 		expect(marked.map((rule) => rule.declarations['--glass-motion-enabled'])).toContain('0');
+	});
+
+	it('a section marked for reduced motion turns it off too, not only the root', () => {
+		const inner = RULES.find((rule) => rule.selector === "[data-reduced-motion='true']:where(:not(:root))");
+		expect(inner?.declarations['--glass-motion-enabled']).toBe('0');
+	});
+
+	it('the Picker shrinks its select and chevrons together, not the select alone', () => {
+		const rules = componentRules(pickerSource);
+		expect(declarationsOf(rules, '.picker-select:active:not(:disabled)')?.['scale']).toBeUndefined();
 	});
 
 	it('a disabled menu item does not shrink', () => {

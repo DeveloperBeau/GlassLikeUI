@@ -159,6 +159,7 @@
 	   still lands on the control when it lets go. */
 	.menu-submenu-trigger:active {
 		scale: calc(1 - 0.03 * var(--glass-motion-enabled));
+		background: var(--glass-tone-press-subtle, var(--glass-active-subtle));
 	}
 
 	/* An empty layer over the control, the same size at rest. While held it
@@ -219,6 +220,11 @@
 		--glass-fg-secondary: inherit;
 		--glass-fg-accent: inherit;
 		--glass-fg-danger: inherit;
+		/* And its rows shade on hover and press as the panel's do. */
+		--glass-tone-hover-bg: inherit;
+		--glass-tone-hover-subtle: inherit;
+		--glass-tone-press-bg: inherit;
+		--glass-tone-press-subtle: inherit;
 		background: var(--glass-hover-subtle);
 		border-radius: calc(var(--glass-radius-xl) - 8px);
 	}

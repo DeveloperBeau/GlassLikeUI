@@ -17,9 +17,20 @@ No exports, props or classes were removed or renamed. Check these:
   `SegmentedControl` and plain `IconButton` controls now shrink the same way
   while held. A page rule that sets `transform` on these controls is no
   longer overridden while pressed, and a rule that sets `scale` on them
-  while pressed now competes with the library's. While held, each of them
-  but the `Picker` is `position: relative` and draws an empty `::after` that
-  keeps its hit area.
+  while pressed now competes with the library's. The `Picker` shrinks from
+  its `.picker-control` wrapper, so the select and its chevrons move
+  together.
+- The `ActionSheet` and `Alert` buttons, `MenuItem`, the `MenuSubmenu`
+  trigger and the plain `IconButton` are now always `position: relative`
+  (the `Stepper` buttons and `SegmentedControl` segments already were), and
+  each of them always draws an empty `::after`, which grows 2% past its
+  edges while held to keep the hit area. A plain `IconButton` and a
+  `MenuItem` were `position: static`, so an absolutely positioned child
+  you put in one, such as a badge dot, now anchors to the button instead of
+  an outer element. A page rule that styles `::after` on these controls now
+  shares it with the library.
+- `data-reduced-motion="true"` on any element now sets
+  `--glass-motion-enabled: 0` inside it, not only on the root.
 
 # Upgrading to v1.14
 

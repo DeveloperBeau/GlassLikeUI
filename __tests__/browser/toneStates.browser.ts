@@ -5,16 +5,17 @@ import { commands } from 'vitest/browser';
 import ToneStatesHarness from './ToneStatesHarness.svelte';
 
 /**
- * Hover and press on toned glass shade the control away from its label:
- * darker behind light labels, lighter behind dark ones. So a label that holds
- * 4.5:1 at rest (3:1 for a glyph) still holds under the pointer and while
- * held, with a real pointer in every engine. The painted colour is worked out
+ * Hover and press on toned glass darken the control: well away from the light
+ * label of the dark tone, so it only gains contrast, and faintly under the
+ * dark label of the light tone, so it keeps 4.5:1. A label that holds 4.5:1
+ * at rest (3:1 for a glyph) still holds under the pointer and while held,
+ * with a real pointer in every engine. The painted colour is worked out
  * from the computed fills under the label, its pseudo-elements included, as in
  * toneSurfaces.browser.ts, since Firefox and WebKit in Playwright do not paint
  * backdrop-filter.
  */
 
-type Scene = 'action-sheet' | 'alert' | 'menu' | 'glass' | 'list' | 'tabs';
+type Scene = 'action-sheet' | 'alert' | 'menu' | 'submenu' | 'glass' | 'list' | 'tabs';
 
 interface Setting {
 	theme: 'dark' | 'light';
@@ -56,6 +57,7 @@ const CASES: [Scene, string, Target[]][] = [
 	],
 	['alert', '.glass-alert', [{ control: '.glass-alert-button.destructive' }, { control: '.glass-alert-button:not(.destructive)' }]],
 	['menu', '.glass-menu-panel', [{ control: '.menu-item:not(.destructive)' }, { control: '.menu-submenu-trigger' }, { control: '.menu-item.destructive' }]],
+	['submenu', '.glass-menu-panel', [{ control: '.menu-submenu-panel .menu-item' }]],
 	[
 		'glass',
 		'.state-glass',
@@ -81,11 +83,16 @@ async function render(scene: Scene, setting: Setting) {
 	document.head.append(override);
 	const target = document.createElement('div');
 	document.body.append(target);
-	app = mount(ToneStatesHarness, { target, props: { scene } });
+	app = mount(ToneStatesHarness, { target, props: { scene: scene === 'submenu' ? 'menu' : scene } });
 	flushSync();
 	await tick();
-	if (scene === 'menu') {
+	if (scene === 'menu' || scene === 'submenu') {
 		document.querySelector<HTMLButtonElement>('.glass-menu-trigger')!.click();
+		await tick();
+	}
+	if (scene === 'submenu') {
+		// Its rows sit in the open submenu panel, which is a menu of its own.
+		document.querySelector<HTMLButtonElement>('.menu-submenu-trigger')!.click();
 		await tick();
 	}
 }
@@ -339,8 +346,11 @@ it(`${selector}: shrinks while held, and a press just inside its edge still clic
 		});
 	}
 
-	it('does not shrink under reduced motion', async () => {
-		document.documentElement.setAttribute('data-reduced-motion', 'true');
+	it.each([
+		['the root', () => document.documentElement],
+		['a section of the page', () => document.body]
+	])('does not shrink under reduced motion set on %s', async (_where, marked) => {
+		marked().setAttribute('data-reduced-motion', 'true');
 		try {
 			await render('action-sheet', PRESS_SETTING);
 			await settled();
@@ -350,7 +360,7 @@ it(`${selector}: shrinks while held, and a press just inside its edge still clic
 			await settled();
 			expect(scaleOf(control)).toBe(1);
 		} finally {
-			document.documentElement.removeAttribute('data-reduced-motion');
+			marked().removeAttribute('data-reduced-motion');
 		}
 	});
 });

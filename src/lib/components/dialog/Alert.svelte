@@ -337,6 +337,7 @@
 	   still lands on the control when it lets go. */
 	.glass-alert-button:active:not(:disabled) {
 		scale: calc(1 - 0.03 * var(--glass-motion-enabled));
+		background-image: linear-gradient(var(--glass-tone-press-bg, var(--glass-active-bg)), var(--glass-tone-press-bg, var(--glass-active-bg)));
 	}
 
 	/* An empty layer over the control, the same size at rest. While held it

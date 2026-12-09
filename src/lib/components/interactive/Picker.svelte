@@ -145,6 +145,7 @@
 		align-items: center;
 		min-width: 0;
 		max-width: 100%;
+		transition: scale var(--transition-fast);
 	}
 
 	.picker-select {
@@ -169,7 +170,7 @@
 		cursor: pointer;
 		/* The native list opens in the theme's colours. */
 		color-scheme: dark;
-		transition: background-color var(--transition-fast), scale var(--transition-fast);
+		transition: background-color var(--transition-fast);
 	}
 
 	@media (hover: hover) {
@@ -178,12 +179,16 @@
 		}
 	}
 
-	/* Pressed, it shrinks a little, as on iOS, and not at all under reduced
-	   motion. A select draws no ::after to keep its hit area, and its list
-	   opens on the press, so the release does not need to land on it. */
 	.picker-select:active:not(:disabled) {
-		scale: calc(1 - 0.03 * var(--glass-motion-enabled));
 		background: var(--glass-tone-press-subtle, var(--glass-active-bg));
+	}
+
+	/* Pressed, the select and its chevrons shrink together, a little, as on
+	   iOS, and not at all under reduced motion. A select draws no ::after to
+	   keep its hit area, and its list opens on the press, so the release
+	   does not need to land on it. */
+	.picker-control:has(> .picker-select:active:not(:disabled)) {
+		scale: calc(1 - 0.03 * var(--glass-motion-enabled));
 	}
 
 	:global(:where(:root[data-theme='light'])) .picker-select {

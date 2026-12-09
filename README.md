@@ -425,13 +425,17 @@ How it works:
   `ActionSheet` capsule. That keeps a dark label that holds 4.5:1 at rest
   over the backdrops the tests cover at 4.5:1 or more (a label right at
   4.5:1 at rest can dip just under it while held). The `Alert` and
-  `ActionSheet` capsules, `Menu` rows, `Picker`, `Stepper`,
-  `SegmentedControl` and plain `IconButton` read `--glass-tone-hover-bg`,
+  `ActionSheet` capsules (hover and press, the `Alert` press newly filled
+  too), `Menu` rows and submenu triggers, the rows of an open submenu,
+  `Picker`, `Stepper`, `SegmentedControl` and plain `IconButton` read
+  `--glass-tone-hover-bg`,
   `--glass-tone-press-bg`, `--glass-tone-hover-subtle` and
   `--glass-tone-press-subtle`, with the theme's `--glass-hover-bg`,
   `--glass-active-bg`, `--glass-hover-subtle` and `--glass-active-subtle` as
   the fallback off toned glass. Each of them also shrinks by 3% while held,
-  as on iOS, and not under reduced motion. The shrink keeps the hit area, so
+  as on iOS, and not under reduced motion, whether the root or any section
+  of the page carries `data-reduced-motion="true"`. The `Picker` shrinks
+  its select and chevrons together. The shrink keeps the hit area, so
   a press near the edge still lands. A held `SegmentedControl` segment is
   shaded and shrinks, not faded.
 
@@ -1851,8 +1855,8 @@ These are unset by default, so you can set them on `:root` or on any ancestor.
 | `--glass-fg-danger`       | Danger text on a toned surface that names a label capsule, such as a destructive `Alert` action. | `--color-danger` at the theme's danger strength, mixed further toward `--glass-fg` until it holds 4.5:1 there, unset elsewhere |
 | `--glass-fg-gradient`     | Gradient text on a toned glass surface. Read before `--glass-text-gradient`. | `--glass-fg` to `--glass-fg-secondary`, unset elsewhere |
 | `--glass-fg-wash`         | Faint fill for a small part with text on toned glass, such as the default `Badge`. Leans away from `--glass-fg`. | `rgba(255, 255, 255, 0.12)` on `light`, `rgba(0, 0, 0, 0.12)` on `dark`, unset elsewhere |
-| `--glass-tone-hover-bg`   | Hover fill of a capsule on toned glass, such as an `Alert` or `ActionSheet` button, and the `Stepper`. Keeps the label at 4.5:1. | `rgba(0, 0, 0, 0.06)` on `light`, `rgba(0, 0, 0, 0.12)` on `dark`, unset elsewhere (then `--glass-hover-bg`) |
-| `--glass-tone-press-bg`   | Its pressed fill.                                 | `rgba(0, 0, 0, 0.1)` on `light`, `rgba(0, 0, 0, 0.22)` on `dark`, unset elsewhere (then `--glass-active-bg`) |
+| `--glass-tone-hover-bg`   | Hover fill of a capsule on toned glass, such as an `Alert` or `ActionSheet` button, and the `Stepper` buttons. Keeps the label at 4.5:1. | `rgba(0, 0, 0, 0.06)` on `light`, `rgba(0, 0, 0, 0.12)` on `dark`, unset elsewhere (then `--glass-hover-bg`) |
+| `--glass-tone-press-bg`   | Its pressed fill, on the same capsules, the `Alert` button included. | `rgba(0, 0, 0, 0.1)` on `light`, `rgba(0, 0, 0, 0.22)` on `dark`, unset elsewhere (then `--glass-active-bg`) |
 | `--glass-tone-hover-subtle` | Hover fill of a control on the toned glass itself, such as a `Menu` item, a segment or the `Picker`. Keeps the label at 4.5:1. | `rgba(0, 0, 0, 0.02)` on `light`, `rgba(0, 0, 0, 0.1)` on `dark`, unset elsewhere (then `--glass-hover-subtle`) |
 | `--glass-tone-press-subtle` | Its pressed fill.                               | `rgba(0, 0, 0, 0.03)` on `light`, `rgba(0, 0, 0, 0.18)` on `dark`, unset elsewhere (then `--glass-active-subtle`) |
 | `--glass-text-gradient`   | The `GlassSection` title and `Text` with `gradient`. Set in `glasslikeui.css`. | `#ffffff` to `#c7c7cc` dark, `#1d1d1f` to `#48484a` light |
