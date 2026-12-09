@@ -16,6 +16,9 @@
  * page, so they cannot cut a panel off from it.
  */
 
+import { layoutParent, needsOwnGroup, type CardReader } from './cardIsolation';
+import { showInTopLayer } from './topLayer';
+
 /**
  * Whether a floating panel has to go in the top layer to show whole. Pass the
  * panel, or the layer around it, where it sits in the page: its ancestors are
@@ -35,6 +38,40 @@ export function needsTopLayer(panel: Element): boolean {
 		if (stacksApart(style, el, view, panel)) return true;
 	}
 	return false;
+}
+
+/**
+ * Watches the Glass cards around a panel floating in place (data-layer
+ * "page") while it is open. When a change inside a card, or a new style
+ * sheet, means the card needs its isolation back (see needsOwnGroup), the
+ * panel moves to the top layer, still open and with focus where it was, so
+ * the card paints as at rest. The check runs before the change is painted.
+ * Returns a function that stops watching.
+ */
+export function watchInPlace(panel: HTMLElement): () => void {
+	const doc = panel.ownerDocument;
+	const view = doc.defaultView;
+	if (panel.getAttribute('data-layer') !== 'page' || typeof view?.MutationObserver !== 'function') return () => {};
+	const cards: Element[] = [];
+	for (let el = parentOf(panel); el; el = parentOf(el)) {
+		if (el.classList.contains('glass-surface') && el.classList.contains('has-rim')) cards.push(el);
+	}
+	if (cards.length === 0) return () => {};
+	const observer = new view.MutationObserver((records) => {
+		if (!panel.isConnected || panel.getAttribute('data-layer') !== 'page') {
+			observer.disconnect();
+			return;
+		}
+		// The panel's own changes, such as its position as the page scrolls.
+		if (records.every((record) => panel.contains(record.target))) return;
+		if (!needsTopLayer(panel)) return;
+		observer.disconnect();
+		if (showInTopLayer(panel)) panel.setAttribute('data-layer', 'top');
+	});
+	const all = { subtree: true, childList: true, attributes: true, characterData: true };
+	for (const card of cards) observer.observe(card, all);
+	observer.observe(doc.head, all);
+	return () => observer.disconnect();
 }
 
 function inTopLayer(el: Element): boolean {
@@ -134,60 +171,40 @@ function clips(style: CSSStyleDeclaration): boolean {
  * there, as it does in an interactive card.
  *
  * The content lets go only when nothing else in it needs the isolation (see
- * needsOwnGroup), so the card paints the same while the panel is open.
+ * needsOwnGroup in cardIsolation.ts), so the card paints the same while the
+ * panel is open. watchInPlace keeps checking while it is.
  */
+/** Whether the element is a Glass surface with a rim element, or its content. */
+function isGlassLayer(el: Element): boolean {
+	const surface = el.classList.contains('glass-content') ? el.parentElement : el;
+	return !!surface?.classList.contains('glass-surface') && surface.classList.contains('has-rim');
+}
+
 function letsGo(el: Element, view: Window, panel: Element): boolean {
 	const css = (view as Window & { CSS?: { supports?: (query: string) => boolean } }).CSS;
 	if (!css?.supports?.('selector(:has(*))')) return false;
+	// Content added while the panel is open can need the card's isolation
+	// back, and the panel then moves to the top layer (see watchInPlace),
+	// which needs popover.
+	const element = (view as Window & { HTMLElement?: typeof HTMLElement }).HTMLElement;
+	if (typeof element?.prototype?.showPopover !== 'function') return false;
 	const isContent = el.classList.contains('glass-content');
-	const surface = isContent ? el.parentElement : el;
-	if (!surface?.classList.contains('glass-surface') || !surface.classList.contains('has-rim')) return false;
+	const surface = (isContent ? el.parentElement : el)!;
 	// An interactive surface scales on hover, and a transform would then hold
 	// the open panel: clip it to the card and move it with the card.
 	if (surface.classList.contains('is-interactive')) return false;
-	return !(isContent && needsOwnGroup(el, panel, view));
+	return !(isContent && needsOwnGroup(el, panel, readerFor(view)));
 }
 
-/**
- * Whether anything in a Glass card's content, beside the panel, relies on
- * the content's isolation to paint as it does: a z-index other than 0, which
- * would stack against the page (a negative one drops behind the card), or a
- * blend mode, which would blend with the glass and the page. Elements and
- * their ::before and ::after are read, down to the first stacking context,
- * which keeps what is inside it to itself. Read on each open.
- */
-function needsOwnGroup(content: Element, panel: Element, view: Window): boolean {
-	const queue: Element[] = childrenOf(content);
-	while (queue.length > 0) {
-		const el = queue.pop()!;
-		if (el === panel) continue;
-		const style = view.getComputedStyle(el);
-		if (leavesGroup(style, parentOf(el), view)) return true;
-		// Inside a stacking context of its own, nothing can leave the group, and
-		// one around the panel sends the panel to the top layer anyway.
-		if (!el.contains(panel) && (holdsFixed(style) || clips(style) || stacksApart(style, el, view, null))) continue;
-		for (const pseudo of ['::before', '::after']) {
-			const layer = view.getComputedStyle(el, pseudo);
-			if (layer.content && layer.content !== 'none' && layer.content !== 'normal' && leavesGroup(layer, el, view)) return true;
-		}
-		queue.push(...childrenOf(el));
-	}
-	return false;
-}
-
-function childrenOf(el: Element): Element[] {
-	return [...Array.from(el.children), ...Array.from(el.shadowRoot?.children ?? [])];
-}
-
-/** Whether an element or pseudo-element stacks or blends with the nearest group around it. */
-function leavesGroup(style: CSSStyleDeclaration, parent: Element | null, view: Window): boolean {
-	const blend = style.mixBlendMode;
-	if (blend && blend !== 'normal') return true;
-	const z = style.zIndex;
-	if (!z || z === 'auto' || Number.parseFloat(z) === 0) return false;
-	if (style.position && style.position !== 'static') return true;
-	const display = parent ? view.getComputedStyle(parent).display : '';
-	return /flex|grid/.test(display);
+function readerFor(view: Window): CardReader {
+	return {
+		view,
+		parentOf,
+		// With display: contents there is no box, so nothing is held.
+		holds: (style, el) =>
+			style.display !== 'contents' && (holdsFixed(style) || clips(style) || stacksApart(style, el, view, null)),
+		now: () => view.performance?.now?.() ?? Date.now()
+	};
 }
 
 /**
@@ -199,7 +216,11 @@ function leavesGroup(style: CSSStyleDeclaration, parent: Element | null, view: W
 function stacksApart(style: CSSStyleDeclaration, el: Element, view: Window, panel: Element | null): boolean {
 	const opacity = Number.parseFloat(style.opacity);
 	if (Number.isFinite(opacity) && opacity < 1) return true;
-	if (style.isolation === 'isolate' && !(panel && letsGo(el, view, panel))) return true;
+	// A Glass card on the panel's way out lets go of its isolation while the
+	// panel is open, so whether it may is read whatever its isolation is now.
+	if (panel && isGlassLayer(el)) {
+		if (!letsGo(el, view, panel)) return true;
+	} else if (style.isolation === 'isolate') return true;
 	const blend = style.mixBlendMode;
 	if (blend && blend !== 'normal') return true;
 	if (words(style.willChange).some((w) => STACK_WILL_CHANGE.has(w))) return true;
@@ -210,7 +231,7 @@ function stacksApart(style: CSSStyleDeclaration, el: Element, view: Window, pane
 	if (!style.zIndex || style.zIndex === 'auto') return false;
 	if (position && position !== 'static') return true;
 	// A flex or grid item with a z-index stacks apart without being positioned.
-	const parent = parentOf(el);
-	const display = parent ? view.getComputedStyle(parent).display : '';
-	return /flex|grid/.test(display);
+	// Its layout parent is found past display: contents, such as a slot.
+	const parent = layoutParent(el, false, readerFor(view));
+	return !parent || /flex|grid/.test(view.getComputedStyle(parent).display);
 }

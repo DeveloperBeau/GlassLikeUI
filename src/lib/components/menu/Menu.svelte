@@ -18,7 +18,7 @@
 	} from '../../actions/anchorPlacement';
 	import { prefersReducedMotion } from '../../actions/reducedMotion';
 	import { showInTopLayer } from '../../actions/topLayer';
-	import { needsTopLayer } from '../../actions/floatingLayer';
+	import { needsTopLayer, watchInPlace } from '../../actions/floatingLayer';
 
 	interface Props {
 		label: Snippet;
@@ -196,6 +196,14 @@
 			window.removeEventListener('scroll', schedule, true);
 			resize?.disconnect();
 		};
+	});
+
+	// Floating in place in a glass card, the panel moves to the top layer if
+	// something added to the card needs the card's isolation back.
+	$effect(() => {
+		const panel = panelEl;
+		if (!panel || !floating) return;
+		return watchInPlace(panel);
 	});
 
 	function handleDocumentPointerDown(e: PointerEvent) {

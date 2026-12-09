@@ -1,6 +1,6 @@
 <script lang="ts">
 	import '$lib/styles/glasslikeui.css';
-	import { Glass, GlassDimLayer, Menu, MenuItem, MenuSection, Popover } from '$lib';
+	import { Button, DisclosureGroup, Glass, GlassDimLayer, Menu, MenuItem, MenuSection, Popover, Slider } from '$lib';
 	import Glass115 from './glass115/Glass.svelte';
 
 	/** What the first card holds beside its Menu and Popover, at its top right. */
@@ -20,6 +20,8 @@
 		extra?: Extra;
 		/** An earlier sticky header at z-index 1, under the fixed one. */
 		sticky?: boolean;
+		/** A library control in the first card, which keeps its own z-index to itself. */
+		part?: 'none' | 'button' | 'slider' | 'disclosure';
 	}
 
 	let {
@@ -29,8 +31,11 @@
 		tint = '',
 		inDialog = false,
 		extra = 'none',
-		sticky = false
+		sticky = false,
+		part = 'none'
 	}: Props = $props();
+	let loading = $state(false);
+	let level = $state(40);
 	let popoverOpen = $state(false);
 	let showMenu = $state(true);
 	let picked = $state('');
@@ -74,6 +79,15 @@
 				{#if extra === 'blend'}<div class="probe blend"></div>{/if}
 				{#if extra === 'badge'}<div class="probe badge">3</div>{/if}
 				{#if extra === 'dim'}<GlassDimLayer opacity={0.6} gradient={false} />{/if}
+				{#if part !== 'none'}
+					<div class="part">
+						{#if part === 'button'}<Button {loading} variant="filled">Save</Button>{/if}
+						{#if part === 'slider'}<Slider label="Level" bind:value={level} />{/if}
+						{#if part === 'disclosure'}<DisclosureGroup title="More"><p>Inside</p></DisclosureGroup>{/if}
+					</div>
+				{/if}
+				<!-- Where a test adds content while a panel is open. -->
+				<div class="added"></div>
 				<div class="probe-area" aria-hidden="true"></div>
 				{#if release}<span data-layer="page" hidden></span>{/if}
 			</Card>
@@ -85,6 +99,7 @@
 	<nav class="fixed-bar">Fixed bar</nav>
 	<button type="button" class="open-dialog" onclick={() => dialog?.showModal()}>Open dialog</button>
 	<button type="button" class="remove-menu" onclick={() => (showMenu = false)}>Remove menu</button>
+	<button type="button" class="toggle-loading" onclick={() => (loading = !loading)}>Toggle loading</button>
 	<p class="picked">{picked}</p>
 </div>
 
@@ -189,6 +204,19 @@
 		border-radius: 11px;
 		font-size: 12px;
 		text-align: center;
+	}
+
+	/* A card holding a control grows to fit it. */
+	.cards :global(.card:has(.part)) {
+		height: auto;
+	}
+
+	.added {
+		position: absolute;
+		top: 4px;
+		right: 4px;
+		width: 28px;
+		height: 22px;
 	}
 
 	.open-dialog {

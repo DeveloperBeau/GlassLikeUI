@@ -207,6 +207,9 @@
 		transition: all var(--transition-fast);
 		position: relative;
 		overflow: hidden;
+		/* Keeps the loading spinner's z-index inside the button, so a glass
+		   card holding it can let a menu float in place (see cardIsolation). */
+		isolation: isolate;
 		/* The accent as text, from this button's own accent colour. */
 		--_accent-text: var(--color-accent-text, color-mix(in srgb, var(--color-accent) var(--glass-accent-text-strength, 33%), var(--glass-text-toward, white)));
 		--_accent-text-hover: var(--color-accent-text-hover, var(--color-accent-text, color-mix(in srgb, var(--color-accent) var(--glass-accent-text-strength-hover, 26%), var(--glass-text-toward, white))));

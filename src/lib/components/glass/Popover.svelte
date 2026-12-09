@@ -7,7 +7,7 @@
 	import { FOCUSABLE_SELECTOR, isTabbable, trapTab } from '../../actions/focusTrap';
 	import { inertSiblings } from '../../actions/inertSiblings';
 	import { closeTopLayerDialog, showInTopLayer, showModalInTopLayer } from '../../actions/topLayer';
-	import { needsTopLayer } from '../../actions/floatingLayer';
+	import { needsTopLayer, watchInPlace } from '../../actions/floatingLayer';
 	import { prefersReducedMotion } from '../../actions/reducedMotion';
 	import {
 		placeAnchored,
@@ -171,6 +171,9 @@
 			const lifted = needsTopLayer(layer) && showInTopLayer(layer);
 			layer.setAttribute('data-layer', lifted ? 'top' : 'page');
 		}
+		// In place in a glass card, the layer moves to the top layer if something
+		// added to the card needs the card's isolation back.
+		const stopWatching = layer instanceof HTMLDialogElement ? undefined : watchInPlace(layer);
 		position();
 		if (presentation === 'popover' && source) playGrow(panel, source, prefersReducedMotion());
 		void tick().then(() => {
@@ -181,6 +184,7 @@
 			// With nothing to focus inside, the sheet's dialog takes focus itself.
 			(first ?? (layer instanceof HTMLDialogElement ? layer : panel)).focus({ preventScroll: true });
 		});
+		return stopWatching;
 	});
 
 	// A source of your own hears Escape too, while the popover is open.
