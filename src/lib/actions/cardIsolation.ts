@@ -344,9 +344,11 @@ function rulesOf(sheet: CSSStyleSheet | null | undefined): RuleList | null {
 	}
 }
 
-function sheetsOf(scope: Document | ShadowRoot): CSSStyleSheet[] {
+/** The sheets that style a tree. A tree whose own sheets cannot be listed gives a null, which counts as unreadable. */
+function sheetsOf(scope: Document | ShadowRoot): (CSSStyleSheet | null)[] {
 	const adopted = (scope as { adoptedStyleSheets?: CSSStyleSheet[] }).adoptedStyleSheets ?? [];
-	return [...Array.from(scope.styleSheets), ...adopted];
+	const own = (scope as { styleSheets?: StyleSheetList }).styleSheets;
+	return [...(own ? Array.from(own) : [null]), ...adopted];
 }
 
 interface StyleRuleLike extends CSSRule {

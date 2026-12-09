@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
-import { needsTopLayer } from '../../src/lib/actions/floatingLayer';
+import { needsTopLayer, watchInPlace } from '../../src/lib/actions/floatingLayer';
 
 /** A panel inside a chain of wrappers, outermost first, each with the given inline style. */
 function panelIn(...styles: string[]): HTMLElement {
@@ -258,13 +258,168 @@ describe('needsTopLayer, with what jsdom cannot compute', () => {
 			return panel;
 		}
 
-		/** An engine that can or cannot release the isolation, which is a :has() rule. */
-		function hasSupport(supported: boolean) {
+		/**
+		 * An engine that can or cannot release the isolation, which is a :has()
+		 * rule, and that has popover, to move the panel to the top layer when
+		 * the card needs its isolation back. jsdom has neither.
+		 */
+		function hasSupport(supported: boolean, popover = true) {
 			vi.stubGlobal('CSS', { supports: (query: string) => supported && query === 'selector(:has(*))' });
+			if (popover) {
+				HTMLElement.prototype.showPopover = function (this: HTMLElement) {
+					this.dataset.shown = 'true';
+				};
+			}
 		}
 
 		afterEach(() => {
 			vi.unstubAllGlobals();
+			Reflect.deleteProperty(HTMLElement.prototype, 'showPopover');
+		});
+
+		it('still lifts it where the engine has no popover, which a later move to the top layer would need', () => {
+			hasSupport(true, false);
+			expect(needsTopLayer(panelInGlass())).toBe(true);
+		});
+
+		it('reads whether the card may let go even once it has, as while the panel is open', () => {
+			hasSupport(true);
+			const panel = panelInGlass();
+			const content = panel.parentElement!;
+			content.style.isolation = 'auto';
+			content.parentElement!.style.isolation = 'auto';
+			expect(needsTopLayer(panel)).toBe(false);
+			besidePanel(panel, 'position: absolute; z-index: -1');
+			expect(needsTopLayer(panel)).toBe(true);
+		});
+
+		it('counts a z-index on an ancestor laid out by a flex box past display: contents', () => {
+			hasSupport(true);
+			const panel = panelInGlass();
+			const content = panel.parentElement!;
+			const wrapper = document.createElement('div');
+			wrapper.setAttribute('style', 'display: contents');
+			const item = document.createElement('div');
+			item.setAttribute('style', 'z-index: 1');
+			content.setAttribute('style', 'position: relative; isolation: isolate; display: flex');
+			content.append(wrapper);
+			wrapper.append(item);
+			item.append(panel);
+			expect(needsTopLayer(panel)).toBe(true);
+			content.style.display = 'block';
+			expect(needsTopLayer(panel)).toBe(false);
+		});
+
+		describe('watchInPlace', () => {
+			const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+			function floating(panel: HTMLElement) {
+				panel.setAttribute('data-layer', 'page');
+				return watchInPlace(panel);
+			}
+
+			it('moves the panel to the top layer when something added to the card needs its isolation', async () => {
+				hasSupport(true);
+				const panel = panelInGlass();
+				const stop = floating(panel);
+				besidePanel(panel, 'position: relative');
+				await flush();
+				expect(panel.dataset.layer).toBe('page');
+				besidePanel(panel, 'position: absolute; z-index: -1');
+				await flush();
+				expect(panel.dataset.layer).toBe('top');
+				expect(panel.getAttribute('popover')).toBe('manual');
+				expect(panel.dataset.shown).toBe('true');
+				stop();
+			});
+
+			it('also on a change of style or class, on a new style sheet, and on a change to the card itself', async () => {
+				hasSupport(true);
+				for (const change of [
+					(panel: HTMLElement) => besidePanel(panel, '').setAttribute('style', 'mix-blend-mode: multiply'),
+					(panel: HTMLElement) => {
+						const style = document.createElement('style');
+						style.textContent = '.panel-sibling:hover { position: relative; z-index: 2; }';
+						besidePanel(panel, '').className = 'panel-sibling';
+						return document.head.append(style);
+					},
+					(panel: HTMLElement) => panel.closest('.glass-surface')!.classList.add('is-interactive')
+				]) {
+					document.body.innerHTML = '';
+					document.head.innerHTML = '';
+					const panel = panelInGlass();
+					const stop = floating(panel);
+					change(panel);
+					await flush();
+					expect(panel.dataset.layer).toBe('top');
+					stop();
+				}
+			});
+
+			it('ignores changes inside the panel, and stops once the panel leaves the page or the page layer', async () => {
+				hasSupport(true);
+				const panel = panelInGlass();
+				const stop = floating(panel);
+				const item = document.createElement('div');
+				panel.append(item);
+				item.setAttribute('style', 'position: relative; z-index: 3');
+				panel.style.top = '10px';
+				await flush();
+				expect(panel.dataset.layer).toBe('page');
+				panel.remove();
+				besidePanel(panelInGlass(), '');
+				document.querySelector('.glass-content')!.append(document.createElement('i'));
+				await flush();
+				expect(panel.dataset.layer).toBe('page');
+				stop();
+			});
+
+			it('stops when it no longer floats in place, and when stopped', async () => {
+				hasSupport(true);
+				let panel = panelInGlass();
+				let stop = floating(panel);
+				panel.setAttribute('data-layer', 'top');
+				besidePanel(panel, 'position: absolute; z-index: -1');
+				await flush();
+				expect(panel.dataset.shown).toBeUndefined();
+				stop();
+				document.body.innerHTML = '';
+				panel = panelInGlass();
+				stop = floating(panel);
+				stop();
+				besidePanel(panel, 'position: absolute; z-index: -1');
+				await flush();
+				expect(panel.dataset.layer).toBe('page');
+			});
+
+			it('does nothing for a panel that is not in place, or not in a glass card', async () => {
+				hasSupport(true);
+				const panel = panelInGlass();
+				panel.setAttribute('data-layer', 'top');
+				watchInPlace(panel)();
+				const loose = document.createElement('div');
+				loose.setAttribute('data-layer', 'page');
+				document.body.append(loose);
+				const stop = watchInPlace(loose);
+				document.body.append(document.createElement('i'));
+				await flush();
+				expect(loose.dataset.layer).toBe('page');
+				stop();
+				const plain = panelInGlass('glass-surface');
+				plain.setAttribute('data-layer', 'page');
+				watchInPlace(plain)();
+			});
+
+			it('leaves the layer alone where the panel cannot be shown in the top layer', async () => {
+				hasSupport(true);
+				const panel = panelInGlass();
+				const stop = floating(panel);
+				Reflect.deleteProperty(HTMLElement.prototype, 'showPopover');
+				besidePanel(panel, 'position: absolute; z-index: -1');
+				await flush();
+				expect(panel.dataset.layer).toBe('page');
+				stop();
+			});
 		});
 
 		it('keeps the panel in place, as the card stops isolating while it is open', () => {
