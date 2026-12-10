@@ -22,6 +22,12 @@
 		sticky?: boolean;
 		/** A library control in the first card, which keeps its own z-index to itself. */
 		part?: 'none' | 'button' | 'slider' | 'disclosure';
+		/** Opt the first card, and the dialog's card, in to floating a panel in place. */
+		floatInPlace?: boolean;
+		/** Make the first card interactive. */
+		interactive?: boolean;
+		/** A card inside a card, with a Menu in the inner one: which of the two opt in. */
+		nested?: 'none' | 'both' | 'inner';
 	}
 
 	let {
@@ -32,7 +38,10 @@
 		inDialog = false,
 		extra = 'none',
 		sticky = false,
-		part = 'none'
+		part = 'none',
+		floatInPlace = false,
+		interactive = false,
+		nested = 'none'
 	}: Props = $props();
 	let loading = $state(false);
 	let level = $state(40);
@@ -65,7 +74,7 @@
 	<div class="cards" style:padding-top="{cardTop}px">
 		{#if sticky}<div class="sticky-header">Sticky header</div>{/if}
 		<div class="shot">
-			<Card class="card first-card" {tint}>
+			<Card class="card first-card" {tint} {floatInPlace} {interactive}>
 				<p class="card-text">Card text the panel must cover</p>
 				{#if showMenu}{@render menu('Options')}{/if}
 				<Popover bind:isOpen={popoverOpen} title="Details" compactAdaptation="popover">
@@ -86,8 +95,6 @@
 						{#if part === 'disclosure'}<DisclosureGroup title="More"><p>Inside</p></DisclosureGroup>{/if}
 					</div>
 				{/if}
-				<!-- Where a test adds content while a panel is open. -->
-				<div class="added"></div>
 				<div class="probe-area" aria-hidden="true"></div>
 				{#if release}<span data-layer="page" hidden></span>{/if}
 			</Card>
@@ -95,6 +102,16 @@
 		<Card class="card later-card">
 			<p class="later-text">A later card, painted after the first</p>
 		</Card>
+		{#if nested !== 'none'}
+			<Glass class="outer-card" floatInPlace={nested === 'both'} padding="sm">
+				<Glass class="inner-card" floatInPlace padding="sm">
+					{@render menu('Nested options')}
+				</Glass>
+			</Glass>
+			<Glass class="card after-nested">
+				<p>After the nested cards</p>
+			</Glass>
+		{/if}
 	</div>
 	<nav class="fixed-bar">Fixed bar</nav>
 	<button type="button" class="open-dialog" onclick={() => dialog?.showModal()}>Open dialog</button>
@@ -105,7 +122,7 @@
 
 <dialog class="modal" bind:this={dialog}>
 	{#if inDialog}
-		<Glass class="card dialog-card">
+		<Glass class="card dialog-card" {floatInPlace}>
 			{@render menu('Dialog options')}
 		</Glass>
 	{/if}
@@ -209,14 +226,6 @@
 	/* A card holding a control grows to fit it. */
 	.cards :global(.card:has(.part)) {
 		height: auto;
-	}
-
-	.added {
-		position: absolute;
-		top: 4px;
-		right: 4px;
-		width: 28px;
-		height: 22px;
 	}
 
 	.open-dialog {

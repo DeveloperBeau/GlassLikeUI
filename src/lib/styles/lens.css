@@ -65,11 +65,12 @@
 
 /* A rim element, as the Glass component renders: it paints after ::before
  * and before .glass-content, in tree order, so the content needs no z-index
- * to sit on top. The content is isolated instead, and both it and the
- * surface let go of that while a Menu or anchored Popover floats in place
- * inside (data-layer="page"), so the panel's z-index counts against the
- * page and it is drawn over later content and fixed bars. The glass paints
- * the same either way. Kept in step with Glass.svelte. */
+ * to sit on top. The content is isolated instead. On a card with
+ * floatInPlace (data-float-in-place), both it and the surface let go of that
+ * while a Menu or anchored Popover floats in place inside
+ * (data-layer="page"), so the panel's z-index counts against the page and it
+ * is drawn over later content and fixed bars. The glass paints the same
+ * either way. Kept in step with Glass.svelte. */
 .glass-rim {
 	position: absolute;
 	inset: 0;
@@ -98,8 +99,9 @@
 	isolation: isolate;
 }
 
-.glass-surface.has-rim:has([data-layer='page']),
-.glass-surface.has-rim:has([data-layer='page']) > .glass-content {
+/* Only on a card that opts in with floatInPlace (data-float-in-place). */
+.glass-surface.has-rim[data-float-in-place]:has([data-layer='page']),
+.glass-surface.has-rim[data-float-in-place]:has([data-layer='page']) > .glass-content {
 	isolation: auto;
 }
 

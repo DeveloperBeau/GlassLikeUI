@@ -216,6 +216,15 @@ describe('the rim element', () => {
 	it('is the only rim on a surface that has one, with the content on top in tree order', () => {
 		expect(base(lens, '.glass-surface.has-rim::after').content).toBe('none');
 		expect(base(lens, '.glass-surface.has-rim > .glass-content')['z-index']).toBe('auto');
+		// Only a card with floatInPlace lets go of its isolation, and only while a panel floats in place in it.
+		expect(base(lens, ".glass-surface.has-rim[data-float-in-place]:has([data-layer='page'])").isolation).toBe('auto');
+		expect(base(lens, ".glass-surface.has-rim[data-float-in-place]:has([data-layer='page']) > .glass-content").isolation).toBe('auto');
+		expect(base(glass, ".glass-surface[data-float-in-place]:has([data-layer='page'])").isolation).toBe('auto');
+		expect(base(glass, ".glass-surface[data-float-in-place]:has([data-layer='page']) > .glass-content").isolation).toBe('auto');
+		for (const rules of [glass, lens]) {
+			const released = rules.filter((r) => r.declarations.isolation === 'auto');
+			for (const rule of released) expect(unscoped(rule.selector), unscoped(rule.selector)).toContain('[data-float-in-place]');
+		}
 		expect(base(glass, '.glass-content')['z-index']).toBe('auto');
 		expect(base(glass, '.glass-surface::after').content).toBeUndefined();
 	});

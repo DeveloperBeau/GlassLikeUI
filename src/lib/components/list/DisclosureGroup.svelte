@@ -119,8 +119,8 @@
 	/* The header is a ListRow: 44px with one line, 52px with a subtitle. */
 	.disclosure-header {
 		position: relative;
-		/* Keeps its parts' z-index inside the header, so a glass card holding
-		   it can let a menu float in place (see cardIsolation). */
+		/* Keeps its parts' z-index inside the header, so they do not stack
+		   against the page in a Glass card with floatInPlace. */
 		isolation: isolate;
 		display: flex;
 		align-items: center;

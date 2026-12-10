@@ -16,9 +16,6 @@
  * page, so they cannot cut a panel off from it.
  */
 
-import { layoutParent, needsOwnGroup, type CardReader } from './cardIsolation';
-import { showInTopLayer } from './topLayer';
-
 /**
  * Whether a floating panel has to go in the top layer to show whole. Pass the
  * panel, or the layer around it, where it sits in the page: its ancestors are
@@ -35,41 +32,9 @@ export function needsTopLayer(panel: Element): boolean {
 		// A modal dialog or open popover is drawn above the page already, so
 		// nothing outside it can paint over a panel inside it.
 		if (inTopLayer(el)) continue;
-		if (stacksApart(style, el, view, panel)) return true;
+		if (stacksApart(style, el, view)) return true;
 	}
 	return false;
-}
-
-/**
- * Watches the Glass cards around a panel floating in place (data-layer
- * "page") while it is open. When a change inside a card, or a new style
- * sheet, means the card needs its isolation back (see needsOwnGroup), the
- * panel moves to the top layer, still open and with focus where it was, so
- * the card paints as at rest. The check runs before the change is painted.
- * Returns a function that stops watching.
- */
-export function watchInPlace(panel: HTMLElement): () => void {
-	const doc = panel.ownerDocument;
-	const view = doc.defaultView!;
-	if (panel.getAttribute('data-layer') !== 'page' || typeof view.MutationObserver !== 'function') return () => {};
-	const observer = new view.MutationObserver((records) => {
-		if (!panel.isConnected || panel.getAttribute('data-layer') !== 'page') {
-			observer.disconnect();
-			return;
-		}
-		// The panel's own changes, such as its position as the page scrolls.
-		if (records.every((record) => panel.contains(record.target))) return;
-		if (!needsTopLayer(panel)) return;
-		observer.disconnect();
-		if (showInTopLayer(panel)) panel.setAttribute('data-layer', 'top');
-	});
-	// Each card around the panel, whole, and every ancestor's own attributes,
-	// such as a transform added to one.
-	for (let el = parentOf(panel); el; el = parentOf(el)) {
-		observer.observe(el, { attributes: true, childList: true, subtree: isGlassLayer(el) });
-	}
-	observer.observe(doc.head, { attributes: true, childList: true, subtree: true, characterData: true });
-	return () => observer.disconnect();
 }
 
 function inTopLayer(el: Element): boolean {
@@ -160,65 +125,32 @@ function clips(style: CSSStyleDeclaration): boolean {
 }
 
 /**
- * Whether the element is a Glass surface or its content, which isolate only
- * until a panel floats in place inside them: Glass, with its rim element
- * (.has-rim), drops that isolation while a descendant carries
- * data-layer="page" (see Glass.svelte and lens.css), so the panel's z-index
- * then counts against the page. The release is a :has() rule, so an engine
- * without :has() keeps the isolation, and the panel goes in the top layer
- * there, as it does in an interactive card.
- *
- * The content lets go only when nothing else in it needs the isolation (see
- * needsOwnGroup in cardIsolation.ts), so the card paints the same while the
- * panel is open. watchInPlace keeps checking while it is.
+ * Whether the element is a Glass card that opted in with floatInPlace, or
+ * its content. Such a card isolates only until a panel floats in place
+ * inside it: while a descendant carries data-layer="page", a :has() rule in
+ * Glass.svelte and lens.css drops the isolation of the surface and its
+ * content, so the panel's z-index counts against the page. Its isolation is
+ * not counted here, but everything else about it is. An engine without
+ * :has() keeps the isolation, and an interactive card, which scales on
+ * hover, would hold the panel with that transform, so both count as before.
+ * Every Glass card around the panel has to opt in. Internal.
  */
-/** Whether the element is a Glass surface with a rim element, or its content. */
-function isGlassLayer(el: Element): boolean {
+function floatsInPlace(el: Element, view: Window): boolean {
+	const css = (view as Window & { CSS?: { supports?(query: string): boolean } }).CSS;
+	if (css?.supports?.('selector(:has(*))') !== true) return false;
 	const surface = el.classList.contains('glass-content') ? el.parentElement : el;
-	return surface?.matches('.glass-surface.has-rim') === true;
-}
-
-function letsGo(el: Element, view: Window, panel: Element): boolean {
-	const css = (view as Window & { CSS?: { supports(query: string): boolean } }).CSS;
-	if (css?.supports('selector(:has(*))') !== true) return false;
-	// Content added while the panel is open can need the card's isolation
-	// back, and the panel then moves to the top layer (see watchInPlace),
-	// which needs popover.
-	const element = (view as Window & { HTMLElement: typeof HTMLElement }).HTMLElement;
-	if (typeof element.prototype.showPopover !== 'function') return false;
-	const isContent = el.classList.contains('glass-content');
-	const surface = (isContent ? el.parentElement : el)!;
-	// An interactive surface scales on hover, and a transform would then hold
-	// the open panel: clip it to the card and move it with the card.
-	if (surface.classList.contains('is-interactive')) return false;
-	return !(isContent && needsOwnGroup(el, panel, readerFor(view)));
-}
-
-function readerFor(view: Window): CardReader {
-	return {
-		view,
-		parentOf,
-		// With display: contents there is no box, so nothing is held.
-		holds: (style, el) =>
-			style.display !== 'contents' && (holdsFixed(style) || clips(style) || stacksApart(style, el, view, null)),
-		now: () => view.performance.now()
-	};
+	return surface?.matches('.glass-surface.has-rim[data-float-in-place]:not(.is-interactive)') === true;
 }
 
 /**
  * Whether the element is a stacking context of its own. A panel inside one
  * is stacked within it, so content painted after it, such as the next card,
- * can cover the panel whatever the panel's z-index. With no panel, a Glass
- * card's isolation counts too.
+ * can cover the panel whatever the panel's z-index.
  */
-function stacksApart(style: CSSStyleDeclaration, el: Element, view: Window, panel: Element | null): boolean {
+function stacksApart(style: CSSStyleDeclaration, el: Element, view: Window): boolean {
 	const opacity = Number.parseFloat(style.opacity);
 	if (Number.isFinite(opacity) && opacity < 1) return true;
-	// A Glass card on the panel's way out lets go of its isolation while the
-	// panel is open, so whether it may is read whatever its isolation is now.
-	if (panel && isGlassLayer(el)) {
-		if (!letsGo(el, view, panel)) return true;
-	} else if (style.isolation === 'isolate') return true;
+	if (style.isolation === 'isolate' && !floatsInPlace(el, view)) return true;
 	const blend = style.mixBlendMode;
 	if (blend && blend !== 'normal') return true;
 	if (words(style.willChange).some((w) => STACK_WILL_CHANGE.has(w))) return true;
@@ -229,7 +161,7 @@ function stacksApart(style: CSSStyleDeclaration, el: Element, view: Window, pane
 	if (!style.zIndex || style.zIndex === 'auto') return false;
 	if (position && position !== 'static') return true;
 	// A flex or grid item with a z-index stacks apart without being positioned.
-	// Its layout parent is found past display: contents, such as a slot.
-	const parent = layoutParent(el, false, readerFor(view));
-	return !parent || /flex|grid/.test(view.getComputedStyle(parent).display);
+	const parent = parentOf(el);
+	const display = parent ? view.getComputedStyle(parent).display : '';
+	return /flex|grid/.test(display);
 }

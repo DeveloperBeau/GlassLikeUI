@@ -37,6 +37,14 @@
 		 * text colours.
 		 */
 		tone?: GlassTone;
+		/**
+		 * Lets a Menu or anchored Popover opened inside float in place rather
+		 * than in the top layer, so Safari on iOS 26 keeps drawing the page
+		 * under its toolbar. While one is open, the card stops isolating its
+		 * content: anything in it with a z-index other than 0 or a blend mode
+		 * then stacks or blends with the page. Leave it off for such a card.
+		 */
+		floatInPlace?: boolean;
 		class?: string;
 		style?: string;
 	}
@@ -53,6 +61,7 @@
 		interactive = false,
 		motion = false,
 		tone = 'auto',
+		floatInPlace = false,
 		class: className = '',
 		style: customStyle = ''
 	}: Props = $props();
@@ -76,6 +85,7 @@
 		class="glass-surface has-rim {variant} {className}"
 		data-glass-shape={shape}
 		data-glass-tone={forcedTone}
+		data-float-in-place={floatInPlace ? '' : undefined}
 		data-glass-tone-ready={forcedTone ? '' : undefined}
 		class:has-lensing={cfg.displacementScale > 0}
 		class:has-tint={hasTint}
@@ -105,6 +115,7 @@
 		class="glass-surface has-rim {variant} {className}"
 		data-glass-shape={shape}
 		data-glass-tone={forcedTone}
+		data-float-in-place={floatInPlace ? '' : undefined}
 		data-glass-tone-ready={forcedTone ? '' : undefined}
 		class:has-lensing={cfg.displacementScale > 0}
 		class:has-tint={hasTint}
@@ -207,13 +218,14 @@
 		height: 100%;
 	}
 
-	/* While a Menu or anchored Popover floats in place inside (data-layer="page",
-	   see floatingLayer.ts), the surface and its content stop isolating, so
-	   the panel's z-index lifts it over the page, a later card and a fixed
-	   header included, rather than only over this card. The glass paints the
-	   same either way. */
-	.glass-surface:has(:global([data-layer='page'])),
-	.glass-surface:has(:global([data-layer='page'])) > .glass-content {
+	/* On a card with floatInPlace, while a Menu or anchored Popover floats in
+	   place inside (data-layer="page", see floatingLayer.ts), the surface and
+	   its content stop isolating, so the panel's z-index lifts it over the
+	   page, a later card and a fixed header included, rather than only over
+	   this card. The glass paints the same either way; what the card holds
+	   paints the same unless it has a z-index other than 0 or a blend mode. */
+	.glass-surface[data-float-in-place]:has(:global([data-layer='page'])),
+	.glass-surface[data-float-in-place]:has(:global([data-layer='page'])) > .glass-content {
 		isolation: auto;
 	}
 

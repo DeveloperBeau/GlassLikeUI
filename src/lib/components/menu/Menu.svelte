@@ -18,7 +18,7 @@
 	} from '../../actions/anchorPlacement';
 	import { prefersReducedMotion } from '../../actions/reducedMotion';
 	import { showInTopLayer } from '../../actions/topLayer';
-	import { needsTopLayer, watchInPlace } from '../../actions/floatingLayer';
+	import { needsTopLayer } from '../../actions/floatingLayer';
 
 	interface Props {
 		label: Snippet;
@@ -94,10 +94,10 @@
 
 	/**
 	 * Floats the panel, fixed by its trigger. Where something around the
-	 * menu would clip it, cover it or move it, such as a transformed card,
-	 * it goes in the browser's top layer instead (see needsTopLayer).
-	 * Otherwise it stays in place, so Safari keeps drawing the page under its
-	 * toolbar. Returns whether it floats.
+	 * menu would clip it, cover it or move it, such as a glass card, it goes
+	 * in the browser's top layer instead (see needsTopLayer). Otherwise it stays
+	 * in place, so Safari keeps drawing the page under its toolbar. Returns
+	 * whether it floats.
 	 */
 	function float(panel: HTMLElement, trigger: HTMLElement): boolean {
 		const lifted = needsTopLayer(panel);
@@ -196,14 +196,6 @@
 			window.removeEventListener('scroll', schedule, true);
 			resize?.disconnect();
 		};
-	});
-
-	// Floating in place in a glass card, the panel moves to the top layer if
-	// something added to the card needs the card's isolation back.
-	$effect(() => {
-		const panel = panelEl;
-		if (!panel || !floating) return;
-		return watchInPlace(panel);
 	});
 
 	function handleDocumentPointerDown(e: PointerEvent) {

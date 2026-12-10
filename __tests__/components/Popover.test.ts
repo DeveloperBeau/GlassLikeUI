@@ -8,7 +8,7 @@ import PopoverWrapper from '../wrappers/PopoverWrapper.svelte';
 const floating = vi.hoisted(() => ({ clips: null as boolean | null }));
 vi.mock('../../src/lib/actions/floatingLayer', async (importOriginal) => {
 	const real = await importOriginal<typeof import('../../src/lib/actions/floatingLayer')>();
-	return { needsTopLayer: (panel: Element) => floating.clips ?? real.needsTopLayer(panel), watchInPlace: real.watchInPlace };
+	return { needsTopLayer: (panel: Element) => floating.clips ?? real.needsTopLayer(panel) };
 });
 
 function setWidth(width: number) {

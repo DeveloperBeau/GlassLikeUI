@@ -6,20 +6,21 @@ import lensCss from '$lib/styles/lens.css?inline';
 import lens115Css from './glass115/lens.css?inline';
 
 /**
- * A Menu or anchored Popover inside a Glass card floats in place, not in the
- * top layer. Safari on iOS 26 and later fills the strip under its toolbar
- * with the page background while anything but a modal dialog is in the top
- * layer, so a menu opened in a card showed a solid bar there.
+ * A Menu or anchored Popover inside a Glass card with floatInPlace floats in
+ * place, not in the top layer. Safari on iOS 26 and later fills the strip
+ * under its toolbar with the page background while anything but a modal
+ * dialog is in the top layer, so a menu opened in a card showed a solid bar.
  *
  * Glass used to isolate its surface and lift its content to z-index 2, to
  * keep the content over the lens rim on ::after. Either one is a stacking
  * context, which traps a panel's z-index inside the card, so a later card or
  * a fixed header could cover it and the panel went to the top layer instead.
  * The rim is now an element before the content, so the content is on top in
- * tree order with no z-index, and the card stops isolating while a panel
- * floats inside it. These
- * tests hold the panel in place, whole and on top, and the glass to the same
- * pixels as before.
+ * tree order with no z-index. A card that opts in with floatInPlace stops
+ * isolating while a panel floats inside it; any other card keeps 1.15.0's
+ * top layer. These tests hold the panel in place, whole and on top, where a
+ * card opts in, the top layer where it does not or cannot, and the glass to
+ * the same pixels as before.
  */
 
 let app: ReturnType<typeof mount> | null = null;
@@ -33,6 +34,9 @@ type Props = {
 	extra?: 'none' | 'below' | 'dim' | 'blend' | 'badge' | 'zero';
 	sticky?: boolean;
 	part?: 'none' | 'button' | 'slider' | 'disclosure';
+	floatInPlace?: boolean;
+	interactive?: boolean;
+	nested?: 'none' | 'both' | 'inner';
 };
 
 /** The lens.css of the build drawn: this one, or 1.15.0's with the 1.15.0 Glass. */
@@ -70,14 +74,6 @@ function addRule(css: string) {
 	style.className = 'test-rule';
 	style.textContent = css;
 	document.head.append(style);
-}
-
-/** Adds an element with the given style to the first card, at its top right corner. */
-function addToCard(style: string, tag = 'div'): HTMLElement {
-	const el = document.createElement(tag);
-	el.setAttribute('style', style);
-	$('.added').append(el);
-	return el;
 }
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -143,9 +139,9 @@ function rect(selector: string) {
 	return $(selector).getBoundingClientRect();
 }
 
-describe('a Menu in a Glass card floats in place, on top', () => {
+describe('a Menu in a Glass card with floatInPlace floats in place, on top', () => {
 	it('stays out of the top layer, over the card text, past the clipped card and over the later card', async () => {
-		render();
+		render({ floatInPlace: true });
 		const panel = await openMenu('Options');
 		expect(panel.dataset.layer).toBe('page');
 		expect(inTopLayer(panel)).toBe(false);
@@ -163,7 +159,7 @@ describe('a Menu in a Glass card floats in place, on top', () => {
 	});
 
 	it('is drawn over a fixed bar with a z-index', async () => {
-		render({ cardTop: 300 });
+		render({ floatInPlace: true, cardTop: 300 });
 		const panel = await openMenu('Options');
 		expect(panel.dataset.layer).toBe('page');
 		expect(inTopLayer(panel)).toBe(false);
@@ -174,7 +170,7 @@ describe('a Menu in a Glass card floats in place, on top', () => {
 	});
 
 	it('is drawn over a fixed header with a z-index once scrolled under it', async () => {
-		render({ cardTop: 60 });
+		render({ floatInPlace: true, cardTop: 60 });
 		const panel = await openMenu('Options');
 		expect(panel.dataset.layer).toBe('page');
 		// The page scrolls until the panel, following its button, reaches up under the header.
@@ -189,7 +185,7 @@ describe('a Menu in a Glass card floats in place, on top', () => {
 	});
 
 	it('gives the card its isolation back once closed', async () => {
-		render();
+		render({ floatInPlace: true });
 		const surface = $('.first-card');
 		expect(getComputedStyle(surface).isolation).toBe('isolate');
 		await openMenu('Options');
@@ -203,7 +199,7 @@ describe('a Menu in a Glass card floats in place, on top', () => {
 	});
 
 	it('still goes in the top layer where the card holds fixed descendants', async () => {
-		render();
+		render({ floatInPlace: true });
 		$('.first-card').style.transform = 'translateZ(0)';
 		const panel = await openMenu('Options');
 		expect(panel.dataset.layer).toBe('top');
@@ -211,7 +207,7 @@ describe('a Menu in a Glass card floats in place, on top', () => {
 	});
 
 	it('stays usable in a glass card inside a modal dialog', async () => {
-		render({ inDialog: true });
+		render({ floatInPlace: true, inDialog: true });
 		button('Open dialog').click();
 		await tick();
 		const panel = await openMenu('Dialog options');
@@ -228,9 +224,9 @@ describe('a Menu in a Glass card floats in place, on top', () => {
 	});
 });
 
-describe('an anchored Popover in a Glass card floats in place, on top', () => {
+describe('an anchored Popover in a Glass card with floatInPlace floats in place, on top', () => {
 	it('stays out of the top layer and is drawn whole over the later card', async () => {
-		render();
+		render({ floatInPlace: true });
 		const { panel, layer } = await openPopover();
 		expect(layer.dataset.layer).toBe('page');
 		expect(inTopLayer(layer)).toBe(false);
@@ -242,7 +238,7 @@ describe('an anchored Popover in a Glass card floats in place, on top', () => {
 	});
 
 	it('is drawn over a fixed bar with a z-index', async () => {
-		render({ cardTop: 300 });
+		render({ floatInPlace: true, cardTop: 300 });
 		const { panel, layer } = await openPopover();
 		expect(layer.dataset.layer).toBe('page');
 		const bar = rect('.fixed-bar');
@@ -252,11 +248,11 @@ describe('an anchored Popover in a Glass card floats in place, on top', () => {
 	});
 });
 
-describe('the card gives its isolation back however the panel goes', () => {
+describe('a card with floatInPlace gives its isolation back however the panel goes', () => {
 	const isolation = () => [getComputedStyle($('.first-card')).isolation, getComputedStyle($('.first-card > .glass-content')).isolation];
 
 	it('on a second press of the trigger', async () => {
-		render();
+		render({ floatInPlace: true });
 		await openMenu('Options');
 		expect(isolation()).toEqual(['auto', 'auto']);
 		button('Options').click();
@@ -266,7 +262,7 @@ describe('the card gives its isolation back however the panel goes', () => {
 	});
 
 	it('when the Menu is unmounted while open', async () => {
-		render();
+		render({ floatInPlace: true });
 		await openMenu('Options');
 		expect(isolation()).toEqual(['auto', 'auto']);
 		button('Remove menu').click();
@@ -277,7 +273,7 @@ describe('the card gives its isolation back however the panel goes', () => {
 	});
 
 	it('when the anchored Popover closes on Escape', async () => {
-		render();
+		render({ floatInPlace: true });
 		await openPopover();
 		expect(isolation()).toEqual(['auto', 'auto']);
 		await userEvent.keyboard('{Escape}');
@@ -299,7 +295,7 @@ function cornerClear(panel: Element) {
 	expect(a.right <= b.left || a.left >= b.right || a.bottom <= b.top || a.top >= b.bottom).toBe(true);
 }
 
-describe('content that relies on the card isolation paints the same while a panel is open', () => {
+describe('without floatInPlace, as in 1.15.0, the panel goes in the top layer and the card paints the same', () => {
 	for (const [name, extra] of [
 		['a z-index: -1 child', 'below'],
 		['a GlassDimLayer', 'dim'],
@@ -374,8 +370,8 @@ describe('content that relies on the card isolation paints the same while a pane
 		expect(header.contains(document.elementFromPoint(x, y))).toBe(true);
 	});
 
-	it('a z-index: 0 child needs no isolation, so the Menu still floats in place and the corner is unchanged', async () => {
-		render({ extra: 'zero' });
+	it('a z-index: 0 child: with floatInPlace the Menu floats in place and the corner is unchanged', async () => {
+		render({ extra: 'zero', floatInPlace: true });
 		await settledCard();
 		const rest = await corner();
 		const panel = await openMenu('Options');
@@ -386,177 +382,77 @@ describe('content that relies on the card isolation paints the same while a pane
 	});
 });
 
-describe('content added while a panel floats in place moves it to the top layer, still open', () => {
-	const red = 'position: absolute; inset: 0; background: #dc2626;';
-	for (const [name, style] of [
-		['a z-index: -1 child', `${red} z-index: -1;`],
-		['a mix-blend-mode child', 'position: absolute; inset: 0; background: #ffffff; mix-blend-mode: difference;'],
-		['a z-index: 1 child', `${red} z-index: 1;`]
-	] as const) {
-		it(`${name}: the Menu moves, keeps focus, and the card paints as at rest`, async () => {
-			render();
-			await settledCard();
-			const panel = await openMenu('Options');
-			expect(panel.dataset.layer).toBe('page');
-			const focused = document.activeElement;
-			expect(panel.contains(focused)).toBe(true);
-			addToCard(style);
-			// The move runs before the change is painted.
-			await tick();
-			expect(panel.dataset.layer).toBe('top');
-			expect(inTopLayer(panel)).toBe(true);
-			expect(document.activeElement).toBe(focused);
-			expect(getComputedStyle($('.first-card')).isolation).toBe('isolate');
-			expect(getComputedStyle($('.first-card > .glass-content')).isolation).toBe('isolate');
-			cornerClear(panel);
-			const open = await corner();
-			await userEvent.keyboard('{Escape}');
-			await tick();
-			expect(document.querySelector('.glass-menu-panel')).toBeNull();
-			expect(differences(open, await corner())).toBe(0);
-		});
-	}
-
-	it('a z-index: -1 child: the anchored Popover moves too', async () => {
+describe('floatInPlace only where it is safe', () => {
+	it('a Menu and an anchored Popover in a card without it go in the top layer, painted whole, as in 1.15.0', async () => {
 		render();
-		const { panel, layer } = await openPopover();
-		expect(layer.dataset.layer).toBe('page');
-		const focused = document.activeElement;
-		addToCard(`${red} z-index: -1;`);
+		const panel = await openMenu('Options');
+		expect(panel.dataset.layer).toBe('top');
+		expect(inTopLayer(panel)).toBe(true);
+		expect(getComputedStyle($('.first-card')).isolation).toBe('isolate');
+		expect(getComputedStyle($('.first-card > .glass-content')).isolation).toBe('isolate');
+		expect(coveredPoints(panel)).toEqual([]);
+		await userEvent.keyboard('{Escape}');
 		await tick();
+		const { layer } = await openPopover();
 		expect(layer.dataset.layer).toBe('top');
 		expect(inTopLayer(layer)).toBe(true);
-		expect(document.activeElement).toBe(focused);
-		expect(panel.isConnected).toBe(true);
 	});
 
-	it('a class change that gives a child a z-index moves it', async () => {
-		addRule('.lifted-child { position: absolute; inset: 0; z-index: 2; background: #16a34a; }');
-		render();
+	it('an interactive card with it still sends the Menu to the top layer', async () => {
+		render({ floatInPlace: true, interactive: true });
 		const panel = await openMenu('Options');
-		const child = addToCard('');
-		await tick();
-		expect(panel.dataset.layer).toBe('page');
-		child.className = 'lifted-child';
-		await tick();
 		expect(panel.dataset.layer).toBe('top');
+		expect(getComputedStyle($('.first-card')).isolation).toBe('isolate');
 	});
 
-	it('changes inside the panel itself, such as its position on scroll, do not move it', async () => {
-		render();
+	it('a transformed card with it still sends the Menu to the top layer', async () => {
+		render({ floatInPlace: true });
+		$('.first-card').style.transform = 'translateZ(0)';
 		const panel = await openMenu('Options');
-		panel.style.top = `${panel.getBoundingClientRect().top + 1}px`;
-		panel.querySelector('[role^="menuitem"]')!.setAttribute('data-x', '1');
-		await tick();
-		expect(panel.dataset.layer).toBe('page');
+		expect(panel.dataset.layer).toBe('top');
+		expect(inTopLayer(panel)).toBe(true);
 	});
 
-	it('a Button switching to loading keeps its spinner inside itself, so the Menu stays in place and the card paints as at rest', async () => {
-		render({ part: 'button' });
+	it('a card inside a card floats it in place only when both opt in', async () => {
+		render({ nested: 'both' });
+		let panel = await openMenu('Nested options');
+		expect(panel.dataset.layer).toBe('page');
+		for (const card of ['.outer-card', '.inner-card']) expect(getComputedStyle($(card)).isolation, card).toBe('auto');
+		expect(coveredPoints(panel)).toEqual([]);
+		await userEvent.keyboard('{Escape}');
+		await tick();
+		for (const card of ['.outer-card', '.inner-card']) expect(getComputedStyle($(card)).isolation, card).toBe('isolate');
+		unmount(app!);
+		app = null;
+		document.body.innerHTML = '';
+		render({ nested: 'inner' });
+		panel = await openMenu('Nested options');
+		expect(panel.dataset.layer).toBe('top');
+		for (const card of ['.outer-card', '.inner-card']) expect(getComputedStyle($(card)).isolation, card).toBe('isolate');
+	});
+
+	it('a Button switching to loading keeps its spinner inside itself while the Menu floats in place', async () => {
+		render({ part: 'button', floatInPlace: true });
 		const panel = await openMenu('Options');
 		expect(panel.dataset.layer).toBe('page');
 		button('Toggle loading').click();
 		flushSync();
 		await tick();
 		expect($('.part .button').classList.contains('is-loading')).toBe(true);
-		expect(panel.dataset.layer).toBe('page');
 		const spinner = $('.part .button-spinner');
+		expect(getComputedStyle(spinner).zIndex).toBe('3');
 		const box = spinner.getBoundingClientRect();
 		const stack = document.elementsFromPoint(box.left + box.width / 2, box.top + box.height / 2);
-		// The spinner is drawn inside its button, over the card.
+		// Drawn over the card, inside its button.
 		expect(stack.indexOf(spinner)).toBeLessThan(stack.indexOf($('.first-card')));
-	});
-});
-
-describe('what the walk cannot see on open counts as needing the card isolation', () => {
-	it('a :hover rule that gives a child a z-index', async () => {
-		addRule('.hover-child:hover { position: relative; z-index: 3; }');
-		render();
-		addToCard('', 'div').className = 'hover-child';
-		const panel = await openMenu('Options');
-		expect(panel.dataset.layer).toBe('top');
-	});
-
-	it('the same rule on a child inside an isolated wrapper is held there, so the Menu stays in place', async () => {
-		addRule('.hover-child:hover { position: relative; z-index: 3; }');
-		render();
-		const wrapper = addToCard('isolation: isolate');
-		wrapper.append(Object.assign(document.createElement('div'), { className: 'hover-child' }));
-		const panel = await openMenu('Options');
-		expect(panel.dataset.layer).toBe('page');
-	});
-
-	it('a :focus-within rule under :not() that sets a blend mode', async () => {
-		addRule('.focus-parent:not(:focus-within) .focus-child { mix-blend-mode: multiply; }');
-		render();
-		const parent = addToCard('');
-		parent.className = 'focus-parent';
-		parent.append(Object.assign(document.createElement('div'), { className: 'focus-child' }));
-		const panel = await openMenu('Options');
-		expect(panel.dataset.layer).toBe('top');
-	});
-
-	it('a custom element with a closed shadow root', async () => {
-		if (!customElements.get('closed-card-part')) {
-			customElements.define(
-				'closed-card-part',
-				class extends HTMLElement {
-					constructor() {
-						super();
-						this.attachShadow({ mode: 'closed' }).innerHTML = '<div style="position: relative; z-index: -1">hidden</div>';
-					}
-				}
-			);
-		}
-		render();
-		$('.added').append(document.createElement('closed-card-part'));
-		const panel = await openMenu('Options');
-		expect(panel.dataset.layer).toBe('top');
-	});
-
-	it('a slotted flex item with a z-index, laid out by the flex box past the slot', async () => {
-		for (const [display, layer] of [
-			['flex', 'top'],
-			['block', 'page']
-		] as const) {
-			render();
-			const host = addToCard('');
-			host.attachShadow({ mode: 'open' }).innerHTML = `<div style="display: ${display}"><slot></slot></div>`;
-			host.append(Object.assign(document.createElement('span'), { textContent: 'item' }));
-			(host.firstElementChild as HTMLElement).style.zIndex = '1';
-			const panel = await openMenu('Options');
-			expect(panel.dataset.layer, display).toBe(layer);
-			await userEvent.keyboard('{Escape}');
-			await tick();
-			unmount(app!);
-			app = null;
-			document.body.innerHTML = '';
-		}
-	});
-
-	it('a card with more than 1500 elements, past what the walk reads', async () => {
-		render();
-		const many = addToCard('display: none');
-		many.style.display = 'block';
-		many.style.visibility = 'hidden';
-		many.innerHTML = '<span></span>'.repeat(1600);
-		const panel = await openMenu('Options');
-		expect(panel.dataset.layer).toBe('top');
-	});
-
-	it('a hidden subtree with display: none is skipped, so a large one does not count', async () => {
-		render();
-		const many = addToCard('display: none');
-		many.innerHTML = '<span style="position: relative; z-index: 1"></span>'.repeat(1600);
-		const panel = await openMenu('Options');
-		expect(panel.dataset.layer).toBe('page');
+		expect(getComputedStyle($('.part .button')).isolation).toBe('isolate');
 	});
 });
 
 describe('library controls keep their z-index to themselves', () => {
 	for (const part of ['button', 'slider', 'disclosure'] as const) {
-		it(`${part}: a Menu in a card holding one floats in place`, async () => {
-			render({ part });
+		it(`${part}: a Menu in a card with floatInPlace holding one floats in place`, async () => {
+			render({ part, floatInPlace: true });
 			const panel = await openMenu('Options');
 			expect(panel.dataset.layer).toBe('page');
 		});
@@ -642,7 +538,7 @@ describe.runIf(chromium)('the glass paints the same pixels as the 1.15.0 build',
 			unmount(app!);
 			app = null;
 			document.body.innerHTML = '';
-			render({ ...props, release: true });
+			render({ ...props, release: true, floatInPlace: true });
 			await settledCard();
 			expect(getComputedStyle($('.first-card')).isolation).toBe('auto');
 			const released = await pixels($('.shot'));

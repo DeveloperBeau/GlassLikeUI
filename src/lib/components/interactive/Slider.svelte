@@ -152,8 +152,8 @@
 		--_knob-width: 38px;
 		--_knob-height: 24px;
 		position: relative;
-		/* Keeps the parts' z-index inside the slider, so a glass card holding
-		   it can let a menu float in place (see cardIsolation). */
+		/* Keeps the parts' z-index inside the slider, so they do not stack
+		   against the page in a Glass card with floatInPlace. */
 		isolation: isolate;
 		display: block;
 		width: 100%;
