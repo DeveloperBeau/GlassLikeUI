@@ -2,51 +2,34 @@
 
 ## Unreleased
 
+### Added
+
+- `Glass` takes `floatInPlace`. A `Menu` or anchored `Popover` opened inside
+  such a card floats in place instead of going in the top layer, so Safari
+  on iOS 26 and later no longer shows a solid bar under its toolbar while it
+  is open. While one is open in place, the card's surface and content stop
+  isolating (`isolation: auto`), so the panel is drawn over later cards and
+  fixed bars; they isolate again when it closes. Use it only on a card with
+  no child that has a `z-index` other than 0, a `mix-blend-mode`, a
+  `GlassDimLayer` or a `NavigationLink`, which would paint against the page
+  while a menu is open. Every `Glass` around the menu needs it. It has no
+  effect on an `interactive` card or in a browser without `:has()`. Without
+  the prop, a menu in a `Glass` card goes in the top layer, as in 1.15.0.
+
 ### Changed
 
 - `Glass` renders an empty `<span class="glass-rim" aria-hidden="true">` as
   the first child of its surface, before `.glass-content`, and the surface
   carries a new `has-rim` class. The lens rim and sheen are drawn by that
-  span. `Glass` no longer draws the surface's `::after`.
+  span. `Glass` no longer draws the surface's `::after`. The glass paints
+  the same pixels as 1.15.0.
 - `.glass-content` in a `Glass` has `z-index: auto` and `isolation: isolate`
   in place of `z-index: 2`, so a `z-index` or blend mode inside a card still
   stays in it. `lens.css` keeps the `::after` rim and `z-index: 2` for markup
   of your own without a rim element.
 - `Button`, `Slider` and the `DisclosureGroup` header are `isolation:
   isolate`, so the `Button` loading spinner and the parts of the others keep
-  their `z-index` inside them, and a menu in a card holding one can float in
-  place. They paint and hit-test as before.
-
-### Fixed
-
-- A `Menu` or anchored `Popover` inside a `Glass` or `GlassCard` floats in
-  place instead of going in the top layer, so Safari on iOS 26 and later no
-  longer shows a solid bar under its toolbar while one is open there. Glass
-  drew its lens rim on `::after`, which paints after the content, so it
-  isolated the surface and gave `.glass-content` a `z-index` of 2 to keep the
-  content on top. Both are stacking contexts, which kept the panel's
-  `z-index` inside the card, so the panel needed the top layer to stay over
-  later cards and fixed bars. The rim is now an element before the content,
-  and while a panel floats in place inside a card (`data-layer="page"`) the
-  surface and its content stop isolating.
-- A card lets go of its isolation only where nothing in it needs it, and
-  anything that cannot be read counts as needing it, so the worst case is
-  1.15.0's top layer and bar, never a card painted differently. It keeps its
-  isolation, and the panel goes in the top layer, for: a `z-index` other
-  than 0 or a `mix-blend-mode` on something in the card outside a stacking
-  context of its own (such as a `GlassDimLayer`, a badge or a
-  `NavigationLink`), counting flex and grid items past `display: contents`
-  and slots; a style rule in a state, such as `:hover` or `:focus-within`,
-  that could give something in the card one of those, a position, a display
-  or a pseudo-element's content, an animation of those, or turn off a
-  stacking context that holds one; a style sheet that cannot be read, such
-  as one from another origin without CORS; a custom element without an open
-  shadow root; a card of more than 1,500 elements or one that takes over 4ms
-  to read; an `interactive` card; and a browser without `:has()` or
-  `popover`. While the panel is open, a change in the card or a new style
-  sheet is checked again before it is painted, and the panel moves to the
-  top layer, still open and with focus where it was, if the card needs its
-  isolation back.
+  their `z-index` inside them. They paint and hit-test as before.
 
 ## 1.15.0
 

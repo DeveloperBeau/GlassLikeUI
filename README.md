@@ -279,6 +279,41 @@ Buttons get the same treatment through the `glass` and
 `glassProminent` variants, which read their blur and saturation from
 the shared intensity tokens rather than duplicating them.
 
+## Floating a menu in place on a Glass card
+
+Safari on iOS 26 and later fills the strip under its bottom toolbar with the
+page background, a solid bar, while anything but a modal dialog is in the
+top layer. A `Menu` or anchored `Popover` inside a `Glass` card goes in the
+top layer, because the card isolates its content and would otherwise trap
+the panel under later cards and fixed bars. Pass `floatInPlace` to let it
+float in place instead, so the bar does not show:
+
+```svelte
+<Glass floatInPlace>
+  <Menu>...</Menu>
+</Glass>
+```
+
+- While a `Menu` or anchored `Popover` floats in place inside the card
+  (`data-layer="page"`), the card's surface and its `.glass-content` stop
+  isolating (`isolation: auto`), so the panel's `--glass-floating-z` counts
+  against the page. On close, toggle, Escape or unmount they isolate again.
+  The glass itself paints the same pixels either way.
+- Use it only on a card that holds nothing that relies on that isolation.
+  While a menu is open, these would paint against the page instead of
+  inside the card: a child with a `z-index` other than 0 (a negative one
+  drops behind the card, a positive one stacks with the page's own, such as
+  a sticky header), a child with a `mix-blend-mode` (it blends with the
+  glass and the page), a `GlassDimLayer`, and a `NavigationLink` (it has
+  `z-index: 1`). `Button`, `Slider` and `DisclosureGroup` keep their parts
+  inside themselves and are fine.
+- Every `Glass` card around the menu needs `floatInPlace`. A card inside a
+  card that does not have it still sends the menu to the top layer.
+- It has no effect on an `interactive` card, which scales on hover, in a
+  browser without `:has()`, or where something else around the menu would
+  clip it or move it (see `Menu`): the menu goes in the top layer there, as
+  without the prop.
+
 ## Adaptive text on glass
 
 Glass is see-through, so text on it must suit what is behind it, not only the
@@ -1534,54 +1569,23 @@ and pass the element as `anchor`, then open it with `bind:isOpen`.
   for what clips or moves the panel. Slotted content is walked through its
   slot. It is checked on each open, and `data-layer` on the panel says where
   it went: `page` or `top`.
-- A menu inside a `Glass` or `GlassCard` floats in place where the card can
-  safely let go of its isolation. The surface and its `.glass-content` are
-  isolated, so a `z-index` or blend mode inside a card stays in it. While a
-  panel floats in place inside (`data-layer` `page`) both let go of that
-  isolation, so the panel is drawn over later cards and fixed bars, and the
-  card paints the same pixels. Anything the check cannot read counts as
-  needing the isolation, and then the menu goes in the top layer, as in
-  1.15.0, with Safari's bar under its toolbar while it is open. The menu
-  floats in place only when all of these hold:
-  - the card is not `interactive` (it scales on hover), and the browser has
-    `:has()` and `popover`;
-  - nothing else in the card (outside the panel) has a `z-index` other than
-    0, on a positioned element or an item of a flex or grid box (found past
-    `display: contents` and slots), or a `mix-blend-mode`, on the element or
-    its `::before` or `::after`, unless a stacking context of its own inside
-    the card holds it. `GlassDimLayer` and a badge with a `z-index` count;
-    `Button`, `Slider` and `DisclosureGroup` hold their own parts, but
-    `NavigationLink` has `z-index: 1` itself and counts;
-  - no style rule that applies only in a state (`:hover`, `:focus`,
-    `:focus-within`, `:active`, `:checked` and any other pseudo-class that is
-    not structural) could give something in the card such a `z-index` or
-    blend mode, a position, a display or a pseudo-element's content, start
-    an animation that changes one of those, or turn off a stacking context
-    that holds one. A rule with a state inside `:not()` counts wherever the
-    rest of its selector matches;
-  - every style sheet can be read: one from another origin without CORS
-    counts (give its `<link>` a `crossorigin` attribute and serve it with
-    CORS to have it read), as does a custom element without an open shadow
-    root;
-  - the card has at most 1,500 elements, read in 4ms; past either, it
-    counts. A subtree with `display: none` is not read, as it paints nothing.
-
-  The check runs on each open. While the panel is open, a change in the
-  card (an element added, a class or style changed) or a new style sheet is
-  checked again before it is painted, and if the card now needs its
-  isolation, the panel moves to the top layer, still open and with focus
-  where it was.
-- These library containers send a menu inside them to the top layer:
-  `NavigationBar` and the `TabView` bar (fixed, with a `z-index`), a
-  swipeable `ListRow` (its content moves with a `transform`), and a
-  `ScrollView` with pull to refresh (its content moves with a `transform`).
+- A `Glass` card sends a menu inside it to the top layer: it isolates its
+  content. A card with `floatInPlace` lets the menu float in place instead,
+  and stops isolating while it is open (see Floating a menu in place on a
+  Glass card, for what must not be in such a card).
+- These library containers also send a menu inside them to the top layer:
+  `GlassCard` (a `Glass` card without `floatInPlace`), `NavigationBar` and
+  the `TabView` bar (fixed, with a `z-index`), a swipeable `ListRow` (its
+  content moves with a `transform`), and a `ScrollView` with pull to
+  refresh (its content moves with a `transform`).
 - While a panel is in the top layer, Safari on iOS 26 and later stops
   drawing the page under its toolbar and fills that strip with the page
   background, a solid bar along the bottom of the screen. To keep the page
   showing there, put the menu where nothing around it does any of the
-  above. Without popover support a panel
-  that needs the top layer sits under its trigger at `z-index` 200, inside
-  the trigger's container, where that container can cut it off.
+  above, or give the `Glass` card around it `floatInPlace`. Without popover
+  support a panel that needs the top layer sits under its trigger at
+  `z-index` 200, inside the trigger's container, where that container can
+  cut it off.
 - A panel taller than the room on its side of the trigger, such as a long
   menu by a trigger near the bottom of the viewport, is capped to that room
   (its inline `max-height`) and scrolls inside, as an iOS menu does. It never
@@ -2160,12 +2164,12 @@ press and wash colours keep the root's colour, which can put your label below
 | ------------------- | ------- |
 | Chrome / Edge 118+  | Full. Reports `prefers-reduced-transparency` (from 118). |
 | Chrome / Edge 114+  | Full, except `prefers-reduced-transparency`, which is not reported before 118. |
-| Chrome / Edge 111+  | Full, except that `Menu` and the anchored `Popover` cannot use the top layer (no `popover` before 114): where something around them would clip them, they sit at a high `z-index` and that ancestor can cut them off. A `Glass` card counts as such an ancestor here. |
+| Chrome / Edge 111+  | Full, except that `Menu` and the anchored `Popover` cannot use the top layer (no `popover` before 114): where something around them would clip them, they sit at a high `z-index` and that ancestor can cut them off. |
 | Safari 17+          | Full, except `prefers-reduced-transparency`, which Safari does not report (checked in WebKit 27.2): set `data-reduced-transparency="true"` from an in-app setting. |
-| Safari 16.2+        | As 17, without the top layer for `Menu` and the anchored `Popover` (no `popover` before 17). A `Glass` card counts as an ancestor that clips them here. |
+| Safari 16.2+        | As 17, without the top layer for `Menu` and the anchored `Popover` (no `popover` before 17). |
 | Firefox 125+        | Full, except `prefers-reduced-transparency` (not reported in Firefox 159, as in Safari). A `.glass-squircle` glass surface keeps rounded corners. |
-| Firefox 121+        | As 125, without the top layer for `Menu` and the anchored `Popover` (no `popover` before 125). A `Menu` or anchored `Popover` in a `Glass` card does not float in place, as it could not move to the top layer if the card needed its isolation back: it falls back to `z-index` 200 inside the card. |
-| Firefox 113 to 120  | No `:has()`, so a `Glass` holding one short label does not centre it, `MenuSection` draws no separator before a following item, and a minimised `TabView` keeps its labels. A `Menu` or anchored `Popover` in a `Glass` card cannot float in place (the card cannot let go of its isolation) or use the top layer (no `popover`), so it falls back to `z-index` 200 inside the card, where the card can cut it off. The `Picker` press shrink and fill under a mouse come from its own pressed mark, in rules of their own with no `:has()`, so they still show. |
+| Firefox 121+        | As 125, without the top layer for `Menu` and the anchored `Popover` (no `popover` before 125). |
+| Firefox 113 to 120  | No `:has()`, so a `Glass` holding one short label does not centre it, `MenuSection` draws no separator before a following item, and a minimised `TabView` keeps its labels. `floatInPlace` has no effect, and a `Menu` or anchored `Popover` in a `Glass` card cannot use the top layer either (no `popover`), so it falls back to `z-index` 200 inside the card, where the card can cut it off. The `Picker` press shrink and fill under a mouse come from its own pressed mark, in rules of their own with no `:has()`, so they still show. |
 | Older               | `color-mix()` (Chrome 111, Safari 16.2, Firefox 113) shades buttons, badges and focus rings; without it those colours are dropped. Without `backdrop-filter`, surfaces fall back to near opaque through `@supports not`. |
 | SSR                 | All actions guard `typeof window`. |
 
