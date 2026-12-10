@@ -1,4 +1,4 @@
-# Upgrading to the next release
+# Upgrading to v1.16
 
 No exports or props were removed or renamed. Check these:
 
