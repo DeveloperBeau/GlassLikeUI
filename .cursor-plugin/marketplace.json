@@ -8,7 +8,7 @@
 			"name": "glasslikeui",
 			"source": "plugin",
 			"description": "Agent skill for the glasslikeui Svelte 5 component library: setup, which component to use and its props, the rules that keep the glass blur and adaptive text working, accessibility, and deprecated APIs.",
-			"version": "1.15.0"
+			"version": "1.16.0"
 		}
 	]
 }
