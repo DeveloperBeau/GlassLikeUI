@@ -192,7 +192,12 @@ describe('dragSide', () => {
 
 	it('is off exactly at the middle, where a release also stays off', () => {
 		expect(dragSide(11, 22)).toBe('off');
+		expect(dragSide(10, 20)).toBe('off');
+	});
+
+	it('finds the middle of the travel it is given', () => {
 		expect(dragSide(10.5, 20)).toBe('on');
+		expect(dragSide(10.5, 22)).toBe('off');
 	});
 });
 
