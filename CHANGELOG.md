@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- The glass `Toggle` track now follows a dragged knob, as on iOS. While the
+  knob is held, the track shows the off fill once the knob crosses the middle
+  toward off, and the on fill once it crosses back, with the same transition
+  as a tap. Before, the track kept the fill of the value until the knob was
+  let go. The value, `aria-checked` and `onchange` still change only on
+  release, and a `pointercancel` puts the starting fill back. The label
+  carries `data-drag-side="on"` or `"off"` while the knob is dragged. Under
+  forced colours the track and knob take the system colours of the side the
+  knob is on.
+
 ## 1.16.0
 
 ### Added
@@ -34,18 +48,6 @@
   the others keep their `z-index` inside them, also under reduced
   transparency, where `SegmentedControl` drops the `backdrop-filter` that
   held its segments. They paint and hit-test as before.
-
-### Fixed
-
-- The glass `Toggle` track now follows a dragged knob, as on iOS. While the
-  knob is held, the track shows the off fill once the knob crosses the middle
-  toward off, and the on fill once it crosses back, with the same transition
-  as a tap. Before, the track kept the fill of the value until the knob was
-  let go. The value, `aria-checked` and `onchange` still change only on
-  release, and a `pointercancel` puts the starting fill back. The label
-  carries `data-drag-side="on"` or `"off"` while the knob is dragged. Under
-  forced colours the track and knob take the system colours of the side the
-  knob is on.
 
 ## 1.15.0
 
