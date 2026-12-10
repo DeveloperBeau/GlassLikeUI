@@ -15,6 +15,8 @@
   while a menu is open. Every `Glass` around the menu needs it. It has no
   effect on an `interactive` card or in a browser without `:has()`. Without
   the prop, a menu in a `Glass` card goes in the top layer, as in 1.15.0.
+  `GlassCard`, `GlassSection` and `ToolbarItemGroup` take `floatInPlace`
+  too and pass it to their `Glass`.
 
 ### Changed
 

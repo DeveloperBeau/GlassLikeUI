@@ -21,7 +21,8 @@ No exports or props were removed or renamed. Check these:
   something outside it should give the control itself a `z-index` instead.
 - A `Menu` or anchored `Popover` in a `Glass` card still goes in the top
   layer, as in 1.15.0. To keep Safari's bar away, opt the card in with
-  `floatInPlace` (see the README), only on a card with no child that has a
+  `floatInPlace` (see the README; `GlassCard`, `GlassSection` and
+  `ToolbarItemGroup` take it too), only on a card with no child that has a
   `z-index` other than 0, a `mix-blend-mode`, a `GlassDimLayer` or a
   `NavigationLink`.
 

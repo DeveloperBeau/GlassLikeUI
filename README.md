@@ -309,6 +309,12 @@ float in place instead, so the bar does not show:
   inside themselves and are fine.
 - Every `Glass` card around the menu needs `floatInPlace`. A card inside a
   card that does not have it still sends the menu to the top layer.
+- `GlassCard`, `GlassSection` and `ToolbarItemGroup` take `floatInPlace`
+  too and pass it to the `Glass` they draw. The other components that draw
+  a `Glass` do not: `SearchField` holds only its own field, and the
+  `TabView` bar is fixed with a `z-index`, which sends a menu to the top
+  layer anyway. `NavigationBar` and `Sheet` draw their own glass, not a
+  `Glass`, and are fixed layers of their own.
 - It has no effect on an `interactive` card, which scales on hover, in a
   browser without `:has()`, or where something else around the menu would
   clip it or move it (see `Menu`): the menu goes in the top layer there, as
@@ -1574,7 +1580,7 @@ and pass the element as `anchor`, then open it with `bind:isOpen`.
   and stops isolating while it is open (see Floating a menu in place on a
   Glass card, for what must not be in such a card).
 - These library containers also send a menu inside them to the top layer:
-  `GlassCard` (a `Glass` card without `floatInPlace`), `NavigationBar` and
+  `GlassCard` (a card without `floatInPlace`), `NavigationBar` and
   the `TabView` bar (fixed, with a `z-index`), a swipeable `ListRow` (its
   content moves with a `transform`), and a `ScrollView` with pull to
   refresh (its content moves with a `transform`).
