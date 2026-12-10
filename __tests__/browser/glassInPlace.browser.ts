@@ -33,7 +33,7 @@ type Props = {
 	inDialog?: boolean;
 	extra?: 'none' | 'below' | 'dim' | 'blend' | 'badge' | 'zero';
 	sticky?: boolean;
-	part?: 'none' | 'button' | 'slider' | 'disclosure';
+	part?: 'none' | 'button' | 'slider' | 'disclosure' | 'segmented';
 	floatInPlace?: boolean;
 	interactive?: boolean;
 	nested?: 'none' | 'both' | 'inner';
@@ -451,6 +451,51 @@ describe('floatInPlace only where it is safe', () => {
 	});
 });
 
+describe('a floatInPlace card keeps what its controls hold inside them while a Menu floats in place', () => {
+	it('under reduced transparency, a SegmentedControl segment stays under an earlier sticky header at z-index 1', async () => {
+		document.documentElement.setAttribute('data-reduced-transparency', 'true');
+		render({ part: 'segmented', floatInPlace: true, sticky: true, cardTop: 100 });
+		const segmented = $('.part .segmented');
+		// The backdrop-filter that also holds the segments is off here.
+		expect(getComputedStyle(segmented).backdropFilter || 'none').toBe('none');
+		const item = $('.part .segmented-item');
+		expect(getComputedStyle(item).zIndex).toBe('1');
+		const header = $('.sticky-header');
+		window.scrollTo(0, item.getBoundingClientRect().top - 50);
+		await until(() => Math.abs(item.getBoundingClientRect().top - 50) < 2, 1500);
+		const box = item.getBoundingClientRect();
+		const hb = header.getBoundingClientRect();
+		const x = box.left + box.width / 2;
+		const y = (box.top + Math.min(box.bottom, hb.bottom)) / 2;
+		expect(y).toBeLessThan(hb.bottom);
+		// Front first: the header is hit before the segment. The open panel may sit over both.
+		const headerOver = () => {
+			const stack = document.elementsFromPoint(x, y);
+			const h = stack.findIndex((el) => header.contains(el));
+			return h !== -1 && h < stack.indexOf(item);
+		};
+		expect(headerOver()).toBe(true);
+		const panel = await openMenu('Options');
+		expect(panel.dataset.layer).toBe('page');
+		expect(getComputedStyle($('.first-card')).isolation).toBe('auto');
+		expect(headerOver()).toBe(true);
+		await userEvent.keyboard('{Escape}');
+		await tick();
+		expect(headerOver()).toBe(true);
+	});
+
+	it('an interactive card with floatInPlace keeps its isolation even with a panel marked in place inside', async () => {
+		render({ floatInPlace: true, interactive: true, release: true });
+		expect(getComputedStyle($('.first-card')).isolation).toBe('isolate');
+		expect(getComputedStyle($('.first-card > .glass-content')).isolation).toBe('isolate');
+		unmount(app!);
+		app = null;
+		document.body.innerHTML = '';
+		render({ floatInPlace: true, release: true });
+		expect(getComputedStyle($('.first-card')).isolation).toBe('auto');
+	});
+});
+
 describe('the library components that draw a Glass surface pass floatInPlace on', () => {
 	for (const [host, surface] of [
 		['card', '.glass-card'],
@@ -483,7 +528,7 @@ describe('the library components that draw a Glass surface pass floatInPlace on'
 });
 
 describe('library controls keep their z-index to themselves', () => {
-	for (const part of ['button', 'slider', 'disclosure'] as const) {
+	for (const part of ['button', 'slider', 'disclosure', 'segmented'] as const) {
 		it(`${part}: a Menu in a card with floatInPlace holding one floats in place`, async () => {
 			render({ part, floatInPlace: true });
 			const panel = await openMenu('Options');
@@ -499,9 +544,9 @@ describe('library controls keep their z-index to themselves', () => {
 			const hits = () => points.map(([x, y]) => document.elementFromPoint(x, y));
 			const isolated = await pixels(control);
 			const isolatedHits = hits();
-			addRule('.part .button, .part .slider, .part .disclosure-header { isolation: auto !important; }');
+			addRule('.part .button, .part .slider, .part .disclosure-header, .part .segmented { isolation: auto !important; }');
 			await wait(50);
-			const before = $('.part .button, .part .slider, .part .disclosure-header');
+			const before = $('.part .button, .part .slider, .part .disclosure-header, .part .segmented');
 			expect(getComputedStyle(before).isolation).toBe('auto');
 			expect(differences(isolated, await pixels(control))).toBe(0);
 			expect(hits()).toEqual(isolatedHits);

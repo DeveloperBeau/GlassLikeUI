@@ -99,9 +99,10 @@
 	isolation: isolate;
 }
 
-/* Only on a card that opts in with floatInPlace (data-float-in-place). */
-.glass-surface.has-rim[data-float-in-place]:has([data-layer='page']),
-.glass-surface.has-rim[data-float-in-place]:has([data-layer='page']) > .glass-content {
+/* Only on a card that opts in with floatInPlace (data-float-in-place), and
+ * never on an interactive one, which scales on hover. */
+.glass-surface.has-rim[data-float-in-place]:not(.is-interactive):has([data-layer='page']),
+.glass-surface.has-rim[data-float-in-place]:not(.is-interactive):has([data-layer='page']) > .glass-content {
 	isolation: auto;
 }
 

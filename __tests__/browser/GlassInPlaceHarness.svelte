@@ -1,6 +1,6 @@
 <script lang="ts">
 	import '$lib/styles/glasslikeui.css';
-	import { Button, DisclosureGroup, Glass, GlassCard, GlassDimLayer, GlassSection, Menu, MenuItem, MenuSection, Popover, Slider, Toolbar, ToolbarItemGroup } from '$lib';
+	import { Button, DisclosureGroup, Glass, GlassCard, GlassDimLayer, GlassSection, Menu, MenuItem, MenuSection, Popover, SegmentedControl, Slider, Toolbar, ToolbarItemGroup } from '$lib';
 	import Glass115 from './glass115/Glass.svelte';
 
 	/** What the first card holds beside its Menu and Popover, at its top right. */
@@ -21,7 +21,7 @@
 		/** An earlier sticky header at z-index 1, under the fixed one. */
 		sticky?: boolean;
 		/** A library control in the first card, which keeps its own z-index to itself. */
-		part?: 'none' | 'button' | 'slider' | 'disclosure';
+		part?: 'none' | 'button' | 'slider' | 'disclosure' | 'segmented';
 		/** Opt the first card, and the dialog's card, in to floating a panel in place. */
 		floatInPlace?: boolean;
 		/** Make the first card interactive. */
@@ -51,6 +51,7 @@
 	}: Props = $props();
 	let loading = $state(false);
 	let level = $state(40);
+	let segment = $state('a');
 	let popoverOpen = $state(false);
 	let showMenu = $state(true);
 	let picked = $state('');
@@ -99,6 +100,13 @@
 						{#if part === 'button'}<Button {loading} variant="filled">Save</Button>{/if}
 						{#if part === 'slider'}<Slider label="Level" bind:value={level} />{/if}
 						{#if part === 'disclosure'}<DisclosureGroup title="More"><p>Inside</p></DisclosureGroup>{/if}
+						{#if part === 'segmented'}
+							<SegmentedControl
+								label="View"
+								segments={[{ value: 'a', label: 'Day' }, { value: 'b', label: 'Week' }, { value: 'c', label: 'Month' }]}
+								bind:value={segment}
+							/>
+						{/if}
 					</div>
 				{/if}
 				<div class="probe-area" aria-hidden="true"></div>

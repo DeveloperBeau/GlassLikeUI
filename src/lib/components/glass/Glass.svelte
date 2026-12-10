@@ -223,9 +223,12 @@
 	   its content stop isolating, so the panel's z-index lifts it over the
 	   page, a later card and a fixed header included, rather than only over
 	   this card. The glass paints the same either way; what the card holds
-	   paints the same unless it has a z-index other than 0 or a blend mode. */
-	.glass-surface[data-float-in-place]:has(:global([data-layer='page'])),
-	.glass-surface[data-float-in-place]:has(:global([data-layer='page'])) > .glass-content {
+	   paints the same unless it has a z-index other than 0 or a blend mode.
+	   An interactive card keeps its isolation: a panel never floats in place
+	   in one (see floatingLayer.ts), but an engine without popover leaves a
+	   panel there marked data-layer="page". */
+	.glass-surface[data-float-in-place]:not(.is-interactive):has(:global([data-layer='page'])),
+	.glass-surface[data-float-in-place]:not(.is-interactive):has(:global([data-layer='page'])) > .glass-content {
 		isolation: auto;
 	}
 
