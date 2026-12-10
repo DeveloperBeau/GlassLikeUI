@@ -14,8 +14,8 @@ No exports or props were removed or renamed. Check these:
 - `.glass-content` in a `Glass` has no `z-index` now; it is
   `isolation: isolate`, so a `z-index` or blend mode inside still stays in
   the card. The glass paints the same pixels.
-- `Button`, `Slider` and the `DisclosureGroup` header are now
-  `isolation: isolate`, which keeps their parts' `z-index` (such as the
+- `Button`, `Slider`, the `DisclosureGroup` header and `SegmentedControl`
+  are now `isolation: isolate`, which keeps their parts' `z-index` (such as the
   `Button` loading spinner's) inside them. They paint and hit-test the same.
   A page rule that relied on a part of one of them stacking against
   something outside it should give the control itself a `z-index` instead.

@@ -305,8 +305,8 @@ float in place instead, so the bar does not show:
   drops behind the card, a positive one stacks with the page's own, such as
   a sticky header), a child with a `mix-blend-mode` (it blends with the
   glass and the page), a `GlassDimLayer`, and a `NavigationLink` (it has
-  `z-index: 1`). `Button`, `Slider` and `DisclosureGroup` keep their parts
-  inside themselves and are fine.
+  `z-index: 1`). `Button`, `Slider`, `DisclosureGroup` and
+  `SegmentedControl` keep their parts inside themselves and are fine.
 - Every `Glass` card around the menu needs `floatInPlace`. A card inside a
   card that does not have it still sends the menu to the top layer.
 - `GlassCard`, `GlassSection` and `ToolbarItemGroup` take `floatInPlace`

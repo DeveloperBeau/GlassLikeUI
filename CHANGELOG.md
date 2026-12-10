@@ -29,9 +29,11 @@
   in place of `z-index: 2`, so a `z-index` or blend mode inside a card still
   stays in it. `lens.css` keeps the `::after` rim and `z-index: 2` for markup
   of your own without a rim element.
-- `Button`, `Slider` and the `DisclosureGroup` header are `isolation:
-  isolate`, so the `Button` loading spinner and the parts of the others keep
-  their `z-index` inside them. They paint and hit-test as before.
+- `Button`, `Slider`, the `DisclosureGroup` header and `SegmentedControl`
+  are `isolation: isolate`, so the `Button` loading spinner and the parts of
+  the others keep their `z-index` inside them, also under reduced
+  transparency, where `SegmentedControl` drops the `backdrop-filter` that
+  held its segments. They paint and hit-test as before.
 
 ## 1.15.0
 
