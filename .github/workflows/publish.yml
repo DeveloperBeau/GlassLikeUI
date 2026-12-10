@@ -12,11 +12,13 @@ jobs:
   publish:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: 24
           registry-url: https://registry.npmjs.org
+          # No dependency cache on the release job, so a poisoned cache can't reach a publish.
+          package-manager-cache: false
       - run: npm ci
       - run: npm test
       - run: npm publish
