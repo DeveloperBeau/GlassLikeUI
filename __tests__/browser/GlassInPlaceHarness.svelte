@@ -1,6 +1,6 @@
 <script lang="ts">
 	import '$lib/styles/glasslikeui.css';
-	import { Button, DisclosureGroup, Glass, GlassDimLayer, Menu, MenuItem, MenuSection, Popover, Slider } from '$lib';
+	import { Button, DisclosureGroup, Glass, GlassCard, GlassDimLayer, GlassSection, Menu, MenuItem, MenuSection, Popover, Slider, Toolbar, ToolbarItemGroup } from '$lib';
 	import Glass115 from './glass115/Glass.svelte';
 
 	/** What the first card holds beside its Menu and Popover, at its top right. */
@@ -28,6 +28,10 @@
 		interactive?: boolean;
 		/** A card inside a card, with a Menu in the inner one: which of the two opt in. */
 		nested?: 'none' | 'both' | 'inner';
+		/** A library component that draws a Glass surface, with a Menu inside. */
+		host?: 'none' | 'card' | 'section' | 'toolbar';
+		/** Pass floatInPlace to that component. */
+		hostFloat?: boolean;
 	}
 
 	let {
@@ -41,7 +45,9 @@
 		part = 'none',
 		floatInPlace = false,
 		interactive = false,
-		nested = 'none'
+		nested = 'none',
+		host = 'none',
+		hostFloat = false
 	}: Props = $props();
 	let loading = $state(false);
 	let level = $state(40);
@@ -102,6 +108,20 @@
 		<Card class="card later-card">
 			<p class="later-text">A later card, painted after the first</p>
 		</Card>
+		{#if host === 'card'}
+			<GlassCard class="host" floatInPlace={hostFloat} padding="sm">{@render menu('Host options')}</GlassCard>
+		{:else if host === 'section'}
+			<GlassSection class="host" floatInPlace={hostFloat}>{@render menu('Host options')}</GlassSection>
+		{:else if host === 'toolbar'}
+			<Toolbar label="Tools">
+				<ToolbarItemGroup floatInPlace={hostFloat}>{@render menu('Host options')}</ToolbarItemGroup>
+			</Toolbar>
+		{/if}
+		{#if host !== 'none'}
+			<Glass class="card after-host">
+				<p>After the host</p>
+			</Glass>
+		{/if}
 		{#if nested !== 'none'}
 			<Glass class="outer-card" floatInPlace={nested === 'both'} padding="sm">
 				<Glass class="inner-card" floatInPlace padding="sm">

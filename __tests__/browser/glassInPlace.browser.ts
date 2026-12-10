@@ -37,6 +37,8 @@ type Props = {
 	floatInPlace?: boolean;
 	interactive?: boolean;
 	nested?: 'none' | 'both' | 'inner';
+	host?: 'none' | 'card' | 'section' | 'toolbar';
+	hostFloat?: boolean;
 };
 
 /** The lens.css of the build drawn: this one, or 1.15.0's with the 1.15.0 Glass. */
@@ -447,6 +449,37 @@ describe('floatInPlace only where it is safe', () => {
 		expect(stack.indexOf(spinner)).toBeLessThan(stack.indexOf($('.first-card')));
 		expect(getComputedStyle($('.part .button')).isolation).toBe('isolate');
 	});
+});
+
+describe('the library components that draw a Glass surface pass floatInPlace on', () => {
+	for (const [host, surface] of [
+		['card', '.glass-card'],
+		['section', '.glass-section .glass-surface'],
+		['toolbar', '.toolbar-group-glass']
+	] as const) {
+		it(`${host}: a Menu inside goes in the top layer without it, as in 1.15.0`, async () => {
+			render({ host, cardTop: 0 });
+			const panel = await openMenu('Host options');
+			expect(panel.dataset.layer).toBe('top');
+			expect(inTopLayer(panel)).toBe(true);
+			expect($(surface).hasAttribute('data-float-in-place')).toBe(false);
+			expect(getComputedStyle($(surface)).isolation).toBe('isolate');
+		});
+
+		it(`${host}: with it, a Menu inside floats in place, drawn over the card after it, and the surface isolates again on close`, async () => {
+			render({ host, hostFloat: true, cardTop: 0 });
+			const panel = await openMenu('Host options');
+			expect(panel.dataset.layer).toBe('page');
+			expect(inTopLayer(panel)).toBe(false);
+			expect($(surface).getAttribute('data-float-in-place')).toBe('');
+			expect(getComputedStyle($(surface)).isolation).toBe('auto');
+			expect(coveredPoints(panel)).toEqual([]);
+			await userEvent.keyboard('{Escape}');
+			await tick();
+			expect(document.querySelector('.glass-menu-panel')).toBeNull();
+			expect(getComputedStyle($(surface)).isolation).toBe('isolate');
+		});
+	}
 });
 
 describe('library controls keep their z-index to themselves', () => {

@@ -13,6 +13,12 @@
 		variant?: GlassVariant;
 		intensity?: GlassIntensity;
 		fullWidth?: boolean;
+		/**
+		 * Lets a Menu or anchored Popover opened inside float in place rather
+		 * than in the top layer (see Glass floatInPlace). Leave it off when it
+		 * holds anything with a z-index other than 0 or a blend mode.
+		 */
+		floatInPlace?: boolean;
 		class?: string;
 	}
 
@@ -23,6 +29,7 @@
 		variant = 'regular',
 		intensity = 'subtle',
 		fullWidth = false,
+		floatInPlace = false,
 		class: className = ''
 	}: Props = $props();
 </script>
@@ -39,7 +46,7 @@
 		</div>
 	{/if}
 
-	<Glass {variant} {intensity} padding="lg" cornerRadius="xl">
+	<Glass {variant} {intensity} {floatInPlace} padding="lg" cornerRadius="xl">
 		{@render children()}
 	</Glass>
 </section>

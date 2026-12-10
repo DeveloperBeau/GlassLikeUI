@@ -15,6 +15,12 @@
 		intensity?: GlassIntensity;
 		padding?: 'none' | 'xs' | 'sm' | 'md' | 'lg' | 'xl';
 		interactive?: boolean;
+		/**
+		 * Lets a Menu or anchored Popover opened inside float in place rather
+		 * than in the top layer (see Glass floatInPlace). Leave it off when it
+		 * holds anything with a z-index other than 0 or a blend mode.
+		 */
+		floatInPlace?: boolean;
 		class?: string;
 	}
 
@@ -26,11 +32,12 @@
 		intensity = 'standard',
 		padding = 'none',
 		interactive = false,
+		floatInPlace = false,
 		class: className = ''
 	}: Props = $props();
 </script>
 
-<Glass {variant} {intensity} {padding} {interactive} class="glass-card {className}">
+<Glass {variant} {intensity} {padding} {interactive} {floatInPlace} class="glass-card {className}">
 	{#if header}
 		<div class="card-header">
 			{@render header()}
