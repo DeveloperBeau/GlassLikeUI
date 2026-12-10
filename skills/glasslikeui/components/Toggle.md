@@ -16,6 +16,7 @@ An on/off switch over a native checkbox with `role="switch"`, as SwiftUI's `Togg
 
 - `knob` has no default of its own: it resolves to `'glass'`, or to `'solid'` with `appearance="classic"`.
 - `onchange` fires once per change, after a tap, a drag that flipped it, or Space.
+- While the glass knob is dragged, the track shows the side the knob is on and turns over at the middle, as on iOS. `checked`, `aria-checked` and `onchange` change only on release; a `pointercancel` keeps the value.
 - The label colour is `var(--glass-fg, var(--color-text))`, so it follows glass when it sits on glass.
 - Under more contrast the off track darkens to hold 3:1. Tokens: `--glass-track`, `--glass-track-checked`.
 

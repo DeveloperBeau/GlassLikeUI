@@ -12,9 +12,16 @@ export interface TouchPoint {
  * handling: touch-action, scrolling, and the pointercancel it sends when it
  * takes a touch over for a pan. Chromium only: Playwright drives no touch
  * moves in Firefox or WebKit. Points are in the test frame's coordinates and
- * are moved onto the page that holds it.
+ * are moved onto the page that holds it. `holdMs` keeps the finger down at
+ * the last point that long before it lifts, so a test that does not await
+ * the command can read the page mid-drag.
  */
-export const touchDrag: BrowserCommand<[points: TouchPoint[], stepMs?: number]> = async (context, points, stepMs = 16) => {
+export const touchDrag: BrowserCommand<[points: TouchPoint[], stepMs?: number, holdMs?: number]> = async (
+	context,
+	points,
+	stepMs = 16,
+	holdMs = 0
+) => {
 	if (context.provider.name !== 'playwright') throw new Error('touchDrag needs the playwright provider');
 	const page = (context as unknown as { page: import('playwright').Page }).page;
 	const frame = await (context as unknown as { frame: () => Promise<import('playwright').Frame> }).frame();
@@ -30,6 +37,7 @@ export const touchDrag: BrowserCommand<[points: TouchPoint[], stepMs?: number]> 
 			await new Promise((resolve) => setTimeout(resolve, stepMs));
 			await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: at(p) });
 		}
+		if (holdMs > 0) await new Promise((resolve) => setTimeout(resolve, holdMs));
 		await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
 	} finally {
 		await cdp.detach();
@@ -102,7 +110,7 @@ export const ariaSnapshot: BrowserCommand<[selector: string]> = async (context, 
 
 declare module 'vitest/browser' {
 	interface BrowserCommands {
-		touchDrag: (points: TouchPoint[], stepMs?: number) => Promise<void>;
+		touchDrag: (points: TouchPoint[], stepMs?: number, holdMs?: number) => Promise<void>;
 		chromiumAxTree: () => Promise<AxNode[]>;
 		ariaSnapshot: (selector: string) => Promise<string>;
 		mouse: (steps: MouseStep[]) => Promise<void>;

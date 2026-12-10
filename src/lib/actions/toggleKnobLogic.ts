@@ -83,6 +83,17 @@ export function isOnAtRelease(offset: number, travel: number): boolean {
 }
 
 /**
+ * The side the track shows while the knob is dragged: the side the knob is on,
+ * as on iOS, so the fill turns over as the knob crosses the middle. Undefined
+ * while the knob is not dragged, when the track shows the value. The value,
+ * and aria-checked with it, change only on release.
+ */
+export function dragSide(offset: number | null, travel: number): 'on' | 'off' | undefined {
+	if (offset === null) return undefined;
+	return isOnAtRelease(offset, travel) ? 'on' : 'off';
+}
+
+/**
  * Whether a pointer event comes from the pointer that pressed the knob. A
  * second finger moving or lifting mid-drag must not move or let go of the knob.
  */

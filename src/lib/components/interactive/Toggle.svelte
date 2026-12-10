@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { fitFocusRing } from '../../actions/focusRingFit';
 	import {
+		dragSide,
 		isKnobDrag,
 		isOnAtRelease,
 		isPressPointer,
@@ -63,6 +64,8 @@
 		null
 	);
 	let dragOffset = $state<number | null>(null);
+	// The side the track shows while the knob is dragged, before the value changes.
+	const side = $derived(dragSide(dragOffset, press?.travel ?? knobTravel(look)));
 	// The click that ends a drag must not flip the switch a second time. That
 	// click comes in the same task as the pointerup, so the flag only lasts until
 	// the next task: a drag let go off the label sends no click, and a later
@@ -84,8 +87,16 @@
 		stopSwallowing();
 	}
 
+	/** Drops a press under way, committing nothing. */
+	function letGo() {
+		press = null;
+		dragOffset = null;
+	}
+
 	function handlePointerMove(event: PointerEvent) {
 		if (!press || !isPressPointer(press.pointerId, event)) return;
+		// A switch disabled mid-drag lets go of the knob where it started.
+		if (disabled) return letGo();
 		const dx = event.clientX - press.x;
 		if (dragOffset === null && !isKnobDrag(dx)) return;
 		dragOffset = knobOffset(press.startedOn, towardOn(dx, press.rtl), press.travel);
@@ -93,6 +104,8 @@
 
 	function handlePointerUp(event: PointerEvent) {
 		if (!press || !isPressPointer(press.pointerId, event)) return;
+		// A disabled switch must never report a value the user could not set.
+		if (disabled) return letGo();
 		if (dragOffset !== null) {
 			swallowClick = true;
 			clearTimeout(swallowTimer);
@@ -103,14 +116,12 @@
 				onchange?.(checked);
 			}
 		}
-		press = null;
-		dragOffset = null;
+		letGo();
 	}
 
 	function handlePointerCancel(event: PointerEvent) {
 		if (!press || !isPressPointer(press.pointerId, event)) return;
-		press = null;
-		dragOffset = null;
+		letGo();
 	}
 
 	function handleClick(event: MouseEvent) {
@@ -147,6 +158,7 @@
 	class:is-glass-knob={knobLook === 'glass'}
 	class:is-pressed={press !== null}
 	class:is-dragging={dragOffset !== null}
+	data-drag-side={side}
 	{@attach knobLook === 'glass' ? glassKnob : undefined}
 >
 	<span class="toggle-label">{label}</span>
@@ -183,6 +195,8 @@
 		--_slide: var(--transition-spring);
 		--_knob-shadow: 0 3px 8px rgba(0, 0, 0, 0.15), 0 0.5px 1px rgba(0, 0, 0, 0.1);
 		--_track-off: var(--glass-track, rgba(235, 235, 245, 0.3));
+		/* The on fill, shared by the checked track and a knob dragged to on. */
+		--_track-on: var(--glass-track-checked, var(--color-accent));
 		display: inline-flex;
 		align-items: center;
 		justify-content: space-between;
@@ -253,11 +267,23 @@
 	}
 
 	.toggle-input:checked ~ .toggle-track {
-		background: var(--glass-track-checked, var(--color-accent));
+		background: var(--_track-on);
 	}
 
 	.toggle-input:checked ~ .toggle-track .toggle-thumb {
 		inset-inline-start: calc(var(--_inset) + var(--_track-width) - var(--_knob-width) - 2 * var(--_inset));
+	}
+
+	/* While the knob is held, the track shows the side the knob is on, as on
+	   iOS, and turns over as it crosses the middle, with the same transition
+	   as a tap. The value, and aria-checked with it, change only on release.
+	   These outrank the :checked rule above. */
+	.toggle[data-drag-side='off'] .toggle-input ~ .toggle-track {
+		background: var(--_track-off);
+	}
+
+	.toggle[data-drag-side='on'] .toggle-input ~ .toggle-track {
+		background: var(--_track-on);
 	}
 
 	/* A dragged knob sits where the pointer put it, on or off. */
@@ -376,6 +402,21 @@
 			forced-color-adjust: none;
 		}
 		.toggle-input:checked ~ .toggle-track .toggle-thumb {
+			background: HighlightText;
+		}
+		/* A dragged knob draws the side it is on, as the track does above. */
+		.toggle[data-drag-side='off'] .toggle-input ~ .toggle-track {
+			background: Canvas;
+			border-color: CanvasText;
+		}
+		.toggle[data-drag-side='off'] .toggle-input ~ .toggle-track .toggle-thumb {
+			background: CanvasText;
+		}
+		.toggle[data-drag-side='on'] .toggle-input ~ .toggle-track {
+			background: Highlight;
+			border-color: Highlight;
+		}
+		.toggle[data-drag-side='on'] .toggle-input ~ .toggle-track .toggle-thumb {
 			background: HighlightText;
 		}
 		.toggle.is-disabled {

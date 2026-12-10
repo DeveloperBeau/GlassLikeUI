@@ -238,9 +238,8 @@ describe('Toggle appearance', () => {
 		});
 
 		it('keeps the accent on fill a page can change', () => {
-			expect(decl('.toggle-input:checked ~ .toggle-track')!['background']).toBe(
-				'var(--glass-track-checked, var(--color-accent))'
-			);
+			expect(decl('.toggle-input:checked ~ .toggle-track')!['background']).toBe('var(--_track-on)');
+			expect(decl('.toggle')!['--_track-on']).toBe('var(--glass-track-checked, var(--color-accent))');
 		});
 	});
 

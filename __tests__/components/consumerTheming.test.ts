@@ -28,9 +28,8 @@ const unset = (name: string) => {
 
 describe('the checked Toggle track', () => {
 	it('reads --glass-track-checked and defaults to the accent', () => {
-		expect(rule(toggleSource, '.toggle-input:checked ~ .toggle-track')?.['background']).toBe(
-			'var(--glass-track-checked, var(--color-accent))'
-		);
+		expect(rule(toggleSource, '.toggle-input:checked ~ .toggle-track')?.['background']).toBe('var(--_track-on)');
+		expect(rule(toggleSource, '.toggle')?.['--_track-on']).toBe('var(--glass-track-checked, var(--color-accent))');
 	});
 
 	it('leaves the token unset', () => unset('--glass-track-checked'));
