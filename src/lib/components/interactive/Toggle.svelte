@@ -87,8 +87,16 @@
 		stopSwallowing();
 	}
 
+	/** Drops a press under way, committing nothing. */
+	function letGo() {
+		press = null;
+		dragOffset = null;
+	}
+
 	function handlePointerMove(event: PointerEvent) {
 		if (!press || !isPressPointer(press.pointerId, event)) return;
+		// A switch disabled mid-drag lets go of the knob where it started.
+		if (disabled) return letGo();
 		const dx = event.clientX - press.x;
 		if (dragOffset === null && !isKnobDrag(dx)) return;
 		dragOffset = knobOffset(press.startedOn, towardOn(dx, press.rtl), press.travel);
@@ -96,6 +104,8 @@
 
 	function handlePointerUp(event: PointerEvent) {
 		if (!press || !isPressPointer(press.pointerId, event)) return;
+		// A disabled switch must never report a value the user could not set.
+		if (disabled) return letGo();
 		if (dragOffset !== null) {
 			swallowClick = true;
 			clearTimeout(swallowTimer);
@@ -106,14 +116,12 @@
 				onchange?.(checked);
 			}
 		}
-		press = null;
-		dragOffset = null;
+		letGo();
 	}
 
 	function handlePointerCancel(event: PointerEvent) {
 		if (!press || !isPressPointer(press.pointerId, event)) return;
-		press = null;
-		dragOffset = null;
+		letGo();
 	}
 
 	function handleClick(event: MouseEvent) {
@@ -187,6 +195,8 @@
 		--_slide: var(--transition-spring);
 		--_knob-shadow: 0 3px 8px rgba(0, 0, 0, 0.15), 0 0.5px 1px rgba(0, 0, 0, 0.1);
 		--_track-off: var(--glass-track, rgba(235, 235, 245, 0.3));
+		/* The on fill, shared by the checked track and a knob dragged to on. */
+		--_track-on: var(--glass-track-checked, var(--color-accent));
 		display: inline-flex;
 		align-items: center;
 		justify-content: space-between;
@@ -257,7 +267,7 @@
 	}
 
 	.toggle-input:checked ~ .toggle-track {
-		background: var(--glass-track-checked, var(--color-accent));
+		background: var(--_track-on);
 	}
 
 	.toggle-input:checked ~ .toggle-track .toggle-thumb {
@@ -273,7 +283,7 @@
 	}
 
 	.toggle[data-drag-side='on'] .toggle-input ~ .toggle-track {
-		background: var(--glass-track-checked, var(--color-accent));
+		background: var(--_track-on);
 	}
 
 	/* A dragged knob sits where the pointer put it, on or off. */

@@ -242,12 +242,51 @@ describe('Toggle track while the glass knob is dragged', () => {
 		});
 	}
 
-	it('changes the track with the same transition as a tap', async () => {
+	it('runs the colour transition of a tap on the track as the knob crosses the middle', async () => {
 		render({ initial: true });
-		const resting = getComputedStyle(part('subject', '.toggle-track')).transition;
-		await hold(-6, -12, -20);
-		expect(getComputedStyle(part('subject', '.toggle-track')).transition).toBe(resting);
+		const track = part('subject', '.toggle-track');
+		const resting = getComputedStyle(track).transition;
+		await hold(-6);
+		await looks('on');
+		// Events, not a reading mid-transition, so a slow round trip to the browser cannot miss it.
+		const runs: string[] = [];
+		track.addEventListener('transitionrun', (event) => runs.push(event.propertyName));
+		const [x, y] = knob();
+		await commands.mouse([['move', x - 14, y]]);
+		await looks('off');
+		expect(runs).toContain('background-color');
+		expect(getComputedStyle(track).transition).toBe(resting);
+		expect(parseFloat(getComputedStyle(track).transitionDuration)).toBeGreaterThan(0);
 	});
+
+	for (const moveFirst of [true, false]) {
+		it(`lets go and commits nothing when disabled mid-drag, on the next ${moveFirst ? 'move' : 'release'}`, async () => {
+			render({ initial: true });
+			const label = part('subject', '.toggle');
+			const aria = watchAria();
+			const [x, y] = await hold(-6, -12, -20);
+			await looks('off');
+			document.querySelector<HTMLInputElement>('.disable-subject')!.click();
+			flushSync();
+			expect(input().disabled).toBe(true);
+			if (moveFirst) {
+				await commands.mouse([['move', x - 21, y]]);
+				await wait(50);
+				expect(label.classList.contains('is-pressed')).toBe(false);
+				expect(label.classList.contains('is-dragging')).toBe(false);
+				expect(label.dataset.dragSide).toBeUndefined();
+				await looks('on');
+			}
+			await release();
+			expect(label.classList.contains('is-dragging')).toBe(false);
+			expect(label.dataset.dragSide).toBeUndefined();
+			await looks('on');
+			expectCommitted(true);
+			expect(changes).toEqual([]);
+			expect(aria.seen).toEqual([]);
+			aria.stop();
+		});
+	}
 
 	it('changes the track at once under reduced motion', async () => {
 		document.documentElement.setAttribute('data-reduced-motion', 'true');
