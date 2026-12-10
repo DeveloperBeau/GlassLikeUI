@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { fitFocusRing } from '../../actions/focusRingFit';
 	import {
+		dragSide,
 		isKnobDrag,
 		isOnAtRelease,
 		isPressPointer,
@@ -63,6 +64,8 @@
 		null
 	);
 	let dragOffset = $state<number | null>(null);
+	// The side the track shows while the knob is dragged, before the value changes.
+	const side = $derived(dragSide(dragOffset, press?.travel ?? knobTravel(look)));
 	// The click that ends a drag must not flip the switch a second time. That
 	// click comes in the same task as the pointerup, so the flag only lasts until
 	// the next task: a drag let go off the label sends no click, and a later
@@ -147,6 +150,7 @@
 	class:is-glass-knob={knobLook === 'glass'}
 	class:is-pressed={press !== null}
 	class:is-dragging={dragOffset !== null}
+	data-drag-side={side}
 	{@attach knobLook === 'glass' ? glassKnob : undefined}
 >
 	<span class="toggle-label">{label}</span>
@@ -258,6 +262,18 @@
 
 	.toggle-input:checked ~ .toggle-track .toggle-thumb {
 		inset-inline-start: calc(var(--_inset) + var(--_track-width) - var(--_knob-width) - 2 * var(--_inset));
+	}
+
+	/* While the knob is held, the track shows the side the knob is on, as on
+	   iOS, and turns over as it crosses the middle, with the same transition
+	   as a tap. The value, and aria-checked with it, change only on release.
+	   These outrank the :checked rule above. */
+	.toggle[data-drag-side='off'] .toggle-input ~ .toggle-track {
+		background: var(--_track-off);
+	}
+
+	.toggle[data-drag-side='on'] .toggle-input ~ .toggle-track {
+		background: var(--glass-track-checked, var(--color-accent));
 	}
 
 	/* A dragged knob sits where the pointer put it, on or off. */
@@ -376,6 +392,21 @@
 			forced-color-adjust: none;
 		}
 		.toggle-input:checked ~ .toggle-track .toggle-thumb {
+			background: HighlightText;
+		}
+		/* A dragged knob draws the side it is on, as the track does above. */
+		.toggle[data-drag-side='off'] .toggle-input ~ .toggle-track {
+			background: Canvas;
+			border-color: CanvasText;
+		}
+		.toggle[data-drag-side='off'] .toggle-input ~ .toggle-track .toggle-thumb {
+			background: CanvasText;
+		}
+		.toggle[data-drag-side='on'] .toggle-input ~ .toggle-track {
+			background: Highlight;
+			border-color: Highlight;
+		}
+		.toggle[data-drag-side='on'] .toggle-input ~ .toggle-track .toggle-thumb {
 			background: HighlightText;
 		}
 		.toggle.is-disabled {

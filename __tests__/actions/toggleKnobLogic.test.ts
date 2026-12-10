@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import fc from 'fast-check';
 import {
+	dragSide,
 	isPressPointer,
 	TOGGLE_DRAG_SLOP,
 	TOGGLE_METRICS,
@@ -177,6 +178,24 @@ describe('isOnAtRelease', () => {
 	});
 });
 
+describe('dragSide', () => {
+	it('is undefined while the knob is not dragged, so the track shows the value', () => {
+		expect(dragSide(null, 22)).toBeUndefined();
+	});
+
+	it('is the side the dragged knob is on', () => {
+		expect(dragSide(0, 22)).toBe('off');
+		expect(dragSide(10, 22)).toBe('off');
+		expect(dragSide(12, 22)).toBe('on');
+		expect(dragSide(22, 22)).toBe('on');
+	});
+
+	it('is off exactly at the middle, where a release also stays off', () => {
+		expect(dragSide(11, 22)).toBe('off');
+		expect(dragSide(10.5, 20)).toBe('on');
+	});
+});
+
 describe(`fuzz (fast-check seed ${FUZZ_SEED})`, () => {
 	const travel = fc.constantFrom(GLASS_TRAVEL, CLASSIC_TRAVEL);
 
@@ -196,6 +215,16 @@ describe(`fuzz (fast-check seed ${FUZZ_SEED})`, () => {
 				// The middle is half the travel from either end.
 				const expected = on ? dx > -t / 2 : dx > t / 2;
 				return isOnAtRelease(knobOffset(on, dx, t), t) === expected;
+			}),
+			{ seed: FUZZ_SEED, numRuns: 1000 }
+		);
+	});
+
+	it('shows the track of the side a release would commit to, at every point of a drag', () => {
+		fc.assert(
+			fc.property(fc.boolean(), fc.integer({ min: -100, max: 100 }), travel, (on, dx, t) => {
+				const offset = knobOffset(on, dx, t);
+				return dragSide(offset, t) === (isOnAtRelease(offset, t) ? 'on' : 'off');
 			}),
 			{ seed: FUZZ_SEED, numRuns: 1000 }
 		);

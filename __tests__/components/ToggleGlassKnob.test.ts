@@ -5,7 +5,7 @@ import fc from 'fast-check';
 import { detachComponentStyles, scaledTimeout } from '../helpers/fuzzBudget';
 import ToggleWrapper from '../wrappers/ToggleWrapper.svelte';
 import source from '../../src/lib/components/interactive/Toggle.svelte?raw';
-import { componentRules, declarationsOf } from '../helpers/componentCss';
+import { componentRules, declarationsOf, specificity } from '../helpers/componentCss';
 
 const FUZZ_SEED = 20261203;
 
@@ -101,6 +101,38 @@ describe('Toggle knob', () => {
 			expect(toggle(container)).not.toHaveClass('is-dragging');
 			expect(onchange).not.toHaveBeenCalled();
 			expect(sw().checked).toBe(false);
+		});
+
+		it('shows the side the knob is on while dragged, and the value again on release', async () => {
+			const { container } = render(ToggleWrapper, { props: { knob: 'glass', initial: true } });
+			expect(toggle(container).dataset.dragSide).toBeUndefined();
+
+			await down(sw(), 100);
+			await moveTo(94);
+			expect(toggle(container).dataset.dragSide).toBe('on');
+			await moveTo(85);
+			expect(toggle(container).dataset.dragSide).toBe('off');
+			expect(sw().checked).toBe(true);
+			expect(sw()).toHaveAttribute('aria-checked', 'true');
+			await moveTo(95);
+			expect(toggle(container).dataset.dragSide).toBe('on');
+			await moveTo(80);
+
+			await up();
+			expect(toggle(container).dataset.dragSide).toBeUndefined();
+			expect(sw().checked).toBe(false);
+		});
+
+		it('drops the dragged side on pointercancel', async () => {
+			const { container } = render(ToggleWrapper, { props: { knob: 'glass', initial: true } });
+
+			await down(sw(), 100);
+			await moveTo(80);
+			expect(toggle(container).dataset.dragSide).toBe('off');
+			await fireEvent(window, new PointerEvent('pointercancel'));
+
+			expect(toggle(container).dataset.dragSide).toBeUndefined();
+			expect(sw().checked).toBe(true);
 		});
 
 		it('ignores a press with a button other than the main one', async () => {
@@ -348,6 +380,26 @@ describe('Toggle knob', () => {
 			const dragging = declarationsOf(rules, '.toggle.is-glass-knob.is-dragging .toggle-thumb')!;
 			expect(dragging['transition']).not.toContain('inset-inline-start');
 			expect(dragging['transition']).not.toContain('transform');
+		});
+
+		it('fills the track of a dragged knob for the side it is on, over the value', () => {
+			const checked = specificity('.toggle-input:checked ~ .toggle-track');
+			const off = declarationsOf(rules, ".toggle[data-drag-side='off'] .toggle-input ~ .toggle-track")!;
+			const on = declarationsOf(rules, ".toggle[data-drag-side='on'] .toggle-input ~ .toggle-track")!;
+			expect(off['background']).toBe('var(--_track-off)');
+			expect(on['background']).toBe(declarationsOf(rules, '.toggle-input:checked ~ .toggle-track')!['background']);
+			expect(specificity(".toggle[data-drag-side='off'] .toggle-input ~ .toggle-track")).toBeGreaterThan(checked);
+		});
+
+		it('draws a dragged switch in the system colours of the side the knob is on, under forced colours', () => {
+			const at = '@media (forced-colors: active)';
+			const track = (side: string) => declarationsOf(rules, `.toggle[data-drag-side='${side}'] .toggle-input ~ .toggle-track`, at)!;
+			const knob = (side: string) =>
+				declarationsOf(rules, `.toggle[data-drag-side='${side}'] .toggle-input ~ .toggle-track .toggle-thumb`, at)!;
+			expect(track('off')).toMatchObject({ background: 'Canvas', 'border-color': 'CanvasText' });
+			expect(knob('off')['background']).toBe('CanvasText');
+			expect(track('on')).toMatchObject({ background: 'Highlight', 'border-color': 'Highlight' });
+			expect(knob('on')['background']).toBe('HighlightText');
 		});
 
 		it('keeps the pressed knob solid under reduced transparency', () => {
