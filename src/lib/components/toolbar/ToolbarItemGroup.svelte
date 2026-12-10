@@ -10,14 +10,20 @@
 		variant?: GlassVariant;
 		/** The controls that share the capsule. */
 		children: Snippet;
+		/**
+		 * Lets a Menu or anchored Popover opened inside float in place rather
+		 * than in the top layer (see Glass floatInPlace). Leave it off when it
+		 * holds anything with a z-index other than 0 or a blend mode.
+		 */
+		floatInPlace?: boolean;
 		class?: string;
 	}
 
-	let { label, variant = 'regular', children, class: className = '' }: Props = $props();
+	let { label, variant = 'regular', children, floatInPlace = false, class: className = '' }: Props = $props();
 </script>
 
 <div class="toolbar-group {className}" role={label ? 'group' : undefined} aria-label={label || undefined}>
-	<Glass {variant} shape="capsule" padding="none" class="toolbar-group-glass">
+	<Glass {variant} {floatInPlace} shape="capsule" padding="none" class="toolbar-group-glass">
 		<div class="toolbar-group-items">
 			{@render children()}
 		</div>

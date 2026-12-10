@@ -14,6 +14,28 @@ describe('Glass', () => {
 			expect(container.textContent).toContain('Hello Glass');
 		});
 
+		it('draws its rim with an empty, hidden .glass-rim before .glass-content, and marks the surface has-rim', () => {
+			for (const motion of [false, true]) {
+				const { container } = render(GlassWrapper, { props: { content: 'x', motion } });
+				const surface = container.querySelector('.glass-surface')!;
+				expect(surface).toHaveClass('has-rim');
+				const rim = surface.firstElementChild!;
+				expect(rim).toHaveClass('glass-rim');
+				expect(rim.getAttribute('aria-hidden')).toBe('true');
+				expect(rim.textContent).toBe('');
+				expect(rim.nextElementSibling).toHaveClass('glass-content');
+			}
+		});
+
+		it('marks the surface data-float-in-place only with floatInPlace, with or without motion', () => {
+			for (const motion of [false, true]) {
+				const { container } = render(GlassWrapper, { props: { content: 'x', motion } });
+				expect(container.querySelector('.glass-surface')!.hasAttribute('data-float-in-place')).toBe(false);
+				const on = render(GlassWrapper, { props: { content: 'x', motion, floatInPlace: true } });
+				expect(on.container.querySelector('.glass-surface')!.getAttribute('data-float-in-place')).toBe('');
+			}
+		});
+
 		it('wraps content in a .glass-content slot', () => {
 			const { container } = render(GlassWrapper, { props: { content: 'x' } });
 			expect(container.querySelector('.glass-content')).toBeInTheDocument();

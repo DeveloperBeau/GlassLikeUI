@@ -45,8 +45,9 @@ function boxShadow(rules: CssRule[], selector: string, at: string | null = null)
 }
 
 const glassRules = componentRules(glassSource);
-const RIM = shadows(boxShadow(glassRules, '.glass-surface::after'));
-const RIM_REDUCED = shadows(boxShadow(glassRules, '.glass-surface::after', MEDIA));
+// Glass draws its rim with a .glass-rim element before its content (see glassInPlace.browser.ts).
+const RIM = shadows(boxShadow(glassRules, '.glass-rim'));
+const RIM_REDUCED = shadows(boxShadow(glassRules, '.glass-rim', MEDIA));
 
 const SURFACES: [string, CssRule[], string][] = [
 	['Button', componentRules(buttonSource), '.button.is-glass::after'],
@@ -62,7 +63,7 @@ describe('the glass rim', () => {
 	it('Glass draws a line and a glow on every edge, and the line alone under reduced transparency', () => {
 		expect(RIM).toEqual(['inset 0 0 0 0.5px var(--glass-highlight)', 'inset 0 0 10px 0 rgba(255, 255, 255, 0.06)']);
 		expect(RIM_REDUCED).toEqual(['inset 0 0 0 0.5px var(--glass-highlight)']);
-		expect(shadows(boxShadow(glassRules, `${ATTRIBUTE}.glass-surface::after`))).toEqual(RIM_REDUCED);
+		expect(shadows(boxShadow(glassRules, `${ATTRIBUTE}.glass-rim`))).toEqual(RIM_REDUCED);
 	});
 
 	describe.each(SURFACES)('%s', (_name, rules, selector) => {

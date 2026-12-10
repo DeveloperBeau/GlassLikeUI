@@ -191,7 +191,7 @@ describe.each(THEMES)('in the %s theme', (theme) => {
 			// The glass sheen is laid on top at its strongest, its white end, and
 			// with no highlight at all, since the label can sit anywhere along it.
 			const sheen = /rgba\(255, 255, 255, calc\(([\d.]+) \* var\(--glass-motion-enabled\)\)\)/.exec(
-				declarationsOf(componentRules(glassSource), '.glass-surface::after')!.background!
+				declarationsOf(componentRules(glassSource), '.glass-rim')!.background!
 			);
 			expect(sheen).not.toBeNull();
 			const white: Rgba = { rgb: [255, 255, 255], alpha: Number(sheen![1]) };

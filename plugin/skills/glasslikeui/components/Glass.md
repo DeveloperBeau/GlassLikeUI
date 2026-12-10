@@ -17,6 +17,7 @@ Needs `glasslikeui.css` and `lens.css` imported. `variant="clear"` needs a `Glas
 - `interactive` (`boolean`), default `false`.
 - `motion` (`boolean`), default `false`.
 - `tone` (`GlassTone`), default `'auto'`.
+- `floatInPlace` (`boolean`), default `false`.
 - `class` (`string`), default `''`.
 - `style` (`string`), default `''`.
 
@@ -27,6 +28,7 @@ Needs `glasslikeui.css` and `lens.css` imported. `variant="clear"` needs a `Glas
 - `tone`: see [adaptive-tone.md](../adaptive-tone.md). A forced `'light'` or `'dark'` is in the server-rendered markup.
 - Content gets `color: var(--glass-fg, currentColor)`, so plain text inside follows the tone.
 - `motion` ties the highlight to device tilt. Call `requestMotionPermission()` from a click handler first.
+- `floatInPlace` lets a `Menu` or anchored `Popover` inside float in place instead of in the top layer, so Safari on iOS 26 shows no solid bar under its toolbar while it is open. While one is open the card stops isolating its content, so leave it off on a card holding a child with a `z-index` other than 0, a `mix-blend-mode`, a `GlassDimLayer` or a `NavigationLink`: those would paint against the page. Every `Glass` around the menu needs it. No effect on an `interactive` card or without `:has()`.
 - Under reduced transparency the surface turns solid `--glass-surface-color`. Recolour all surfaces with `--glass-surface-color` on `:root`, or one with `tint`.
 
 ## Example
@@ -46,3 +48,4 @@ Needs `glasslikeui.css` and `lens.css` imported. `variant="clear"` needs a `Glas
 - `opacity`, `filter`, `clip-path` or `mask` on the surface, or `mix-blend-mode` on `.glass-content`: the blur stops reaching the page. See [glass-rules.md](../glass-rules.md).
 - A class that sets `position: static`: the frost and rim layers are placed against the surface.
 - Bare text in a `rect` expecting it centred: wrap it in a `span`.
+- `floatInPlace` on a card holding a badge, a `GlassDimLayer` or anything with a `z-index` or blend mode: while a menu is open those paint against the page.

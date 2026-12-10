@@ -1,6 +1,8 @@
 /* Glass lens layer.
  * Pseudo-element strategy: ::before blurs the backdrop with backdrop-filter,
  * and ::after draws the lens rim and sheen. Nothing displaces the shape.
+ * The Glass component draws the rim with a .glass-rim element before
+ * .glass-content instead, and marks the surface .has-rim (see below).
  * Keep opacity, filter, clip-path, mask and non-normal blends off the
  * surface: any of them stops the blur reaching the page.
  */
@@ -59,6 +61,49 @@
 	position: relative;
 	z-index: 2;
 	height: 100%;
+}
+
+/* A rim element, as the Glass component renders: it paints after ::before
+ * and before .glass-content, in tree order, so the content needs no z-index
+ * to sit on top. The content is isolated instead. On a card with
+ * floatInPlace (data-float-in-place), both it and the surface let go of that
+ * while a Menu or anchored Popover floats in place inside
+ * (data-layer="page"), so the panel's z-index counts against the page and it
+ * is drawn over later content and fixed bars. The glass paints the same
+ * either way. Kept in step with Glass.svelte. */
+.glass-rim {
+	position: absolute;
+	inset: 0;
+	z-index: 0;
+	border-radius: inherit;
+	pointer-events: none;
+	border: var(--glass-border-width) solid var(--glass-border);
+	box-shadow:
+		inset 0 0 0 0.5px var(--glass-highlight),
+		inset 0 0 10px 0 rgba(255, 255, 255, 0.06);
+	background: linear-gradient(
+		var(--glass-highlight-angle),
+		rgba(255, 255, 255, calc(0.05 * var(--glass-motion-enabled))) 0%,
+		transparent 40%,
+		transparent 60%,
+		rgba(0, 0, 0, calc(0.03 * var(--glass-motion-enabled))) 100%
+	);
+}
+
+.glass-surface.has-rim::after {
+	content: none;
+}
+
+.glass-surface.has-rim > .glass-content {
+	z-index: auto;
+	isolation: isolate;
+}
+
+/* Only on a card that opts in with floatInPlace (data-float-in-place), and
+ * never on an interactive one, which scales on hover. */
+.glass-surface.has-rim[data-float-in-place]:not(.is-interactive):has([data-layer='page']),
+.glass-surface.has-rim[data-float-in-place]:not(.is-interactive):has([data-layer='page']) > .glass-content {
+	isolation: auto;
 }
 
 /* Control shapes centre their content on both axes. The surface does the
@@ -145,6 +190,10 @@
 		mix-blend-mode: normal;
 		box-shadow: inset 0 0 0 0.5px var(--glass-highlight);
 	}
+	.glass-rim {
+		background: none;
+		box-shadow: inset 0 0 0 0.5px var(--glass-highlight);
+	}
 }
 :where([data-reduced-transparency='true']) .glass-surface::before {
 	content: none;
@@ -156,6 +205,10 @@
 :where([data-reduced-transparency='true']) .glass-surface::after {
 	background: none;
 	mix-blend-mode: normal;
+	box-shadow: inset 0 0 0 0.5px var(--glass-highlight);
+}
+:where([data-reduced-transparency='true']) .glass-rim {
+	background: none;
 	box-shadow: inset 0 0 0 0.5px var(--glass-highlight);
 }
 

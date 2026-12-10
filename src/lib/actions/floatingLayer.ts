@@ -125,6 +125,24 @@ function clips(style: CSSStyleDeclaration): boolean {
 }
 
 /**
+ * Whether the element is a Glass card that opted in with floatInPlace, or
+ * its content. Such a card isolates only until a panel floats in place
+ * inside it: while a descendant carries data-layer="page", a :has() rule in
+ * Glass.svelte and lens.css drops the isolation of the surface and its
+ * content, so the panel's z-index counts against the page. Its isolation is
+ * not counted here, but everything else about it is. An engine without
+ * :has() keeps the isolation, and an interactive card, which scales on
+ * hover, would hold the panel with that transform, so both count as before.
+ * Every Glass card around the panel has to opt in. Internal.
+ */
+function floatsInPlace(el: Element, view: Window): boolean {
+	const css = (view as Window & { CSS?: { supports?(query: string): boolean } }).CSS;
+	if (css?.supports?.('selector(:has(*))') !== true) return false;
+	const surface = el.classList.contains('glass-content') ? el.parentElement : el;
+	return surface?.matches('.glass-surface.has-rim[data-float-in-place]:not(.is-interactive)') === true;
+}
+
+/**
  * Whether the element is a stacking context of its own. A panel inside one
  * is stacked within it, so content painted after it, such as the next card,
  * can cover the panel whatever the panel's z-index.
@@ -132,7 +150,7 @@ function clips(style: CSSStyleDeclaration): boolean {
 function stacksApart(style: CSSStyleDeclaration, el: Element, view: Window): boolean {
 	const opacity = Number.parseFloat(style.opacity);
 	if (Number.isFinite(opacity) && opacity < 1) return true;
-	if (style.isolation === 'isolate') return true;
+	if (style.isolation === 'isolate' && !floatsInPlace(el, view)) return true;
 	const blend = style.mixBlendMode;
 	if (blend && blend !== 'normal') return true;
 	if (words(style.willChange).some((w) => STACK_WILL_CHANGE.has(w))) return true;

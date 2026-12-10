@@ -218,6 +218,11 @@
 		--_track: var(--glass-segmented-track, rgba(118, 118, 128, 0.24));
 		--_thumb: var(--glass-segmented-thumb, #636366);
 		position: relative;
+		/* Keeps the segments' z-index inside the control. Its backdrop-filter
+		   does too, but reduced transparency turns that off, and in a Glass
+		   card with floatInPlace the segments would then stack against the
+		   page while a menu is open. */
+		isolation: isolate;
 		display: inline-flex;
 		align-items: stretch;
 		gap: 0;

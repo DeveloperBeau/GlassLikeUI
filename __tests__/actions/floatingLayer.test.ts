@@ -239,4 +239,113 @@ describe('needsTopLayer, with what jsdom cannot compute', () => {
 		doc.body.appendChild(wrapper);
 		expect(needsTopLayer(panel)).toBe(false);
 	});
+
+	describe('a Glass card, which isolates unless it opts in with floatInPlace', () => {
+		/** A Glass card as Glass draws it: surface and content isolated, a rim element before the content. */
+		function glassCard(parent: Element, surfaceClass = 'glass-surface has-rim', optIn = true, surfaceStyle = 'position: relative; isolation: isolate'): HTMLElement {
+			const surface = document.createElement('div');
+			surface.className = surfaceClass;
+			surface.setAttribute('style', surfaceStyle);
+			if (optIn) surface.setAttribute('data-float-in-place', '');
+			const rim = document.createElement('span');
+			rim.className = 'glass-rim';
+			const content = document.createElement('div');
+			content.className = 'glass-content';
+			content.setAttribute('style', 'position: relative; isolation: isolate');
+			surface.append(rim, content);
+			parent.appendChild(surface);
+			return content;
+		}
+
+		function panelIn(content: Element): HTMLElement {
+			const panel = document.createElement('div');
+			content.appendChild(panel);
+			return panel;
+		}
+
+		/** An engine that can or cannot release the isolation, which is a :has() rule. jsdom has no CSS.supports. */
+		function hasSupport(supported: boolean) {
+			vi.stubGlobal('CSS', { supports: (query: string) => supported && query === 'selector(:has(*))' });
+		}
+
+		afterEach(() => {
+			vi.unstubAllGlobals();
+		});
+
+		it('keeps the panel in place in a card that opts in', () => {
+			hasSupport(true);
+			expect(needsTopLayer(panelIn(glassCard(document.body)))).toBe(false);
+		});
+
+		it('lifts it from a card that does not opt in, as in 1.15.0', () => {
+			hasSupport(true);
+			expect(needsTopLayer(panelIn(glassCard(document.body, undefined, false)))).toBe(true);
+		});
+
+		it('lifts it where the engine has no :has(), or no CSS.supports, so the card stays isolated', () => {
+			hasSupport(false);
+			expect(needsTopLayer(panelIn(glassCard(document.body)))).toBe(true);
+			vi.stubGlobal('CSS', undefined);
+			expect(needsTopLayer(panelIn(glassCard(document.body)))).toBe(true);
+			vi.stubGlobal('CSS', {});
+			expect(needsTopLayer(panelIn(glassCard(document.body)))).toBe(true);
+		});
+
+		it('lifts it from an interactive card, which scales on hover and would then hold the panel', () => {
+			hasSupport(true);
+			expect(needsTopLayer(panelIn(glassCard(document.body, 'glass-surface has-rim is-interactive')))).toBe(true);
+		});
+
+		it('lifts it from glass markup without the rim element, whose content stays at z-index 2', () => {
+			hasSupport(true);
+			expect(needsTopLayer(panelIn(glassCard(document.body, 'glass-surface')))).toBe(true);
+		});
+
+		it('still counts whatever else the card does: a z-index, a transform, a clip', () => {
+			hasSupport(true);
+			for (const style of [
+				'position: relative; isolation: isolate; z-index: 1',
+				'position: relative; isolation: isolate; transform: scale(1.01)',
+				'position: relative; isolation: isolate; clip-path: inset(0)'
+			]) {
+				expect(needsTopLayer(panelIn(glassCard(document.body, undefined, true, style))), style).toBe(true);
+			}
+		});
+
+		it('lets only the opted-in surface and its own content go, not another isolated element', () => {
+			hasSupport(true);
+			const content = glassCard(document.body);
+			const wrapper = document.createElement('div');
+			wrapper.className = 'glass-content';
+			wrapper.setAttribute('style', 'isolation: isolate');
+			content.appendChild(wrapper);
+			expect(needsTopLayer(panelIn(wrapper))).toBe(true);
+			const loose = document.createElement('div');
+			loose.className = 'glass-content';
+			loose.setAttribute('style', 'isolation: isolate');
+			document.body.append(loose);
+			expect(needsTopLayer(panelIn(loose))).toBe(true);
+		});
+
+		it('needs every card around the panel to opt in', () => {
+			hasSupport(true);
+			const outerIn = glassCard(document.body);
+			expect(needsTopLayer(panelIn(glassCard(outerIn)))).toBe(false);
+			const outerOut = glassCard(document.body, undefined, false);
+			expect(needsTopLayer(panelIn(glassCard(outerOut)))).toBe(true);
+			const outerIn2 = glassCard(document.body);
+			expect(needsTopLayer(panelIn(glassCard(outerIn2, undefined, false)))).toBe(true);
+		});
+
+		it('reads a glass content at the top of a shadow root, with no element parent, as not opted in', () => {
+			hasSupport(true);
+			const host = document.createElement('div');
+			document.body.append(host);
+			const content = document.createElement('div');
+			content.className = 'glass-content';
+			content.setAttribute('style', 'isolation: isolate');
+			host.attachShadow({ mode: 'open' }).append(content);
+			expect(needsTopLayer(panelIn(content))).toBe(true);
+		});
+	});
 });

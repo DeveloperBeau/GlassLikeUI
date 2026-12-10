@@ -37,6 +37,14 @@
 		 * text colours.
 		 */
 		tone?: GlassTone;
+		/**
+		 * Lets a Menu or anchored Popover opened inside float in place rather
+		 * than in the top layer, so Safari on iOS 26 keeps drawing the page
+		 * under its toolbar. While one is open, the card stops isolating its
+		 * content: anything in it with a z-index other than 0 or a blend mode
+		 * then stacks or blends with the page. Leave it off for such a card.
+		 */
+		floatInPlace?: boolean;
 		class?: string;
 		style?: string;
 	}
@@ -53,6 +61,7 @@
 		interactive = false,
 		motion = false,
 		tone = 'auto',
+		floatInPlace = false,
 		class: className = '',
 		style: customStyle = ''
 	}: Props = $props();
@@ -73,9 +82,10 @@
 
 {#if motion}
 	<div
-		class="glass-surface {variant} {className}"
+		class="glass-surface has-rim {variant} {className}"
 		data-glass-shape={shape}
 		data-glass-tone={forcedTone}
+		data-float-in-place={floatInPlace ? '' : undefined}
 		data-glass-tone-ready={forcedTone ? '' : undefined}
 		class:has-lensing={cfg.displacementScale > 0}
 		class:has-tint={hasTint}
@@ -95,15 +105,17 @@
 			{customStyle}
 		"
 	>
+		<span class="glass-rim" aria-hidden="true"></span>
 		<div class="glass-content">
 			{@render children()}
 		</div>
 	</div>
 {:else}
 	<div
-		class="glass-surface {variant} {className}"
+		class="glass-surface has-rim {variant} {className}"
 		data-glass-shape={shape}
 		data-glass-tone={forcedTone}
+		data-float-in-place={floatInPlace ? '' : undefined}
 		data-glass-tone-ready={forcedTone ? '' : undefined}
 		class:has-lensing={cfg.displacementScale > 0}
 		class:has-tint={hasTint}
@@ -122,6 +134,7 @@
 			{customStyle}
 		"
 	>
+		<span class="glass-rim" aria-hidden="true"></span>
 		<div class="glass-content">
 			{@render children()}
 		</div>
@@ -153,6 +166,12 @@
 		transition: color var(--transition);
 	}
 
+	/* Three layers, painted in tree order at the same level: ::before blurs
+	   the page behind the glass, .glass-rim draws the lens rim and sheen over
+	   that, and .glass-content comes last, on top. The rim was ::after, which
+	   paints after the content, so the content needed z-index 2 and the
+	   surface its own stacking context to stay over it. As an element before
+	   the content, it needs neither (see the release below). */
 	.glass-surface::before {
 		content: '';
 		position: absolute;
@@ -164,11 +183,10 @@
 		pointer-events: none;
 	}
 
-	.glass-surface::after {
-		content: '';
+	.glass-rim {
 		position: absolute;
 		inset: 0;
-		z-index: 1;
+		z-index: 0;
 		border-radius: inherit;
 		pointer-events: none;
 		border: var(--glass-border-width) solid var(--glass-border);
@@ -190,10 +208,28 @@
 		   fill: no blur of the page, and the fill painted twice. */
 	}
 
+	/* Isolated, so a blend mode inside cannot reach the lens layers and a
+	   z-index inside stays in the card. z-index auto overrides the 2 lens.css
+	   gives markup without a rim element. */
 	.glass-content {
 		position: relative;
-		z-index: 2;
+		z-index: auto;
+		isolation: isolate;
 		height: 100%;
+	}
+
+	/* On a card with floatInPlace, while a Menu or anchored Popover floats in
+	   place inside (data-layer="page", see floatingLayer.ts), the surface and
+	   its content stop isolating, so the panel's z-index lifts it over the
+	   page, a later card and a fixed header included, rather than only over
+	   this card. The glass paints the same either way; what the card holds
+	   paints the same unless it has a z-index other than 0 or a blend mode.
+	   An interactive card keeps its isolation: a panel never floats in place
+	   in one (see floatingLayer.ts), but an engine without popover leaves a
+	   panel there marked data-layer="page". */
+	.glass-surface[data-float-in-place]:not(.is-interactive):has(:global([data-layer='page'])),
+	.glass-surface[data-float-in-place]:not(.is-interactive):has(:global([data-layer='page'])) > .glass-content {
+		isolation: auto;
 	}
 
 	/* Control shapes centre their content on both axes. The surface does the
@@ -265,7 +301,7 @@
 	/* Reduced transparency: no blur, no lens and no blended highlight. Glass writes
 	   its effect values inline, where no token can reach them, so the properties
 	   that read them are replaced. The tokens make the background solid, and the
-	   empty ::before layer goes, so contrast checkers can read it.
+	   lens layer keeps only its thin rim, so contrast checkers can read it.
 	   A tint is see-through, so a tinted surface paints it over an opaque base;
 	   otherwise the background is left alone, so one of the page's own still wins.
 	   :where keeps each rule as specific as the one it replaces. */
@@ -277,9 +313,8 @@
 			backdrop-filter: none;
 			-webkit-backdrop-filter: none;
 		}
-		.glass-surface::after {
+		.glass-rim {
 			background: none;
-			mix-blend-mode: normal;
 			box-shadow: inset 0 0 0 0.5px var(--glass-highlight);
 		}
 		.glass-surface:where(.has-tint) {
@@ -296,9 +331,8 @@
 		backdrop-filter: none;
 		-webkit-backdrop-filter: none;
 	}
-	:global(:where([data-reduced-transparency='true'])) .glass-surface::after {
+	:global(:where([data-reduced-transparency='true'])) .glass-rim {
 		background: none;
-		mix-blend-mode: normal;
 		box-shadow: inset 0 0 0 0.5px var(--glass-highlight);
 	}
 	:global(:where([data-reduced-transparency='true'])) .glass-surface:where(.has-tint) {

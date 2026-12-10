@@ -16,6 +16,7 @@
 		interactive?: boolean;
 		motion?: boolean;
 		tone?: GlassTone;
+		floatInPlace?: boolean;
 		class?: string;
 		style?: string;
 	}
@@ -32,6 +33,7 @@
 		interactive = false,
 		motion = false,
 		tone = 'auto',
+		floatInPlace = false,
 		class: className = '',
 		style = ''
 	}: Props = $props();
@@ -48,6 +50,7 @@
 	{interactive}
 	{motion}
 	{tone}
+	{floatInPlace}
 	class={className}
 	{style}
 >

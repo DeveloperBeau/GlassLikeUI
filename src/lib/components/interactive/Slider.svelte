@@ -152,6 +152,9 @@
 		--_knob-width: 38px;
 		--_knob-height: 24px;
 		position: relative;
+		/* Keeps the parts' z-index inside the slider, so they do not stack
+		   against the page in a Glass card with floatInPlace. */
+		isolation: isolate;
 		display: block;
 		width: 100%;
 		min-width: 80px;

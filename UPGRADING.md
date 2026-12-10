@@ -1,3 +1,31 @@
+# Upgrading to the next release
+
+No exports or props were removed or renamed. Check these:
+
+- `Glass` renders an empty `<span class="glass-rim" aria-hidden="true">`
+  as the first child of its surface, before `.glass-content`, and its
+  surface carries a new `has-rim` class. The lens rim and sheen are drawn
+  there, not on the surface's `::after`, which `Glass` no longer draws. A
+  page rule that restyled `.glass-surface::after` on a `Glass` should style
+  `.glass-rim` instead, and a selector such as
+  `.glass-surface > :first-child` now finds the rim. Markup of your own that
+  uses `lens.css` without a rim element is drawn as before, rim on `::after`
+  and content at `z-index: 2`.
+- `.glass-content` in a `Glass` has no `z-index` now; it is
+  `isolation: isolate`, so a `z-index` or blend mode inside still stays in
+  the card. The glass paints the same pixels.
+- `Button`, `Slider`, the `DisclosureGroup` header and `SegmentedControl`
+  are now `isolation: isolate`, which keeps their parts' `z-index` (such as the
+  `Button` loading spinner's) inside them. They paint and hit-test the same.
+  A page rule that relied on a part of one of them stacking against
+  something outside it should give the control itself a `z-index` instead.
+- A `Menu` or anchored `Popover` in a `Glass` card still goes in the top
+  layer, as in 1.15.0. To keep Safari's bar away, opt the card in with
+  `floatInPlace` (see the README; `GlassCard`, `GlassSection` and
+  `ToolbarItemGroup` take it too), only on a card with no child that has a
+  `z-index` other than 0, a `mix-blend-mode`, a `GlassDimLayer` or a
+  `NavigationLink`.
+
 # Upgrading to v1.15
 
 No exports, props or classes were removed or renamed. Check these:
