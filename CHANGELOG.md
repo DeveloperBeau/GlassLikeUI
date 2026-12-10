@@ -4,8 +4,9 @@
 
 ### Fixed
 
-- The glass `Toggle` track now follows a dragged knob, as on iOS. While the
-  knob is held, the track shows the off fill once the knob crosses the middle
+- The `Toggle` track now follows a dragged knob, as on iOS, on any switch
+  with the glass knob (the default, or `knob="glass"`, the classic
+  appearance included). While the knob is held, the track shows the off fill once the knob crosses the middle
   toward off, and the on fill once it crosses back, with the same transition
   as a tap. Before, the track kept the fill of the value until the knob was
   let go. The value, `aria-checked` and `onchange` still change only on
@@ -13,6 +14,10 @@
   carries `data-drag-side="on"` or `"off"` while the knob is dragged. Under
   forced colours the track and knob take the system colours of the side the
   knob is on.
+- A `Toggle` disabled while its knob is dragged lets go of the knob on the
+  next pointer move or release and commits nothing: `checked` stays as it
+  was and `onchange` is not called. Before, the release still set `checked`
+  and called `onchange` on the disabled switch.
 
 ## 1.16.0
 
